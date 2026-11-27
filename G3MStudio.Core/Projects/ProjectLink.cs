@@ -1,0 +1,321 @@
+using G3MLib.DataFile;
+using G3MLib.DataFile.Project;
+using G3MLib.Modding.Resources;
+using G3MStudio.Core.Workspace;
+
+namespace G3MStudio.Core.Projects;
+
+/// <summary>
+/// The project of one open data file. It writes changed resources into the project folder (autosave), syncs the
+/// data file (autosync, Sync, Save) and takes a snapshot on every sync. Both writes read the model on a worker thread under the model
+/// read lock while edits wait in the workspace queue.
+/// </summary>
+public sealed partial class ProjectLink
+{
+    private readonly Workspace.Workspace _workspace;
+    private readonly ProjectRegistry _registry;
+    private readonly UserData _userData;
+    private readonly HashSet<(string Type, string? Name)> _touched = [];
+    private bool _full, _syncing, _reading;
+    private DateTimeOffset? _lastChange;
+    private DateTimeOffset? _lastSyncStart;
+
+    internal ProjectLink(Workspace.Workspace workspace, ProjectRecord record, ProjectRegistry registry, UserData userData, bool dataFileChanged)
+    {
+        _workspace = workspace;
+        Record = record;
+        _registry = registry;
+        _userData = userData;
+        DataFileChanged = dataFileChanged;
+        // A crash may have left the project behind the model (recovered edits) or half written.
+        _full = workspace.RecoveredEdits > 0 || record.Writing;
+        workspace.History.Recorded += OnRecorded;
+        workspace.BulkApplied += OnBulkApplied;
+        workspace.History.Changed += () => Changed?.Invoke();
+    }
+
+    public ProjectRecord Record { get; private set; }
+
+    public string Folder => Record.Folder;
+
+    public string ProjectFile => Path.Combine(Folder, Record.Name + G3MProjectService.FileExtension);
+
+    public ProjectSettings Settings => Record.Settings;
+
+    /// <summary>The data file differs from the one the project was last synced with (patched by another tool, game update).</summary>
+    public bool DataFileChanged { get; private set; }
+
+    /// <summary>An export or sync is running; edits wait.</summary>
+    public bool IsBusy { get; private set; }
+
+    /// <summary>Edits that are not in the data file yet.</summary>
+    public int NotSynced => _workspace.History.UnsavedCount;
+
+    /// <summary>Changes that are not in the project folder yet.</summary>
+    public bool HasPendingWrite => _full || _touched.Count > 0;
+
+    public ProjectState State =>
+        _syncing ? ProjectState.Syncing : IsBusy ? ProjectState.Exporting : DataFileChanged ? ProjectState.DataFileChanged : NotSynced > 0 ? ProjectState.NotSynced : ProjectState.Synced;
+
+    public event Action? Changed;
+
+    public SnapshotStore Snapshots => new(_userData.Combine("projects", Record.Id));
+
+    private void OnBulkApplied()
+    {
+        _full = true;
+        _lastChange = DateTimeOffset.Now;
+    }
+
+    private void OnRecorded(string op, EditCommand command)
+    {
+        if (command.Touches is { } touches)
+            foreach (var touch in touches) _touched.Add((touch.Type, touch.Name));
+        else
+            _full = true;
+        _lastChange = DateTimeOffset.Now;
+    }
+
+    /// <summary>Problems the library reported while writing the project (a resource that could not be exported is left out).</summary>
+    public List<string> Warnings { get; } = [];
+
+    /// <summary>The first export of a new project: every resource, in the background, with progress and cancel.</summary>
+    internal async Task ExportAllAsync(IProgress<BatchProgress>? progress, CancellationToken cancellationToken) =>
+        await Exclusive(() =>
+        {
+            SetWriting(true);
+            var result = G3MProjectService.Export(_workspace.Data, Folder, _workspace.Path, new G3MProjectOptions { Name = Record.Name }, progress, cancellationToken);
+            Warnings.AddRange(result.Warnings);
+            SetWriting(false);
+            SaveBase();
+            ProcessMemory.Reclaim(blocking: true); // what the export decoded and encoded is garbage now; the next phase starts from the size of the data
+            return 0;
+        }, cancellationToken);
+
+    /// <summary>Autosave: writes the resources changed since the last write. Returns how many resources were written.</summary>
+    public async Task<int> SaveToProjectAsync(CancellationToken cancellationToken = default)
+    {
+        if (!HasPendingWrite) return 0;
+        var full = _full;
+        var touches = _touched.ToList();
+        _full = false;
+        _touched.Clear();
+        try
+        {
+            // Reading the original takes a while before the write holds the project: a sync started meanwhile would write the data file ahead of the project.
+            _reading = true;
+            OriginalData? original;
+            try
+            {
+                original = await OriginalForAsync(full, cancellationToken);
+            }
+            finally
+            {
+                _reading = false;
+            }
+
+            using (original) return await Exclusive(() => WriteChanges(full, touches, original, cancellationToken), cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            // The library leaves the folder as it was, so the same changes are written next time.
+            _full |= full;
+            _touched.UnionWith(touches);
+            throw;
+        }
+        catch
+        {
+            // Unknown state: the next write redoes everything.
+            _full = true;
+            throw;
+        }
+    }
+
+    private int WriteChanges(bool full, List<(string Type, string? Name)> touches, OriginalData? original, CancellationToken cancellationToken)
+    {
+        SetWriting(true);
+        var result = IsDelta ? WriteDelta(full, touches, original, cancellationToken)
+            : full
+            ? G3MProjectService.Export(_workspace.Data, Folder, _workspace.Path, new G3MProjectOptions { Name = Record.Name }, null, cancellationToken)
+            : G3MProjectService.Update(_workspace.Data, Folder, null, UpdateOptions(touches), null, cancellationToken);
+        Warnings.AddRange(result.Warnings);
+        SetWriting(false);
+        return result.Resources;
+    }
+
+    // A delta project passes its deletions (the original's resources the model lost); null keeps the ones the project file has.
+    private G3MProjectOptions UpdateOptions(IEnumerable<(string Type, string? Name)> touches, ProjectNames? deleted = null) =>
+        Options(touches.GroupBy(t => t.Type).ToDictionary(g => g.Key, g => (IReadOnlySet<string>)g.Select(t => t.Name).OfType<string>().ToHashSet()), deleted);
+
+    /// <summary>Options that write <paramref name="only"/>; <paramref name="deleted"/> replaces the recorded deletions, and leaving it null keeps them.</summary>
+    private G3MProjectOptions Options(IReadOnlyDictionary<string, IReadOnlySet<string>> only, IReadOnlyDictionary<string, IReadOnlySet<string>>? deleted, ProjectExportMode mode = ProjectExportMode.Full) =>
+        deleted is null ? new() { Name = Record.Name, Mode = mode, Only = only } : new() { Name = Record.Name, Mode = mode, Only = only, Deleted = deleted };
+
+    /// <summary>Saves to the project, then writes the data file from memory and takes a snapshot when that worked.</summary>
+    public Task<SaveResult> SyncAsync(SavePipeline pipeline, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default) => SyncCoreAsync(pipeline, progress, true, cancellationToken);
+
+    private async Task<SaveResult> SyncCoreAsync(SavePipeline pipeline, IProgress<GameMakerProgress>? progress, bool interactive, CancellationToken cancellationToken)
+    {
+        if (IsBusy || _reading) throw new InvalidOperationException("The project is busy.");
+        if (DataFileChanged) throw new InvalidOperationException("The data file changed outside. Choose how to bring in or replace its changes first.");
+        await SaveToProjectAsync(cancellationToken);
+        _syncing = true;
+        _lastSyncStart = DateTimeOffset.Now;
+        Changed?.Invoke();
+        try
+        {
+            var result = await (interactive ? _workspace.SaveAsync(pipeline, progress, cancellationToken) : _workspace.SaveUnattendedAsync(pipeline, cancellationToken));
+            // An autosync that found the file changed asks nothing; the project shows the state and autosync waits until it is settled.
+            if (result.Failure == SaveFailure.ChangedOnDisk && !interactive) DataFileChanged = true;
+            if (!result.Saved) return result;
+            Record = Record with { Synced = _workspace.Identity };
+            _registry.Put(Record);
+            DataFileChanged = false;
+            var identity = _workspace.Identity;
+            await Task.Run(() =>
+            {
+                // Nothing to write: the call only records the new data file as the base file. A delta project keeps the game's own file as its base.
+                using (_workspace.Lock.Read()) G3MProjectService.Update(_workspace.Data, Folder, IsDelta ? null : identity.Path, UpdateOptions([]));
+                RecordSync("sync");
+            }, CancellationToken.None);
+            return result;
+        }
+        finally
+        {
+            _syncing = false;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>The project as it is now becomes the base of the next three-way merge, and one snapshot is taken.</summary>
+    private void RecordSync(string label)
+    {
+        // A pool thread runs this, so blocking cannot deadlock.
+        Snapshots.Create(G3MProjectService.OpenAsync(ProjectFile).GetAwaiter().GetResult(), label, DateTimeOffset.Now);
+        SaveBase();
+    }
+
+    private string BaseFile => _userData.Combine("projects", Record.Id, "base.g3mproj");
+
+    private void SaveBase()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(BaseFile) ?? ".");
+        File.Copy(ProjectFile, BaseFile, true);
+    }
+
+    /// <summary>Save in Project mode: the project is written; the data file too when <paramref name="sync"/> is true, or when it is null and autosync is set to On Save.</summary>
+    public async Task<SaveResult?> SaveAsync(SavePipeline pipeline, bool? sync = null, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        if (sync ?? Settings.AutoSync == Trigger.OnSave) return await SyncAsync(pipeline, progress, cancellationToken);
+        await SaveToProjectAsync(cancellationToken);
+        return null;
+    }
+
+    /// <summary>Call about once a second: runs the writes whose timer ran out.</summary>
+    public async Task TickAsync(DateTimeOffset now, SavePipeline pipeline)
+    {
+        if (IsBusy || _syncing || _reading || now < _retryAt) return;
+        try
+        {
+            if (Settings is { AutoSave: Trigger.AfterDelay } && HasPendingWrite && _lastChange is { } changed && now - changed >= TimeSpan.FromSeconds(Settings.AutoSaveSeconds))
+                await SaveToProjectAsync();
+            if (Settings is { AutoSync: Trigger.AfterDelay } && !DataFileChanged && NotSynced > 0 && (_lastSyncStart is null || now - _lastSyncStart >= TimeSpan.FromSeconds(Settings.AutoSyncSeconds)) && _lastChange is { } last && now - last >= TimeSpan.FromSeconds(Settings.AutoSyncSeconds))
+                Succeeded(await SyncCoreAsync(pipeline, null, false, CancellationToken.None));
+            _failures = 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException)
+        {
+            // A folder that stays unwritable is tried again after a growing pause (10 s up to 5 min), so the user gets one notice per attempt and not one per second.
+            _retryAt = now + TimeSpan.FromSeconds(Math.Min(300, 10 * Math.Pow(2, Math.Min(_failures++, 5))));
+            throw;
+        }
+    }
+
+    private DateTimeOffset _retryAt;
+    private int _failures;
+
+    /// <summary>A sync that did not replace the data file (it is locked) is a failure the user has to hear about.</summary>
+    private static void Succeeded(SaveResult result)
+    {
+        if (result.Failure == SaveFailure.ChangedOnDisk) return;
+        if (!result.Saved) throw new IOException(result.Message ?? "The data file could not be written.");
+    }
+
+    /// <summary>The window lost focus: writes what the autosave or autosync setting ties to that event.</summary>
+    public async Task FocusLostAsync(SavePipeline pipeline)
+    {
+        if (IsBusy || _syncing || _reading) return;
+        if (Settings.AutoSync == Trigger.OnFocusLoss && NotSynced > 0 && !DataFileChanged) Succeeded(await SyncCoreAsync(pipeline, null, false, CancellationToken.None));
+        else if (Settings.AutoSave == Trigger.OnFocusLoss) await SaveToProjectAsync();
+    }
+
+    public void UpdateSettings(ProjectSettings settings)
+    {
+        Record = Record with { Settings = settings };
+        _registry.Put(Record);
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The data file moves to <paramref name="newPath"/>. Autosave and autosync run first. Move copies, checks the size and removes the
+    /// original; Copy leaves it; Recreate builds the file from the project and leaves the original alone. Afterwards the workspace,
+    /// the project record and the journal point at the new path.
+    /// </summary>
+    public async Task RelocateAsync(string newPath, RelocateMode mode, SavePipeline pipeline, CancellationToken cancellationToken = default)
+    {
+        newPath = Path.GetFullPath(newPath);
+        if (File.Exists(newPath)) throw new IOException($"'{newPath}' already exists.");
+        if (_workspace.IsDirty || HasPendingWrite)
+        {
+            var result = await SyncAsync(pipeline, null, cancellationToken);
+            if (!result.Saved) throw new IOException(result.Message ?? "The data file could not be written before the move.");
+        }
+
+        var old = _workspace.Path;
+        Directory.CreateDirectory(Path.GetDirectoryName(newPath) ?? ".");
+        await Task.Run(() =>
+        {
+            if (mode == RelocateMode.Recreate) G3MProjectService.Build(ProjectFile, old, newPath);
+            else File.Copy(old, newPath);
+        }, cancellationToken);
+        if (mode == RelocateMode.Move)
+        {
+            if (new FileInfo(newPath).Length != new FileInfo(old).Length) throw new IOException("The copy has another size than the original; the original was kept.");
+            File.Delete(old);
+        }
+
+        await _workspace.RelocateAsync(newPath, _userData);
+        Record = Record with { Synced = _workspace.Identity };
+        _registry.Put(Record);
+        DataFileChanged = false;
+        Changed?.Invoke();
+    }
+
+    private async Task<T> Exclusive<T>(Func<T> work, CancellationToken cancellationToken)
+    {
+        if (IsBusy) throw new InvalidOperationException("The project is busy.");
+        _workspace.HoldEdits();
+        IsBusy = true;
+        Changed?.Invoke();
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using (_workspace.Lock.Read()) return work();
+            }, cancellationToken);
+        }
+        finally
+        {
+            IsBusy = false;
+            _workspace.ReleaseEdits();
+            Changed?.Invoke();
+        }
+    }
+
+    // A write that died half way is redone in full at the next open.
+    private void SetWriting(bool writing)
+    {
+        Record = Record with { Writing = writing };
+        _registry.Put(Record);
+    }
+}

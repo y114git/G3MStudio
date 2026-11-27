@@ -1,0 +1,139 @@
+using Avalonia.Controls;
+using Dock.Model.Controls;
+using Dock.Model.Core;
+using G3MStudio.Core.Settings;
+
+namespace G3MStudio.Docking;
+
+/// <summary>Folding the docks: a fold gives a dock a share of 0 and keeps its old share for opening it again.</summary>
+public sealed partial class StudioDock
+{
+    private static readonly string[] DockIds = ["LeftDock", "RightDock", "BottomDock"];
+
+    private static string DockOf(string side) => side switch { "left" => "LeftDock", "right" => "RightDock", _ => "BottomDock" };
+
+    /// <summary>Share a folded dock keeps; the chevron buttons of the window sit over this strip.</summary>
+    public const double FoldedShare = 0.0;
+
+    /// <summary>Narrowest a panel can be dragged, so checkboxes and captions keep whole words.</summary>
+    public const double MinPanelWidth = 160;
+
+    /// <summary>Smallest a floating panel window and a bottom dock can be; below it the panel scrolls (see <see cref="PanelHost"/>). A bottom dock needs its header, its tab strip and room for the content between them, or the chrome overlaps.</summary>
+    public const double MinFloatWidth = 320, MinFloatHeight = 220, MinBottomHeight = 140;
+
+    // A panel is never squeezed below this size: a smaller space scrolls it. The reference needs room for its list beside the detail text.
+    private static MinSizeScroller PanelHost(string? id, Control panel) => id == "Reference" ? new MinSizeScroller(panel, 360, 220) : new MinSizeScroller(panel, MinPanelWidth, 160);
+
+    // The panel of the library rewrites CollapsedProportion on its own layout passes, so the share a dock had before its fold is kept here too.
+    private readonly Dictionary<string, double> _openShare = [];
+
+    /// <summary>Notes the share of every open side dock: a dock that loses its last panel leaves the layout and comes back with this share, not the default.</summary>
+    private void RememberShares()
+    {
+        // The strip of an auto-hide panel takes room, so the library renormalises the shares: with one showing, the share noted before it is the truer one.
+        if (Roots().Any(r => (r.LeftPinnedDockables?.Count ?? 0) + (r.RightPinnedDockables?.Count ?? 0) + (r.TopPinnedDockables?.Count ?? 0) + (r.BottomPinnedDockables?.Count ?? 0) > 0)) return;
+        foreach (var dock in All(Layout).OfType<IToolDock>())
+            if (dock.Proportion > FoldedShare && dock.Id is { } id && DockIds.Contains(id)) _openShare[id] = dock.Proportion;
+    }
+
+    // A dock that comes back from hide or auto-hide gets the share it had, which the library has renormalised in between.
+    private void ReapplyShare(IToolDock? dock)
+    {
+        if (dock?.Id is not { } id || dock.Proportion <= FoldedShare || !_openShare.TryGetValue(id, out var share) || Math.Abs(share - dock.Proportion) < 0.0005) return;
+        dock.Proportion = dock.CollapsedProportion = share;
+        Balance();
+    }
+
+    // The docked dock of a side. A floating window keeps a copy of the dock its panel left, with the same id, so only the docked tree counts; a dock made by a drop
+    // (no id, or another one) is found by its alignment and given the standard id, which the rest of the fold logic keys on.
+    private IToolDock? SideOf(string side)
+    {
+        var id = DockOf(side);
+        var alignment = side switch { "left" => Alignment.Left, "right" => Alignment.Right, _ => Alignment.Bottom };
+        var docks = Docked(Layout).OfType<IToolDock>().ToList();
+        var dock = docks.FirstOrDefault(d => d.Id == id) ?? docks.FirstOrDefault(d => d.Alignment == alignment && !DockIds.Contains(d.Id ?? ""));
+        if (dock is not null && dock.Id != id) dock.Id = id;
+        return dock;
+    }
+
+    /// <summary>A side without a dock (all its panels float) takes no room, so it counts as folded.</summary>
+    public bool IsFolded(string side) => SideOf(side) is not { } dock || dock.Proportion <= FoldedShare;
+
+    /// <summary>Folds the dock of a side ("left", "right", "bottom") to nothing, or gives it back the share it had.</summary>
+    public void ToggleDock(string side)
+    {
+        if (SideOf(side) is not { } dock) return;
+        if (dock.Proportion > FoldedShare && FoldAway(dock, () => Apply(dock))) return;
+        Apply(dock);
+    }
+
+    /// <summary>The default layout of a short window: the bottom dock starts folded so the editors keep the height. A layout the user saved is not passed through here.</summary>
+    public void FoldBottomForHeight(double layoutHeight)
+    {
+        if (layoutHeight < UiSizing.FoldBottomBelow && SideOf("bottom") is { } dock && dock.Proportion > FoldedShare) Apply(dock);
+    }
+
+    private void Apply(IToolDock dock)
+    {
+        if (dock.Proportion <= FoldedShare)
+        {
+            dock.Proportion = dock.CollapsedProportion = _openShare.GetValueOrDefault(dock.Id ?? "", dock.CollapsedProportion > FoldedShare ? dock.CollapsedProportion : DefaultShare(dock.Id));
+        }
+        else
+        {
+            _openShare[dock.Id ?? ""] = dock.Proportion;
+            dock.CollapsedProportion = dock.Proportion;
+            dock.Proportion = FoldedShare;
+        }
+
+        LimitWidth(dock);
+        Balance();
+        FoldMotion(dock);
+        Changed?.Invoke();
+    }
+
+    // A folded dock must be able to shrink to nothing, so only an open side dock keeps the minimum.
+    private static void LimitWidth(IToolDock dock)
+    {
+        var open = dock.Proportion > FoldedShare;
+        dock.MinWidth = dock.Alignment is Alignment.Left or Alignment.Right && open ? MinPanelWidth : 0;
+        dock.MinHeight = dock.Alignment is Alignment.Bottom && open ? MinBottomHeight : 0;
+    }
+
+    // The library scales the shares to their sum, which would drift the side docks on each fold; the centre takes what the side docks leave.
+    private void Balance()
+    {
+        if (Find<IDock>("Centre") is { } centre && SideOf("left") is { } left && SideOf("right") is { } right) centre.Proportion = Math.Max(0.1, 1 - left.Proportion - right.Proportion);
+        if (Find<IDock>("Editors") is { } editors && SideOf("bottom") is { } bottom) editors.Proportion = Math.Max(0.1, 1 - bottom.Proportion);
+    }
+
+    private static double DefaultShare(string? id) => id switch { "LeftDock" => UiSizing.ExplorerShare, "RightDock" => UiSizing.InspectorShare, _ => UiSizing.BottomShare };
+
+    /// <summary>True when every dock is folded.</summary>
+    public bool AllFolded => DockIds.All(id => IsFolded(Side(id)));
+
+    private static string Side(string id) => id[..^4].ToLowerInvariant();
+
+    /// <summary>Folds all docks, or opens them all when every one is folded (and opens all when only some are folded).</summary>
+    public void ToggleAll()
+    {
+        var fold = DockIds.Any(id => !IsFolded(Side(id)));
+        foreach (var id in DockIds.Where(id => IsFolded(Side(id)) != fold)) ToggleDock(Side(id));
+    }
+
+    /// <summary>Opens every panel in its dock and gives every folded dock its share back.</summary>
+    public void ShowAll()
+    {
+        foreach (var id in DockIds)
+            if (IsFolded(Side(id))) ToggleDock(Side(id));
+        foreach (var panel in Panels) ShowPanel(panel);
+    }
+
+    /// <summary>Back to the default placement; every panel returns, none is lost. Open editors stay (design/shell.md section 10 item 7).</summary>
+    public void Reset()
+    {
+        var tabs = Tabs.Tabs.ToList();
+        Use(Create());
+        foreach (var tab in tabs) AddDocument(tab, Group());
+    }
+}

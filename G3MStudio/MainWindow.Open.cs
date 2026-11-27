@@ -1,0 +1,295 @@
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using Avalonia.Threading;
+using G3MLib.DataFile;
+using G3MStudio.Core.Notifications;
+using G3MStudio.Core.Projects;
+using G3MStudio.Core.Settings;
+using G3MStudio.Core.Workspace;
+using G3MStudio.Localization;
+using G3MStudio.Theme;
+
+namespace G3MStudio;
+
+public sealed partial class MainWindow
+{
+    private async Task PickAndOpenAsync()
+    {
+        if (!StorageProvider.CanOpen) return;
+        var files = await Pick.FilesAsync(StorageProvider, new FilePickerOpenOptions
+        {
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType(Loc.Current["common.dataFileType"]) { Patterns = ["*.win", "*.unx", "*.ios", "*.droid", "audiogroup*.dat"] }, FilePickerFileTypes.All],
+        });
+        if (files is [{ } file, ..] && file.TryGetLocalPath() is { } path) await OpenAsync(path);
+    }
+
+    private string? FrontTabKey() => Docking.ActiveTabId is { } id ? Docking.Tabs.Get(id)?.Key : null;
+
+    /// <summary>Pictures, sounds and GML files dropped on an open file become resources; otherwise the first file opens and the others are ignored.</summary>
+    public void OpenDropped(IEnumerable<string> paths)
+    {
+        var list = paths.ToList();
+        if (list.Count == 0)
+        {
+            Notify(NotificationLevel.Warning, Loc.Current["app.dropNotLocal"]); // a link, text, or a file without a local path (a phone or a share)
+            return;
+        }
+
+        // A dropped .csx runs as a script, after the same warning as Tools > Run Script (UTMT-FILE-13).
+        if (Workspaces.Current is not null && list is [var script] && script.EndsWith(".csx", StringComparison.OrdinalIgnoreCase))
+        {
+            RunScriptAsync(script).Forget();
+            return;
+        }
+
+        if (Workspaces.Current is { } open && list is [var one] && FrontTabKey() is { } front && ResourceTypes.SplitKey(front) is var (frontType, frontName))
+        {
+            // One picture on a sprite tab goes onto the selected frame, one sound file on a sound tab replaces its audio; anywhere else a file makes a new resource.
+            if (frontType == "sprites" && FileImport.TypeOf(one) == "sprites" && Docking.ActiveTabId is { } sid && _frameViews.TryGetValue(sid, out var frames))
+            {
+                ReplaceFrameFromAsync(open, frontName, frames.SelectedFrame, one).Forget();
+                return;
+            }
+
+            if (FileImport.TypeOf(one) == "sprites" && PictureKey(front))
+            {
+                ReplacePictureFromAsync(open, front, one).Forget();
+                return;
+            }
+
+            if (FileImport.TypeOf(one) == "sounds" && (frontType == "embeddedAudio" || frontType == "includedFiles" && IncludedAudioCommand.IsAudio(frontName)))
+            {
+                ReplaceAudioBytesFromAsync(open, frontType, frontName, one).Forget();
+                return;
+            }
+
+            if (frontType == "sounds" && FileImport.TypeOf(one) == "sounds")
+            {
+                ReplaceAudioFromAsync(open, frontName, one).Forget();
+                return;
+            }
+        }
+
+        // A dropped UTMT project (its folder or project.json) is converted, not opened.
+        if (list is [var project] && UtmtProjectImporter.Detect(project) is not null)
+        {
+            OpenUtmtProjectAsync(project).Forget();
+            return;
+        }
+
+        if (Workspaces.Current is not null && list.Any(p => FileImport.TypeOf(p) is not null)) ImportFilePaths(list);
+        else if (list.FirstOrDefault() is { } path) OpenAsync(path).Forget();
+    }
+
+    public async Task OpenAsync(string path, bool askAboutUnsaved = true)
+    {
+        HangMonitor.Note("open data file");
+        // Opening another file closes the current one: unsaved edits get the same question as on close.
+        if (askAboutUnsaved && Workspaces.Current is { IsDirty: true } current && !PathRules.Same(current.Path, path) && File.Exists(path) && !await ConfirmCloseAsync()) return;
+        var previous = _opening;
+        var source = _opening = new CancellationTokenSource(); // takes over first, so a request that comes in meanwhile cancels this one
+        if (previous is not null) await previous.CancelAsync();
+        (_openingName, _openingFraction) = (Path.GetFileName(path), 0);
+        ShowProgress();
+        using var span = Telemetry.Measure("file.open", "file");
+        var outcome = "failed";
+        try
+        {
+            await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(path, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token), Memory.Relieve);
+            if (Workspaces.Current is { } opened)
+            {
+                outcome = "ok";
+                Telemetry.FileOpened();
+                var tags = FailureReport.FileTags(opened.Path, opened.Data);
+                span.Tag("file.size", tags["file.size"]).Tag("data.version", tags.GetValueOrDefault("data.version") ?? "unknown");
+                span.Tag("sprites", FailureReport.CountRange(opened.Data.Sprites.Count)).Tag("rooms", FailureReport.CountRange(opened.Data.Rooms.Count)).Tag("code", FailureReport.CountRange(opened.Data.Code.Count));
+                CrashReporting.Describe("data.version", tags.GetValueOrDefault("data.version") ?? "unknown");
+                ApplyDecompiler(Workspaces.Settings.Current.Decompiler);
+                RememberModBaseOnOpen(opened.Path);
+                await _offer;
+                foreach (var (key, count) in LoadChecks.Find(opened.Data)) Notify(NotificationLevel.Warning, Loc.Current.Format(key, ("count", count)));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            outcome = "cancelled"; // The user (or a newer open) cancelled; nothing to report.
+        }
+        catch (OutOfMemoryException)
+        {
+            outcome = "out-of-memory";
+            NotifyOutOfMemory("memory.opOpen");
+        }
+        catch (DataFileInUseException)
+        {
+            outcome = "in-use";
+            Notify(NotificationLevel.Warning, Loc.Current.Format("app.inUse", ("name", Path.GetFileName(path))));
+        }
+        catch (Exception e)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("app.openFailed", ("name", Path.GetFileName(path)), ("reason", e.Message)));
+            // Only a file that cannot be read as data is a candidate for a rebuild; a lock or a failing disk may be gone on the next try.
+            if (e is G3MLib.DataFile.GameMakerSerializationException or InvalidDataException or EndOfStreamException) OfferRebuildAsync(path).Forget();
+        }
+        finally
+        {
+            Telemetry.Log(outcome == "ok" ? SentryLogLevel.Info : SentryLogLevel.Warning, "file open", ("outcome", outcome));
+            if (_opening == source)
+            {
+                _opening = null;
+                Progress.IsVisible = false;
+            }
+        }
+    }
+
+    private IDisposable? _progressTimer;
+    private bool _progressDue, _progressFlush, _progressThrottled;
+    private long _progressShownAt;
+
+    private void ShowProgress()
+    {
+        // A progress report can arrive after its operation ended (Progress<T> posts to the UI thread); it must not bring the overlay back.
+        if (_opening is null && _exportName is null) return;
+        // Work that ends within 300 ms shows no bar at all: a flash of progress would only be noise.
+        if (!Progress.IsVisible && !_progressDue)
+        {
+            _progressTimer ??= DispatcherTimer.RunOnce(() =>
+            {
+                _progressTimer = null;
+                _progressDue = true;
+                ShowProgress();
+                _progressDue = false;
+            }, TimeSpan.FromMilliseconds(Motion.ProgressDelayMs));
+            return;
+        }
+
+        Progress.IsVisible = true;
+        // Reports can come far faster than the eye reads them: the text changes about 15 times a second, and the report that waited is applied when the pause ends, so the last one is never lost.
+        var now = Environment.TickCount64;
+        if (!_progressFlush && now - _progressShownAt < 66)
+        {
+            if (!_progressThrottled)
+            {
+                _progressThrottled = true;
+                DispatcherTimer.RunOnce(() =>
+                {
+                    _progressThrottled = false;
+                    _progressFlush = true;
+                    ShowProgress();
+                    _progressFlush = false;
+                }, TimeSpan.FromMilliseconds(66 - (now - _progressShownAt)));
+            }
+
+            return;
+        }
+
+        _progressShownAt = now;
+        ProgressBar.IsIndeterminate = _exportName is not null && _exportTotal == 0;
+        if (_exportName is not null)
+        {
+            ProgressBar.Value = _exportTotal == 0 ? 0 : (double)_exportDone / _exportTotal;
+            ProgressText.FullText = _exportTotal == 0 ? Loc.Current.Format("project.working", ("name", _exportName)) : Loc.Current.Format("project.exporting", ("name", _exportName), ("done", _exportDone), ("total", _exportTotal));
+            return;
+        }
+
+        ProgressBar.Value = _openingFraction;
+        ProgressText.FullText = Loc.Current.Format("explorer.opening", ("name", _openingName), ("percent", (int)(_openingFraction * 100)));
+    }
+
+    /// <summary>Writes the open file. <paramref name="sync"/> only matters in Project mode: true also writes the data file, false writes the project only, null follows the autosync setting.</summary>
+    private async Task<bool> SaveAsync(bool? sync = null)
+    {
+        if (Workspaces.Current is not { } workspace) return true;
+        // Save commits the text typed in code editors first (design/shell.md 14.2 item 1); one that does not compile stops it.
+        if (!ApplyCodeEditors()) return false;
+        // Writing and checking a large file takes seconds: the progress overlay with its Cancel button shows unless an export already owns it.
+        using var source = new CancellationTokenSource();
+        var overlay = _exporting is null;
+        if (overlay)
+        {
+            _exporting = source;
+            (_exportName, _exportDone, _exportTotal) = (workspace.Name, 0, 0);
+            ShowProgress();
+        }
+
+        try
+        {
+            return await SaveOrSyncAsync(workspace, async () => workspace.Project is { } link ? await link.SaveAsync(Pipeline, sync, null, source.Token) : await workspace.SaveAsync(Pipeline, null, source.Token));
+        }
+        finally
+        {
+            if (overlay)
+            {
+                _exporting = null;
+                _exportName = null;
+                Progress.IsVisible = false;
+            }
+        }
+    }
+
+    /// <summary>Runs a save or a sync and tells the user how it went. In Project mode Save may only write the project (null result).</summary>
+    private async Task<bool> SaveOrSyncAsync(Workspace workspace, Func<Task<SaveResult?>> save, string? fileName = null)
+    {
+        var name = fileName ?? Path.GetFileName(workspace.Path);
+        await ModBaseTask; // the base copy reads the data file; replacing the file while it does would report it as locked
+        using var span = Telemetry.Measure("file.save", "file");
+        try
+        {
+            var result = await MemoryLimit.RetryOnOutOfMemoryAsync(save, Memory.Relieve);
+            if (result is null) return true;
+            var outcome = result.Saved ? "ok" : result.Failure.ToString();
+            span.Tag("outcome", outcome);
+            if (result.Saved && FailureReport.FileTags(workspace.Path).GetValueOrDefault("file.size") is { } size) span.Tag("file.size", size);
+            Telemetry.Log(result.Saved ? SentryLogLevel.Info : SentryLogLevel.Warning, "file save", ("outcome", outcome));
+            var (level, text) = result switch
+            {
+                { Saved: true } => (NotificationLevel.Info, Loc.Current.Format("save.done", ("name", name))),
+                { Failure: SaveFailure.Locked, Holder: { } holder } => (NotificationLevel.Error, Loc.Current.Format("save.locked", ("name", name), ("holder", holder))),
+                { Failure: SaveFailure.ReadOnly } => (NotificationLevel.Error, Loc.Current.Format("save.readOnly", ("name", name))),
+                { Failure: SaveFailure.Locked } => (NotificationLevel.Error, Loc.Current.Format("save.lockedUnknown", ("name", name))),
+                { Failure: SaveFailure.ChangedOnDisk } => (NotificationLevel.Warning, Loc.Current.Format("save.changedRefused", ("name", name))),
+                _ => (NotificationLevel.Error, Loc.Current.Format("save.invalid", ("name", name), ("detail", result.Message ?? ""))),
+            };
+            Notify(level, text);
+            if (result.Saved) ReclaimAfterFile(); // the encoded pictures and write buffers of the save are garbage now
+            if (result is { Saved: true, Warning: { } warning }) Notify(NotificationLevel.Warning, Loc.Current.Format("save.checksumWarning", ("name", name), ("reason", warning)));
+            return result.Saved;
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelled from the progress overlay: the file on disk is untouched and the edits stay in memory and in the journal.
+            return false;
+        }
+        catch (OutOfMemoryException)
+        {
+            // The edits stay in memory and in the journal; the user can save again after freeing memory.
+            NotifyOutOfMemory("memory.opSave");
+            return false;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or G3MLib.DataFile.GameMakerSerializationException)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("save.failed", ("name", name), ("reason", e.Message)));
+            return false;
+        }
+    }
+
+    /// <summary>Command line: the first argument that is not a flag is a data file to open.</summary>
+    public void OpenStartupFile(IEnumerable<string> args)
+    {
+        var given = args.ToList();
+        if (given.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) is not { } path) return;
+        if (path.StartsWith(Core.Links.StudioLink.Scheme, StringComparison.OrdinalIgnoreCase)) OpenLink(path);
+        else if (given.Contains("--run")) OpenAndRunAsync(path, false).Forget();
+        else if (given.Contains("--run-with-runtime")) OpenAndRunAsync(path, true).Forget();
+        else OpenAsync(path).Forget();
+    }
+
+    /// <summary>The Explorer verb "Run game with G3MStudio": opens the file, then runs the game once it is open.</summary>
+    private async Task OpenAndRunAsync(string path, bool pickRuntime)
+    {
+        await OpenAsync(path);
+        if (Workspaces.Current is null) return;
+        if (pickRuntime) await RunWithRuntimeAsync();
+        else await RunGameAsync();
+    }
+}

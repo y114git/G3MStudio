@@ -1,0 +1,32 @@
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using G3MStudio.Core.Settings;
+using G3MStudio.Localization;
+using G3MStudio.Theme;
+
+namespace G3MStudio.Settings;
+
+public sealed partial class SettingsPage
+{
+    private ComboBox Modes<T>(string name, T[] values, string[] keys, T current, Func<AppSettings, T, AppSettings> apply) where T : struct, Enum
+    {
+        var box = new ComboBox { Name = name, ItemsSource = keys.Select(k => Loc.Current[k]).ToList(), SelectedIndex = Array.IndexOf(values, current), MinWidth = Wide(15) };
+        box.SelectionChanged += (_, _) => { if (!_building && box.SelectedIndex >= 0) _store.Update(x => apply(x, values[box.SelectedIndex])); };
+        return box;
+    }
+
+    private Control[] ProjectsSection(AppSettings s)
+    {
+        return
+        [
+            Heading("settings.projects"),
+            Row("settings.projectKind", Modes("NewProjectKind", [G3MStudio.Core.Projects.ProjectKind.Ask, G3MStudio.Core.Projects.ProjectKind.Full, G3MStudio.Core.Projects.ProjectKind.Delta], ["settings.projectKindAsk", "project.kind.full", "project.kind.delta"], s.NewProjectKind, (x, k) => x with { NewProjectKind = k })),
+            Row("settings.autosave", Triggers("AutoSave", s.Project.AutoSave, (x, t) => x with { Project = x.Project with { AutoSave = t } }),
+                Number("AutoSaveSeconds", 1, 3600, 1, s.Project.AutoSaveSeconds, (x, n) => x with { Project = x.Project with { AutoSaveSeconds = n } }), new TextBlock { Text = Loc.Current["project.settings.seconds"], VerticalAlignment = VerticalAlignment.Center }),
+            Row("settings.autosync", Triggers("AutoSync", s.Project.AutoSync, (x, t) => x with { Project = x.Project with { AutoSync = t } }),
+                Number("AutoSyncSeconds", 1, 3600, 1, s.Project.AutoSyncSeconds, (x, n) => x with { Project = x.Project with { AutoSyncSeconds = n } }), new TextBlock { Text = Loc.Current["project.settings.seconds"], VerticalAlignment = VerticalAlignment.Center }),
+            new TextBlock { Text = Loc.Current["settings.projectsNote"], Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail, TextWrapping = TextWrapping.Wrap },
+        ];
+    }
+}

@@ -1,0 +1,22 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="G3MStudio.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://G3MStudio/Theme/Tokens.axaml" />
+        <ResourceInclude Source="avares://G3MStudio/Theme/FluentOverrides.axaml" />
+        <ResourceInclude Source="avares://G3MStudio/Theme/Glyphs.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <DockFluentTheme />
+    <StyleInclude Source="avares://Avalonia.Controls.ColorPicker/Themes/Fluent/Fluent.xaml" />
+    <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
+    <StyleInclude Source="avares://G3MStudio/Theme/Styles.axaml" />
+    <StyleInclude Source="avares://G3MStudio/Theme/Controls.axaml" />
+  </Application.Styles>
+</Application>

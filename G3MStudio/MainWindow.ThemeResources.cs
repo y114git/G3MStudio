@@ -1,0 +1,142 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using G3MStudio.Core.Settings;
+using G3MStudio.Theme;
+
+namespace G3MStudio;
+
+/// <summary>The theme resources the settings change: colors, sizes, paddings, the body font and user overrides.</summary>
+public partial class MainWindow
+{
+    /// <summary>Puts the user's colors over the theme (and takes back the ones that were reset); controls that use the theme tokens follow at once.</summary>
+    internal static void ApplyColors(IReadOnlyDictionary<string, string> chosen)
+    {
+        if (Application.Current?.Resources is not { } resources) return;
+        // The selected row, the hover and the pressed fill follow the accent until the user picks a color for them.
+        var colors = ThemeColors.WithFollowers(chosen);
+        foreach (var key in ThemeColors.Editable)
+        {
+            if (colors.TryGetValue(key, out var hex))
+            {
+                // Only a color that differs is put over the theme, so a settings change that leaves colors alone does not redraw every control.
+                foreach (var (token, value) in ThemeColors.Expand(key, hex))
+                {
+                    var color = Color.Parse(value);
+                    if (!resources.TryGetValue(token, out var current) || current is not SolidColorBrush ours) resources[token] = new SolidColorBrush(color); // the first change puts our own brush over the theme's
+                    else if (ours.Color != color) ours.Color = color; // later changes recolor it in place: a new brush would make every control that uses the token resolve and measure again
+                }
+                foreach (var (fluent, argb) in ThemeColors.FluentColors(key, hex))
+                {
+                    var color = Color.Parse(argb);
+                    if (!(resources.TryGetValue(fluent, out var current) && current is Color existing && existing == color)) resources[fluent] = color;
+                }
+            }
+            else
+            {
+                foreach (var token in ThemeColors.Tokens(key)) resources.Remove(token);
+                foreach (var fluent in ThemeColors.FluentKeys(key)) resources.Remove(fluent);
+            }
+        }
+
+        // A light window needs the light Fluent variant, or every control the tokens do not reach (lists, scroll bars, disabled text) stays dark.
+        Application.Current.RequestedThemeVariant = colors.TryGetValue("Bg.Window", out var window) && ThemeColors.IsLight(window) ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+        Editor.GmlColorizer.NotifyThemeChanged();
+        G3MStudio.Theme.CanvasTheme.Redraw();
+        Editor.EditorOptions.Refresh();
+    }
+
+    /// <summary>Puts the user's sizes over the theme: corner radii, the border width and the type scale.</summary>
+    private static void ApplySizes(IReadOnlyDictionary<string, int> sizes, string density)
+    {
+        if (Application.Current?.Resources is not { } resources) return;
+        ScalePadding(resources, ThemeSizes.Value(sizes, density, "Space.Scale"));
+        foreach (var (key, _, _, _) in ThemeSizes.All.Where(a => a.Key != "Space.Scale"))
+        {
+            // Only a size that differs from the theme is put over it, so a settings change that leaves sizes alone does not touch (and re-measure) every control.
+            foreach (var (token, size) in ThemeSizes.Expand(key, ThemeSizes.Value(sizes, density, key)))
+            {
+                if (ThemeSizes.IsDefault(sizes, density, key))
+                {
+                    resources.Remove(token);
+                    continue;
+                }
+
+                resources[token] = token switch
+                {
+                    "Border.Width" or "Panel.Padding" => new Thickness(size),
+                    _ when token.StartsWith("Radius.", StringComparison.Ordinal) => new CornerRadius(size),
+                    _ => size,
+                };
+            }
+        }
+    }
+
+    private static readonly string[] PaddingKeys = ["ButtonPadding", "TextControlThemePadding", "ComboBoxPadding", "MenuFlyoutItemThemePadding"];
+    private static readonly Dictionary<string, Thickness> PaddingDefaults = [];
+
+    /// <summary>The spacing size scales the padding Fluent gives buttons, boxes, combo boxes and menu items; without the size the theme's own padding is back.</summary>
+    private static void ScalePadding(IResourceDictionary resources, int percent)
+    {
+        if (Application.Current is not { } app) return;
+        foreach (var key in PaddingKeys)
+        {
+            // The theme's value is read once, before any override of it exists.
+            if (!PaddingDefaults.TryGetValue(key, out var d))
+            {
+                if (!app.TryGetResource(key, app.ActualThemeVariant, out var found) || found is not Thickness own) continue;
+                PaddingDefaults[key] = d = own;
+            }
+
+            if (percent == 100)
+            {
+                resources.Remove(key);
+                continue;
+            }
+
+            var f = percent / 100.0;
+            var scaled = new Thickness(d.Left * f, d.Top * f, d.Right * f, d.Bottom * f);
+            if (!(resources.TryGetValue(key, out var current) && current is Thickness existing && existing == scaled)) resources[key] = scaled;
+        }
+    }
+
+    private HashSet<string> _overridden = [];
+
+    /// <summary>Puts the advanced overrides of settings.json over the theme and takes back the ones that are gone (see ThemeOverrides).</summary>
+    /// <summary>A CJK language gets its own body font unless the user overrides Font.Body; any other language gets the theme's again.</summary>
+    private void ApplyBodyFont(Core.Settings.AppSettings s)
+    {
+        if (Application.Current is not { } app) return;
+        // The chosen font and weight go into the tokens too: popups, menus and tooltips read the tokens, as they do not inherit from this window.
+        if (!s.Overrides.ContainsKey("Font.Body"))
+        {
+            if (s.FontFamily.Length > 0) SetResource(app, "Font.Body", Fonts.Resolve(s.FontFamily) ?? new FontFamily(s.FontFamily));
+            else if (G3MStudio.Theme.BodyFont.For(s.Language) is { } stack) SetResource(app, "Font.Body", new FontFamily(stack));
+            else app.Resources.Remove("Font.Body");
+        }
+
+        if (s.Overrides.ContainsKey("Font.Weight")) return;
+        if (Enum.TryParse<FontWeight>(s.FontWeight, out var weight)) SetResource(app, "Font.Weight", weight); else app.Resources.Remove("Font.Weight");
+    }
+
+    /// <summary>Sets a theme resource only when its value differs: every set tells all controls that use it to measure and draw again, which froze the window on each settings change.</summary>
+    private static void SetResource(Application app, string key, object value)
+    {
+        if (!(app.Resources.TryGetValue(key, out var current) && Equals(current, value))) app.Resources[key] = value;
+    }
+
+    private void ApplyOverrides(IReadOnlyDictionary<string, string> overrides)
+    {
+        if (Application.Current is not { } app) return;
+        foreach (var gone in _overridden.Where(k => !overrides.ContainsKey(k))) app.Resources.Remove(gone);
+        var applied = new HashSet<string>();
+        foreach (var (key, text) in overrides)
+        {
+            if (!app.TryGetResource(key, app.ActualThemeVariant, out var current) || ThemeOverrides.Parse(current, text) is not { } value) continue;
+            app.Resources[key] = value;
+            applied.Add(key);
+        }
+
+        _overridden = applied;
+    }
+}

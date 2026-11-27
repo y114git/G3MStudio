@@ -1,0 +1,101 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Design tokens: every color, size and radius the controls use. -->
+  <SolidColorBrush x:Key="Bg.Window" Color="#282828" />
+  <SolidColorBrush x:Key="Bg.Surface" Color="#222222" />
+  <SolidColorBrush x:Key="Bg.Sunken" Color="#1B1B1B" />
+  <SolidColorBrush x:Key="Bg.Raised" Color="#2B3431" />
+  <SolidColorBrush x:Key="Bg.Overlay" Color="#282828" />
+  <SolidColorBrush x:Key="Border" Color="#039D5B" />
+  <SolidColorBrush x:Key="Border.Subtle" Color="#3A4A43" />
+  <SolidColorBrush x:Key="Hover" Color="#2F6B50" />
+  <SolidColorBrush x:Key="Pressed" Color="#2E4A3D" />
+  <SolidColorBrush x:Key="Select" Color="#ECEDEF" />
+  <SolidColorBrush x:Key="Selection.Bg" Color="#039D5B" />
+  <!-- Translucent Selection.Bg for text selection, so coloured code stays readable under it; ThemeColors.Expand keeps it in step with Selection.Bg. -->
+  <SolidColorBrush x:Key="Selection.Soft" Color="#66039D5B" />
+  <SolidColorBrush x:Key="Text" Color="#E8E9EB" />
+  <SolidColorBrush x:Key="Text.Accent" Color="#6DE985" />
+  <!-- Text and icons on Accent.Fill and Selection.Bg: 4.5:1 or more on the default fills (SelectionContrastTests). -->
+  <SolidColorBrush x:Key="Text.OnAccent" Color="#0F0F0F" />
+  <!-- Secondary text: 6:1 or more on the card and surface fills (DefaultContrastSweepTests). -->
+  <SolidColorBrush x:Key="Text.Muted" Color="#B2B8C2" />
+  <!-- Hint text in an empty input: 4.5:1 or more on the surface fills, and dimmer than Text.Muted so it is not taken for typed text; follows Text.Muted (ThemeColors.Expand). -->
+  <SolidColorBrush x:Key="Text.Placeholder" Color="#999EA7" />
+  <SolidColorBrush x:Key="Accent.Fill" Color="#039D5B" />
+  <!-- The fill of Button.primary under the light Text: 4.5:1 or more (SelectionContrastTests); hover and pressed go darker still. -->
+  <SolidColorBrush x:Key="Accent.Primary" Color="#027644" />
+  <SolidColorBrush x:Key="Accent.PrimaryHover" Color="#02663B" />
+  <SolidColorBrush x:Key="Danger" Color="#FF9F9F" />
+  <SolidColorBrush x:Key="Danger.Fill" Color="#F44336" />
+  <SolidColorBrush x:Key="Warning" Color="#FFB74D" />
+  <SolidColorBrush x:Key="Success" Color="#6DE985" />
+  <SolidColorBrush x:Key="Info" Color="#5599FF" />
+  <SolidColorBrush x:Key="Disabled.Bg" Color="#333333" />
+  <SolidColorBrush x:Key="Disabled.Text" Color="#888888" />
+  <SolidColorBrush x:Key="Disabled.Border" Color="#555555" />
+  <SolidColorBrush x:Key="Canvas.Bg" Color="#1E1E22" />
+  <SolidColorBrush x:Key="Canvas.Stage" Color="#18181C" />
+  <SolidColorBrush x:Key="Canvas.Line" Color="#00BFFF" />
+  <SolidColorBrush x:Key="Canvas.Point" Color="#FFA500" />
+  <SolidColorBrush x:Key="Canvas.Guide" Color="#00FFFF" />
+  <SolidColorBrush x:Key="Canvas.Handle" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="Canvas.Hover" Color="#FFFF00" />
+  <SolidColorBrush x:Key="Canvas.Muted" Color="#808080" />
+  <SolidColorBrush x:Key="Diff.Added" Color="#2EA043" />
+  <SolidColorBrush x:Key="Diff.Removed" Color="#F85149" />
+  <SolidColorBrush x:Key="Diff.Changed" Color="#D29922" />
+  <SolidColorBrush x:Key="Syntax.Keyword" Color="#5599FF" />
+  <SolidColorBrush x:Key="Syntax.Boolean" Color="#5599FF" />
+  <SolidColorBrush x:Key="Syntax.String" Color="#FFB74D" />
+  <SolidColorBrush x:Key="Syntax.Number" Color="#6DE985" />
+  <SolidColorBrush x:Key="Syntax.Comment" Color="#9CA3AF" />
+  <SolidColorBrush x:Key="Syntax.Function" Color="#6FD3E0" />
+  <SolidColorBrush x:Key="Syntax.Variable" Color="#C3A6FF" />
+  <SolidColorBrush x:Key="Syntax.Local" Color="#7FE0C0" />
+  <SolidColorBrush x:Key="Syntax.Global" Color="#E89BFF" />
+  <SolidColorBrush x:Key="Syntax.Constant" Color="#F78FB3" />
+  <SolidColorBrush x:Key="Syntax.Asset" Color="#E6D37A" />
+  <!-- Built-in names start out like the game's own; each can be given a color of its own (they follow Function, Variable and Constant until then). -->
+  <SolidColorBrush x:Key="Syntax.BuiltinFunction" Color="#6FD3E0" />
+  <SolidColorBrush x:Key="Syntax.BuiltinVariable" Color="#C3A6FF" />
+  <SolidColorBrush x:Key="Syntax.BuiltinConstant" Color="#F78FB3" />
+  <SolidColorBrush x:Key="Syntax.Operator" Color="#E8E9EB" />
+  <SolidColorBrush x:Key="Syntax.Preprocessor" Color="#FF9F9F" />
+  <SolidColorBrush x:Key="Syntax.Bracket1" Color="#E6D37A" />
+  <SolidColorBrush x:Key="Syntax.Bracket2" Color="#C3A6FF" />
+  <SolidColorBrush x:Key="Syntax.Bracket3" Color="#6FD3E0" />
+
+  <!-- Every border is exactly 2 px. -->
+  <Thickness x:Key="Border.Width">2</Thickness>
+  <CornerRadius x:Key="Radius.Control">4</CornerRadius>
+  <CornerRadius x:Key="Radius.Panel">6</CornerRadius>
+  <CornerRadius x:Key="Radius.Window">7</CornerRadius>
+
+  <x:Double x:Key="Row.Height">26</x:Double>
+  <!-- Sizes: the Comfortable density; Settings > Appearance > Sizes and the density presets put their values over these (ThemeSizes). -->
+  <x:Double x:Key="Control.Height">30</x:Double>
+  <x:Double x:Key="Tab.Height">32</x:Double>
+  <x:Double x:Key="Icon.Size">16</x:Double>
+  <x:Double x:Key="Scrollbar.Width">12</x:Double>
+  <x:Double x:Key="Tooltip.Size">12</x:Double>
+  <x:Double x:Key="FontSize.Editor">13</x:Double>
+  <Thickness x:Key="Panel.Padding">12</Thickness>
+  <!-- The spacing scale: gaps and margins use these steps only. -->
+  <x:Double x:Key="Space.1">4</x:Double>
+  <x:Double x:Key="Space.2">8</x:Double>
+  <x:Double x:Key="Space.3">12</x:Double>
+  <x:Double x:Key="Space.4">16</x:Double>
+  <x:Double x:Key="FontSize.Caption">11</x:Double>
+  <x:Double x:Key="FontSize.Small">12</x:Double>
+  <x:Double x:Key="FontSize.Body">13</x:Double>
+  <x:Double x:Key="FontSize.Title">16</x:Double>
+  <x:Double x:Key="FontSize.Display">20</x:Double>
+  <!-- The dock library pads its tabs 1 px on top and 0 below (2 and 0 when selected): the label sat low or high. These even paddings (Space.2 sides, Space.1 top and bottom) put it in the middle; the selected tab has a 1 px bottom border, so its top is 1 px more. -->
+  <Thickness x:Key="DockToolTabItemPadding">8,4,8,4</Thickness>
+  <Thickness x:Key="DockToolTabItemSelectedPadding">8,5,8,4</Thickness>
+  <Thickness x:Key="DockDocumentTabItemPadding">8,4,8,4</Thickness>
+  <FontFamily x:Key="Font.Body">Arial, Liberation Sans, Segoe UI, Yu Gothic UI, Microsoft YaHei UI, Microsoft JhengHei UI, Malgun Gothic, sans-serif</FontFamily>
+  <FontWeight x:Key="Font.Weight">Bold</FontWeight>
+  <FontFamily x:Key="Font.Code">Noto Sans Mono, Cascadia Mono, Consolas, monospace</FontFamily>
+</ResourceDictionary>

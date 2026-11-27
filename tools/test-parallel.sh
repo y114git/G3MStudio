@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Runs the test project as several processes at once. The headless UI session of one process is single threaded,
+# so the speed-up comes from splitting the test classes over processes (each has its own session and static state).
+# Usage: tools/test-parallel.sh [shards] [previous.trx]   (shards can also come from TEST_SHARDS, the output folder from TEST_OUT; default shards = min(cpu/3, 6): more processes only fight over the cores; the trx, by default the last run, only balances the split)
+# A test that fails in a shard runs once more on its own: time budgets measured while the other shards draw use more than they would alone. It counts as passed
+# only when that run passes, and the summary names it. TEST_CONFIGURATION picks the build configuration (Debug by default).
+set -uo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+config="${TEST_CONFIGURATION:-Debug}"
+# python3 first, except where it is the Windows store stub that does nothing
+py=python3; "$py" -c '' 2>/dev/null || py=python
+shards="${1:-${TEST_SHARDS:-$(( cpus / 3 > 6 ? 6 : (cpus / 3 < 2 ? 2 : cpus / 3) ))}}"
+trx="${2:-}"
+out="${TEST_OUT:-$root/.test-shards}"
+weights="${TMPDIR:-/tmp}/shard-weights.trx"
+# The folder is wiped next, and the file may live in it. Without a file, the last run's own results balance this split.
+if [ -n "$trx" ] && [ -f "$trx" ]; then cp "$trx" "$weights"; elif ls "$out"/shard*.trx >/dev/null 2>&1; then cat "$out"/shard*.trx > "$weights"; else weights=""; fi
+trx="$weights"
+rm -rf "$out"; mkdir -p "$out"
+
+dotnet build G3MStudio.Tests --nologo -v q -warnaserror -c "$config" 2>&1 | tail -3 || exit 1
+
+dotnet test G3MStudio.Tests --no-build --nologo -c "$config" --list-tests 2>/dev/null | tr -d '\r' \
+  | sed -En 's/^ *(G3MStudio\.Tests\.[A-Za-z0-9_]*)\.[A-Za-z0-9_]*(\(.*\))?$/\1/p' | sort | uniq -c | sort -rn > "$out/classes.txt"
+[ -s "$out/classes.txt" ] || { echo "no tests found"; exit 1; }
+
+"$py" - "$out" "$shards" "$trx" <<'PY'
+import sys, re, collections
+out, n, trx = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+weight = collections.defaultdict(float)
+if trx:
+    for name, dur in re.findall(r'<UnitTestResult [^>]*?testName="([^"]*)"[^>]*?duration="([^"]*)"', open(trx, encoding='utf-8').read()):
+        h, m, s = dur.split(':')
+        weight[name.split('(')[0].rsplit('.', 1)[0]] += int(h) * 3600 + int(m) * 60 + float(s)
+classes = []
+for line in open(out + '/classes.txt'):
+    count, name = line.split()
+    classes.append((weight.get(name, int(count) * 0.2), name))
+classes.sort(reverse=True)
+loads, groups = [0.0] * n, [[] for _ in range(n)]
+for w, name in classes:
+    i = loads.index(min(loads))
+    loads[i] += w; groups[i].append(name)
+for i, g in enumerate(groups):
+    open(f'{out}/shard{i}.filter', 'w').write('|'.join('FullyQualifiedName~' + c + '.' for c in g))
+PY
+[ $? = 0 ] && ls "$out"/shard*.filter >/dev/null 2>&1 || { echo "could not split the tests"; exit 1; }
+
+start=$(date +%s)
+pids=()
+for f in "$out"/shard*.filter; do
+  i="$(basename "$f" .filter)"
+  ( dotnet test G3MStudio.Tests --no-build --nologo -c "$config" --filter "$(cat "$f")" --blame-hang-timeout 12m \
+      --logger "trx;LogFileName=$out/$i.trx" > "$out/$i.txt" 2>&1; echo $? > "$out/$i.code" ) &
+  pids+=($!)
+done
+wait "${pids[@]}"
+
+bad=0
+for f in "$out"/shard*.txt; do
+  grep -E "^(Passed|Failed)!" "$f" | sed "s|^|$(basename "$f" .txt): |"
+  grep -E "^  Failed " "$f"
+  [ "$(cat "${f%.txt}.code")" = 0 ] || bad=1
+done
+
+# Failed tests run again alone. A shard that ended without a failed test (a crash, a hang) stays a failure.
+failed="$(grep -hE "^  Failed " "$out"/shard*.txt | sed -E 's/^  Failed ([^ (]*).*/\1/' | sort -u)"
+if [ "$bad" = 1 ] && [ -n "$failed" ]; then
+  crashed=0
+  for f in "$out"/shard*.txt; do
+    [ "$(cat "${f%.txt}.code")" = 0 ] || grep -qE "^  Failed " "$f" || crashed=1
+    grep -qE "^(Passed|Failed)!" "$f" || crashed=1
+  done
+  filter="$(echo "$failed" | sed 's/^/FullyQualifiedName=/' | paste -sd '|' -)"
+  if dotnet test G3MStudio.Tests --no-build --nologo -c "$config" --filter "$filter" --blame-hang-timeout 12m > "$out/rerun.txt" 2>&1 && [ "$crashed" = 0 ]; then
+    echo "passed when run alone (they failed beside the other shards):"
+    echo "$failed" | sed 's/^/  /'
+    bad=0
+  else
+    grep -E "^(Passed|Failed)!|^  Failed " "$out/rerun.txt" | sed 's/^/rerun: /'
+  fi
+fi
+echo "elapsed $(( $(date +%s) - start )) s, shards $shards"
+exit $bad

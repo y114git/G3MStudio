@@ -1,0 +1,66 @@
+using Avalonia.Platform.Storage;
+using G3MStudio.Core.Notifications;
+using G3MStudio.Core.Workspace;
+using G3MStudio.Localization;
+
+namespace G3MStudio;
+
+/// <summary>Save As, Save a Copy and the file picker behind them.</summary>
+public sealed partial class MainWindow
+{
+    public void SaveAs() => PickAndSaveAsync(move: true).Forget();
+
+    public void SaveCopy() => PickAndSaveAsync(move: false).Forget();
+
+    /// <summary>Test hook: answers the Overwrite, Save As or Cancel question of a save over a file that another program changed.</summary>
+    public Func<string, Task<DiskChangedChoice>>? DiskChangedAsker { get; set; }
+
+    // Save As keeps the user's version in a copy; the original save is then not done either, so the answer is no for both.
+    private async Task<bool> ConfirmOverwriteAsync(Workspace workspace)
+    {
+        var name = Path.GetFileName(workspace.Path);
+        var choice = await (DiskChangedAsker?.Invoke(name) ?? new DiskChangedWindow(name).AskAsync(this));
+        if (choice == DiskChangedChoice.SaveCopy) await PickAndSaveAsync(move: false);
+        return choice == DiskChangedChoice.Overwrite;
+    }
+
+    private async Task PickAndSaveAsync(bool move)
+    {
+        if (Workspaces.Current is not { } workspace || !StorageProvider.CanSave) return;
+        var picked = await Pick.SaveAsync(StorageProvider, new FilePickerSaveOptions
+        {
+            SuggestedFileName = Path.GetFileName(workspace.Path),
+            SuggestedStartLocation = Path.GetDirectoryName(workspace.Path) is { } folder ? await StorageProvider.TryGetFolderFromPathAsync(folder) : null, // the folder of the file itself, not of the last pick
+            FileTypeChoices = [new FilePickerFileType(Loc.Current["common.dataFileType"]) { Patterns = ["*.win", "*.unx", "*.ios", "*.droid", "audiogroup*.dat"] }],
+        });
+        if (picked?.TryGetLocalPath() is { } target) await SaveToAsync(target, move);
+    }
+
+    /// <summary>
+    /// Writes the data file to <paramref name="target"/> through the usual save pipeline. With <paramref name="move"/> the workspace then
+    /// opens the new file and the old file keeps what it had (design/shell.md 14.2 item 6). A workspace with a project moves through
+    /// Project > Data File Location instead.
+    /// </summary>
+    public async Task<bool> SaveToAsync(string target, bool move)
+    {
+        if (Workspaces.Current is not { } workspace) return false;
+        if (move && workspace.Project is not null)
+        {
+            Notify(NotificationLevel.Info, Loc.Current["save.moveWithProject"]);
+            return false;
+        }
+
+        if (!ApplyCodeEditors()) return false;
+        var saved = await SaveOrSyncAsync(workspace, async () => await workspace.SaveCopyAsync(Pipeline, target), Path.GetFileName(target));
+        if (!saved || !move) return saved;
+        var old = workspace.Path;
+        // The saved copy holds the edits, so the old workspace has nothing left to ask about.
+        await OpenAsync(target, askAboutUnsaved: false);
+        // Only when the new file is open do the edits of the old one stop waiting for recovery: they live in the new file now.
+        if (Workspaces.Current is not { } current || current.Path != Path.GetFullPath(target)) return false;
+        // The same file again shares the journal of the workspace that just opened it.
+        var oldJournal = Journal.FileFor(Workspaces.UserData, old);
+        if (oldJournal != Journal.FileFor(Workspaces.UserData, current.Path)) File.Delete(oldJournal);
+        return true;
+    }
+}
