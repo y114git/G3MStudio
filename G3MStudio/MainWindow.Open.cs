@@ -26,7 +26,7 @@ public sealed partial class MainWindow
 
     private string? FrontTabKey() => Docking.ActiveTabId is { } id ? Docking.Tabs.Get(id)?.Key : null;
 
-    /// <summary>Pictures, sounds and GML files dropped on an open file become resources; otherwise the first file opens and the others are ignored.</summary>
+    /// <summary>Pictures, sounds, GML files and exported folders dropped on an open file are imported; otherwise the first file opens and the others are ignored.</summary>
     public void OpenDropped(IEnumerable<string> paths)
     {
         var list = paths.ToList();
@@ -78,7 +78,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (Workspaces.Current is not null && list.Any(p => FileImport.TypeOf(p) is not null)) ImportFilePaths(list);
+        if (Workspaces.Current is not null && list.Any(ResourceImport.CanImport)) ImportFilePaths(list);
         else if (list.FirstOrDefault() is { } path) OpenAsync(path).Forget();
     }
 

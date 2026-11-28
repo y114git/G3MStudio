@@ -30,8 +30,7 @@ public sealed class TransferTests(ITestOutputHelper output)
         var everything = dir.File("all");
         var all = await ResourceTransfer.ExportAllAsync(workspace, everything, null, ct);
         Assert.DoesNotContain(all, r => r.Kind == ResultKind.Failed);
-        var found = ResourceTransfer.FoldersIn(everything);
-        Assert.All(ExpectedFolders, type => Assert.Contains(type, found));
+        Assert.All(ExpectedFolders, type => Assert.True(Directory.Exists(Path.Combine(everything, type)), type));
 
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
@@ -40,54 +39,6 @@ public sealed class TransferTests(ITestOutputHelper output)
         Assert.False(Directory.Exists(Path.Combine(empty, "GameObjects")));
         Assert.False(ResourceTransfer.Supports("strings"));
         await Assert.ThrowsAsync<ArgumentException>(() => ResourceTransfer.ExportAsync(workspace, empty, "strings", null, null, ct));
-    }
-
-    [Fact]
-    public async Task ImportIsABulkChangeThatCannotBeUndoneAndNeedsASave()
-    {
-        using var dir = new TempDir();
-        using var source = await Open(dir, "source.win", 3);
-        var ct = TestContext.Current.CancellationToken;
-        var folder = dir.File("export");
-        await ResourceTransfer.ExportAllAsync(source, folder, null, ct);
-
-        using var target = await Open(dir, "target.win", 1);
-        target.Edit(new EditCodeCommand("gml_Script_probe", "return 9;"));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => target.ApplyBulkAsync(() => { })); // unsaved edits first
-
-        var save = await target.SaveAsync(new SavePipeline(new UserData(dir.File("user"))), cancellationToken: ct);
-        Assert.True(save.Saved);
-        var applied = 0;
-        target.BulkApplied += () => applied++;
-        IReadOnlyList<ItemResult> results = [];
-        await target.ApplyBulkAsync(() => results = ResourceTransfer.Import(target, folder, ["GameObjects"], null, ct));
-
-        Assert.Equal(1, applied);
-        Assert.DoesNotContain(results, r => r.Kind == ResultKind.Failed);
-        Assert.Equal(["obj_0", "obj_1", "obj_2"], target.Data.GameObjects.Select(o => o.Name.Content).Order());
-        Assert.True(target.History.IsDirty);
-        Assert.False(target.History.CanUndo);
-        Assert.Equal(1, target.History.UnsavedCount);
-        Assert.True(target.JournalSuspended);
-
-        Assert.True((await target.SaveAsync(new SavePipeline(new UserData(dir.File("user"))), cancellationToken: ct)).Saved);
-        Assert.False(target.History.IsDirty);
-        Assert.False(target.JournalSuspended);
-    }
-
-    [Fact]
-    public async Task ACancelledImportStillCountsAsAChange()
-    {
-        using var dir = new TempDir();
-        using var source = await Open(dir, "source.win", 2);
-        var folder = dir.File("export");
-        await ResourceTransfer.ExportAllAsync(source, folder, null, TestContext.Current.CancellationToken);
-        using var target = await Open(dir, "target.win", 0);
-        using var cancelled = new CancellationTokenSource();
-        await cancelled.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => target.ApplyBulkAsync(() => ResourceTransfer.Import(target, folder, ["GameObjects"], null, cancelled.Token)));
-        Assert.True(target.History.IsDirty); // the model may hold part of the import, so only Revert to Saved is safe
     }
 
     [Fact]
@@ -110,28 +61,30 @@ public sealed class TransferTests(ITestOutputHelper output)
                 Assert.StartsWith("obj_1", Path.GetFileName(Assert.Single(Directory.GetDirectories(Path.Combine(export, "GameObjects")))), StringComparison.Ordinal);
                 Assert.Contains(window.Notifications.Active, n => n.Text.Contains("written", StringComparison.Ordinal));
 
-                // Export everything, change the model, then import the files over it: the object comes back.
+                // Export everything, change the model, then import the folder: the object comes back as one step that Undo takes back, unsaved edits or not.
                 await window.ExportAllAsync();
                 var workspace = window.Workspaces.Current!;
                 workspace.Edit(new RenameResourceCommand("objects", "obj_0", "obj_renamed"));
-                window.Confirmer = (_, _) => Task.FromResult(false);
+                IReadOnlyList<ImportAction>? offered = null;
+                window.ImportReviewer = (scan, defaults) =>
+                {
+                    offered = defaults;
+                    return Task.FromResult<ImportChoice?>(null);
+                };
                 await window.ImportAsync();
-                Assert.Equal("obj_renamed", workspace.Data.GameObjects[0].Name.Content); // unsaved edit: the import waits for a yes
-                window.Workspaces.Settings.Update(x => x with { AskRiskyActions = false });
-                window.Confirmer = (_, _) => Task.FromResult(true);
-                await window.ImportAsync();
-                Assert.Contains(window.Notifications.Active, n => n.Text.Contains("save", StringComparison.OrdinalIgnoreCase));
-                Assert.Equal("obj_renamed", workspace.Data.GameObjects[0].Name.Content); // risky actions set to refuse: the plain refusal
-                window.Workspaces.Settings.Update(x => x with { AskRiskyActions = true });
-                await window.ImportAsync();
-                Assert.Contains(workspace.Data.GameObjects, o => o.Name.Content == "obj_0"); // a yes goes on: the import brings the object back over the unsaved edit
-                Assert.Equal(1, workspace.History.BulkChanges);
+                Assert.NotNull(offered); // a folder always shows what changes first
+                Assert.DoesNotContain(workspace.Data.GameObjects, o => o.Name.Content == "obj_0"); // cancelled: nothing changed
 
-                window.Save();
-                for (var i = 0; i < 100 && workspace.History.IsDirty; i++) await Task.Delay(50, TestContext.Current.CancellationToken);
+                window.ImportReviewer = (scan, defaults) => Task.FromResult<ImportChoice?>(new ImportChoice([.. scan.Items.Zip(defaults)], ImportParts.All));
                 await window.ImportAsync();
-                Assert.True(workspace.History.IsDirty);
-                Assert.Equal(1, workspace.History.BulkChanges);
+                Assert.Contains(workspace.Data.GameObjects, o => o.Name.Content == "obj_0");
+                Assert.Contains(workspace.Data.GameObjects, o => o.Name.Content == "obj_renamed");
+                Assert.Equal(0, workspace.History.BulkChanges);
+                Assert.Contains(window.Notifications.Active, n => n.Text.Contains("Undo", StringComparison.Ordinal));
+
+                workspace.History.Undo();
+                Assert.DoesNotContain(workspace.Data.GameObjects, o => o.Name.Content == "obj_0");
+                Assert.True(workspace.History.CanUndo); // the rename is still there
 
                 await window.RevertAsync();
                 Assert.NotSame(workspace, window.Workspaces.Current);

@@ -55,8 +55,8 @@ public static partial class AppCommands
     public static readonly string[] ResourceMenu = ["edit.rename", "edit.editImage", "edit.duplicate", "edit.copyName", "edit.findUsages", "edit.copyToOtherFile", "edit.reveal", "edit.toggleFavourite", "edit.addTag"];
 
     /// <summary>The Sprite menu: every action of the sprite editor buttons (frames, resize, playback toggles), then the mask and GIF actions. The playback and view toggles stay here: the Explorer and tab menus of a sprite only add Resize Image/Canvas.</summary>
-    public static readonly string[] SpriteMenu = ["edit.editImage", "edit.addFrame", "edit.duplicateFrame", "edit.removeFrame", "edit.replaceFrame", "edit.importSheet", "edit.resizeSprite", "-",
-        "edit.spritePlay", "edit.spriteLoop", "edit.spriteOnion", "edit.spriteLockOrigin", "-", "edit.recalculateMask", "edit.importMask", "edit.exportMask", "edit.exportGif"];
+    public static readonly string[] SpriteMenu = ["edit.editImage", "edit.addFrame", "edit.duplicateFrame", "edit.removeFrame", "edit.replaceFrame", "edit.importSheet", "edit.replaceFramesFromFiles", "edit.resizeSprite", "-",
+        "edit.spritePlay", "edit.spriteLoop", "edit.spriteOnion", "edit.spriteLockOrigin", "-", "edit.recalculateMask", "edit.importMask", "edit.exportMask", "edit.exportFrames", "edit.exportGif"];
 
     /// <summary>The menu of an editor tab: tab commands, then the resource commands.</summary>
     public static readonly string[] TabMenu = ["tabs.close", "tabs.closeOthers", "tabs.closeAll", "tabs.reopen", "-", "tabs.pin", "tabs.keepOpen", "tabs.splitRight"];

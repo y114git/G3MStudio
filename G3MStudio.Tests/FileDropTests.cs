@@ -35,6 +35,7 @@ public sealed class FileDropTests
 
                 window.Docking.CloseTab(window.Docking.ActiveTabId!);
                 window.OpenDropped([picture]);
+                for (var i = 0; i < 50 && workspace.Data.Sprites.Count == sprites; i++) { await Task.Delay(100); Dispatcher.UIThread.RunJobs(); }
                 Assert.Equal(sprites + 1, workspace.Data.Sprites.Count);
             }
             finally { window.Close(); }

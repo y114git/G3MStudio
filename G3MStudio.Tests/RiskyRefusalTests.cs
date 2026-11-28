@@ -144,24 +144,16 @@ public sealed class RiskyRefusalTests
     }
 
     [Fact]
-    public void AFileOfAnUnknownTypeIsRefusedThenReadAsAScriptOnRequestAndABinaryFileStaysRefused()
+    public void AFileOfAnUnknownTypeIsListedAsNotUsedAndChangesNothing()
     {
         using var dir = new TempDir();
         using var data = TestData.Create(0, true);
         var text = dir.File("notes.txt");
         File.WriteAllText(text, "show_debug_message(1);");
-        Assert.Throws<RiskyRefusalException>(() => FileImport.Build(data, text, out _, out _));
-
-        var history = new EditHistory(data);
-        history.Execute(FileImport.Build(data, text, out var type, out var name, asText: true));
-        Assert.Equal("scripts", type);
-        Assert.Contains(data.Scripts, s => s.Name.Content == name);
-        history.Undo();
-        Assert.DoesNotContain(data.Scripts, s => s.Name.Content == name);
-
-        var binary = dir.File("blob.bin");
-        File.WriteAllBytes(binary, [1, 0, 2, 0]);
-        Assert.Throws<InvalidDataException>(() => FileImport.Build(data, binary, out _, out _, asText: true));
+        var scan = ResourceImport.Scan(data, [text]);
+        Assert.Empty(scan.Items);
+        Assert.Single(scan.Ignored);
+        Assert.False(ResourceImport.CanImport(text));
     }
 
     [Fact]

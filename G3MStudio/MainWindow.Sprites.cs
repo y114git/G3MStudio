@@ -146,6 +146,78 @@ public sealed partial class MainWindow
         }
     }
 
+    // The sprite of the tab in front, or a notice when the front tab is not a sprite.
+    private (Workspace Workspace, string Sprite)? FrontSprite()
+    {
+        if (Workspaces.Current is { } workspace && Docking.ActiveTabId is { } id && _frameViews.ContainsKey(id)
+            && Docking.Tabs.Get(id)?.Key is { } key && ResourceTypes.SplitKey(key) is var (_, sprite)) return (workspace, sprite);
+        Notify(NotificationLevel.Info, Loc.Current["sprites.noSprite"]);
+        return null;
+    }
+
+    public void ReplaceFramesFromFiles() => ReplaceFramesFromFilesAsync().Forget();
+
+    /// <summary>Replaces every frame of the sprite in front with the picked pictures, ordered by the number at the end of each name; one undoable step.</summary>
+    public async Task ReplaceFramesFromFilesAsync(IReadOnlyList<string>? files = null)
+    {
+        if (FrontSprite() is not var (workspace, sprite)) return;
+        files ??= await PickPatchFiles(Loc.Current["sprites.pickFrames"]);
+        if (files.Count == 0) return;
+        try
+        {
+            var (frames, build) = await Task.Run(() =>
+            {
+                using (workspace.Lock.Read())
+                {
+                    var item = ResourceImport.FramesFor(workspace.Data, sprite, files);
+                    if (item.Refusal is not null) throw new InvalidDataException(item.Refusal);
+                    return (item.Frames?.Count ?? files.Count, ResourceImport.Build(workspace.Data, [(item, ImportAction.Replace)], ImportParts.Pictures));
+                }
+            });
+            if (build.Command is null)
+            {
+                Notify(NotificationLevel.Info, Loc.Current.Format("sprites.framesSame", ("sprite", Shown("sprites", sprite))));
+                return;
+            }
+
+            await workspace.EditInBackground(build.Command);
+            Notify(NotificationLevel.Info, Loc.Current.Format("sprites.framesReplaced", ("count", frames), ("sprite", Shown("sprites", sprite))));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or MagickException or InvalidDataException or InvalidOperationException)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("sprites.framesFailed", ("sprite", Shown("sprites", sprite)), ("reason", e.Message)));
+        }
+    }
+
+    public void ExportFrames() => ExportFramesAsync().Forget();
+
+    /// <summary>Writes each frame of the sprite in front as name_0.png, name_1.png to a folder, the names Import and Replace Frames from Files read back.</summary>
+    public async Task ExportFramesAsync()
+    {
+        if (FrontSprite() is not var (workspace, sprite)) return;
+        if (await PickFolder(Loc.Current["sprites.pickFramesFolder"]) is not { } folder) return;
+        try
+        {
+            var pngs = await Task.Run(() =>
+            {
+                using (workspace.Lock.Read())
+                {
+                    var count = workspace.Data.Sprites.FirstOrDefault(s => s.Name.Content == sprite)?.Textures.Count ?? 0;
+                    return Enumerable.Range(0, count).Select(i => FramePicture.ToPng(FramePicture.Read(workspace.Data, sprite, i))).ToList();
+                }
+            });
+            var paths = pngs.Select((_, i) => CopyPackage.PathInside(folder, $"{sprite}_{i}.png")).ToList();
+            var existing = paths.Count(File.Exists);
+            if (existing > 0 && !await Confirm(Loc.Current["sprites.framesOverwriteTitle"], Loc.Current.Format("sprites.framesOverwrite", ("count", existing), ("folder", folder)))) return;
+            foreach (var (path, png) in paths.Zip(pngs)) await File.WriteAllBytesAsync(path, png);
+            Notify(NotificationLevel.Info, Loc.Current.Format("sprites.framesExported", ("count", pngs.Count), ("sprite", Shown("sprites", sprite)), ("folder", folder)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or MagickException or InvalidOperationException)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("sprites.framesFailed", ("sprite", Shown("sprites", sprite)), ("reason", e.Message)));
+        }
+    }
+
     public void ExportGif() => ExportGifAsync().Forget();
 
     public async Task ExportGifAsync()

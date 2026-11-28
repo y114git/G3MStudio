@@ -195,6 +195,12 @@ public interface IShell : IOrganizeShell
     /// <summary>Cuts a picture or GIF into frames of the sprite in front.</summary>
     void ImportSheet();
 
+    /// <summary>Replaces every frame of the sprite in front with pictures picked on disk, in the order of the numbers in their names.</summary>
+    void ReplaceFramesFromFiles();
+
+    /// <summary>Writes every frame of the sprite in front to a folder as name_0.png, name_1.png.</summary>
+    void ExportFrames();
+
     /// <summary>Cuts a picture file into the frames of a new sprite.</summary>
     void NewSpriteFromSheet();
 

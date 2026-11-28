@@ -38,6 +38,6 @@ public sealed partial class MainWindow
         {
             await FolderPackage.ExportAsync(workspace, items, path, progress, token);
             return [new ItemResult(name, ResultKind.Written, null)];
-        }, path, export: true);
+        }, path);
     }
 }

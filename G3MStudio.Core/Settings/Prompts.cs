@@ -31,7 +31,6 @@ public static class Prompts
     public const string MultiFolder = "multiFolder";
     public const string ReplaceFont = "replaceFont";
     public const string RepackTextures = "repackTextures";
-    public const string ImportResources = "importResources";
     public const string RevertToSaved = "revertToSaved";
     public const string DebuggerFlag = "debuggerFlag";
     public const string MigrateRunOptions = "migrateRunOptions";
@@ -53,7 +52,6 @@ public static class Prompts
         new(MultiFolder, false), // a warning with one way on: the only choices are to ask or to go ahead
         new(ReplaceFont),
         new(RepackTextures),
-        new(ImportResources),
         new(RevertToSaved),
         new(DebuggerFlag),
         new(MigrateRunOptions),

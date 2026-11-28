@@ -72,21 +72,34 @@ public static class CodeFileImport
         foreach (var match in matches)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var name = Path.GetFileName(match.Path);
             try
             {
-                if (new FileInfo(match.Path).Length > MaxFileBytes) throw new InvalidDataException($"'{name}' is larger than {MaxFileBytes / (1024 * 1024)} MB, which is too big to import as code.");
-                var text = File.ReadAllText(match.Path, Encoding.UTF8);
-                if (text.Contains((char)0, StringComparison.Ordinal)) throw new InvalidDataException($"'{name}' is a binary file, not text.");
-                EditCommand edit = match.Assembly ? new EditAssemblyCommand(match.Entry, text) : new EditCodeCommand(match.Entry, text);
-                items.Add((match, match.Create ? new GroupCommand([new CodeEntryCommand(match.Entry), edit]) : edit));
+                items.Add((match, BuildOne(match)));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
             {
-                failures.Add(new CodeFileFailure(name, e.Message));
+                failures.Add(new CodeFileFailure(Path.GetFileName(match.Path), e.Message));
             }
         }
 
         return ((IReadOnlyList<(CodeFileMatch, EditCommand)>)items, (IReadOnlyList<CodeFileFailure>)failures);
     }, cancellationToken);
+
+    /// <summary>The edit for one file (an entry added first when the match asks for it); throws when the file is too big, binary or unreadable.</summary>
+    internal static EditCommand BuildOne(CodeFileMatch match)
+    {
+        var text = ReadText(match.Path);
+        EditCommand edit = match.Assembly ? new EditAssemblyCommand(match.Entry, text) : new EditCodeCommand(match.Entry, text);
+        return match.Create ? new GroupCommand([new CodeEntryCommand(match.Entry), edit]) : edit;
+    }
+
+    /// <summary>The text of a code file; throws when it is larger than <see cref="MaxFileBytes"/> or binary.</summary>
+    internal static string ReadText(string path)
+    {
+        var name = Path.GetFileName(path);
+        if (new FileInfo(path).Length > MaxFileBytes) throw new InvalidDataException($"'{name}' is larger than {MaxFileBytes / (1024 * 1024)} MB, which is too big to import as code.");
+        var text = File.ReadAllText(path, Encoding.UTF8);
+        if (text.Contains((char)0, StringComparison.Ordinal)) throw new InvalidDataException($"'{name}' is a binary file, not text.");
+        return text;
+    }
 }

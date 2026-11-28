@@ -51,7 +51,7 @@ public sealed partial class MainWindow
         }
 
         if (await PickFolder(Loc.Current["transfer.pickExport"]) is not { } folder) return;
-        await RunOperationAsync(Loc.Current["explorer.type." + type], (progress, token) => ResourceTransfer.ExportAsync(workspace, folder, type, null, progress, token), folder, export: true);
+        await RunOperationAsync(Loc.Current["explorer.type." + type], (progress, token) => ResourceTransfer.ExportAsync(workspace, folder, type, null, progress, token), folder);
     }
 
     private void CopyNames(IReadOnlyList<string> keys)

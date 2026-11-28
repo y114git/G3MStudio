@@ -73,6 +73,8 @@ public static partial class AppCommands
         Add("edit.exportMask", null, shell.ExportMask, SpriteTab);
         Add("edit.exportGif", null, shell.ExportGif, SpriteTab);
         Add("edit.importSheet", null, shell.ImportSheet, SpriteTab);
+        Add("edit.replaceFramesFromFiles", null, shell.ReplaceFramesFromFiles, SpriteTab);
+        Add("edit.exportFrames", null, shell.ExportFrames, SpriteTab);
         Add("edit.exportAllAudio", null, shell.ExportAllAudio, WorkspaceOpen);
         Add("edit.removeFrame", null, shell.RemoveFrame, SpriteTab);
         Add("mods.createPatch", null, shell.CreatePatch, WorkspaceOpen);

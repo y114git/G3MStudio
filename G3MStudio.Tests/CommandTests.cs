@@ -111,6 +111,8 @@ internal sealed class FakeShell : IShell
 
     public void ExportGif() { }
     public void ImportSheet() { }
+    public void ReplaceFramesFromFiles() { }
+    public void ExportFrames() { }
     public void NewSpriteFromSheet() { }
     public void ConvertImageToTiles() { }
 

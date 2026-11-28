@@ -96,40 +96,12 @@ public sealed partial class MainWindow
     public async Task ImportFilesAsync()
     {
         var files = await PickPatchFiles(Loc.Current["transfer.pickFiles"]);
-        await ImportFilePathsAsync(files);
+        await ImportPathsAsync(files, files.Count == 1 ? Path.GetFileName(files[0]) : Loc.Current.Format("transfer.import.fileCount", ("count", files.Count)), review: false);
     }
 
-    /// <summary>Adds a sprite, sound or script for each picture, WAV or GML file; each is one undoable edit, and the last one opens. Another file type is offered as a script, after a warning.</summary>
-    public void ImportFilePaths(IEnumerable<string> paths) => ImportFilePathsAsync(paths).Forget();
-
-    public async Task ImportFilePathsAsync(IEnumerable<string> paths)
-    {
-        if (Workspaces.Current is not { } workspace) return;
-        string? last = null;
-        var added = 0;
-        foreach (var path in paths)
-        {
-            try
-            {
-                if (await BuildImportAsync(workspace, path) is not var (command, type, name)) continue;
-                workspace.Edit(command);
-                (last, added) = (ResourceTypes.KeyOf(type, name), added + 1);
-            }
-            catch (OutOfMemoryException)
-            {
-                NotifyOutOfMemory("memory.opImport");
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or ImageMagick.MagickException or CodeCompileException)
-            {
-                Notify(NotificationLevel.Error, Loc.Current.Format("transfer.fileFailed", ("name", Path.GetFileName(path)), ("reason", e.Message)));
-            }
-        }
-
-        if (last is null) return;
-        Notify(NotificationLevel.Info, Loc.Current.Format("transfer.filesImported", ("count", added)));
-        Explorer.Select(last, flash: MotionPolicy.FlashesItem(added));
-        Docking.OpenTab("resource", last, false);
-    }
+    /// <summary>Dropped files and folders: pictures, sounds and GML become resources or replace the parts of the ones with their names (see <see cref="ImportPathsAsync"/>).</summary>
+    public void ImportFilePaths(IReadOnlyList<string> paths) =>
+        ImportPathsAsync(paths, paths.Count == 1 ? Path.GetFileName(paths[0]) : Loc.Current.Format("transfer.import.fileCount", ("count", paths.Count)), review: paths.Any(Directory.Exists)).Forget();
 
     public void ImportCodeFolder() => ImportCodeFolderAsync().Forget();
 
@@ -223,7 +195,7 @@ public sealed partial class MainWindow
         if (await PickFolder(Loc.Current["transfer.pickExport"]) is not { } folder) return;
         // Extensions and the general info are single entries; the others export the one named entry.
         ISet<string>? names = type is "extensions" or "general" ? null : new HashSet<string> { name };
-        await RunOperationAsync(name, (progress, token) => ResourceTransfer.ExportAsync(workspace, folder, type, names, progress, token), folder, export: true);
+        await RunOperationAsync(name, (progress, token) => ResourceTransfer.ExportAsync(workspace, folder, type, names, progress, token), folder);
     }
 
     /// <summary>Exports the selected entries of every type they belong to into one folder, as one batch with one progress bar.</summary>
@@ -248,96 +220,124 @@ public sealed partial class MainWindow
             }
 
             return results;
-        }, folder, export: true);
+        }, folder);
     }
 
     public async Task ExportAllAsync()
     {
         if (Workspaces.Current is not { } workspace || await PickFolder(Loc.Current["transfer.pickExport"]) is not { } folder) return;
-        await RunOperationAsync(workspace.Name, (progress, token) => ResourceTransfer.ExportAllAsync(workspace, folder, progress, token), folder, export: true);
+        await RunOperationAsync(workspace.Name, (progress, token) => ResourceTransfer.ExportAllAsync(workspace, folder, progress, token), folder);
     }
 
-    // A file of an unknown type is built as a script from its text only when the owner agrees (or allowed risky actions).
-    private async Task<(EditCommand Command, string Type, string Name)?> BuildImportAsync(Workspace workspace, string path)
-    {
-        for (var asText = false; ; asText = true)
-        {
-            try
-            {
-                return MemoryLimit.RetryOnOutOfMemory(() =>
-                {
-                    using (workspace.Lock.Read()) return (FileImport.Build(workspace.Data, path, out var builtType, out var builtName, asText), builtType, builtName);
-                }, Memory.Relieve);
-            }
-            catch (RiskyRefusalException e) when (!asText)
-            {
-                if (!await AskRiskyAsync(e, Path.GetFileName(path))) return null;
-            }
-        }
-    }
+    /// <summary>Replaces the import preview (scan, the default action of each item; returns the choices, or null when cancelled). Tests set it.</summary>
+    public Func<ImportScan, IReadOnlyList<ImportAction>, Task<ImportChoice?>>? ImportReviewer { get; set; }
 
-    /// <summary>Imports the resource folders of a chosen directory. It cannot be undone, so it needs a workspace without unsaved changes.</summary>
+    /// <summary>Imports a folder: an exported folder, one type or item folder of it, or a folder of loose pictures, sounds and GML files.</summary>
     public async Task ImportAsync()
     {
-        if (Workspaces.Current is not { } workspace) return;
-        if (!await UnsavedOkAsync(workspace, "risky.unsavedBulk")) return;
-
-        if (await PickFolder(Loc.Current["transfer.pickImport"]) is not { } folder) return;
-        var folders = ResourceTransfer.FoldersIn(folder);
-        if (folders.Count == 0)
-        {
-            Notify(NotificationLevel.Warning, Loc.Current.Format("transfer.noFolders", ("folder", folder)));
-            return;
-        }
-
-        if (!await Confirm(Prompts.ImportResources, Loc.Current["transfer.confirmTitle"], Loc.Current.Format("transfer.confirmImport", ("folders", string.Join(", ", folders)), ("folder", folder)))) return;
-        await RunOperationAsync(workspace.Name, async (progress, token) =>
-        {
-            IReadOnlyList<ItemResult> results = [];
-            try
-            {
-                // The write lock is held on a pool thread; the change cannot be undone, so it ends in a bulk change whatever happens.
-                await workspace.ApplyBulkAsync(() => results = ResourceTransfer.Import(workspace, folder, folders, progress, token), true);
-            }
-            catch (OperationCanceledException)
-            {
-                Notify(NotificationLevel.Warning, Loc.Current["transfer.cancelledImport"]);
-                throw;
-            }
-
-            return results;
-        }, folder, export: false);
+        if (Workspaces.Current is null) return;
+        if (await PickFolder(Loc.Current["transfer.pickImport"]) is { } folder) await ImportPathsAsync([folder], folder, review: true);
     }
 
-    /// <summary>Imports a ZIP made by Export as Package. It cannot be undone, so it needs a workspace without unsaved changes.</summary>
+    /// <summary>Imports a ZIP made by Export as Package: it is unpacked to a temporary folder and imported like a folder.</summary>
     public async Task ImportPackageAsync()
     {
         if (Workspaces.Current is not { } workspace) return;
-        if (!await UnsavedOkAsync(workspace, "risky.unsavedBulk")) return;
         if (await PickPatchFile(Loc.Current["transfer.pickPackage"], false, ".zip") is not { } zip) return;
-        if (!await Confirm(Prompts.ImportResources, Loc.Current["transfer.confirmTitle"], Loc.Current.Format("transfer.confirmImport", ("folders", Path.GetFileName(zip)), ("folder", Path.GetDirectoryName(zip) ?? "")))) return;
-        await RunOperationAsync(workspace.Name, async (progress, token) =>
+        string? scratch = null;
+        try
         {
-            IReadOnlyList<ItemResult> results = [];
-            var scratch = Directory.CreateTempSubdirectory("g3mstudio-import-").FullName;
-            try
+            scratch = Directory.CreateTempSubdirectory("g3mstudio-package-").FullName;
+            await Task.Run(() => ResourceTransfer.UnpackPackage(zip, scratch));
+            // Another file opened while the package unpacked: the import was meant for the first one.
+            if (Workspaces.Current == workspace) await ImportPathsAsync([scratch], Path.GetFileName(zip), review: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("transfer.import.failed", ("reason", e.Message)));
+        }
+        finally
+        {
+            if (scratch is not null) CopyPackage.TryDelete(scratch);
+        }
+    }
+
+    /// <summary>
+    /// Scans the paths, shows the preview (always for a folder or package; for files only when something exists already, is refused or was left out), and imports
+    /// what the owner chose as one undoable edit.
+    /// </summary>
+    public async Task ImportPathsAsync(IReadOnlyList<string> paths, string source, bool review)
+    {
+        // Text typed in an open code tab goes in first, so Undo of the import brings it back.
+        if (Workspaces.Current is not { } workspace || paths.Count == 0 || !ApplyCodeEditors()) return;
+        try
+        {
+            var (scan, defaults) = await Task.Run(() =>
             {
-                // Unpacked and checked first: a refused package must not reach the bulk change, which drops the undo stack.
-                var selection = await Task.Run(() => ResourceTransfer.UnpackPackage(zip, scratch), token);
-                await workspace.ApplyBulkAsync(() => results = ResourceTransfer.ImportUnpacked(workspace, selection, scratch, progress, token), true);
-            }
-            catch (OperationCanceledException)
+                using (workspace.Lock.Read())
+                {
+                    var found = ResourceImport.Scan(workspace.Data, paths);
+                    return (found, (IReadOnlyList<ImportAction>)[.. found.Items.Select(i => ResourceImport.DefaultAction(workspace.Data, i))]);
+                }
+            });
+            if (scan.Items.Count == 0)
             {
-                Notify(NotificationLevel.Warning, Loc.Current["transfer.cancelledImport"]);
-                throw;
-            }
-            finally
-            {
-                CopyPackage.TryDelete(scratch);
+                Notify(NotificationLevel.Warning, Loc.Current.Format("transfer.import.nothing", ("source", source), ("reasons", string.Join("; ", scan.Ignored.Take(3)))));
+                return;
             }
 
-            return results;
-        }, zip, export: false);
+            var ask = review || scan.Ignored.Count > 0 || defaults.Any(a => a != ImportAction.Add);
+            var choice = !ask ? new ImportChoice([.. scan.Items.Zip(defaults)], ImportParts.All)
+                : ImportReviewer is { } reviewer ? await reviewer(scan, defaults) : await new ImportWindow(scan, defaults, source).AskAsync(this);
+            if (choice is not null && Workspaces.Current == workspace) await ApplyImportAsync(workspace, scan, choice, source);
+        }
+        catch (OutOfMemoryException)
+        {
+            NotifyOutOfMemory("memory.opImport");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("transfer.import.failed", ("reason", e.Message)));
+        }
+    }
+
+    private async Task ApplyImportAsync(Workspace workspace, ImportScan scan, ImportChoice choice, string source, bool allowLarge = false)
+    {
+        ImportBuild build;
+        try
+        {
+            build = await Task.Run(() => { using (workspace.Lock.Read()) return ResourceImport.Build(workspace.Data, choice.Items, choice.Parts, scan.Emitters, allowLarge); });
+        }
+        catch (RiskyRefusalException e) when (!allowLarge)
+        {
+            if (await AskRiskyAsync(e, source)) await ApplyImportAsync(workspace, scan, choice, source, true);
+            return;
+        }
+
+        if (build.Command is null)
+        {
+            Notify(NotificationLevel.Info, Loc.Current.Format("transfer.import.unchanged", ("count", build.Unchanged)));
+            return;
+        }
+
+        try
+        {
+            await workspace.EditInBackground(build.Command);
+        }
+        catch (Exception e) when (e is InvalidOperationException or InvalidDataException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException or ArgumentException or CodeCompileException or ImageMagick.MagickException)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("transfer.import.failed", ("reason", e.Message)));
+            return;
+        }
+
+        Notify(NotificationLevel.Info, Loc.Current.Format("transfer.import.done", ("count", build.Changed), ("unchanged", build.Unchanged)));
+        // One resource opens; several are left in the Explorer, the last one selected.
+        var imported = build.Keys.Where(k => !k.StartsWith("code:", StringComparison.Ordinal)).ToList();
+        if (imported.LastOrDefault() is { } last)
+        {
+            Explorer.Select(last, flash: MotionPolicy.FlashesItem(imported.Count));
+            if (imported.Count == 1) Docking.OpenTab("resource", last, false);
+        }
     }
 
     /// <summary>Drops the unsaved changes and loads the file again, after the user agrees.</summary>
@@ -358,7 +358,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Runs a batch with the progress overlay and its Cancel button, then reports one summary and lists what did not go well.</summary>
-    private async Task RunOperationAsync(string name, Func<IProgress<BatchProgress>, CancellationToken, Task<IReadOnlyList<ItemResult>>> run, string folder, bool export)
+    private async Task RunOperationAsync(string name, Func<IProgress<BatchProgress>, CancellationToken, Task<IReadOnlyList<ItemResult>>> run, string folder)
     {
         using var source = _exporting = new CancellationTokenSource();
         (_exportName, _exportDone, _exportTotal) = (name, 0, 0);
@@ -366,22 +366,22 @@ public sealed partial class MainWindow
         try
         {
             var progress = new Progress<BatchProgress>(p => { (_exportDone, _exportTotal) = (p.Done, p.Total); ShowProgress(); });
-            // An export only writes files, so it can run again after the caches were freed; an import changes the data and must not run twice.
-            var results = export ? await MemoryLimit.RetryOnOutOfMemoryAsync(() => run(progress, source.Token), Memory.Relieve) : await run(progress, source.Token);
+            // An export only writes files, so it can run again after the caches were freed.
+            var results = await MemoryLimit.RetryOnOutOfMemoryAsync(() => run(progress, source.Token), Memory.Relieve);
             foreach (var problem in results.Where(r => r.Kind is ResultKind.Failed or ResultKind.Warning))
                 Notifications.Post(problem.Kind == ResultKind.Failed ? NotificationLevel.Error : NotificationLevel.Warning, $"{problem.Name}: {problem.Message}");
             var summary = Loc.Current.Format("transfer.summary", ("written", results.Count(r => r.Kind == ResultKind.Written)), ("skipped", results.Count(r => r.Kind == ResultKind.Skipped)),
                 ("warnings", results.Count(r => r.Kind == ResultKind.Warning)), ("failed", results.Count(r => r.Kind == ResultKind.Failed)));
             var level = results.Any(r => r.Kind == ResultKind.Failed) ? NotificationLevel.Warning : NotificationLevel.Info;
-            Notify(level, Loc.Current.Format(export ? "transfer.exportDone" : "transfer.importDone", ("folder", folder)) + " " + summary);
+            Notify(level, Loc.Current.Format("transfer.exportDone", ("folder", folder)) + " " + summary);
         }
         catch (OperationCanceledException)
         {
-            if (export) Notify(NotificationLevel.Info, Loc.Current["transfer.cancelledExport"]);
+            Notify(NotificationLevel.Info, Loc.Current["transfer.cancelledExport"]);
         }
         catch (OutOfMemoryException)
         {
-            NotifyOutOfMemory(export ? "memory.opExport" : "memory.opImport");
+            NotifyOutOfMemory("memory.opExport");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {

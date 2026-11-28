@@ -199,8 +199,11 @@ public sealed class FinishOrganizeTests
                 await window.OpenAsync(target);
                 var workspace = window.Workspaces.Current!;
                 Assert.DoesNotContain(workspace.Data.GameObjects, o => o.Name.Content == "obj_a");
+                window.ImportReviewer = (scan, defaults) => Task.FromResult<ImportChoice?>(new ImportChoice([.. scan.Items.Zip(defaults)], ImportParts.All));
                 await window.ImportPackageAsync();
                 Assert.Contains(workspace.Data.GameObjects, o => o.Name.Content == "obj_a");
+                workspace.History.Undo();
+                Assert.DoesNotContain(workspace.Data.GameObjects, o => o.Name.Content == "obj_a");
             }
             finally
             {
@@ -226,7 +229,7 @@ public sealed class FinishOrganizeTests
             var scratch = Directory.CreateTempSubdirectory("g3mstudio-test-").FullName;
             try
             {
-                Assert.True(Record.Exception(() => ResourceTransfer.ImportPackage(workspace, zip, scratch, null, ct)) is not null, entry);
+                Assert.True(Record.Exception(() => ResourceTransfer.UnpackPackage(zip, scratch)) is not null, entry);
             }
             finally
             {

@@ -96,7 +96,7 @@ public sealed partial class MainWindow
     public async Task ExportAllAudioAsync()
     {
         if (Workspaces.Current is not { } workspace || await PickFolder(Loc.Current["transfer.pickExport"]) is not { } folder) return;
-        await RunOperationAsync(workspace.Name, (progress, token) => AudioExport.ExportAllAsync(workspace, folder, progress, token), folder, export: true);
+        await RunOperationAsync(workspace.Name, (progress, token) => AudioExport.ExportAllAsync(workspace, folder, progress, token), folder);
     }
 
     /// <summary>The sound of the Explorer selection, else of the tab in front (the same two places that turn the sound commands on), or null with a message.</summary>

@@ -95,60 +95,23 @@ public static class ResourceTransfer
         };
     }
 
-    /// <summary>The resource folders found in a directory, in the order the library imports them (dependencies first).</summary>
-    public static IReadOnlyList<string> FoldersIn(string directory) =>
-        [.. ResourceTypeRegistry.ImportOrder.Where(type => Directory.Exists(Path.Combine(directory, type)))];
-
     /// <summary>
-    /// Imports a ZIP made by Export as Package: it is unpacked into <paramref name="scratch"/> and everything in it goes in through <see cref="CopyPackage.Import"/>
-    /// (resources first, then the code they own). Same rule as <see cref="Import"/>: the caller makes it a bulk change.
+    /// Unpacks and checks a ZIP made by Export as Package without touching the workspace. The ZIP is untrusted: only the known resource folders and items
+    /// with safe names pass. The folder is then imported like any exported folder (see <see cref="ResourceImport"/>).
     /// </summary>
-    public static IReadOnlyList<ItemResult> ImportPackage(Workspace workspace, string zipPath, string scratch, IProgress<BatchProgress>? progress, CancellationToken cancellationToken) =>
-        ImportUnpacked(workspace, UnpackPackage(zipPath, scratch), scratch, progress, cancellationToken);
-
-    /// <summary>
-    /// Unpacks and checks a package without touching the workspace, so a refused package can be rejected before the bulk change that would wipe the undo stack.
-    /// </summary>
-    public static Dictionary<string, HashSet<string>> UnpackPackage(string zipPath, string scratch)
+    public static void UnpackPackage(string zipPath, string scratch)
     {
         CopyPackage.Unzip(zipPath, scratch);
-        // The ZIP is untrusted: only the known resource folders and safe item names are imported, and the room instance ids, page indexes and audio slots
-        // of the other file are dropped like in a copy.
-        var selection = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var found = false;
         foreach (var folder in Directory.EnumerateDirectories(scratch))
         {
             var name = Path.GetFileName(folder);
             if (name != "CodeEntries" && !ResourceTypeRegistry.ImportOrder.Contains(name)) throw new InvalidDataException($"The package holds an unknown folder '{name}'.");
             var items = Directory.EnumerateDirectories(folder).Select(Path.GetFileName).OfType<string>().ToList();
             if (items.FirstOrDefault(i => !CopyPackage.IsSafeName(i)) is { } bad) throw new InvalidDataException($"The package holds an item with the unusable name '{bad}'.");
-            selection[name] = [.. items];
+            found |= items.Count > 0;
         }
 
-        if (selection.Count == 0) throw new InvalidDataException("The package holds no resources.");
-        return selection;
-    }
-
-    /// <summary>Imports a package that <see cref="UnpackPackage"/> accepted; the caller makes it a bulk change.</summary>
-    public static IReadOnlyList<ItemResult> ImportUnpacked(Workspace workspace, Dictionary<string, HashSet<string>> selection, string scratch, IProgress<BatchProgress>? progress, CancellationToken cancellationToken)
-    {
-        CopyPackage.Prepare(scratch, new Dictionary<string, string>(), ResourceCopier.FirstFreeInstanceId(workspace.Data));
-        return CopyPackage.Import(workspace.Data, scratch, selection, progress, cancellationToken);
-    }
-
-    /// <summary>
-    /// Imports the given folders of a directory into the data file, in the library's import order. The model changes in place: the caller makes the
-    /// change a bulk change of the workspace (see <see cref="Workspace.ApplyBulk"/>), because it cannot be undone.
-    /// </summary>
-    public static IReadOnlyList<ItemResult> Import(Workspace workspace, string directory, IEnumerable<string> folders, IProgress<BatchProgress>? progress, CancellationToken cancellationToken)
-    {
-        var wanted = folders.ToHashSet(StringComparer.Ordinal);
-        var results = new List<ItemResult>();
-        foreach (var folder in ResourceTypeRegistry.ImportOrder.Where(wanted.Contains))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            results.AddRange(ResourceImportService.Import(folder, workspace.Data, Path.Combine(directory, folder), progress, cancellationToken));
-        }
-
-        return results;
+        if (!found) throw new InvalidDataException("The package holds no resources.");
     }
 }
