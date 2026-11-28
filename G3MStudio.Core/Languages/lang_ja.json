@@ -851,7 +851,8 @@
       "button": "プロジェクトから再構築",
       "base": "ベースにするゲームのデータファイルのコピーを選んでください"
     },
-    "rebuildFailed": "データファイルを再構築できませんでした: {reason}"
+    "rebuildFailed": "データファイルを再構築できませんでした: {reason}",
+    "folderPending": "プロジェクトフォルダーが G3MStudio の外で変更されました。{command} で変更を取り込めます。まだ同期していない編集が先に書き込まれます。"
   },
   "history": {
     "kind": {

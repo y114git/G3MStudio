@@ -107,6 +107,70 @@ public sealed class ProjectFolderEdgeTests
     }
 
     [Fact]
+    public async Task TheQuickCheckSeesOutsideChangesButNotOwnWrites()
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var (session, workspace, link, _) = await Start(dir);
+        Assert.False(await link.FolderMayHaveChangedAsync(token));
+
+        // Own edits written by autosave are not an outside change.
+        workspace.Edit(new FramesImportCommand("spr_a", [Png(1), Png(2)], true));
+        await link.SaveToProjectAsync(token);
+        Assert.False(await link.FolderMayHaveChangedAsync(token));
+        Assert.True((await link.SyncAsync(session.Pipeline, cancellationToken: token)).Saved);
+        Assert.False(await link.FolderMayHaveChangedAsync(token));
+
+        // A file copied in keeps its old write time, but its creation time is new.
+        await Task.Delay(50, token);
+        var pasted = Path.Combine(Sprite(link), "note.txt");
+        await File.WriteAllTextAsync(pasted, "x", token);
+        File.SetLastWriteTimeUtc(pasted, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.True(await link.FolderMayHaveChangedAsync(token));
+
+        // Once a resolve found nothing to take in, the same files do not count again.
+        File.Delete(pasted);
+        await link.BringInFolderAsync(session.Pipeline, token);
+        Assert.False(await link.FolderMayHaveChangedAsync(token));
+    }
+
+    [Fact]
+    public async Task OwnAutosavesFromBeforeARestartAreNotTakenForOutsideChanges()
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var (session, workspace, link, path) = await Start(dir);
+        workspace.Edit(new FramesImportCommand("spr_a", [Png(1), Png(2)], true));
+        await link.SaveToProjectAsync(token); // written to the folder, not synced to the data file
+
+        var reopened = await session.Open(path);
+        var again = reopened.Project!;
+        Assert.False(await again.FolderMayHaveChangedAsync(token));
+        Assert.False(await again.FolderChangedAsync(token));
+    }
+
+    [Fact]
+    public async Task APullThatBringsFilesAndProjectFileTogetherReachesTheDataFile()
+    {
+        using var dir = new TempDir();
+        var (session, _, link, path) = await Start(dir);
+        var other = Other(dir, link, 2, "spr_a");
+        var theirProject = Directory.GetFiles(Path.GetDirectoryName(Path.GetDirectoryName(other)!)!, "*.g3mproj").Single();
+        var token = TestContext.Current.CancellationToken;
+        var theirHash = (await G3MProjectService.OpenAsync(theirProject, null, token)).Find("sprites/spr_a")!.Hash;
+        var ours = await G3MProjectService.OpenAsync(link.ProjectFile, null, token);
+
+        // A teammate's commit: the folder, its hash in the project file and the teammate's data file checksum change together, so the folder matches the project file.
+        Copy(other, Sprite(link));
+        var text = (await File.ReadAllTextAsync(link.ProjectFile, token)).Replace(ours.Find("sprites/spr_a")!.Hash, theirHash, StringComparison.Ordinal);
+        await File.WriteAllTextAsync(link.ProjectFile, text.Replace(ours.BaseFile!.Md5!, new string('0', 32), StringComparison.Ordinal), token);
+
+        Assert.True((await link.BringInFolderAsync(session.Pipeline, TestContext.Current.CancellationToken))!.Saved);
+        using var reopened = await session.Open(path);
+        Assert.Equal(2, reopened.Data.Sprites.ByName("spr_a")!.Textures.Count);
+    }
+
+    [Fact]
     public async Task AnEmptiedProjectFolderNeverDestroysTheDataFile()
     {
         using var dir = new TempDir();

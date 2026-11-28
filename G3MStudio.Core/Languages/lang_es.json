@@ -851,7 +851,8 @@
       "button": "Reconstruir desde el proyecto",
       "base": "Elige una copia del archivo de datos del juego como base"
     },
-    "rebuildFailed": "No se pudo reconstruir el archivo de datos: {reason}"
+    "rebuildFailed": "No se pudo reconstruir el archivo de datos: {reason}",
+    "folderPending": "La carpeta del proyecto cambió fuera de G3MStudio. {command} incorpora los cambios; tus ediciones aún sin sincronizar se escriben primero."
   },
   "history": {
     "kind": {

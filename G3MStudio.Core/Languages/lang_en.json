@@ -851,7 +851,8 @@
       "button": "Rebuild from project",
       "base": "Choose a copy of the game's data file to build on"
     },
-    "rebuildFailed": "Could not rebuild the data file: {reason}"
+    "rebuildFailed": "Could not rebuild the data file: {reason}",
+    "folderPending": "The project folder changed outside G3MStudio. {command} takes the changes in; your edits not synced yet are written first."
   },
   "history": {
     "kind": {

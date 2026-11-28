@@ -851,7 +851,8 @@
       "button": "從專案重新建置",
       "base": "請選擇一份遊戲資料檔案的副本作為基礎"
     },
-    "rebuildFailed": "無法重新建置資料檔案：{reason}"
+    "rebuildFailed": "無法重新建置資料檔案：{reason}",
+    "folderPending": "專案資料夾在 G3MStudio 之外被變更。{command} 會匯入這些變更；尚未同步的編輯會先寫入。"
   },
   "history": {
     "kind": {

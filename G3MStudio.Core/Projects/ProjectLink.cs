@@ -16,6 +16,7 @@ public sealed partial class ProjectLink
     private readonly ProjectRegistry _registry;
     private readonly UserData _userData;
     private readonly HashSet<(string Type, string? Name)> _touched = [];
+
     private bool _full, _syncing, _reading;
     private DateTimeOffset? _lastChange;
     private DateTimeOffset? _lastSyncStart;
@@ -114,7 +115,16 @@ public sealed partial class ProjectLink
                 _reading = false;
             }
 
-            using (original) return await Exclusive(() => WriteChanges(full, touches, original, cancellationToken), cancellationToken);
+            using (original)
+            {
+                return await Exclusive(() =>
+                {
+                    var written = WriteChanges(full, touches, original, cancellationToken);
+                    // shortcut: stamped after the write, so a change made outside during the write itself waits for the next one; record per-file hashes if that shows up.
+                    Know(DateTime.UtcNow);
+                    return written;
+                }, cancellationToken);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -197,10 +207,23 @@ public sealed partial class ProjectLink
 
     private string BaseFile => _userData.Combine("projects", Record.Id, "base.g3mproj");
 
+    // The project file as this app last wrote or checked it, kept on this computer so it outlives a restart. A change made in the project folder after its time
+    // (a Git pull in any app, a pasted folder) is newer, and a hash that differs from it came from outside.
+    private string KnownFile => _userData.Combine("projects", Record.Id, "known.g3mproj");
+
+    private void Know(DateTime since)
+    {
+        if (!File.Exists(ProjectFile)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(KnownFile) ?? ".");
+        File.Copy(ProjectFile, KnownFile, true);
+        File.SetLastWriteTimeUtc(KnownFile, since);
+    }
+
     private void SaveBase()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(BaseFile) ?? ".");
         File.Copy(ProjectFile, BaseFile, true);
+        Know(DateTime.UtcNow);
     }
 
     /// <summary>Save in Project mode: the project is written; the data file too when <paramref name="sync"/> is true, or when it is null and autosync is set to On Save.</summary>

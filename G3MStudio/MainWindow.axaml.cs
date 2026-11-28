@@ -325,6 +325,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
 
     private void ShowWorkspace(Workspace? workspace)
     {
+        FlushView(); // the tabs of the file going away are written now, so opening it again (after a resolve) brings them back
         Registry.SetContext(AppCommands.WorkspaceOpen, workspace is not null);
         foreach (var type in ResourceListCommand.Creatable) Registry.SetContext(AppCommands.CanNew(type), workspace is not null && ResourceListCommand.CanHold(workspace.Data, type));
         UpdateSelectionContext();
@@ -444,6 +445,8 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         _exporting?.Dispose();
         KillGame();
         _pluginWatcher?.Dispose();
+        _folderTimer?.Stop();
+        _folderWatch?.Dispose();
         _textures.Dispose();
         _thumbs?.Dispose();
     }

@@ -21,11 +21,23 @@ public partial class MainWindow
 
     private void InitProject()
     {
+        _git.Pulled += folder =>
+        {
+            if (Workspaces.Current?.Project is { } pulled && PathRules.Same(pulled.Folder, folder)) _ = CheckFolderAsync();
+        };
+        Activated += (_, _) => ScheduleFolderCheck();
         ProjectButton.Click += (_, _) => Registry.Execute(Workspaces.Current?.Project is null ? "project.enable" : Workspaces.Current.Project.DataFileChanged ? "project.resolve" : "project.sync");
         _projectTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => _ = RunProjectAsync(link => link.TickAsync(DateTimeOffset.Now, Pipeline)));
         _projectTimer.Start();
         Deactivated += (_, _) => _ = RunProjectAsync(link => link.FocusLostAsync(Pipeline));
-        Closed += (_, _) => _projectTimer.Stop();
+        Closed += (_, _) =>
+        {
+            _projectTimer.Stop();
+            // A running timer or a live watcher keeps the closed window reachable.
+            _folderTimer?.Stop();
+            _folderWatch?.Dispose();
+            (_folderWatch, _watchedFolder) = (null, null);
+        };
     }
 
     /// <summary>Called when a workspace is shown: the sync state follows the project, queued edits that fail are reported, and the one-time offer appears.</summary>
@@ -42,7 +54,9 @@ public partial class MainWindow
         if (workspace.Project is { } link)
         {
             link.Changed += UpdateTexts;
+            // A changed data file asks what to do; a project folder changed outside (a pull in another app) is taken in without a question.
             if (link.DataFileChanged) Dispatcher.UIThread.Post(() => _ = ResolveExternalChangeAsync());
+            else ScheduleFolderCheck();
         }
         else _offer = OfferProjectAsync(workspace);
     }
@@ -216,14 +230,103 @@ public partial class MainWindow
         UpdateTexts();
     }
 
-    private void BindGit() => _ = _git.BindAsync(Workspaces.Current?.Project?.Record.Folder);
+    private void BindGit()
+    {
+        _ = _git.BindAsync(Workspaces.Current?.Project?.Record.Folder);
+        WatchProjectFolder();
+    }
+
+    private FileSystemWatcher? _folderWatch;
+    private string? _watchedFolder;
+    private DispatcherTimer? _folderTimer;
+    private bool _folderPendingShown;
+
+    /// <summary>Watches the project folder of the open file, so changes made outside (another Git app, a pasted folder) are taken in without a command.</summary>
+    private void WatchProjectFolder()
+    {
+        var folder = Workspaces.Current?.Project?.Folder;
+        if (folder == _watchedFolder) return;
+        _folderWatch?.Dispose();
+        (_folderWatch, _watchedFolder, _folderPendingShown) = (null, folder, false);
+        if (folder is null || !Directory.Exists(folder)) return;
+        try
+        {
+            var watch = new FileSystemWatcher(folder) { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size };
+            void Changed(string path)
+            {
+                // Git rewrites its own folder on every status read; only project files count.
+                var relative = Path.GetRelativePath(folder, path);
+                if (relative == ".git" || relative.StartsWith(".git" + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return;
+                Dispatcher.UIThread.Post(ScheduleFolderCheck);
+            }
+
+            watch.Changed += (_, e) => Changed(e.FullPath);
+            watch.Created += (_, e) => Changed(e.FullPath);
+            watch.Deleted += (_, e) => Changed(e.FullPath);
+            watch.Renamed += (_, e) => Changed(e.FullPath);
+            watch.Error += (_, _) => Dispatcher.UIThread.Post(ScheduleFolderCheck); // events were lost: look once
+            watch.EnableRaisingEvents = true;
+            _folderWatch = watch;
+        }
+        catch (Exception e) when (e is IOException or ArgumentException or PlatformNotSupportedException or UnauthorizedAccessException)
+        {
+            // No watcher (a network drive, too many watches): the check still runs on open, on focus and after a pull.
+            _folderWatch = null;
+        }
+    }
+
+    /// <summary>Checks the project folder a moment after the last change, so a pull or a copy of many files is taken in once.</summary>
+    private void ScheduleFolderCheck()
+    {
+        _folderTimer ??= new DispatcherTimer(TimeSpan.FromMilliseconds(1500), DispatcherPriority.Background, (_, _) =>
+        {
+            _folderTimer?.Stop();
+            _ = CheckFolderAsync();
+        });
+        _folderTimer.Stop();
+        _folderTimer.Start();
+    }
+
+    private async Task CheckFolderAsync()
+    {
+        if (Workspaces.Current is not { Project: { } link } workspace || link.DataFileChanged || link.State is ProjectState.Syncing or ProjectState.Exporting
+            || _exporting is not null || _opening is not null || Progress.IsVisible) return;
+        bool changed;
+        try
+        {
+            // The quick look first; the contents are compared only when it finds something, and without the progress overlay.
+            changed = await link.FolderMayHaveChangedAsync() && await link.FolderChangedAsync();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException)
+        {
+            return; // files still being written, or the project busy: the next change looks again
+        }
+
+        await _git.RefreshAsync();
+        if (!changed || Workspaces.Current != workspace) return;
+        if (link.NotSynced > 0 || workspace.IsDirty)
+        {
+            // Edits not synced yet stay as they are until the owner asks: Resolve writes them first, then takes the folder in.
+            if (_folderPendingShown) return;
+            _folderPendingShown = true;
+            Notify(NotificationLevel.Info, Loc.Current.Format("project.folderPending", ("command", Loc.Current["cmd.project.resolve"].TrimEnd('.'))));
+            return;
+        }
+
+        _folderPendingShown = false;
+        await ResolveExternalChangeAsync(quiet: true);
+    }
 
     public void ResolveExternalChange() => _ = ResolveExternalChangeAsync();
 
+    // Quiet: started by the app itself, so "nothing changed" is not reported.
+
     /// <summary>A data file that changed outside. Merging and replacing write the data file and then open it again.</summary>
-    private async Task ResolveExternalChangeAsync()
+    private async Task ResolveExternalChangeAsync(bool quiet = false)
     {
-        if (Workspaces.Current is not { Project: { } project } current) return;
+        // Text typed in an open code tab goes in first, so the sync before the rebuild keeps it.
+        if (Workspaces.Current is not { Project: { } project } current || !ApplyCodeEditors()) return;
+        _folderPendingShown = false;
         var (link, workspace) = (project, current);
         // The data file is as the last sync left it: what changed outside is the project folder (a pasted resource folder, a Git pull), and building the data file from the folder takes it in.
         var choice = ExternalChange.Overwrite;
@@ -285,7 +388,7 @@ public partial class MainWindow
 
         if (nothingChanged)
         {
-            Notify(NotificationLevel.Info, Loc.Current["project.nothingOutside"]);
+            if (!quiet) Notify(NotificationLevel.Info, Loc.Current["project.nothingOutside"]);
             return;
         }
 

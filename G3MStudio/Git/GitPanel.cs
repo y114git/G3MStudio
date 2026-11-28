@@ -18,6 +18,10 @@ public sealed partial class GitPanel : UserControl
     private readonly Button _refresh = new Button { Name = "GitRefresh" }.Tr(ContentControl.ContentProperty, "git.refresh");
     private readonly ListBox _log = new() { Name = "GitLog", MaxHeight = 160 };
     private readonly IReadOnlyDictionary<string, string>? _environment;
+
+    /// <summary>Raised after a successful Pull with the folder that was pulled, so the window can take the pulled project files into the data file.</summary>
+    public event Action<string>? Pulled;
+
     private GitService? _git;
     private bool _installed;
 

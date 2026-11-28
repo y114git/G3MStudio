@@ -851,7 +851,8 @@
       "button": "从项目重新生成",
       "base": "请选择一份游戏数据文件的副本作为基础"
     },
-    "rebuildFailed": "无法重新生成数据文件：{reason}"
+    "rebuildFailed": "无法重新生成数据文件：{reason}",
+    "folderPending": "项目文件夹在 G3MStudio 之外被更改。{command} 会导入这些更改；尚未同步的编辑会先写入。"
   },
   "history": {
     "kind": {

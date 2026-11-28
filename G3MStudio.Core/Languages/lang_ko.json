@@ -851,7 +851,8 @@
       "button": "프로젝트에서 다시 빌드",
       "base": "기준으로 삼을 게임 데이터 파일의 사본을 선택하세요"
     },
-    "rebuildFailed": "데이터 파일을 다시 빌드할 수 없습니다: {reason}"
+    "rebuildFailed": "데이터 파일을 다시 빌드할 수 없습니다: {reason}",
+    "folderPending": "프로젝트 폴더가 G3MStudio 밖에서 바뀌었습니다. {command}(으)로 변경을 가져옵니다. 아직 동기화하지 않은 편집이 먼저 기록됩니다."
   },
   "history": {
     "kind": {

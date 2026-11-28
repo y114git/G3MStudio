@@ -162,11 +162,17 @@ public sealed partial class ProjectLink
     public async Task<SaveResult?> BringInFolderAsync(SavePipeline pipeline, CancellationToken cancellationToken = default)
     {
         List<(string Type, string Name, string Path)> outside = [];
+        var started = DateTime.UtcNow;
         if (!DataFileChanged)
         {
             // shortcut: a write of everything (_full) cannot spare single resources, so it still overwrites the pasted folder; upgrade when such edits show up in practice.
             outside = await FoldersChangedOutsideAsync(cancellationToken);
-            if (outside.Count == 0 && NotSynced == 0 && !HasPendingWrite && !await HasNewFoldersAsync(cancellationToken)) return null; // nothing changed in the folder or the data file
+            if (outside.Count == 0 && NotSynced == 0 && !HasPendingWrite && !await HasNewFoldersAsync(cancellationToken))
+            {
+                // Nothing changed in the folder or the data file: the quick check starts from here next time.
+                Know(started);
+                return null;
+            }
             _touched.RemoveWhere(t => t.Name is not null && outside.Any(o => o.Type == t.Type && o.Name == t.Name));
             if (NotSynced > 0 || HasPendingWrite)
             {
@@ -177,6 +183,46 @@ public sealed partial class ProjectLink
 
         return await OverwriteDataFileAsync(pipeline, outside, cancellationToken);
     }
+
+    /// <summary>
+    /// A quick look for changes made in the project folder outside the app since the last sync on this computer: a project file the app did not write, or a file
+    /// written or copied in after the last own write. Its answer is a hint; <see cref="BringInFolderAsync"/> compares the contents.
+    /// </summary>
+    public Task<bool> FolderMayHaveChangedAsync(CancellationToken cancellationToken = default) => Task.Run(() =>
+    {
+        if (_syncing || _reading || IsBusy || !File.Exists(ProjectFile)) return false;
+        var known = Known;
+        if (known is null) return false;
+        if (!File.ReadAllBytes(ProjectFile).AsSpan().SequenceEqual(File.ReadAllBytes(known))) return true;
+        var since = File.GetLastWriteTimeUtc(known);
+        // Only the type folders the project holds count: a log, a readme or a build output in the folder is not a resource.
+        var types = G3MProjectService.OpenAsync(ProjectFile, null, cancellationToken).GetAwaiter().GetResult().Resources
+            .Select(r => r.Path[..Math.Max(0, r.Path.IndexOf('/', StringComparison.Ordinal))]).Where(t => t.Length > 0).ToHashSet(StringComparer.Ordinal);
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+        // A pasted file keeps its old write time but gets a new creation time.
+        static bool Newer(FileSystemInfo f, DateTime since) => f.LastWriteTimeUtc > since || f.CreationTimeUtc > since;
+        return types.Select(t => new DirectoryInfo(Path.Combine(Folder, t))).Where(d => d.Exists)
+            .Any(d => Newer(d, since) || d.EnumerateFileSystemInfos("*", options).Any(f => Newer(f, since)));
+    }, cancellationToken);
+
+    /// <summary>
+    /// Compares the project folder with what was last written or seen, without changing anything: true when <see cref="BringInFolderAsync"/> would take something in.
+    /// A false answer moves the quick check up to now, so the same files do not count again.
+    /// </summary>
+    public async Task<bool> FolderChangedAsync(CancellationToken cancellationToken = default)
+    {
+        var started = DateTime.UtcNow;
+        if ((await FoldersChangedOutsideAsync(cancellationToken)).Count > 0 || await HasNewFoldersAsync(cancellationToken)) return true;
+        await Exclusive(() =>
+        {
+            Know(started);
+            return 0;
+        }, cancellationToken);
+        return false;
+    }
+
+    // What this computer last wrote or checked; the base copy for a project from before that record existed.
+    private string? Known => File.Exists(KnownFile) ? KnownFile : File.Exists(BaseFile) ? BaseFile : null;
 
     /// <summary>A resource folder the project file does not list yet (copied in from elsewhere), looked for in the type folders the project already has.</summary>
     private async Task<bool> HasNewFoldersAsync(CancellationToken cancellationToken)
@@ -190,13 +236,19 @@ public sealed partial class ProjectLink
     /// <summary>Resources the project file lists whose folder is gone, found by the last <see cref="BringInFolderAsync"/>. The data file keeps them: the library cannot tell a deletion from a folder never written.</summary>
     public IReadOnlyList<string> MissingFromFolder { get; private set; } = [];
 
-    /// <summary>Resources whose folder no longer hashes to what the project file recorded at the last write.</summary>
+    /// <summary>
+    /// Resources whose folder no longer hashes to what the project file recorded at the last write, and resources whose recorded hash moved since this data file
+    /// was last synced without this app writing them: a Git pull brings the files and the project file together, so only this machine's base shows the change.
+    /// </summary>
     private async Task<List<(string Type, string Name, string Path)>> FoldersChangedOutsideAsync(CancellationToken cancellationToken)
     {
         var project = await G3MProjectService.OpenAsync(ProjectFile, null, cancellationToken);
+        var knownProject = Known is { } known ? await G3MProjectService.OpenAsync(known, null, cancellationToken) : null;
         MissingFromFolder = [.. project.Resources.Where(r => !Exists(Path.Combine(Folder, r.Path))).Select(r => r.Name)];
+        bool Pulled(G3MProjectResource r) => knownProject is not null && knownProject.Find(r.Path)?.Hash != r.Hash;
+
         return await Task.Run(() => project.Resources
-            .Where(r => Exists(Path.Combine(Folder, r.Path)) && FolderHash(Path.Combine(Folder, r.Path)) != r.Hash)
+            .Where(r => Exists(Path.Combine(Folder, r.Path)) && (FolderHash(Path.Combine(Folder, r.Path)) != r.Hash || Pulled(r)))
             .Select(r => (r.Type, r.Name, r.Path)).ToList(), cancellationToken);
     }
 

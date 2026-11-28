@@ -34,7 +34,12 @@ public sealed partial class GitPanel
             if (name.Length > 0 && await RunAsync(g => g.NewBranchAsync(name))) _newBranchName.Text = "";
         };
         _fetch.Click += async (_, _) => await RunAsync(g => g.FetchAsync());
-        _pull.Click += async (_, _) => await RunAsync(g => g.PullAsync());
+        _pull.Click += async (_, _) =>
+        {
+            // Files a pull changed reach the open data file only through the project, so the pull goes on to Resolve Outside Changes.
+            var folder = _git?.Folder;
+            if (await RunAsync(g => g.PullAsync()) && folder is not null) Pulled?.Invoke(folder);
+        };
         _push.Click += async (_, _) => await RunAsync(g => g.PushAsync());
         _addRemote.Click += async (_, _) =>
         {
