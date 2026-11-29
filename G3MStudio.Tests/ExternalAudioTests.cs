@@ -287,6 +287,7 @@ public sealed class ExternalAudioTests
     [Fact]
     public async Task AFailedSaveLeavesTheDataFileAndTheGroupFileAsTheyWereAndTheEditPending()
     {
+        if (!OperatingSystem.IsWindows()) return; // Unix rename ignores the read-only flag of the target, so the save would not fail.
         using var dir = new TempDir();
         var f = await Make(dir);
         var (data, group) = (dir.File("data.win"), dir.File("audiogroup1.dat"));
