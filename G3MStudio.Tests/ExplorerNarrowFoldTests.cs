@@ -83,4 +83,18 @@ public sealed class ExplorerNarrowFoldTests
         other.Load(small);
         Assert.Contains(other.Rows, r => r is { IsItem: true, Key: "sprites" });
     }
+
+    [Fact]
+    public void TypesFoldedStartsEveryTypeAndTheDataGroupFoldedButKeepsOneOpenedByHand()
+    {
+        using var data = ExplorerModelTests.Generate(40);
+        var model = new ExplorerModel(key => key) { TypesFolded = true };
+        model.Load(data);
+        Assert.All(model.Rows.Where(r => r.IsHeader), r => Assert.False(r.Expanded));
+        Assert.DoesNotContain(model.Rows, r => r.IsItem);
+        model.Toggle("sprites");
+        model.Load(data);
+        Assert.Contains(model.Rows, r => r is { IsItem: true, Key: "sprites" });
+        Assert.DoesNotContain(model.Rows, r => r is { IsItem: true, Key: "objects" });
+    }
 }

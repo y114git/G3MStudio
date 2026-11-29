@@ -47,12 +47,15 @@ public sealed partial class CodeEditorTab
             _liveRun++;
             StopLint();
             GmlProjectSymbols.Ready -= SymbolsReady;
+            EditorOptions.LintChanged -= ScheduleLive;
         };
         // A check cancelled by hiding the tab is owed when the tab comes back and its problems are older than its text.
         AttachedToVisualTree += (_, _) =>
         {
             GmlProjectSymbols.Ready += SymbolsReady;
-            if (_problemsVersion != _textVersion) ScheduleLive();
+            EditorOptions.LintChanged += ScheduleLive;
+            // A tab away from the window missed a change of the turned off checks: it checks again too.
+            if (_problemsVersion != _textVersion || !ReferenceEquals(_lintSeen, EditorOptions.LintOff)) ScheduleLive();
         };
     }
 
@@ -70,6 +73,9 @@ public sealed partial class CodeEditorTab
         StopLint();
         _live.Stop();
     }
+
+    // The turned off checks of the findings on show.
+    private IReadOnlySet<string>? _lintSeen;
 
     // Called on every edit by the user: cancel what runs and wait for a pause.
     private void ScheduleLive()
@@ -89,7 +95,7 @@ public sealed partial class CodeEditorTab
         using var source = new CancellationTokenSource();
         var cancel = source.Token;
         _stopLint = source.Cancel;
-        var (text, version) = (Editor.Text, _textVersion);
+        var (text, version, off) = (Editor.Text, _textVersion, EditorOptions.LintOff);
         var context = LiveLint ? GmlLintSource.For(_workspace, Target) : null;
         IReadOnlyList<GmlDiagnostic> found;
         IReadOnlyList<LintIssue> issues = [];
@@ -121,6 +127,7 @@ public sealed partial class CodeEditorTab
         _lintIssues = issues;
         _workspace.Problems.Set(Target, [.. found, .. issues.Select(i => i.Diagnostic)]);
         _problemsVersion = _liveShown = version;
+        _lintSeen = off;
         RedrawOverlays();
     }
 
@@ -138,7 +145,9 @@ public sealed partial class CodeEditorTab
     {
         try
         {
-            return GmlLint.Analyze(GmlDoc.Parse(text, gms2OrLater), context, cancellationToken);
+            var off = EditorOptions.LintOff;
+            var issues = GmlLint.Analyze(GmlDoc.Parse(text, gms2OrLater), context, cancellationToken);
+            return off.Count == 0 ? issues : [.. issues.Where(i => !off.Contains(i.Diagnostic.Code))];
         }
         catch (Exception e) when (e is not (OutOfMemoryException or OperationCanceledException)) // a stopped run is dropped by the caller
         {

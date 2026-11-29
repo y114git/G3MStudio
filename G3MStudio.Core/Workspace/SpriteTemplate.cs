@@ -22,10 +22,11 @@ public static class SpriteTemplate
     /// Puts a picture on a texture page of its own (a power of two, at least 64 pixels, transparent around it) that joins the first group, and returns its page item.
     /// <see cref="RemoveItem"/> takes it out again.
     /// </summary>
-    public static GameMakerTexturePageItem AddItem(GameMakerData data, MagickImage picture)
+    public static GameMakerTexturePageItem AddItem(GameMakerData data, MagickImage picture, GameMakerEmbeddedTexture? like = null)
     {
-        var group = GroupOf(data); // null in older games, which keep no texture groups
-        var template = data.EmbeddedTextures.First(t => !t.TextureExternal);
+        // A page made in place of another joins that page's texture group, so the game loads it with the resources it served.
+        var group = like is null ? GroupOf(data) : like.TextureInfo; // null in older games, which keep no texture groups
+        var template = like ?? data.EmbeddedTextures.First(t => !t.TextureExternal);
         var (w, h) = (checked((ushort)picture.Width), checked((ushort)picture.Height));
         var side = Math.Max(PageSize, (int)System.Numerics.BitOperations.RoundUpToPowerOf2(Math.Max(picture.Width, picture.Height)));
         using var canvas = new MagickImage(MagickColors.Transparent, (uint)side, (uint)side);

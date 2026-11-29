@@ -223,15 +223,11 @@ public sealed partial class MainWindow
         if (file is null) return;
         try
         {
-            var bytes = await File.ReadAllBytesAsync(file);
-            if (!FontReplaceCommand.LooksLikeFont(bytes) || bytes.Length > FontReplaceCommand.MaxFontBytes)
-            {
-                Notify(NotificationLevel.Error, Loc.Current["fonts.notAFont"]);
-                return;
-            }
+            if (await ReadFontFileAsync(file) is not { } bytes) return;
 
             var size = workspace.Data.Fonts.FirstOrDefault(f => f.Name.Content == name)?.EmSize ?? 0;
             if (!await Confirm(Prompts.ReplaceFont, Loc.Current["fonts.replace"], Loc.Current.Format("fonts.replaceAsk", ("name", Shown("fonts", name)), ("file", Path.GetFileName(file)), ("size", size.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture))))) return;
+            if (Workspaces.Current != workspace) return; // another file was opened while the question was up
             var command = new FontReplaceCommand(name, bytes);
             await MemoryLimit.RetryOnOutOfMemoryAsync(() => Task.Run(() => { using (workspace.Lock.Read()) command.Prepare(workspace.Data); return true; }), Memory.Relieve);
             workspace.Edit(command);
@@ -245,6 +241,49 @@ public sealed partial class MainWindow
         {
             Notify(NotificationLevel.Error, Loc.Current.Format("fonts.replaceFailed", ("reason", e.Message)));
         }
+    }
+
+    public void NewFontFromFile() => NewFontFromFileAsync().Forget();
+
+    /// <summary>Makes a new font named after a TrueType or OpenType file, with a glyph for every character of the file drawn at size 12 (one undo step), and opens it.</summary>
+    public async Task NewFontFromFileAsync(string? file = null)
+    {
+        if (Workspaces.Current is not { } workspace) return;
+        file ??= await PickPatchFile(Loc.Current["fonts.pickFile"], false, ".ttf");
+        if (file is null) return;
+        try
+        {
+            if (await ReadFontFileAsync(file) is not { } bytes || Workspaces.Current != workspace) return;
+            var name = FileImport.NameFor(workspace.Data, file);
+            // The glyphs are drawn inside the edit, so it runs off the UI thread; it also waits for a save that is running.
+            await MemoryLimit.RetryOnOutOfMemoryAsync(async () => { await workspace.EditInBackground(ResourceTemplates.NewFont(workspace.Data, name, bytes)); return true; }, Memory.Relieve);
+            if (Workspaces.Current != workspace) return;
+            Docking.OpenTab("resource", ResourceTypes.KeyOf("fonts", name), false);
+            Notify(NotificationLevel.Info, Loc.Current.Format("fonts.created", ("name", Shown("fonts", name)), ("file", Path.GetFileName(file))));
+        }
+        catch (OutOfMemoryException)
+        {
+            NotifyOutOfMemory("memory.opFont");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("fonts.createFailed", ("reason", e.Message)));
+        }
+    }
+
+    // The bytes of a font file, or null (after a notice) when it is no TrueType or OpenType font or too large.
+    private async Task<byte[]?> ReadFontFileAsync(string file)
+    {
+        if (new FileInfo(file).Length > FontReplaceCommand.MaxFontBytes)
+        {
+            Notify(NotificationLevel.Error, Loc.Current["fonts.notAFont"]);
+            return null;
+        }
+
+        var bytes = await File.ReadAllBytesAsync(file);
+        if (FontReplaceCommand.LooksLikeFont(bytes)) return bytes;
+        Notify(NotificationLevel.Error, Loc.Current["fonts.notAFont"]);
+        return null;
     }
 
     /// <summary>

@@ -64,6 +64,7 @@ public static partial class AppCommands
         Add("file.importPackage", null, shell.ImportPackage, WorkspaceOpen);
         Add("file.importFiles", null, shell.ImportFiles, WorkspaceOpen);
         Add("file.importSheetNew", null, shell.NewSpriteFromSheet, WorkspaceOpen);
+        Add("file.importFontNew", null, shell.NewFontFromFile, WorkspaceOpen);
         Add("file.importCodeFolder", null, shell.ImportCodeFolder, WorkspaceOpen);
         Add("file.importCodeFiles", null, shell.ImportCodeFiles, WorkspaceOpen);
         Add("help.checkUpdates", null, shell.CheckForUpdates);

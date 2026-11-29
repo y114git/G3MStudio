@@ -69,7 +69,14 @@ public sealed partial class MainWindow
                 ReplaceAudioFromAsync(open, frontName, one).Forget();
                 return;
             }
+
+            if (frontType == "fonts" && FileImport.IsFont(one))
+            {
+                ReplaceFontAsync(frontName, one).Forget();
+                return;
+            }
         }
+
 
         // A dropped UTMT project (its folder or project.json) is converted, not opened.
         if (list is [var project] && UtmtProjectImporter.Detect(project) is not null)
@@ -78,7 +85,8 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (Workspaces.Current is not null && list.Any(ResourceImport.CanImport)) ImportFilePaths(list);
+        // Font files count too: each one redraws the font of its name or makes a new font.
+        if (Workspaces.Current is not null && list.Any(p => ResourceImport.CanImport(p) || FileImport.IsFont(p))) ImportFilePaths(list);
         else if (list.FirstOrDefault() is { } path) OpenAsync(path).Forget();
     }
 

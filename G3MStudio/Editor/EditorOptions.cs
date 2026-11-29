@@ -57,6 +57,20 @@ public static class EditorOptions
 
     public static IReadOnlyList<string> AssetNumberTypes { get; private set; } = G3MStudio.Core.Settings.AssetNumberTypes.All;
 
+    /// <summary>The code checks (lint rule codes) the user turned off; their findings are not shown.</summary>
+    public static IReadOnlySet<string> LintOff { get; private set; } = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>Raised when <see cref="LintOff"/> changes, so open code tabs check again.</summary>
+    public static event Action? LintChanged;
+
+    public static void SetLintOff(IEnumerable<string> rules)
+    {
+        var next = new HashSet<string>(rules, StringComparer.Ordinal);
+        if (next.SetEquals(LintOff)) return;
+        LintOff = next;
+        LintChanged?.Invoke();
+    }
+
     public static void SetAssetNumbers(G3MStudio.Core.Settings.AssetNumberMode mode, IReadOnlyList<string> types) => (AssetNumbers, AssetNumberTypes) = (mode, types);
 
     private static List<string> _favourites = [];

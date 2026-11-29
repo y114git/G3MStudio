@@ -13,6 +13,10 @@ public static class ResourceTemplates
         return new GroupCommand([create, new RoomLayerCommand(name, RoomLayerCommand.AddInstances, 0, "Instances")]);
     }
 
+    /// <summary>The edit that makes a new font named <paramref name="name"/> from a TrueType or OpenType file (one undo step): the template font, its glyphs drawn from the file.</summary>
+    public static EditCommand NewFont(GameMakerData data, string name, byte[] fontFile) =>
+        new GroupCommand([New(data, "fonts", name), new FontReplaceCommand(name, fontFile, allCharacters: true)]);
+
     /// <summary>The edit that makes a new sprite named <paramref name="name"/> from the pictures (one undo step): the template sprite, then the frames as its own pictures, with the box, margins and mask of their size.</summary>
     public static EditCommand NewSprite(GameMakerData data, string name, IReadOnlyList<PixelBuffer> frames, bool force = false)
     {

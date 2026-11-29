@@ -10,6 +10,7 @@
     <PackageReference Include="NVorbis" Version="0.10.5" />
     <PackageReference Include="NLayer" Version="3.0.1" />
     <PackageReference Include="OggVorbisEncoder" Version="1.2.2" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <EmbeddedResource Include="..\G3MStudio\Assets\G3MStudio.ico" LogicalName="G3MStudio.ico" />
     <EmbeddedResource Include="Languages\*.json" />
     <EmbeddedResource Include="Resources\gml-reference.json" LogicalName="G3MStudio.Core.Resources.gml-reference.json" />

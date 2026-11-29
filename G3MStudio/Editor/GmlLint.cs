@@ -59,6 +59,13 @@ public static partial class GmlLint
     public const string MissingNew = "G3M116";
     public const string StringNumberCompare = "G3M117";
 
+    /// <summary>Every check, in code order; each can be turned off in the settings.</summary>
+    public static readonly IReadOnlyList<string> Rules =
+    [
+        UnknownFunction, ArgumentCount, ReadOnly, UnknownVariable, UnusedLocal, Unreachable, Deprecated, AssignInCondition, UnknownEscape, EmptyBody,
+        DuplicateCase, MissingReturn, ReadBeforeAssign, UnusedParameter, Shadowing, MissingNew, StringNumberCompare,
+    ];
+
     // Names that are always there, whatever the lists of the game say.
     private static readonly HashSet<string> Always = new(StringComparer.Ordinal)
     {

@@ -37,6 +37,7 @@ public sealed class ResourceListCommand : EditCommand
     private List<GameMakerCodeLocals>? _locals;
     private List<GameMakerEmbeddedAudio>? _audio;
     private GameMakerSprite? _newSprite;
+    private GameMakerTexturePageItem? _newFontSheet;
     private object? _item;
     private List<GameMakerGameObject.Event>? _shifted;
     private int _at = -1;
@@ -131,7 +132,7 @@ public sealed class ResourceListCommand : EditCommand
                 data.Rooms.Add((GameMakerRoom)_item);
                 break;
             case "fonts":
-                _item = new GameMakerFont { Name = name, DisplayName = data.Strings.MakeString("Arial", out _), EmSize = 12, ScaleX = 1, ScaleY = 1, RangeStart = 32, RangeEnd = 127, AntiAliasing = 1, Charset = 1 };
+                _item = NewFont(data, name);
                 data.Fonts.Add((GameMakerFont)_item);
                 break;
             case "sequences":
@@ -260,11 +261,27 @@ public sealed class ResourceListCommand : EditCommand
         if (data.CodeLocals is { } locals && locals.FirstOrDefault(x => x.Name == code.Name) is { } entry) locals.Remove(entry);
     }
 
+    // A new font holds the printable ASCII characters and a blank sheet of its own, so replacing it from a font file draws them at once. 256 by 128
+    // holds them at size 12 for common fonts; a bigger size grows the sheet when it is drawn.
+    private GameMakerFont NewFont(GameMakerData data, GameMakerString name)
+    {
+        var font = new GameMakerFont { Name = name, DisplayName = data.Strings.MakeString("Arial", out _), EmSize = 12, ScaleX = 1, ScaleY = 1, RangeStart = 32, RangeEnd = 127, AntiAliasing = 1, Charset = 1 };
+        for (var c = 32; c < 127; c++) font.Glyphs.Add(new GameMakerFont.Glyph { Character = (ushort)c });
+        if (data.EmbeddedTextures.Any(t => !t.TextureExternal))
+        {
+            using var blank = new ImageMagick.MagickImage(ImageMagick.MagickColors.Transparent, 256, 128);
+            font.Texture = _newFontSheet = SpriteTemplate.AddItem(data, blank);
+        }
+
+        return font;
+    }
+
     public override void Revert(GameMakerData data)
     {
         if (_item is null || _code is null) throw new InvalidOperationException("The edit was never applied.");
         var list = ListOf(data);
         if (_operation == New && _newSprite is { Textures: [{ Texture: { } item }, ..] }) SpriteTemplate.RemoveItem(data, item);
+        if (_operation == New && _newFontSheet is { } sheet) SpriteTemplate.RemoveItem(data, sheet);
 
         if (_operation == New)
         {

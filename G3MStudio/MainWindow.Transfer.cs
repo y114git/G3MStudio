@@ -128,13 +128,30 @@ public sealed partial class MainWindow
 
     public async Task ImportFilesAsync()
     {
-        var files = await PickPatchFiles(Loc.Current["transfer.pickFiles"]);
-        await ImportPathsAsync(files, files.Count == 1 ? Path.GetFileName(files[0]) : Loc.Current.Format("transfer.import.fileCount", ("count", files.Count)), review: false);
+        await ImportFileListAsync(await PickPatchFiles(Loc.Current["transfer.pickFiles"]), review: false);
     }
 
-    /// <summary>Dropped files and folders: pictures, sounds and GML become resources or replace the parts of the ones with their names (see <see cref="ImportPathsAsync"/>).</summary>
-    public void ImportFilePaths(IReadOnlyList<string> paths) =>
-        ImportPathsAsync(paths, paths.Count == 1 ? Path.GetFileName(paths[0]) : Loc.Current.Format("transfer.import.fileCount", ("count", paths.Count)), review: paths.Any(Directory.Exists)).Forget();
+    /// <summary>
+    /// Dropped files and folders: pictures (a GIF gives a frame for each of its frames), sounds and GML become resources or replace the parts of the ones with
+    /// their names (see <see cref="ImportPathsAsync"/>). A font file replaces the font with its name, or makes a new font.
+    /// </summary>
+    public void ImportFilePaths(IReadOnlyList<string> paths) => ImportFileListAsync(paths, review: paths.Any(Directory.Exists)).Forget();
+
+    private async Task ImportFileListAsync(IReadOnlyList<string> paths, bool review)
+    {
+        if (Workspaces.Current is not { } workspace) return;
+        var fonts = paths.Where(p => File.Exists(p) && FileImport.IsFont(p)).ToList();
+        foreach (var font in fonts)
+        {
+            var name = FileImport.Clean(Path.GetFileNameWithoutExtension(font));
+            if (workspace.Data.Fonts.Any(f => f.Name?.Content == name)) await ReplaceFontAsync(name, font);
+            else await NewFontFromFileAsync(font);
+            if (Workspaces.Current != workspace) return; // another file was opened while a font question was up: the rest is not for it
+        }
+
+        var rest = paths.Except(fonts).ToList();
+        if (rest.Count > 0) await ImportPathsAsync(rest, rest.Count == 1 ? Path.GetFileName(rest[0]) : Loc.Current.Format("transfer.import.fileCount", ("count", rest.Count)), review);
+    }
 
     public void ImportCodeFolder() => ImportCodeFolderAsync().Forget();
 

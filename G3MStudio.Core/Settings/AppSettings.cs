@@ -275,6 +275,9 @@ public sealed record AppSettings
     /// <summary>Folders and collections start open in the Explorer.</summary>
     public bool ExplorerFoldersOpen { get; init; } = true;
 
+    /// <summary>Every type heading and the data group start folded when a file opens; one opened by hand stays open for the session.</summary>
+    public bool ExplorerTypesFolded { get; init; }
+
     /// <summary>The bar under the Explorer list (count, thumbnails, zoom) is folded to a strip.</summary>
     public bool ExplorerOptionsFolded { get; init; }
 
@@ -330,6 +333,9 @@ public sealed record AppSettings
 
     /// <summary>Squiggles for syntax problems while typing, after a pause of about 400 ms.</summary>
     public bool CodeLiveCheck { get; init; } = true;
+
+    /// <summary>The code checks that are turned off, by rule code (G3M107 for deprecated functions).</summary>
+    public IReadOnlyList<string> CodeLintOff { get; init; } = [];
 
     /// <summary>Plugins run at all. Off stops every plugin; which ones are enabled is kept.</summary>
     public bool PluginsEnabled { get; init; } = true;

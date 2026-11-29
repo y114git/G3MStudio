@@ -203,7 +203,7 @@ public partial class MainWindow
         CodeSearch.CacheCapChars = s.CacheLimitMb * 125_000L; // an eighth of the limit in characters, the text being two bytes each
         Explorer.Model.ShowNulls = s.ShowNullEntries;
         G3MStudio.Explorer.HoverCards.Enabled = s.HoverPreviews;
-        (Explorer.Model.DefaultFolderView, Explorer.Model.ShowCounts, Explorer.Model.FoldersOpen) = (s.ExplorerFolderView, s.ExplorerShowCounts, s.ExplorerFoldersOpen);
+        (Explorer.Model.DefaultFolderView, Explorer.Model.ShowCounts, Explorer.Model.FoldersOpen, Explorer.Model.TypesFolded) = (s.ExplorerFolderView, s.ExplorerShowCounts, s.ExplorerFoldersOpen, s.ExplorerTypesFolded);
         (Explorer.Model.OpenDataOnSearch, Explorer.Model.HideData) = (s.ExplorerOpenDataOnSearch, s.ExplorerHideData);
         Explorer.OptionsFolded = s.ExplorerOptionsFolded;
         Explorer.ThumbnailSize = s.ExplorerThumbnailSize;
@@ -224,6 +224,7 @@ public partial class MainWindow
         Editor.EditorOptions.SetHoverDelay(s.CodeHoverDelayMs);
         _search.Configure(Math.Clamp(s.SearchContextLines, 0, 3), Math.Max(100, s.SearchMaxResults), s.SearchLive);
         Editor.EditorOptions.SetAssetNumbers(s.CodeAssetNumbers, s.CodeAssetNumberTypes);
+        Editor.EditorOptions.SetLintOff(s.CodeLintOff);
         Editor.EditorOptions.SetFavourites(s.FavouriteFunctions);
         if (_layerAutosave is { } autosave) autosave.Enabled = s.Image.LayerAutosave;
         ApplyShortcuts(s, Changed(x => (x.Shortcuts, x.ShortcutAliases)));

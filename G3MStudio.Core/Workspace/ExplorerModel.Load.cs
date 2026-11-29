@@ -10,13 +10,17 @@ public sealed partial class ExplorerModel
     // Types the user opened or folded by hand keep their state across files.
     private readonly HashSet<string> _touched = [];
 
+    /// <summary>Every type, the data group and the quick access group start folded when a file is loaded, except those opened or folded by hand.</summary>
+    public bool TypesFolded { get; set; }
+
     public void Load(GameMakerData? data)
     {
         _data = data;
         _sortedSections.Clear();
         ReadSections();
         foreach (var section in _sections.Where(s => !s.Type.IsData && !_touched.Contains(s.Type.Key)))
-            _ = section.ItemCount > FoldedAbove ? _expanded.Remove(section.Type.Key) : _expanded.Add(section.Type.Key);
+            _ = TypesFolded || section.ItemCount > FoldedAbove ? _expanded.Remove(section.Type.Key) : _expanded.Add(section.Type.Key);
+        foreach (var group in new[] { DataGroup, QuickGroup }.Where(g => !_touched.Contains(g))) _ = TypesFolded ? _expanded.Remove(group) : _expanded.Add(group);
         Rebuild();
     }
 

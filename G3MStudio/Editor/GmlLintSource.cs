@@ -101,9 +101,11 @@ public static class GmlLintSource
         var functions = new HashSet<string>(compiler.Keys, StringComparer.Ordinal);
         var ranges = new Dictionary<string, (int Min, int Max)>(StringComparer.Ordinal);
         var deprecated = new HashSet<string>(StringComparer.Ordinal);
+        var gms2 = data.IsGameMaker2();
         foreach (var entry in GmlReference.Default.Entries)
         {
-            if (entry.Deprecated) deprecated.Add(entry.Name);
+            // The reference marks what GameMaker 2 replaced: in a GameMaker 1 game those functions are the current ones.
+            if (entry.Deprecated && gms2) deprecated.Add(entry.Name);
             // The compiler list knows the version of the game; the reference decides only for a variable that list does not have.
             if (entry is { Kind: RefKind.Variable, ReadOnly: true } && !variables.Contains(entry.Name)) readOnly.Add(entry.Name);
             if (entry.Kind != RefKind.Function) continue;
@@ -112,6 +114,6 @@ public static class GmlLintSource
             if (GmlLint.Combine(entry.Name, documented, compiler.TryGetValue(entry.Name, out var counts) ? counts : null) is { } range) ranges[entry.Name] = range;
         }
 
-        return new Builtins(ranges, deprecated, functions, variables, readOnly, data.IsGameMaker2());
+        return new Builtins(ranges, deprecated, functions, variables, readOnly, gms2);
     }
 }

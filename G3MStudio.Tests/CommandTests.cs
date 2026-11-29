@@ -115,6 +115,8 @@ internal sealed class FakeShell : IShell
     public void ReplaceFramesFromFiles() { }
     public void ExportFrames() { }
     public void NewSpriteFromSheet() { }
+
+    public void NewFontFromFile() { }
     public void ConvertImageToTiles() { }
 
     public void ExportAllAudio() { }

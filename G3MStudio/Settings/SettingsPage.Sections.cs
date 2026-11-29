@@ -181,6 +181,21 @@ public sealed partial class SettingsPage
         var codeLive = new CheckBox { Name = "CodeLiveCheck", Tag = Loc.Current["settings.codeLiveCheck"], Content = Loc.Current["settings.codeLiveCheck"], IsChecked = s.CodeLiveCheck };
         codeLive.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CodeLiveCheck = codeLive.IsChecked == true }); };
 
+        // One box per code check; a cleared box hides that check's findings in every code tab.
+        var lintRules = new WrapPanel { Tag = Loc.Current["settings.codeChecks"], ItemSpacing = 12, LineSpacing = 4 };
+        foreach (var rule in Editor.GmlLint.Rules)
+        {
+            var code = rule;
+            var box = new CheckBox { Name = "CodeLint_" + code, Tag = Loc.Current["settings.lintRule." + code], Content = Loc.Current["settings.lintRule." + code], IsChecked = !s.CodeLintOff.Contains(code) };
+            Avalonia.Controls.ToolTip.SetTip(box, code);
+            box.IsCheckedChanged += (_, _) =>
+            {
+                if (_building) return;
+                _store.Update(x => x with { CodeLintOff = [.. Editor.GmlLint.Rules.Where(r => r == code ? box.IsChecked != true : x.CodeLintOff.Contains(r))] });
+            };
+            lintRules.Children.Add(box);
+        }
+
         var newGlobal = new CheckBox { Name = "NewScriptGlobal", Tag = Loc.Current["settings.newScriptGlobal"], Content = Loc.Current["settings.newScriptGlobal"], IsChecked = s.NewScriptGlobal };
         newGlobal.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { NewScriptGlobal = newGlobal.IsChecked == true }); };
 
@@ -223,6 +238,7 @@ public sealed partial class SettingsPage
             codeBrackets,
             codeLigatures,
             codeLive,
+            Row("settings.codeChecks", lintRules),
             newGlobal,
             Row("settings.codeAssetNumbers", assetMode),
             assetGame,

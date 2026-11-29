@@ -30,6 +30,16 @@ public sealed class GmlLintUiTests
     }
 
     [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000", Justification = "the workspace disposes the data")]
+    public void AGameMaker1GameGetsNoDeprecatedHintsForTheFunctionsItHas()
+    {
+        var data = TestData.Create();
+        data.GeneralInfo.Major = 1;
+        using var workspace = new Core.Workspace.Workspace("old.win", new Core.Workspace.DataFileIdentity("old.win", 0, ""), data, []);
+        Assert.False(GmlLintSource.For(workspace).IsDeprecated("draw_background"));
+    }
+
+    [Fact]
     public async Task AnEditMakesANewContextButKeepsTheBuiltInTables()
     {
         await CodeIntelUiTests.WithTab((_, workspace, _) =>
@@ -72,5 +82,26 @@ public sealed class GmlLintUiTests
             Assert.All(workspace.Problems.All, p => Assert.StartsWith("GML", p.Code, StringComparison.Ordinal));
             Assert.NotEmpty(workspace.Problems.All);
         }, "x = undefined_thing +;\n");
+    }
+
+    [Fact]
+    public async Task ACheckThatIsTurnedOffShowsNoFindingsAndTheOthersStay()
+    {
+        await CodeIntelUiTests.WithTab(async (tab, workspace, _) =>
+        {
+            await GmlProjectSymbols.ReadyAsync(workspace);
+            try
+            {
+                EditorOptions.SetLintOff([GmlLint.AssignInCondition]);
+                await tab.CheckLiveAsync();
+                var problems = workspace.Problems.All.Where(p => p.Source == "gml_Script_probe").ToList();
+                Assert.DoesNotContain(problems, p => p.Code == GmlLint.AssignInCondition);
+                Assert.Contains(problems, p => p.Code == GmlLint.UnknownVariable);
+            }
+            finally
+            {
+                EditorOptions.SetLintOff([]);
+            }
+        }, "if (x = 1) y = undefined_thing;\n");
     }
 }

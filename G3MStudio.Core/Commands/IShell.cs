@@ -207,6 +207,9 @@ public interface IShell : IOrganizeShell
     /// <summary>Cuts a picture file into the frames of a new sprite.</summary>
     void NewSpriteFromSheet();
 
+    /// <summary>Makes a new font from a TrueType or OpenType file the user picks.</summary>
+    void NewFontFromFile();
+
     void RemoveFrame();
 
     void MergePatches();
