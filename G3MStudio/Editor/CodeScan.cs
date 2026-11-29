@@ -18,10 +18,10 @@ public static class CodeScan
 
     /// <summary>The same on the calling thread. Never call it on the UI thread: it decompiles every entry.</summary>
     public static IReadOnlyList<NameHit> FindName(Workspace workspace, string name, CancellationToken cancellationToken = default) =>
-        [.. TextsContaining(workspace, name, cancellationToken).SelectMany(t => InText(t.Entry, t.Text, name, workspace.Gms2OrLater)).OrderBy(h => h.Entry, StringComparer.Ordinal).ThenBy(h => h.Line)];
+        [.. TextsContaining(workspace, name, cancellationToken: cancellationToken).SelectMany(t => InText(t.Entry, t.Text, name, workspace.Gms2OrLater)).OrderBy(h => h.Entry, StringComparer.Ordinal).ThenBy(h => h.Line)];
 
-    /// <summary>Every top-level code entry whose decompiled text contains the name (anywhere, so uses after a dot are included), in entry order.</summary>
-    public static IReadOnlyList<(string Entry, string Text)> TextsContaining(Workspace workspace, string name, CancellationToken cancellationToken = default)
+    /// <summary>Every top-level code entry whose decompiled text contains the name (anywhere, so uses after a dot are included), in entry order. Entries the decompiler gives up on are added to <paramref name="unreadable"/>.</summary>
+    public static IReadOnlyList<(string Entry, string Text)> TextsContaining(Workspace workspace, string name, ConcurrentBag<string>? unreadable = null, CancellationToken cancellationToken = default)
     {
         string[] entries;
         var context = default(G3MLib.DataFile.Decompiler.GlobalDecompileContext);
@@ -43,6 +43,7 @@ public static class CodeScan
             catch (Exception e) when (e is InvalidOperationException or ArgumentException or NullReferenceException or IndexOutOfRangeException)
             {
                 // An entry the decompiler gives up on has no text to search.
+                unreadable?.Add(entry);
             }
         });
         return [.. found.OrderBy(f => f.Entry, StringComparer.Ordinal)];

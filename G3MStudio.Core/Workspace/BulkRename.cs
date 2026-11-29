@@ -57,24 +57,35 @@ public static class BulkRename
         }
 
         var duplicated = steps.Where(s => s.Old != s.New && s.Problem is null).GroupBy(s => (s.Type, s.New)).Where(g => g.Skip(1).Any()).Select(g => g.Key).ToHashSet();
-        // A name that another rename of the batch gives up is still refused: the order of such a chain or swap cannot be made safe.
-        var leaving = steps.Where(s => s.Old != s.New).Select(s => (s.Type, s.Old)).ToHashSet();
-        return [.. steps.Select(s => new RenameStep(s.Type, s.Old, s.New, s.Problem ?? Check(s, duplicated, leaving, exists)))];
+        // A name that another rename of the batch gives up is free, so swaps and chains run. That holds only while the other rename can run itself: settle until no problem changes.
+        var problems = steps.Select(s => s.Problem ?? CheckName(s.Old, s.New, s.Type, duplicated)).ToArray();
+        while (true)
+        {
+            var leaving = steps.Where((s, i) => s.Old != s.New && problems[i] is null).Select(s => (s.Type, s.Old)).ToHashSet();
+            var next = steps.Select((s, i) => problems[i] ?? (s.Old != s.New && exists(s.Type, s.New) && !leaving.Contains((s.Type, s.New)) ? Taken : null)).ToArray();
+            if (next.SequenceEqual(problems)) break;
+            problems = next;
+        }
+
+        return [.. steps.Select((s, i) => new RenameStep(s.Type, s.Old, s.New, problems[i]))];
     }
 
-    private static string? Check((string Type, string Old, string New, string? Problem) s, HashSet<(string, string)> duplicated, HashSet<(string, string)> leaving, Func<string, string, bool> exists)
+    private static string? CheckName(string old, string next, string type, HashSet<(string, string)> duplicated)
     {
-        if (s.Old == s.New) return null;
-        if (s.New.Trim().Length == 0) return Empty;
-        if (s.New.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))) return Invalid;
-        if (duplicated.Contains((s.Type, s.New))) return Duplicate;
-        return exists(s.Type, s.New) || leaving.Contains((s.Type, s.New)) ? Taken : null;
+        if (old == next) return null;
+        if (next.Trim().Length == 0) return Empty;
+        if (next.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))) return Invalid;
+        return duplicated.Contains((type, next)) ? Duplicate : null;
     }
 
-    /// <summary>One undo step for every rename that can run; null when none can.</summary>
+    /// <summary>One undo step for every rename that can run; null when none can. A swap or a chain (a name that another rename gives up) goes through the rename service as one batch.</summary>
     public static EditCommand? Command(IEnumerable<RenameStep> steps)
     {
-        var run = steps.Where(s => s.Runs).Select(s => (EditCommand)new RenameResourceCommand(s.Type, s.Old, s.New)).ToList();
-        return run.Count == 0 ? null : run.Count == 1 ? run[0] : new GroupCommand(run);
+        var run = steps.Where(s => s.Runs).ToList();
+        if (run.Count == 0) return null;
+        var olds = run.Select(s => (s.Type, s.Old)).ToHashSet();
+        if (run.Any(s => olds.Contains((s.Type, s.New)))) return new RenameResourcesCommand([.. run.Select(s => new ResourceRename(s.Type, s.Old, s.New))]);
+        var each = run.Select(s => (EditCommand)new RenameResourceCommand(s.Type, s.Old, s.New)).ToList();
+        return each.Count == 1 ? each[0] : new GroupCommand(each);
     }
 }

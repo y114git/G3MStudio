@@ -28,15 +28,30 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (command is RenameResourcesCommand many)
+        {
+            // Names may swap, so every key first moves to a name of its own, then to its final one.
+            var pairs = many.Renames.Select((r, i) => (r.Type, From: op == "undo" ? r.New : r.Old, To: op == "undo" ? r.Old : r.New, Temp: $"\0rename{i}")).ToList();
+            foreach (var (type, from, _, temp) in pairs) FollowKey(type, from, temp, op, quiet: true);
+            foreach (var (type, _, to, temp) in pairs) FollowKey(type, temp, to, op, quiet: false);
+            return;
+        }
+
         if (command is not RenameResourceCommand rename) return;
-        var (from, to) = op == "undo" ? (rename.Args["new"], rename.Args["old"]) : (rename.Args["old"], rename.Args["new"]);
-        var (oldKey, newKey) = (ResourceTypes.KeyOf(rename.Args["type"], from), ResourceTypes.KeyOf(rename.Args["type"], to));
-        Docking.Rekey(oldKey, newKey, ForgetTabViews);
+        FollowKey(rename.Args["type"], op == "undo" ? rename.Args["new"] : rename.Args["old"], op == "undo" ? rename.Args["old"] : rename.Args["new"], op, quiet: false);
+    }
+
+    // The tabs and lists of a renamed resource follow its key. A quiet move is a step toward a swap: the tab is not shown again for a name that is not final.
+    private void FollowKey(string type, string from, string to, string op, bool quiet)
+    {
+        var (oldKey, newKey) = (ResourceTypes.KeyOf(type, from), ResourceTypes.KeyOf(type, to));
+        if (quiet) Docking.Tabs.Rekey(oldKey, newKey);
+        else Docking.Rekey(oldKey, newKey, ForgetTabViews);
         EditQuick(q => q.Rekey(oldKey, newKey));
-        if (op != "undo") Explorer.Flash(newKey);
+        if (op != "undo" && !quiet) Explorer.Flash(newKey);
         EditOrganizer(o => o.Rekey(oldKey, newKey));
         Workspaces.Current?.Nicknames.Rekey(oldKey, newKey); // the nickname goes with the resource, and back on undo
-        if (rename.Args["type"] == "tileSets" && Workspaces.Current is { } open) AutoTilesOf(open).RenameTileSet(from, to);
+        if (type == "tileSets" && Workspaces.Current is { } open) AutoTilesOf(open).RenameTileSet(from, to);
     }
 
     // A deleted resource leaves its folder and collections (a later resource of the same name must not inherit them); undo puts it back.

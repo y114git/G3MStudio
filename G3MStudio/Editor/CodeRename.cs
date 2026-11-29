@@ -9,7 +9,9 @@ public sealed record EntryChange(string Entry, string NewText, int Uses, int Str
 /// <param name="Changes">The entries that change.</param>
 /// <param name="Warnings">Language keys of the problems found.</param>
 /// <param name="Review">Uses after a dot (other.name, struct keys, enum members) that are not renamed because they cannot be resolved safely; the user checks them by hand.</param>
-public sealed record CodeRenamePlan(IReadOnlyList<EntryChange> Changes, IReadOnlyList<string> Warnings, IReadOnlyList<NameHit> Review)
+/// <param name="Direct">Set when entries that use the name cannot be decompiled: the name is then renamed in the name tables, which reaches every entry (and every use after a dot), and <paramref name="Changes"/> is not applied.</param>
+/// <param name="Unreadable">How many entries that use the name cannot be decompiled.</param>
+public sealed record CodeRenamePlan(IReadOnlyList<EntryChange> Changes, IReadOnlyList<string> Warnings, IReadOnlyList<NameHit> Review, RenameNameCommand? Direct = null, int Unreadable = 0)
 {
     public int Uses => Changes.Sum(c => c.Uses);
 
@@ -33,7 +35,8 @@ public static class CodeRename
         using (workspace.Lock.Read()) context = workspace.DecompileContext();
         var changes = new List<EntryChange>();
         var review = new List<NameHit>();
-        foreach (var (entry, text) in CodeScan.TextsContaining(workspace, oldName, cancellationToken))
+        var unreadable = new System.Collections.Concurrent.ConcurrentBag<string>();
+        foreach (var (entry, text) in CodeScan.TextsContaining(workspace, oldName, unreadable, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
             var doc = GmlDoc.Parse(text, workspace.Gms2OrLater);
@@ -50,9 +53,26 @@ public static class CodeRename
             if (edits.Count + strings.Count > 0) changes.Add(new EntryChange(entry, GmlSymbols.Apply(text, [.. edits, .. strings]), edits.Count, strings.Count));
         }
 
-        return new CodeRenamePlan(changes, warnings, review);
+        var (direct, count) = warnings.Count == 0 || warnings.All(w => w == "code.rename.collision") ? Direct(workspace, oldName, newName, unreadable) : (null, 0);
+        return new CodeRenamePlan(changes, warnings, review, direct, count);
     }
 
-    /// <summary>The edit that applies the plan: one undo step for every entry. A compile error in one entry reverts the others and throws.</summary>
-    public static EditCommand ToCommand(CodeRenamePlan plan) => new GroupCommand([.. plan.Changes.Select(c => new EditCodeCommand(c.Entry, c.NewText))]);
+    // An entry that cannot be decompiled can only be reached through the name tables. That works when the name is a variable or function the rename service accepts.
+    private static (RenameNameCommand? Command, int Count) Direct(Workspace workspace, string oldName, string newName, System.Collections.Concurrent.ConcurrentBag<string> unreadable)
+    {
+        if (unreadable.IsEmpty) return (null, 0);
+        using (workspace.Lock.Read())
+        {
+            foreach (var what in new[] { RenameNameCommand.Variable, RenameNameCommand.Function })
+            {
+                var users = RenameNameCommand.UsersOf(workspace.Data, what, oldName).Intersect(unreadable).Count();
+                if (users > 0 && RenameNameCommand.Refusal(workspace.Data, what, oldName, newName) is null) return (new RenameNameCommand(what, oldName, newName), users);
+            }
+        }
+
+        return (null, 0);
+    }
+
+    /// <summary>The edit that applies the plan: one undo step for every entry (or the direct rename, when entries cannot be decompiled). A compile error in one entry reverts the others and throws.</summary>
+    public static EditCommand ToCommand(CodeRenamePlan plan) => plan.Direct ?? (EditCommand)new GroupCommand([.. plan.Changes.Select(c => new EditCodeCommand(c.Entry, c.NewText))]);
 }

@@ -11,9 +11,9 @@ public sealed partial class RenameResourceCommand
     /// resource or to its name (rooms, objects, code). Each is listed under its new and its old name so the old folder is removed.
     /// Null (refresh everything) when an owner has no project type.
     /// </summary>
-    private static IReadOnlyList<ProjectTouch>? ProjectTouches(RenameChangeSet changes, IEnumerable<Reference> resourceUses, ReferenceIndex index)
+    internal static IReadOnlyList<ProjectTouch>? ProjectTouches(IReadOnlyList<RenameChange> changes, IEnumerable<Reference> resourceUses, IEnumerable<Reference> changeUses, ReferenceIndex index)
     {
-        var owners = resourceUses.Concat(changes.Uses).Concat(changes.SelectMany(c => index.FindUsages(c.String))).Select(r => r.Owner)
+        var owners = resourceUses.Concat(changeUses).Concat(changes.SelectMany(c => index.FindUsages(c.String))).Select(r => r.Owner)
             .Distinct(ReferenceEqualityComparer.Instance).ToList();
         var touches = new HashSet<ProjectTouch> { new("Strings", null) };
         foreach (var owner in owners)

@@ -51,6 +51,8 @@ public abstract class EditCommand
     public static EditCommand Create(string kind, IReadOnlyDictionary<string, string> args) => kind switch
     {
         RenameResourceCommand.Name => new RenameResourceCommand(args["type"], args["old"], args["new"], args.GetValueOrDefault("strings") != "0"),
+        RenameResourcesCommand.Name => RenameResourcesCommand.FromArgs(args),
+        RenameNameCommand.Name => new RenameNameCommand(args["what"], args["old"], args["new"]),
         EditCodeCommand.Name => new EditCodeCommand(args["entry"], args["text"]),
         SetPropertyCommand.Name => new SetPropertyCommand(args["type"], args["name"], args["path"], args["text"]),
         ListEntryCommand.Name => ListEntryCommand.FromArgs(args),
@@ -179,7 +181,7 @@ public sealed partial class RenameResourceCommand(string type, string oldName, s
             throw;
         }
 
-        _touches = ProjectTouches(_changes, index.FindUsages(resource), index);
+        _touches = ProjectTouches(_changes, index.FindUsages(resource), _changes.Uses, index);
     }
 
     public override void Revert(GameMakerData data)
