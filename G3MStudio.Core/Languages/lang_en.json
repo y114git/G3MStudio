@@ -1144,7 +1144,7 @@
     "overwrite": "Overwrite",
     "changed": "{name} was changed by another program after G3MStudio opened or last saved it. Overwrite it with your version, or save your version as a copy?",
     "changedRefused": "Did not save '{name}': it was changed outside G3MStudio. Your edits are kept.",
-    "groupAudioPending": "Did not save '{name}': replaced audio is waiting for a save, and a copy in the same folder cannot hold its own audio group files. Save As into another folder, or save the open file first.",
+    "groupAudioPending": "Did not save '{name}': replaced audio is waiting for a save, and a copy in the same folder cannot hold its own audio group files. Save As into another folder, or save the current file first.",
     "checksumWarning": "Saved {name}, but the file could not be checked afterwards: {reason}"
   },
   "quick": {

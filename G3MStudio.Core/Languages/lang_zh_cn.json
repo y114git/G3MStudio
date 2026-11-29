@@ -1144,7 +1144,7 @@
     "overwrite": "覆盖",
     "changed": "G3MStudio 打开或上次保存 {name} 之后，另一个程序修改了它。要用你的版本覆盖它，还是将你的版本另存为副本?",
     "changedRefused": "未保存“{name}”: 它在 G3MStudio 之外被修改。你的编辑已保留。",
-    "groupAudioPending": "未保存“{name}”: 替换的音频尚未保存,同一文件夹中的副本无法拥有自己的音频组文件。请另存到其他文件夹,或先保存当前打开的文件。",
+    "groupAudioPending": "未保存“{name}”: 替换的音频尚未保存,同一文件夹中的副本无法拥有自己的音频组文件。请使用“另存为”保存到其他文件夹,或先保存当前打开的文件。",
     "checksumWarning": "已保存 {name}，但之后无法检查该文件: {reason}"
   },
   "quick": {

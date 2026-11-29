@@ -1144,7 +1144,7 @@
     "overwrite": "Sobrescribir",
     "changed": "Otro programa cambió {name} después de que G3MStudio lo abriera o lo guardara por última vez. ¿Sobrescribirlo con tu versión o guardar tu versión como copia?",
     "changedRefused": "No se guardó «{name}»: se cambió fuera de G3MStudio. Tus ediciones se conservan.",
-    "groupAudioPending": "No se guardó «{name}»: hay audio reemplazado pendiente de guardar y una copia en la misma carpeta no puede tener sus propios archivos de grupo de audio. Usa Guardar como en otra carpeta, o guarda antes el archivo abierto.",
+    "groupAudioPending": "No se guardó «{name}»: hay audio reemplazado pendiente de guardar y una copia en la misma carpeta no puede tener sus propios archivos de grupo de audio. Usa Guardar como en otra carpeta, o guarda antes el archivo actual.",
     "checksumWarning": "Se guardó {name}, pero después no se pudo comprobar el archivo: {reason}"
   },
   "quick": {
