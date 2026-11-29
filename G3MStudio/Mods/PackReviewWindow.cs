@@ -29,6 +29,7 @@ public sealed class PackReviewWindow : Window
         report.Click += async (_, _) => await SaveReportAsync();
         var notes = new List<string> { Loc.Current.Format("mods.pack.summary", ("apply", plan.Count(PackState.Apply)), ("done", plan.Count(PackState.AlreadyApplied)), ("conflicts", plan.Count(PackState.Conflict)), ("missing", plan.Count(PackState.Missing))) };
         if (otherFile) notes.Add(Loc.Current["mods.pack.otherVersion"]);
+        if (plan.Legacy && plan.Count(PackState.Unverified) > 0) notes.Add(Loc.Current["mods.pack.legacyPack"]);
         if (plan.Refusal is not null) notes.Add(plan.Refusal);
         var head = new TextBlock { Name = "PackSummary", Text = string.Join(Environment.NewLine, notes), TextWrapping = TextWrapping.Wrap, Margin = new Avalonia.Thickness(0, 0, 0, ModsUi.Space(2)) };
         DockPanel.SetDock(head, Avalonia.Controls.Dock.Top);
@@ -45,17 +46,18 @@ public sealed class PackReviewWindow : Window
             PackState.Apply => Loc.Current["mods.pack.state.apply"],
             PackState.AlreadyApplied => Loc.Current["mods.pack.state.alreadyApplied"],
             PackState.Conflict => Loc.Current["mods.pack.state.conflict"],
+            PackState.Unverified => Loc.Current["mods.pack.state.unverified"],
             _ => Loc.Current["mods.pack.state.missing"],
         };
         var row = new Grid { ColumnSpacing = ModsUi.Space(2) };
         void Put(Control control)
         {
-            row.ColumnDefinitions.Add(new ColumnDefinition(row.ColumnDefinitions.Count == (item.State == PackState.Conflict ? 1 : 0) ? new GridLength(1, GridUnitType.Star) : GridLength.Auto));
+            row.ColumnDefinitions.Add(new ColumnDefinition(row.ColumnDefinitions.Count == (item.NeedsChoice ? 1 : 0) ? new GridLength(1, GridUnitType.Star) : GridLength.Auto));
             Grid.SetColumn(control, row.ColumnDefinitions.Count - 1);
             row.Children.Add(control);
         }
 
-        if (item.State == PackState.Conflict) Put(Choice(item));
+        if (item.NeedsChoice) Put(Choice(item));
         Put(new TextBlock { Text = $"{state}  {Loc.Current["explorer.type." + change.Type]}  {change.Name}", VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
         if (item.Merge is { } merge) Put(new TextBlock { Text = merge.Clean ? Loc.Current["mods.pack.mergeClean"] : Loc.Current.Format("mods.pack.mergeClash", ("count", merge.Conflicts)), Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap });
         return row;
@@ -67,7 +69,7 @@ public sealed class PackReviewWindow : Window
         var options = new List<Resolution> { Resolution.KeepMine, Resolution.KeepTheirs };
         if (item.Merge is { Clean: true }) options.Add(Resolution.MergeCode);
         foreach (var option in options) box.Items.Add(option switch { Resolution.KeepMine => Loc.Current["mods.pack.keepMine"], Resolution.KeepTheirs => Loc.Current["mods.pack.keepTheirs"], _ => Loc.Current["mods.pack.merge"] });
-        box.SelectedIndex = 0;
+        box.SelectedIndex = options.IndexOf(ModPackApplier.ChoiceOf(item, null));
         box.SelectionChanged += (_, _) => _choices[item.Key] = options[Math.Max(box.SelectedIndex, 0)];
         return box;
     }

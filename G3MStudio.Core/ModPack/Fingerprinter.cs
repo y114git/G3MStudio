@@ -12,9 +12,9 @@ namespace G3MStudio.Core.ModPack;
 /// <summary>
 /// A content hash of one resource, taken from the library's hash of the whole file (every property, room layers and tiles, audio bytes, glyphs, masks,
 /// events, code). Pictures are hashed by pixels, not by their place on the texture page, so a repacked page changes nothing. The library hashes the whole
-/// file at once, so the first lookup is slow on a big file: call it off the UI thread.
+/// file at once, so the first lookup is slow on a big file: call it off the UI thread. <paramref name="path"/> is the data file on disk; it lets the hash read sound data kept in audio group files beside it.
 /// </summary>
-public sealed class Fingerprinter(GameMakerData data) : IDisposable
+public sealed class Fingerprinter(GameMakerData data, string? path = null) : IDisposable
 {
     private TextureWorker? _worker;
     private Dictionary<string, Dictionary<string, string>>? _all;
@@ -43,7 +43,7 @@ public sealed class Fingerprinter(GameMakerData data) : IDisposable
     public string? Of(string type, string name)
     {
         if (!Groups.TryGetValue(type, out var group)) return null;
-        _all ??= ResourceHashService.HashAll(data);
+        _all ??= ResourceHashService.HashAll(data, path);
         if (!_all[group].TryGetValue(name, out var hash)) return null;
         // The library hashes a tile set's grid but not its picture, and a particle system only by the names of its emitters.
         if (type == "tileSets" && PropertyModel.FindRoot(data, type, name) is { } root) return Combine(hash, Textures(root).Select(item => Pixels(item, name)));

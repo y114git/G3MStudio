@@ -25,7 +25,7 @@ public sealed partial class ProjectLink
             SetWriting(true);
             var data = read ?? _workspace.Data;
             DeltaProject.KeepOriginal(_userData, Record.Id, original, Path.GetFileName(_workspace.Path), data);
-            ProjectNames only = read is null ? [] : DeltaProject.Changed(read, _workspace.Data, [], cancellationToken);
+            ProjectNames only = read is null ? [] : DeltaProject.Changed(read, _workspace.Data, [], original, _workspace.Path, cancellationToken);
             ProjectNames deleted = read is null ? [] : DeltaProject.Missing(read, _workspace.Data);
             var result = G3MProjectService.Export(_workspace.Data, Folder, _workspace.Path, DeltaOptions(only, deleted), progress, cancellationToken);
             Warnings.AddRange(result.Warnings);
@@ -49,7 +49,7 @@ public sealed partial class ProjectLink
         var deleted = DeltaProject.Deleted(_userData, Record.Id, _workspace.Data);
         if (!full) return G3MProjectService.Update(_workspace.Data, Folder, null, UpdateOptions(touches, deleted), null, cancellationToken);
         var origin = original ?? throw new InvalidOperationException("The original data file was not read.");
-        var only = DeltaProject.Changed(origin.Data, _workspace.Data, ProjectTypes(), cancellationToken);
+        var only = DeltaProject.Changed(origin.Data, _workspace.Data, ProjectTypes(), origin.Path, _workspace.Path, cancellationToken);
         var result = G3MProjectService.Export(_workspace.Data, Folder, _workspace.Path, DeltaOptions(only, deleted), null, cancellationToken);
         DeltaProject.RecordBase(_workspace.Data, Folder, Record.Name, origin.Path);
         return result;

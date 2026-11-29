@@ -43,13 +43,13 @@ public sealed partial class ProjectLink
             using var origin = await GameMakerIO.ReadAsync(original, NoProgress.Instance, cancellationToken);
             var wrong = await Exclusive(() =>
             {
-                G3MProjectService.Export(_workspace.Data, fresh, _workspace.Path, DeltaOptions(DeltaProject.Changed(origin, _workspace.Data, [], cancellationToken), DeltaProject.Missing(origin, _workspace.Data)), null, cancellationToken);
+                G3MProjectService.Export(_workspace.Data, fresh, _workspace.Path, DeltaOptions(DeltaProject.Changed(origin, _workspace.Data, [], original, _workspace.Path, cancellationToken), DeltaProject.Missing(origin, _workspace.Data)), null, cancellationToken);
                 DeltaProject.RecordBase(_workspace.Data, fresh, Record.Name, original);
                 Directory.CreateDirectory(Path.GetDirectoryName(check) ?? ".");
                 G3MProjectService.Build(Path.Combine(fresh, Record.Name + G3MProjectService.FileExtension), original, check);
                 using var stream = File.OpenRead(check);
                 using var built = GameMakerIO.Read(stream);
-                return DataDiff.Compare(built, _workspace.Data, cancellationToken).Items.Count;
+                return DataDiff.Compare(built, _workspace.Data, check, _workspace.Path, cancellationToken).Items.Count;
             }, cancellationToken);
             if (wrong > 0) return wrong;
             var units = (await G3MProjectService.OpenAsync(ProjectFile, null, cancellationToken)).Resources.Select(r => r.Path.Split('/')[0]).Append(Path.GetFileName(ProjectFile)).Distinct(StringComparer.Ordinal).ToList();

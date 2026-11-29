@@ -32,7 +32,8 @@ public sealed record ModPackContent(PackManifest Manifest, IReadOnlyList<PackEnt
 public static class ModPackFile
 {
     public const string Extension = ".g3mpack", FormatName = "g3mstudio-pack";
-    public const int FormatVersion = 1;
+    // Version 2 packs hold the library's resource hashes. Version 1 packs hold the older property hashes, which cannot be compared with them.
+    public const int FormatVersion = 2, LibraryHashVersion = 2;
     private const long MaxMemberBytes = 512L * 1024 * 1024, MaxTotalBytes = 2L * 1024 * 1024 * 1024;
     private const int MaxMembers = 100_000;
 

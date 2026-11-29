@@ -2886,11 +2886,13 @@
       "reapplyTitle": "Aplicar paquete de mod: {name} {version}",
       "summary": "{apply} por aplicar, {done} ya están, {conflicts} conflictos, {missing} no se pueden aplicar. Nada cambia hasta que pulses Aplicar.",
       "otherVersion": "El paquete se hizo para otra versión del archivo de datos. Los cambios se emparejan por nombre y contenido del recurso.",
+      "legacyPack": "El paquete se hizo con una versión anterior de G3MStudio, así que no se puede saber si un elemento cambió aquí. Esos elementos están marcados y toman la versión del paquete salvo que elijas conservar la tuya.",
       "state": {
         "apply": "Aplicar",
         "alreadyApplied": "Ya aplicado",
         "conflict": "Conflicto",
-        "missing": "No se puede aplicar"
+        "missing": "No se puede aplicar",
+        "unverified": "Paquete antiguo, sin comprobar"
       },
       "mergeClean": "se fusiona sin conflictos",
       "mergeClash": "{count} {count:parte|partes} en conflicto",

@@ -2886,11 +2886,13 @@
       "reapplyTitle": "モッドパックの適用: {name} {version}",
       "summary": "適用 {apply} 件、適用済み {done} 件、競合 {conflicts} 件、適用不可 {missing} 件。適用を押すまで何も変わりません。",
       "otherVersion": "このパックは別バージョンのデータファイル用に作られています。変更はリソース名と内容で照合されます。",
+      "legacyPack": "このパックは古いバージョンの G3MStudio で作られているため、項目がこのファイルで変更されたかどうかを判断できません。該当の項目には印が付き、自分の内容を残す選択をしない限りパックの内容が使われます。",
       "state": {
         "apply": "適用",
         "alreadyApplied": "適用済み",
         "conflict": "競合",
-        "missing": "適用不可"
+        "missing": "適用不可",
+        "unverified": "旧形式のパック、未確認"
       },
       "mergeClean": "問題なくマージできます",
       "mergeClash": "競合箇所 {count} 件",

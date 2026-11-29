@@ -16,7 +16,7 @@ public sealed class ExternalAudioTests
     private static readonly byte[] Streamed = AudioCodec.Encode(new PcmAudio([.. Enumerable.Repeat(0.25f, 8000)], 1, 8000), "wav");
 
     // An audiogroupN.dat made by hand: FORM, one AUDO chunk, a pointer table and the entries (size, bytes, padded to four).
-    private static void WriteGroup(string path, params byte[][] entries)
+    internal static void WriteGroup(string path, params byte[][] entries)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);

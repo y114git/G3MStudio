@@ -2886,11 +2886,13 @@
       "reapplyTitle": "应用模组包：{name} {version}",
       "summary": "待应用 {apply} 项，已存在 {done} 项，冲突 {conflicts} 项，无法应用 {missing} 项。点击“应用”之前不会有任何更改。",
       "otherVersion": "此包是针对另一版本的数据文件制作的。更改按资源名称和内容匹配。",
+      "legacyPack": "此包由旧版 G3MStudio 制作，无法判断项目在这里是否已更改。这些项目会被标记，除非你选择保留自己的版本，否则采用包中的版本。",
       "state": {
         "apply": "应用",
         "alreadyApplied": "已应用",
         "conflict": "冲突",
-        "missing": "无法应用"
+        "missing": "无法应用",
+        "unverified": "旧版包，未检查"
       },
       "mergeClean": "可干净合并",
       "mergeClash": "{count} 处冲突",

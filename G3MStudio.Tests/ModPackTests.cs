@@ -212,6 +212,29 @@ public sealed class ModPackTests : IDisposable
     }
 
     [Fact]
+    public async Task AnOlderPackIsNotComparedByHashAndTakesThePackVersionByDefault()
+    {
+        using var left = await Open("a.win", Base());
+        using var right = await Open("b.win", Modded());
+        var other = Base();
+        new EditHistory(other).Execute(new SetPropertyCommand("sprites", "spr_a", "OriginX", "9"));
+        using var target = await Open("t.win", other);
+        var pack = Pack(left, right);
+        Assert.Equal(ModPackFile.FormatVersion, pack.Manifest.FormatVersion);
+        var old = pack with { Manifest = pack.Manifest with { FormatVersion = 1 } };
+
+        var plan = ModPackApplier.Plan(old, target.Data, Token);
+        Assert.True(plan.Legacy);
+        Assert.Equal(0, plan.Count(PackState.Conflict));
+        var item = Assert.Single(plan.Items, i => i.Key == "sprites:spr_a");
+        Assert.Equal(PackState.Unverified, item.State);
+        Assert.Equal(Resolution.KeepTheirs, ModPackApplier.ChoiceOf(item, null));
+
+        target.Edit(ModPackApplier.Build(plan, target.Data) ?? throw new InvalidOperationException("nothing to apply"));
+        Assert.Equal(4, target.Data.Sprites.Single(s => s.Name.Content == "spr_a").OriginX);
+    }
+
+    [Fact]
     public async Task ApplyingOneItemAtATimeMakesMineLikeTheOtherAndUndoes()
     {
         using var mine = await Open("a.win", Base());

@@ -85,7 +85,7 @@ public sealed partial class MainWindow
             {
                 using (left.Lock.Read())
                 using (right.Lock.Read())
-                    return DataDiff.Compare(left.Data, right.Data, token);
+                    return DataDiff.Compare(left.Data, right.Data, left.Path, right.Path, token);
             }, token);
             return (true, Loc.Current.Format("mods.diff.compared", ("count", result.Items.Count)));
         });
@@ -223,7 +223,7 @@ public sealed partial class MainWindow
             plan = await Task.Run(() =>
             {
                 var pack = ModPackFile.Read(packPath);
-                using (workspace.Lock.Read()) return ModPackApplier.Plan(pack, workspace.Data);
+                using (workspace.Lock.Read()) return ModPackApplier.Plan(pack, workspace.Data, workspace.Path);
             });
         }
         catch (Exception e) when (e is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)

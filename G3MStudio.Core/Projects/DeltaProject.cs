@@ -113,10 +113,10 @@ public static class DeltaProject
     }
 
     /// <summary>The resources that differ between the original and the model, by project type (added or changed ones; removed ones are <see cref="Deleted"/>).</summary>
-    public static ProjectNames Changed(GameMakerData original, GameMakerData current, CancellationToken cancellationToken = default)
+    public static ProjectNames Changed(GameMakerData original, GameMakerData current, string? originalPath, string? currentPath, CancellationToken cancellationToken = default)
     {
         var names = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        foreach (var item in DataDiff.Compare(original, current, cancellationToken).Items.Where(i => i.Kind != ChangeKind.Removed))
+        foreach (var item in DataDiff.Compare(original, current, originalPath, currentPath, cancellationToken).Items.Where(i => i.Kind != ChangeKind.Removed))
         {
             if (ResourceTypes.Find(current, ResourceTypes.KeyOf(item.Type, item.Name)) is not { } found || RenameResourceCommand.ProjectTypes(found) is not { } types) continue;
             foreach (var type in types)
@@ -160,9 +160,9 @@ public static class DeltaProject
     /// What the model changed against the original. <paramref name="keepTypes"/> are the types the project folder has now: each gets an entry (empty when nothing
     /// of it differs any more), so a delta export replaces their folders instead of leaving old ones behind.
     /// </summary>
-    public static ProjectNames Changed(GameMakerData original, GameMakerData current, IEnumerable<string> keepTypes, CancellationToken cancellationToken)
+    public static ProjectNames Changed(GameMakerData original, GameMakerData current, IEnumerable<string> keepTypes, string? originalPath, string? currentPath, CancellationToken cancellationToken)
     {
-        var changed = Changed(original, current, cancellationToken);
+        var changed = Changed(original, current, originalPath, currentPath, cancellationToken);
         foreach (var type in keepTypes) changed.TryAdd(type, new HashSet<string>(StringComparer.Ordinal));
         return changed;
     }

@@ -2886,11 +2886,13 @@
       "reapplyTitle": "Apply Mod Pack: {name} {version}",
       "summary": "{apply} to apply, {done} already there, {conflicts} conflicts, {missing} cannot be applied. Nothing changes until you press Apply.",
       "otherVersion": "The pack was made against another version of the data file. Changes are matched by resource name and content.",
+      "legacyPack": "This pack was made by an older version of G3MStudio, so it cannot tell whether an item changed here. Those items are marked and take the pack's version unless you choose to keep yours.",
       "state": {
         "apply": "Apply",
         "alreadyApplied": "Already applied",
         "conflict": "Conflict",
-        "missing": "Cannot apply"
+        "missing": "Cannot apply",
+        "unverified": "Older pack, not checked"
       },
       "mergeClean": "merges cleanly",
       "mergeClash": "{count} clashing {count:part|parts}",

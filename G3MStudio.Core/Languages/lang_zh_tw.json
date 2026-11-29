@@ -2886,11 +2886,13 @@
       "reapplyTitle": "套用模組套件：{name} {version}",
       "summary": "待套用 {apply} 項，已存在 {done} 項，衝突 {conflicts} 項，無法套用 {missing} 項。按下「套用」之前不會有任何變更。",
       "otherVersion": "此套件是針對另一版本的資料檔案製作的。變更依資源名稱與內容比對。",
+      "legacyPack": "此套件由舊版 G3MStudio 製作，無法判斷項目在這裡是否已變更。這些項目會被標記，除非你選擇保留自己的版本，否則採用套件中的版本。",
       "state": {
         "apply": "套用",
         "alreadyApplied": "已套用",
         "conflict": "衝突",
-        "missing": "無法套用"
+        "missing": "無法套用",
+        "unverified": "舊版套件，未檢查"
       },
       "mergeClean": "可乾淨合併",
       "mergeClash": "{count} 處衝突",

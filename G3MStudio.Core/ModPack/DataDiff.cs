@@ -39,10 +39,13 @@ public sealed record DiffResult(IReadOnlyList<DiffItem> Items)
 public static class DataDiff
 {
     /// <summary>Hold the read locks of both files when called off the UI thread.</summary>
-    public static DiffResult Compare(GameMakerData left, GameMakerData right, CancellationToken cancellationToken = default)
+    public static DiffResult Compare(GameMakerData left, GameMakerData right, CancellationToken cancellationToken = default) => Compare(left, right, null, null, cancellationToken);
+
+    /// <summary>The paths of the files let the hash read sounds that sit in audio group files beside them.</summary>
+    public static DiffResult Compare(GameMakerData left, GameMakerData right, string? leftPath, string? rightPath, CancellationToken cancellationToken = default)
     {
-        using var l = new Fingerprinter(left);
-        using var r = new Fingerprinter(right);
+        using var l = new Fingerprinter(left, leftPath);
+        using var r = new Fingerprinter(right, rightPath);
         var items = new List<DiffItem>();
         foreach (var type in CopyPlanner.Supported)
         {
