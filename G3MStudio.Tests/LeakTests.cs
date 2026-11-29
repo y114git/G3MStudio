@@ -99,7 +99,7 @@ public sealed class LeakTests(ITestOutputHelper output)
             {
                 weak.Add(await OpenAndCloseFile(dir, path));
                 await Settle(() => weak.Take(weak.Count - 1).All(w => !w.IsAlive)); // only the newest closed workspace may still be pending
-                heap.Add(GC.GetTotalMemory(true));
+                heap.Add(HeapDump.LiveBytes());
             }
 
             output.WriteLine("managed heap after each close (KB): " + string.Join(", ", heap.Select(x => x / 1024)));

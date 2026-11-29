@@ -1,15 +1,33 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime;
 using System.Text.RegularExpressions;
 
 namespace G3MStudio.Tests;
 
 /// <summary>
-/// Heap dumps by the dotnet-gcdump tool, for a memory check that fails only on a CI runner: the types that grew between two dumps name the leak.
-/// Off unless the HEAP_DUMPS variable names a folder and the tool is on the path.
+/// Heap readings for the memory checks: the live bytes, and heap dumps by the dotnet-gcdump tool for a check that fails only on a CI runner, where the
+/// types that grew between two dumps name the leak. Dumps are off unless the HEAP_DUMPS variable names a folder and the tool is on the path.
 /// </summary>
 internal static partial class HeapDump
 {
+    /// <summary>
+    /// The bytes of live objects after a blocking, compacting full collection. GC.GetTotalMemory also counts the free space between objects, which
+    /// grew by 8 MB between two readings on the macOS x64 runner while heap dumps taken at the same points showed 22 KB more live objects.
+    /// </summary>
+    public static long LiveBytes()
+    {
+        for (var pass = 0; pass < 2; pass++)
+        {
+            GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+            GC.WaitForPendingFinalizers();
+        }
+
+        var info = GC.GetGCMemoryInfo();
+        return info.HeapSizeBytes - info.FragmentedBytes;
+    }
+
     /// <summary>Dumps the heap of this process into the HEAP_DUMPS folder, or returns null when that is off or the tool fails.</summary>
     public static string? Take(string name)
     {

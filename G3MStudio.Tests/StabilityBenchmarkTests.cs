@@ -93,13 +93,7 @@ public sealed class StabilityBenchmarkTests(ITestOutputHelper output)
                 Dispatcher.UIThread.RunJobs();
                 if (round % 10 == 9)
                 {
-                    for (var pass = 0; pass < 2; pass++)
-                    {
-                        GC.Collect();
-                        GC.WaitForPendingFinalizers();
-                    }
-
-                    heap.Add(GC.GetTotalMemory(true) / 1024);
+                    heap.Add(HeapDump.LiveBytes() / 1024);
                     // Off the UI thread, so the dispatcher keeps running while the tool walks the heap.
                     if (round >= 19) dumps.Add(await Task.Run(() => HeapDump.Take($"{label}-{round + 1}-tabs")));
                 }
