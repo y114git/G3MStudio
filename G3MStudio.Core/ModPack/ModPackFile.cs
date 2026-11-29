@@ -9,7 +9,7 @@ namespace G3MStudio.Core.ModPack;
 public sealed record PackManifest(string Format, int FormatVersion, string Name, string Version, string Game, string TargetHash, CopyVersion GameVersion, IReadOnlyList<string> Authors, DateTimeOffset Created);
 
 /// <summary>
-/// One change. Op is add, replace, remove or code. The hashes are <see cref="Fingerprinter"/> hashes: BaseHash of the resource before the change
+/// One change. Op is add, replace, remove or code. The hashes are library resource hashes (see <see cref="Fingerprinter"/>): BaseHash of the resource before the change
 /// (null for add), NewHash after it (null for remove). The path fields name the pack members that hold the payload and the code texts.
 /// </summary>
 public sealed record PackChange(string Type, string Name, string Op, string? BaseHash, string? NewHash, PackMembers? Members = null)
