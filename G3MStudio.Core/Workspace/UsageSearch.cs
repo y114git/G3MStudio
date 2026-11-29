@@ -80,7 +80,7 @@ public static class UsageSearch
         // Repeat with that code counted as part of its holder until nothing more turns up.
         var holders = new Dictionary<object, object[]>(ReferenceEqualityComparer.Instance);
         bool Gone(object owner, object candidate) => ReferenceEquals(owner, candidate) || dead.Contains(owner)
-            || owner is GameMakerCode code && HoldersOf(index, holders, code).Any(h => ReferenceEquals(h, candidate) || dead.Contains(h));
+            || owner is GameMakerCode code && HoldersOf(index, holders, code) is { Length: > 0 } held && held.All(h => ReferenceEquals(h, candidate) || dead.Contains(h)); // code a live entry also holds runs
         bool grew;
         do
         {

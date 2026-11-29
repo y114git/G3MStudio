@@ -145,6 +145,25 @@ public sealed class DeadResourcesTests
     }
 
     [Fact]
+    public async Task CodeThatALiveEntryAlsoHoldsKeepsWhatItUses()
+    {
+        // The code of scr_1 runs at game start through the global init list, although nothing refers to the script itself; obj_0, which that code creates, is used.
+        using var dir = new TempDir();
+        var (_, workspace) = await Open(dir, data =>
+        {
+            var group = new CodeImportGroup(data);
+            group.QueueReplace("gml_Script_scr_1", "instance_create_depth(0, 0, 0, obj_0);");
+            group.Import();
+#pragma warning disable CA2000 // the data model owns what is added to it
+            data.GlobalInitScripts.Add(new GameMakerGlobalInit { Code = data.Code.First(c => c.Name?.Content == "gml_Script_scr_1") });
+#pragma warning restore CA2000
+        });
+
+        var hits = UsageSearch.UnreferencedAssets(workspace.Data, ReferenceCache.Of(workspace.Data).Get(workspace.Data, TestContext.Current.CancellationToken), cancellationToken: TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(hits, h => h.Type == "objects" && ResourceTypes.NameOf(h.Item) == "obj_0");
+    }
+
+    [Fact]
     public async Task WhatAMaybeUsedResourceUsesIsNotListed()
     {
         // room_r is unused but has a nickname, so it may still be reached in a way the index cannot see; obj_0, used only by its creation code, must stay.
