@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using G3MLib.DataFile.Models;
+using G3MStudio.Localization;
 using G3MStudio.Rooms;
 
 namespace G3MStudio.Editor;
@@ -36,6 +37,11 @@ public sealed class TilePalette : ScrollViewer
         SheetNav.Attach(this);
         Ready = ShowAsync(textures);
         PointerPressed += OnPointer;
+        // The click that opens the menu also chose the tile under the pointer, so the item asks about the tile in the marker.
+        var find = new MenuItem { Name = "FindTileUses", Header = Loc.Current["tileSet.findRooms"] };
+        find.Click += (_, _) => FindRequested?.Invoke(_set, SelectedIndex);
+        ContextMenu = new ContextMenu { Items = { find } };
+        ContextMenu.Opening += (_, e) => e.Cancel = SelectedIndex <= 0; // tile 0 is the empty cell, no layer uses it
         Select(set.GMS2TileCount > 1 ? 1 : 0); // tile 0 is the empty cell, so a set with no tiles has nothing to paint
     }
 
@@ -58,6 +64,9 @@ public sealed class TilePalette : ScrollViewer
 
     /// <summary>The value to store in a tile map cell: the index with the flags in bits 28 to 30.</summary>
     public uint TileValue => (uint)SelectedIndex | (uint)(Flags & 7) << 28;
+
+    /// <summary>Find uses was chosen: the tile set and the tile index.</summary>
+    public event Action<GameMakerBackground, int>? FindRequested;
 
     public Task Ready { get; }
 

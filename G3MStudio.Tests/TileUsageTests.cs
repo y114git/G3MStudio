@@ -28,6 +28,7 @@ public sealed class TileUsageTests
         Assert.Single(await UsageSearch.FindTileAsync(workspace, "ts_a", 9, token));
         Assert.Empty(await UsageSearch.FindTileAsync(workspace, "ts_a", 0, token));
         Assert.Empty(await UsageSearch.FindTileAsync(workspace, "ts_a", 6, token));
+        Assert.Single(await UsageSearch.FindTileAsync(workspace, "ts_a", 5, token));
         Assert.Empty(await UsageSearch.FindTileAsync(workspace, "no_such_set", 5, token));
     }
 }

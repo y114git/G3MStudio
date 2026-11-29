@@ -15,6 +15,7 @@ public sealed partial class RoomPreview
     {
         View.TileLayer = layer?.TilesData?.Background is not null ? layer : null;
         _palette = layer?.TilesData?.Background is { } set ? new TilePalette(set, _textures) : null;
+        if (_palette is { } made) made.FindRequested += (tileSet, index) => FindTileRequested?.Invoke(tileSet, index);
         _paletteHost.Child = _palette is null ? null : new StackPanel
         {
             Spacing = 4,

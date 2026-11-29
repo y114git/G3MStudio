@@ -60,6 +60,7 @@ public sealed partial class MainWindow
         view.PlaceSource = () => Explorer.SelectedKey;
         view.EditImageRequested += EditImageKey;
         view.GoToRequested += OpenEntry;
+        view.FindTileRequested += (set, index) => { if (Workspaces.Current is { } workspace) FindTileUses(workspace, set, index); };
         view.PickChanged += UpdateNavigationContext;
         view.ShortcutTip = id => KeyTips.For(Registry, id, Loc.Current[AppCommands.TitleKey(id)]);
         if (_savedRooms?.GetValueOrDefault(key) is { } saved) view.RestoreViewAsync(saved).Forget();

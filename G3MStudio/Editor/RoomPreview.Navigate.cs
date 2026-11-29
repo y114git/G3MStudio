@@ -1,3 +1,4 @@
+using G3MLib.DataFile.Models;
 using G3MStudio.Core.Navigation;
 using static G3MLib.DataFile.Models.GameMakerRoom;
 
@@ -8,6 +9,9 @@ public sealed partial class RoomPreview
 {
     /// <summary>A link was used: the Explorer key to open.</summary>
     public event Action<string>? GoToRequested;
+
+    /// <summary>Find uses of a tile was chosen in the palette: the tile set and the tile index.</summary>
+    public event Action<GameMakerBackground, int>? FindTileRequested;
 
     /// <summary>The selection or the selected layer changed, so what Go to Object and Go to Sprite lead to changed.</summary>
     public event Action? PickChanged;

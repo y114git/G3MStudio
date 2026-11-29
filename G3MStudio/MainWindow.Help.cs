@@ -125,12 +125,16 @@ public sealed partial class MainWindow
         var set = ResourceTypes.NameOf(background);
         var view = new TilePickerView(background, _textures, workspace, AutoTilesOf(workspace), () => ReplaceItemPictureAsync(workspace, "tileSets", set), () => EditImageOf("tileSets", set));
         if (view.AutoTiles is { } rules) rules.FilePicker = (title, save) => PickPatchFile(title, save, ".json");
-        view.FindRequested += index =>
-        {
-            Docking.ShowPanel("Usages");
-            _usages.ShowAsync(set + " #" + index, UsageSearch.FindTileAsync(workspace, set, index), workspace.Nicknames.Both("tileSets", set) + " #" + index).Forget();
-        };
+        view.FindRequested += index => FindTileUses(workspace, background, index);
         return view;
+    }
+
+    /// <summary>Lists the rooms and layers that place a tile of a tile set, in the Usages panel.</summary>
+    private void FindTileUses(Workspace workspace, GameMakerBackground background, int index)
+    {
+        var set = ResourceTypes.NameOf(background);
+        Docking.ShowPanel("Usages");
+        _usages.ShowAsync(set + " #" + index, UsageSearch.FindTileAsync(workspace, set, index), workspace.Nicknames.Both("tileSets", set) + " #" + index).Forget();
     }
 
     public void FindChildren()
