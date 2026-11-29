@@ -85,26 +85,12 @@ public sealed partial class MainWindow
     private Task RunXDeltaAsync(string titleKey, string doneKey, string output, Func<XDeltaService, string, Task<XDeltaResult>> run, string program, bool openResult) =>
         RunPatchAsync(titleKey, async token =>
         {
-            var temp = output + ".tmp-" + Guid.NewGuid().ToString("N");
-            try
-            {
-                var result = await run(new XDeltaService(program, XDeltaTimeout), temp);
-                token.ThrowIfCancellationRequested();
-                if (!result.Success) return (false, result.Error);
-                File.Move(temp, output, true);
-                return (true, Loc.Current.Format(doneKey, ("path", output)));
-            }
-            finally
-            {
-                try
-                {
-                    File.Delete(temp);
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    // a temporary file that stays is only clutter
-                }
-            }
+            using var temp = new TempOutput(output);
+            var result = await run(new XDeltaService(program, XDeltaTimeout), temp.Path);
+            token.ThrowIfCancellationRequested();
+            if (!result.Success) return (false, result.Error);
+            temp.MoveOverOutput();
+            return (true, Loc.Current.Format(doneKey, ("path", output)));
         }, openResult ? output : null);
 
     /// <summary>Applies a BPS patch (the format of many game and ROM patches) to the open data file or one picked, into a new file. The library checks the sizes and CRC32 of the source, the patch and the result.</summary>
@@ -129,20 +115,26 @@ public sealed partial class MainWindow
     /// <summary>Applies the BPS patch into a temporary file and moves it over the output when it worked; a bad patch or source leaves no output.</summary>
     internal static void ApplyBpsFile(string data, string patch, string output)
     {
-        var temp = output + ".tmp-" + Guid.NewGuid().ToString("N");
-        try
-        {
-            using (var source = File.OpenRead(data))
-            using (var patchStream = File.OpenRead(patch))
-            using (var target = new FileStream(temp, FileMode.CreateNew, FileAccess.ReadWrite))
-                BPS.ApplyPatch(source, patchStream, target);
-            File.Move(temp, output, true);
-        }
-        finally
+        using var temp = new TempOutput(output);
+        using (var source = File.OpenRead(data))
+        using (var patchStream = File.OpenRead(patch))
+        using (var target = new FileStream(temp.Path, FileMode.CreateNew, FileAccess.ReadWrite))
+            BPS.ApplyPatch(source, patchStream, target);
+        temp.MoveOverOutput();
+    }
+
+    /// <summary>A temporary file beside an output: moved over it when the work worked, and removed on dispose either way.</summary>
+    private sealed class TempOutput(string output) : IDisposable
+    {
+        public string Path { get; } = output + ".tmp-" + Guid.NewGuid().ToString("N");
+
+        public void MoveOverOutput() => File.Move(Path, output, true);
+
+        public void Dispose()
         {
             try
             {
-                File.Delete(temp);
+                File.Delete(Path);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
