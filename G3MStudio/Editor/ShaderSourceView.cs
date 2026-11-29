@@ -5,7 +5,6 @@ using Avalonia.Input;
 using Avalonia.VisualTree;
 using G3MLib.DataFile;
 using G3MLib.DataFile.Models;
-using G3MStudio.Commands;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Localization;
 using G3MStudio.Rooms;
@@ -88,12 +87,6 @@ public sealed class ShaderSourceView : TabControl
                     Gate();
                 };
                 box.TextChanged += (_, _) => Gate();
-                box.KeyDown += (_, e) =>
-                {
-                    if (e.Key != Key.S || e.KeyModifiers != Shortcuts.Command || !Pending()) return;
-                    Save();
-                    e.Handled = true;
-                };
                 Gate();
                 page.Children.Add(new WrapPanel { ItemSpacing = 6, LineSpacing = 6, Children = { apply, revert } });
             }

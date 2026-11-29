@@ -416,6 +416,14 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
 
     public void Zoom(int step)
     {
+        // The zoom keys zoom the room under the focus, not the whole window.
+        if (KeyFocus?.GetFocusedElement() is Rooms.RoomView room)
+        {
+            if (step == 0) room.FitRoom();
+            else room.ZoomCentre(step > 0 ? 1.25 : 0.8);
+            return;
+        }
+
         // Rounded so repeated steps do not drift (0.1 is not exact in binary).
         var factor = Math.Round(Math.Clamp(ZoomFactor + step * ZoomStep, MinZoom, MaxZoom), 2);
         Workspaces.Settings.Update(s => s with { UiScale = step == 0 ? 0 : (int)Math.Round(factor * 100) }); // Ctrl+0 returns to the automatic scale

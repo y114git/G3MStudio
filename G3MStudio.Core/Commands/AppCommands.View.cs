@@ -4,15 +4,15 @@ public static partial class AppCommands
 {
     private static void AddViewAndTools(CommandRegistry registry, IShell shell)
     {
-        void Add(string id, string? shortcut, Action run, string? when = null) => registry.Add(new Command(id, shortcut, run, when));
+        void Add(string id, string? shortcut, Action run, string? when = null, string[]? aliases = null) => registry.Add(new Command(id, shortcut, run, when, Aliases: aliases));
 
         Add("view.commandPalette", "Ctrl+Shift+P", shell.ShowPalette);
         Add("view.fullscreen", "F11", shell.ToggleFullscreen);
         Add("view.nextRegion", "F6", () => shell.FocusRegion(1));
         Add("view.prevRegion", "Shift+F6", () => shell.FocusRegion(-1));
-        Add("view.zoomIn", "Ctrl+OemPlus", () => shell.Zoom(1));
-        Add("view.zoomOut", "Ctrl+OemMinus", () => shell.Zoom(-1));
-        Add("view.zoomReset", "Ctrl+D0", () => shell.Zoom(0));
+        Add("view.zoomIn", "Ctrl+OemPlus", () => shell.Zoom(1), aliases: ["Ctrl+Add"]);
+        Add("view.zoomOut", "Ctrl+OemMinus", () => shell.Zoom(-1), aliases: ["Ctrl+Subtract"]);
+        Add("view.zoomReset", "Ctrl+D0", () => shell.Zoom(0), aliases: ["Ctrl+NumPad0"]);
         Add("tabs.close", "Ctrl+W", shell.CloseTab, WorkspaceOpen);
         Add("tabs.closeOthers", null, shell.CloseOtherTabs, WorkspaceOpen);
         Add("tabs.closeAll", "Ctrl+Shift+W", shell.CloseAllTabs, WorkspaceOpen);

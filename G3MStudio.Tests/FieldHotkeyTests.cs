@@ -99,4 +99,101 @@ public sealed class FieldHotkeyTests
             finally { window.Close(); }
         });
     }
+
+    [Fact]
+    public async Task UndoAndRedoInTextFollowTheUsersKeysAndADefaultKeyTakenAwayStops()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir);
+        var userData = new UserData(dir.File("user"));
+        await HeadlessApp.Run(async () =>
+        {
+            Loc.Current.SetLanguage("en");
+            var window = new MainWindow(new WorkspaceService(userData, RecentFiles.Load(userData)));
+            window.Show();
+            try
+            {
+                await window.OpenAsync(path);
+                for (var i = 0; i < 300 && window.Workspaces.Current is null; i++)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(10);
+                }
+
+                // Redo only on Ctrl+Shift+Z, undo moved to Ctrl+Alt+U: the report was a redo rebound in Settings that still answered only to Ctrl+Y.
+                window.Registry.SetShortcut("edit.redo", "Ctrl+Shift+Z");
+                window.Registry.SetAliases("edit.redo", []);
+                window.Registry.SetShortcut("edit.undo", "Ctrl+Alt+U");
+                var editor = new TextEditor { Text = "abc", Height = 40 };
+                var plain = new TextBox { Text = "abc" };
+                var host = window.GetVisualDescendants().OfType<Grid>().First(g => g.Name == "WorkArea");
+                host.Children.Add(new StackPanel { Children = { editor, plain }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top });
+                window.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+
+                // The platform command key on both: the bindings turn Ctrl into Cmd on macOS.
+                Focus(plain);
+                Press(window, Key.A, codeEditor: true);
+                Press(window, Key.X); // cut is the text box's own key, on its own modifier
+                Assert.Equal("", plain.Text);
+                Press(window, Key.Z, codeEditor: true);
+                Assert.Equal("", plain.Text);
+                Press(window, Key.U, RawInputModifiers.Alt, codeEditor: true);
+                Assert.Equal("abc", plain.Text);
+                Press(window, Key.Y, codeEditor: true);
+                Assert.Equal("abc", plain.Text);
+                Press(window, Key.Z, RawInputModifiers.Shift, codeEditor: true);
+                Assert.Equal("", plain.Text);
+
+                Focus(editor.TextArea);
+                Press(window, Key.A, codeEditor: true);
+                Press(window, Key.X, codeEditor: true);
+                Assert.Equal("", editor.Text);
+                Press(window, Key.Z, codeEditor: true);
+                Assert.Equal("", editor.Text);
+                Press(window, Key.U, RawInputModifiers.Alt, codeEditor: true);
+                Assert.Equal("abc", editor.Text);
+                Press(window, Key.Y, codeEditor: true);
+                Assert.Equal("abc", editor.Text);
+                Press(window, Key.Z, RawInputModifiers.Shift, codeEditor: true);
+                Assert.Equal("", editor.Text);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
+    public async Task TheShortcutsWorkInAFloatingWindowToo()
+    {
+        using var dir = new TempDir();
+        var userData = new UserData(dir.File("user"));
+        await HeadlessApp.Run(() =>
+        {
+            Loc.Current.SetLanguage("en");
+            var window = new MainWindow(new WorkspaceService(userData, RecentFiles.Load(userData)));
+            window.Show();
+            var box = new TextBox { Text = "abc" };
+            var floating = new Window { Content = box, Width = 300, Height = 100 };
+            try
+            {
+                // Undo on a key only the shortcut settings know: only the window's handler can turn it into undo.
+                window.Registry.SetShortcut("edit.undo", "Ctrl+Alt+U");
+                window.Docking.FloatCreated!(floating);
+                floating.Show();
+                Focus(box);
+                Press(floating, Key.A, codeEditor: true);
+                Press(floating, Key.X);
+                Assert.Equal("", box.Text);
+                Press(floating, Key.U, RawInputModifiers.Alt, codeEditor: true);
+                Assert.Equal("abc", box.Text);
+            }
+            finally
+            {
+                floating.Close();
+                window.Close();
+            }
+
+            return Task.CompletedTask;
+        });
+    }
 }

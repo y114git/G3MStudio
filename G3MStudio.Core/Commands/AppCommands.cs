@@ -28,7 +28,7 @@ public static partial class AppCommands
 
     private static void AddFileAndRun(CommandRegistry registry, IShell shell)
     {
-        void Add(string id, string? shortcut, Action run, string? when = null) => registry.Add(new Command(id, shortcut, run, when));
+        void Add(string id, string? shortcut, Action run, string? when = null, string[]? aliases = null) => registry.Add(new Command(id, shortcut, run, when, Aliases: aliases));
 
         Add("file.newData", "Ctrl+N", shell.NewDataFile);
         Add("file.open", "Ctrl+O", shell.OpenDataFile);
@@ -110,7 +110,7 @@ public static partial class AppCommands
 
     private static void AddEditAndMods(CommandRegistry registry, IShell shell)
     {
-        void Add(string id, string? shortcut, Action run, string? when = null) => registry.Add(new Command(id, shortcut, run, when));
+        void Add(string id, string? shortcut, Action run, string? when = null, string[]? aliases = null) => registry.Add(new Command(id, shortcut, run, when, Aliases: aliases));
 
         Add("mods.exportMod", null, shell.ExportMod, WorkspaceOpen);
         Add("mods.validatePatch", null, shell.ValidatePatch);
@@ -118,7 +118,7 @@ public static partial class AppCommands
         Add("file.close", "Ctrl+Alt+W", shell.CloseWorkspace, WorkspaceOpen);
         Add("file.exit", "Ctrl+Q", shell.Exit);
         Add("edit.undo", "Ctrl+Z", shell.Undo, WorkspaceOpen);
-        Add("edit.redo", "Ctrl+Y", shell.Redo, WorkspaceOpen);
+        Add("edit.redo", "Ctrl+Y", shell.Redo, WorkspaceOpen, ["Ctrl+Shift+Z"]); // Ctrl+Shift+Z is redo in most editors and the only redo on macOS
         Add("project.open", null, shell.OpenProject);
         Add("project.new", null, shell.NewProject, ProjectOff);
         Add("project.enable", null, shell.EnableProject, ProjectOff);
@@ -142,8 +142,8 @@ public static partial class AppCommands
         Add("edit.copyName", null, shell.CopyName, ResourceSelected);
         Add("edit.findUnreferenced", null, shell.FindUnreferenced, WorkspaceOpen);
         Add("edit.findChildren", null, shell.FindChildren, WorkspaceOpen);
-        Add("tabs.next", "Ctrl+Tab", shell.NextTab, WorkspaceOpen);
-        Add("tabs.previous", "Ctrl+Shift+Tab", shell.PreviousTab, WorkspaceOpen);
+        Add("tabs.next", "Ctrl+Tab", shell.NextTab, WorkspaceOpen, ["Ctrl+PageDown"]);
+        Add("tabs.previous", "Ctrl+Shift+Tab", shell.PreviousTab, WorkspaceOpen, ["Ctrl+PageUp"]);
         foreach (var type in Workspace.ResourceListCommand.Creatable) Add("file.new." + type, null, () => shell.NewResource(type), CanNew(type));
         Add("edit.selectAll", "Ctrl+A", shell.SelectAll, WorkspaceOpen);
         Add("edit.find", "Ctrl+F", shell.Find, WorkspaceOpen);

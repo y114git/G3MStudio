@@ -250,19 +250,20 @@ public sealed partial class MainWindow
 
     public void SelectAll()
     {
-        switch (FocusManager?.GetFocusedElement())
+        switch (KeyFocus?.GetFocusedElement())
         {
             case TextBox box: box.SelectAll(); break;
             case Control control when control.FindAncestorOfType<ImageEditorView>() is { } image: image.Run("img.selectAll"); break;
             case Control control when control.FindAncestorOfType<CodeEditorTab>() is { } tab: tab.Editor.SelectAll(); break;
             case Rooms.RoomView room: room.SelectAll(); break;
+            case Control control when control.FindAncestorOfType<Editor.SpriteFramesView>(true) is { } frames: frames.SelectAll(); break;
         }
     }
 
     public void Find()
     {
         // The Explorer filter is the search box of the Explorer; a text file or shader box with the focus opens its own find panel; anything else goes to the code tab in front.
-        var focused = FocusManager?.GetFocusedElement() as Control;
+        var focused = KeyFocus?.GetFocusedElement() as Control;
         if (focused?.FindAncestorOfType<ExplorerView>() is not null) Explorer.FocusFilter();
         else if (focused?.FindAncestorOfType<TextFileView>() is { } textFile) textFile.ShowFind();
         else if (focused?.FindAncestorOfType<ShaderSourceView>() is { } shader && shader.ShowFind(focused)) { }

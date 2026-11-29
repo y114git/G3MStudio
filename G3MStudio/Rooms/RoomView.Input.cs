@@ -307,9 +307,6 @@ public sealed partial class RoomView
             case Key.D when ctrl && selected.Count > 0:
                 DuplicateRequested?.Invoke(selected, new Point(SnapToGrid ? GridWidth : 16, SnapToGrid ? GridHeight : 16));
                 break;
-            case Key.A when ctrl:
-                SelectAll();
-                break;
             case Key.X when !ctrl && selected.Count > 0:
                 FlipRequested?.Invoke(selected, true);
                 break;
@@ -344,17 +341,9 @@ public sealed partial class RoomView
             case Key.F when !ctrl && hasSelection:
                 FocusSelection();
                 break;
-            case Key.OemPlus or Key.Add when ctrl:
-                ZoomCentre(1.25);
-                break;
-            case Key.OemMinus or Key.Subtract when ctrl:
-                ZoomCentre(0.8);
-                break;
+            // Zoom in, out and fit are the window's zoom commands (the user's keys for them); actual size has no command.
             case Key.D0 or Key.NumPad0 when ctrl && shift:
                 Zoom = 1;
-                break;
-            case Key.D0 or Key.NumPad0 when ctrl:
-                FitRoom();
                 break;
             default:
                 return false;

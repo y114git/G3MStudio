@@ -240,10 +240,6 @@ public sealed partial class SpriteFramesView : ScrollViewer
             case Key.Right: Pick(Current + 1); break;
             case Key.Space: _play.IsChecked = _play.IsChecked != true; break;
             case Key.Delete: DeleteAsync().Forget(); break;
-            case Key.A when e.KeyModifiers.HasFlag(Shortcuts.Command):
-                _selected.UnionWith(Enumerable.Range(0, _sprite.Textures.Count));
-                Choose(Current);
-                break;
             case Key.D when e.KeyModifiers.HasFlag(Shortcuts.Command): DuplicateAsync().Forget(); break;
             default: handled = false; break;
         }
@@ -347,4 +343,11 @@ public sealed partial class SpriteFramesView : ScrollViewer
     public Task Ready { get; private set; }
 
     private static GMImage? PageImage(GameMakerSprite sprite, int frame) => sprite.Textures[frame].Texture?.TexturePage?.TextureData?.Image;
+
+    /// <summary>Selects every frame (the select-all command with the focus in the strip).</summary>
+    public void SelectAll()
+    {
+        _selected.UnionWith(Enumerable.Range(0, _sprite.Textures.Count));
+        Choose(Current);
+    }
 }

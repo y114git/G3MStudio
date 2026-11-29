@@ -63,6 +63,13 @@ public sealed partial class MainWindow
         {
             G3MStudio.Editor.LinkContext.SetPictures(window, _thumbs);
             window.AddHandler(G3MStudio.Editor.LinkContext.RequestedEvent, OnLinkRequested);
+            // The shortcuts work in a floated editor too, on the focus of that window.
+            window.AddHandler(KeyDownEvent, (sender, e) =>
+            {
+                _keyWindow = window;
+                try { OnKeyDown(sender, e); }
+                finally { _keyWindow = null; }
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         };
         G3MStudio.Explorer.HoverCards.Bind(this,
             key => Workspaces.Current is { } ws ? ResourceHover.Describe(ws.Data, ws.Nicknames, key) : null,

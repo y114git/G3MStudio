@@ -147,9 +147,9 @@ public sealed partial class ImageEditorView
         _undoButton.Content = new PathIcon { Data = Geometry.Parse(ImageTools.UndoIcon) };
         _redoButton.Content = new PathIcon { Data = Geometry.Parse(ImageTools.RedoIcon) };
         // Set before the first gate: a disabled button shows why, and shows this tip again once it is enabled. The icon has no text, so the name is set too.
-        _undoButton.Labeled("image.undo", Tip(Loc.Current["image.undo"], "edit.undo", "Ctrl+Z"));
-        _redoButton.Labeled("image.redo", Tip(Loc.Current["image.redo"], "edit.redo", "Ctrl+Y"));
-        ToolTip.SetTip(_applyButton, _session is TargetImageSession ? Tip(Loc.Current["image.apply"], "file.save", "Ctrl+S") : Loc.Current["image.applyTip"]);
+        _undoButton.Labeled("image.undo", Tip(Loc.Current["image.undo"], "edit.undo"));
+        _redoButton.Labeled("image.redo", Tip(Loc.Current["image.redo"], "edit.redo"));
+        ToolTip.SetTip(_applyButton, _session is TargetImageSession ? Tip(Loc.Current["image.apply"], "file.save") : Loc.Current["image.applyTip"]);
         _undoButton.Click += (_, _) => Undo();
         _redoButton.Click += (_, _) => Redo();
         _applyButton.Content = Loc.Current["image.apply"];

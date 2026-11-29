@@ -172,10 +172,13 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
     }
 
     /// <summary>The shortcut of a command; the window sets this to its command registry, so rebinding in Settings reaches the editor. The default is the table of default keys.</summary>
-    public Func<string, string?> Bindings { get; set; } = id => AppCommands.ImageCommands.FirstOrDefault(c => c.Id == id).Shortcut;
+    public Func<string, string?> Bindings { get; set; } = id => AppCommands.ImageCommands.FirstOrDefault(c => c.Id == id).Shortcut ?? PainterKeys.GetValueOrDefault(id);
+
+    /// <summary>The window's edit chords at their defaults, for the painter window, which has no registry.</summary>
+    private static readonly Dictionary<string, string> PainterKeys = new() { ["edit.undo"] = "Ctrl+Z", ["edit.redo"] = "Ctrl+Y", ["edit.selectAll"] = "Ctrl+A", ["file.save"] = "Ctrl+S", ["edit.rename"] = "F2" };
 
     /// <summary>The extra gestures of a command; the window sets this to its registry like <see cref="Bindings"/>.</summary>
-    public Func<string, IEnumerable<string>> AliasBindings { get; set; } = id => AppCommands.ImageAliases.GetValueOrDefault(id) ?? [];
+    public Func<string, IEnumerable<string>> AliasBindings { get; set; } = id => AppCommands.ImageAliases.GetValueOrDefault(id) ?? (id == "edit.redo" ? ["Ctrl+Shift+Z"] : []);
 
     private static bool ChangesCanvas(ImageEdit edit) => edit.Ops.Any(o => o.Kind is ImageOps.Resize or ImageOps.Crop or ImageOps.Trim or ImageOps.Rotate or ImageOps.Rotate90 or ImageOps.Scale or ImageOps.Skew);
 
@@ -328,19 +331,19 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
             return Run(id);
         }
 
-        // The edit chords are the window's own commands (the user's keys for them count); the painter window has no registry, so the defaults hold there.
-        bool Is(string id, string fallback, params string[] more) => new[] { Bindings(id) ?? fallback }.Concat(AliasBindings(id)).Concat(more).Any(g => Shortcuts.Parse(g) is { } gesture && gesture.Matches(e));
-        if (Is("edit.undo", "Ctrl+Z")) Undo();
-        else if (Is("edit.redo", "Ctrl+Y", "Ctrl+Shift+Z")) Redo();
-        else if (Is("edit.selectAll", "Ctrl+A")) Run("img.selectAll");
-        else if (Is("file.save", "Ctrl+S") && _session is TargetImageSession { Dirty: true }) ApplyRequested?.Invoke();
-        else if (Is("file.save", "Ctrl+S") && _session is DeferredImageSession { Pending: true }) ApplyChanges();
-        else if (Is("edit.rename", "F2") && _session.SupportsLayers) BeginRename(ActiveLayer); // the rename key renames the active layer here, not the sprite
+        // The edit chords are the window's own commands: only the user's keys for them count (the painter window has no registry, so its defaults hold there).
+        bool Is(string id) => new[] { Bindings(id) }.Concat(AliasBindings(id)).Any(g => Shortcuts.Parse(g) is { } gesture && gesture.Matches(e));
+        if (Is("edit.undo")) Undo();
+        else if (Is("edit.redo")) Redo();
+        else if (Is("edit.selectAll")) Run("img.selectAll");
+        else if (Is("file.save") && _session is TargetImageSession { Dirty: true }) ApplyRequested?.Invoke();
+        else if (Is("file.save") && _session is DeferredImageSession { Pending: true }) ApplyChanges();
+        else if (Is("edit.rename") && _session.SupportsLayers) BeginRename(ActiveLayer); // the rename key renames the active layer here, not the sprite
         else return false;
         return true;
     }
 
-    private string Tip(string text, string id, string? fallback = null) => (Bindings(id) ?? fallback) is { } shortcut ? $"{text} ({Shortcuts.Display(shortcut)})" : text;
+    private string Tip(string text, string id) => Bindings(id) is { } shortcut ? $"{text} ({Shortcuts.Display(shortcut)})" : text;
 
     public void Dispose()
     {
