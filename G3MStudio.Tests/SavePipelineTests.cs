@@ -335,4 +335,28 @@ public sealed class SavePipelineTests
         AssertValidFile(pipeline.BackupSlot(target, 3), 1);
         Assert.False(File.Exists(pipeline.BackupSlot(target, 1) + ".part"));
     }
+
+    [Fact]
+    public async Task AGroupFileThatCannotBeReplacedPutsTheOnesAlreadyReplacedBack()
+    {
+        if (!OperatingSystem.IsWindows()) return; // needs a lock on the second file
+        using var dir = new TempDir();
+        var target = TestData.WriteSample(dir, objects: 1);
+        var (first, second) = (dir.File("audiogroup1.dat"), dir.File("audiogroup2.dat"));
+        await File.WriteAllBytesAsync(first, [1, 2, 3], TestContext.Current.CancellationToken);
+        await File.WriteAllBytesAsync(second, [4, 5, 6], TestContext.Current.CancellationToken);
+        var pipeline = Pipeline(dir);
+        SidecarWrite[] sidecars = [new(first, temp => File.WriteAllBytes(temp, [9, 9])), new(second, temp => File.WriteAllBytes(temp, [8, 8]))];
+
+        SaveResult result;
+        using (new FileStream(second, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (var data = TestData.Create(3)) result = await pipeline.SaveAsync(data, target, sidecars: sidecars, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.False(result.Saved);
+        Assert.Equal([1, 2, 3], await File.ReadAllBytesAsync(first, TestContext.Current.CancellationToken));
+        Assert.Equal([4, 5, 6], await File.ReadAllBytesAsync(second, TestContext.Current.CancellationToken));
+        AssertValidFile(target, 1);
+        Assert.Empty(Directory.GetFiles(dir.Path, "*.g3mnew"));
+        Assert.Empty(Directory.GetFiles(dir.Path, "*.part", SearchOption.AllDirectories));
+    }
 }
