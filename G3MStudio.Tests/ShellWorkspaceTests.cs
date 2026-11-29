@@ -303,7 +303,7 @@ public sealed class ShellWorkspaceTests(ITestOutputHelper output)
                         var thickness = visual switch { Border b => b.BorderThickness, TemplatedControl t => t.BorderThickness, _ => default(Thickness?) };
                         if (thickness is not { } th) continue;
                         foreach (var side in new[] { th.Left, th.Top, th.Right, th.Bottom })
-                            if (side is not (0 or 2)) bad.Add($"{visual.GetType().Name} {th}");
+                            if (side is not (0 or 2)) bad.Add($"{visual.GetType().Name} {th} in {string.Join(" < ", visual.GetVisualAncestors().Take(6).Select(v => v is StyledElement { Name: { Length: > 0 } n } ? $"{v.GetType().Name}#{n}" : v.GetType().Name))}");
                     }
                 }
 
