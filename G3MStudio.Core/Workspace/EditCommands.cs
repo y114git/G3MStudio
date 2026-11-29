@@ -161,7 +161,7 @@ public sealed partial class RenameResourceCommand(string type, string oldName, s
     public override IReadOnlyList<ProjectTouch>? Touches => _touches;
 
     // Moved literals leave the cached index pointing at the old entry.
-    public override bool KeepsReferences => _literals.IsEmpty;
+    public override bool KeepsReferences => !_literals.Moved;
 
     public override void Apply(GameMakerData data)
     {

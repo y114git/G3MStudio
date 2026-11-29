@@ -13,8 +13,11 @@ internal sealed class LiteralDetacher
     private readonly List<(GameMakerInstruction Instruction, GameMakerResourceById<GameMakerString, GameMakerChunkSTRG> Before)> _detached = [];
     private readonly List<GameMakerString> _added = [];
 
-    /// <summary>True when no literal was moved, so the cached reference index is still right.</summary>
-    public bool IsEmpty => _detached.Count == 0;
+    /// <summary>
+    /// True once a literal was moved, so the cached reference index is wrong after the edit and after its undo. It stays true after Reattach,
+    /// because the history asks after the undo, when the literals are already back.
+    /// </summary>
+    public bool Moved { get; private set; }
 
     public void Detach(GameMakerData data, GameMakerNamedResource resource, string oldName, ReferenceIndex index)
     {
@@ -22,6 +25,7 @@ internal sealed class LiteralDetacher
         if (literals.Count == 0) return;
         var own = data.Strings.MakeString(oldName, true);
         _added.Add(own);
+        Moved = true;
         foreach (var instruction in literals)
         {
             _detached.Add((instruction, instruction.ValueString));
@@ -31,7 +35,7 @@ internal sealed class LiteralDetacher
 
     public void Reattach(GameMakerData data)
     {
-        foreach (var (instruction, before) in _detached) instruction.ValueString = before;
+        for (var i = _detached.Count - 1; i >= 0; i--) _detached[i].Instruction.ValueString = _detached[i].Before; // the first record of an instruction holds its original
         foreach (var own in _added) data.Strings.Remove(own);
         _detached.Clear();
         _added.Clear();

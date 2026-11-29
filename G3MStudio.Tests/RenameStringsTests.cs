@@ -34,4 +34,21 @@ public sealed class RenameStringsTests
         Assert.Contains(renameStrings ? "\"obj_a\"" : "\"obj_0\"", Decompile(data), StringComparison.Ordinal);
         Assert.Equal(renameStrings, !EditCommand.Create(RenameResourceCommand.Name, history.Items[^1].Args).Args.ContainsKey("strings")); // the journal keeps the choice
     }
+
+    private static bool LiteralFound(GameMakerData data) =>
+        ReferenceCache.Of(data).Get(data).FindUsages(data.GameObjects[0].Name).Any(u => u.InstructionOffset >= 0);
+
+    [Fact]
+    public void UndoOfARenameThatKeptTheLiteralRebuildsTheReferenceIndex()
+    {
+        using var data = TestData.Create(1, withCode: true);
+        var history = new EditHistory(data);
+        history.Execute(new EditCodeCommand("gml_Script_probe", "return \"obj_0\";"));
+        Assert.True(LiteralFound(data));
+
+        history.Execute(new RenameResourceCommand("objects", "obj_0", "obj_a", false));
+        Assert.False(LiteralFound(data)); // the literal has its own string now
+        history.Undo();
+        Assert.True(LiteralFound(data));
+    }
 }

@@ -32,7 +32,7 @@ public sealed class RenameResourcesCommand(IReadOnlyList<ResourceRename> renames
 
     public override IReadOnlyList<ProjectTouch>? Touches => _touches;
 
-    public override bool KeepsReferences => _literals.IsEmpty;
+    public override bool KeepsReferences => !_literals.Moved;
 
     public override void Apply(GameMakerData data)
     {
