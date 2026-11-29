@@ -168,6 +168,41 @@ public sealed class ExternalAudioTests
     }
 
     [Fact]
+    public async Task UndoingAReplaceAfterItWasSavedPutsTheOriginalEntryBackOnTheNextSave()
+    {
+        using var dir = new TempDir();
+        var f = await Make(dir);
+        var group = dir.File("audiogroup1.dat");
+        var pipeline = new SavePipeline(new UserData(dir.File("user")));
+
+        Assert.True(f.Workspace.Edit(new ReplaceAudioCommand("snd_group", Replacement)));
+        Assert.True((await f.Workspace.SaveAsync(pipeline, null, TestContext.Current.CancellationToken)).Saved);
+        Assert.Equal(Replacement, Entry(group));
+
+        f.Workspace.History.Undo();
+        Assert.True(f.Workspace.ExternalAudio.HasPending);
+        Assert.Equal(Streamed, f.Workspace.ExternalAudio.Load(f.Group));
+        Assert.True((await f.Workspace.SaveAsync(pipeline, null, TestContext.Current.CancellationToken)).Saved);
+        Assert.Equal(Streamed, Entry(group));
+    }
+
+    [Fact]
+    public async Task UndoingTheSecondOfTwoReplacesBeforeTheSaveWritesTheFirst()
+    {
+        using var dir = new TempDir();
+        var f = await Make(dir);
+        var group = dir.File("audiogroup1.dat");
+        var second = AudioCodec.Encode(new PcmAudio([.. Enumerable.Repeat(0.75f, 2000)], 1, 8000), "wav");
+
+        Assert.True(f.Workspace.Edit(new ReplaceAudioCommand("snd_group", Replacement)));
+        Assert.True(f.Workspace.Edit(new ReplaceAudioCommand("snd_group", second)));
+        f.Workspace.History.Undo();
+        Assert.Equal(Replacement, f.Workspace.ExternalAudio.Load(f.Group));
+        Assert.True((await f.Workspace.SaveAsync(new SavePipeline(new UserData(dir.File("user"))), null, TestContext.Current.CancellationToken)).Saved);
+        Assert.Equal(Replacement, Entry(group));
+    }
+
+    [Fact]
     public async Task SaveAsIntoAnotherFolderWritesTheReplacedAudioBesideTheCopyAndKeepsTheOriginalPending()
     {
         using var dir = new TempDir();
