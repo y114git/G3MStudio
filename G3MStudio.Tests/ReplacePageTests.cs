@@ -66,17 +66,11 @@ public sealed class ReplacePageTests
                 window.Explorer.Select(ResourceTypes.KeyOf("embeddedTextures", page));
                 var path = dir.File("page.png");
                 window.FilePicker = (_, _) => Task.FromResult<string?>(path);
-                Assert.True(window.Registry.Execute("tools.exportPage"));
-                for (var i = 0; i < 100 && !File.Exists(path); i++) await Task.Delay(50);
+                // Awaited, not polled: a file that exists can still be half written.
+                await window.ExportPageAsync();
                 Assert.True(File.Exists(path));
                 var before = workspace.History.Position;
-                Assert.True(window.Registry.Execute("tools.replacePage"));
-                for (var i = 0; i < 100 && workspace.History.Position == before; i++)
-                {
-                    await Task.Delay(50);
-                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                }
-
+                await window.ReplacePageAsync();
                 Assert.Equal(before + 1, workspace.History.Position);
             }
             finally
