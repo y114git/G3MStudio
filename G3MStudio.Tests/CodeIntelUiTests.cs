@@ -50,7 +50,7 @@ public sealed class CodeIntelUiTests
     [Fact]
     public void EveryCodeCommandIsInTheRegistryWithAShortcutThatCanBeRebound()
     {
-        var registry = AppCommands.Create(new FakeShell());
+        var registry = AppCommands.Create(new FakeShell(), macOS: false); // CodeCommands lists the Windows and Linux keys
         foreach (var (id, shortcut) in AppCommands.CodeCommands)
         {
             var command = registry.Get(id);

@@ -12,7 +12,7 @@ public sealed class MouseGestureTests
     [Fact]
     public void TheBackAndForwardButtonsWalkTheResourcesNextToTheKeysAndAnyButtonCanBeBound()
     {
-        var registry = AppCommands.Create(new FakeShell());
+        var registry = AppCommands.Create(new FakeShell(), macOS: false); // the Windows and Linux keys; macOS has its own defaults
         Assert.Equal(["Alt+Left"], registry.Get("tabs.back").Gestures);
         Assert.Equal("tabs.back", MouseGestures.Match(registry, "Mouse4")?.Id);
         Assert.Equal("tabs.forward", MouseGestures.Match(registry, "Mouse5")?.Id);
