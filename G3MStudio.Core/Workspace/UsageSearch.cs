@@ -67,11 +67,14 @@ public static class UsageSearch
 
     /// <summary>
     /// Every asset of the types that nothing live refers to, whole chains included: an asset used only by assets found unused is found too, and a use by the asset itself does not count.
-    /// One source for Find Unreferenced Assets and the unused resources window, so the two never disagree.
+    /// One source for Find Unreferenced Assets and the unused resources window. A <paramref name="keep"/> asset may still be used in a way the index cannot see (the window keeps
+    /// those): it is listed, but what it uses stays live.
     /// </summary>
-    public static IReadOnlyList<(string Type, object Item)> UnreferencedAssets(GameMakerData data, ReferenceIndex index, CancellationToken cancellationToken = default)
+    public static IReadOnlyList<(string Type, object Item)> UnreferencedAssets(GameMakerData data, ReferenceIndex index, Func<string, object, bool>? keep = null, CancellationToken cancellationToken = default)
     {
-        var dead = new HashSet<object>(index.FindUnreferenced(UnreferencedKind.Assets, transitive: true), ReferenceEqualityComparer.Instance);
+        var direct = new HashSet<object>(index.FindUnreferenced(UnreferencedKind.Assets), ReferenceEqualityComparer.Instance);
+        var dead = new HashSet<object>(ReferenceEqualityComparer.Instance); // gone, so what it uses loses that user
+        var listed = new HashSet<object>(ReferenceEqualityComparer.Instance);
         var all = ResourceTypes.All.Where(t => AssetTypes.Contains(t.Key)).SelectMany(t => (t.Items(data) ?? []).Select(item => (Type: t.Key, Item: item))).ToList();
         // The library counts the code of a dead resource as a live user, because the code entry owns its references, not the object or room that holds it.
         // Repeat with that code counted as part of its holder until nothing more turns up.
@@ -82,15 +85,18 @@ public static class UsageSearch
         do
         {
             grew = false;
-            foreach (var (_, item) in all)
+            foreach (var (type, item) in all)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!dead.Contains(item) && index.FindUsages(item).All(r => Gone(r.Owner, item)) && dead.Add(item)) grew = true;
+                if (listed.Contains(item) || !direct.Contains(item) && !index.FindUsages(item).All(r => Gone(r.Owner, item))) continue;
+                listed.Add(item);
+                if (keep?.Invoke(type, item) != true) dead.Add(item);
+                grew = true;
             }
         }
         while (grew);
 
-        return [.. all.Where(a => dead.Contains(a.Item))];
+        return [.. all.Where(a => listed.Contains(a.Item))];
     }
 
     // The entries that hold the code entry (an object's event, a room's creation code); a child entry is held through its parent.
@@ -110,7 +116,7 @@ public static class UsageSearch
             using (workspace.Lock.Read())
             {
                 var index = ReferenceCache.Of(workspace.Data).Get(workspace.Data, cancellationToken);
-                return (IReadOnlyList<UsageHit>)[.. UnreferencedAssets(workspace.Data, index, cancellationToken).Select(d => new UsageHit(d.Type, ResourceTypes.NameOf(d.Item), string.Empty))];
+                return (IReadOnlyList<UsageHit>)[.. UnreferencedAssets(workspace.Data, index, cancellationToken: cancellationToken).Select(d => new UsageHit(d.Type, ResourceTypes.NameOf(d.Item), string.Empty))];
             }
         }, cancellationToken);
     }

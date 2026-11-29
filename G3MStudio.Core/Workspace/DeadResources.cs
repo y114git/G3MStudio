@@ -40,14 +40,12 @@ public static class DeadResources
             var joined = JoinedShortLiterals(data, literals);
             // Older bytecode compiles sprite_index = spr_x or room_goto(rm_y) to plain integers, which the index cannot tell from other numbers.
             var numeric = !data.IsVersionAtLeast(2023, 8);
-            var found = new List<DeadResource>();
-            foreach (var (typeKey, item) in UsageSearch.UnreferencedAssets(data, index, cancellationToken))
+            // Null for a script that code calls as a function: it is used.
+            DeadReason? ReasonOf(string typeKey, object item, string name)
             {
-                var name = ResourceTypes.NameOf(item);
-                if (name.Length == 0) continue;
-                if (item is GameMakerScript && index.FindFunctionUsages(UsageSearch.CodeNameOf(name)).Count > 0) continue;
+                if (item is GameMakerScript && index.FindFunctionUsages(UsageSearch.CodeNameOf(name)).Count > 0) return null;
                 var key = ResourceTypes.KeyOf(typeKey, name);
-                var reason =
+                return
                     literals.Contains(name) ? DeadReason.NameInCode
                     : HasLiteralPrefix(literals, joined, name) ? DeadReason.NamePrefixInCode
                     : item is GameMakerScript { Code: { } code } && inits.Contains(code.ParentEntry ?? code) ? DeadReason.GlobalInit
@@ -57,6 +55,17 @@ public static class DeadResources
                     : quick.TagsOf(key).Count > 0 ? DeadReason.Tag
                     : quick.IsFavourite(key) ? DeadReason.Favourite
                     : DeadReason.None;
+            }
+
+            // A resource that may be used keeps what it uses: deleting those would break it.
+            var reasons = new Dictionary<object, DeadReason?>(ReferenceEqualityComparer.Instance);
+            DeadReason? Reason(string typeKey, object item) =>
+                reasons.TryGetValue(item, out var known) ? known : reasons[item] = ResourceTypes.NameOf(item) is { Length: > 0 } name ? ReasonOf(typeKey, item, name) : DeadReason.None;
+            var found = new List<DeadResource>();
+            foreach (var (typeKey, item) in UsageSearch.UnreferencedAssets(data, index, (type, item) => Reason(type, item) != DeadReason.None, cancellationToken))
+            {
+                var name = ResourceTypes.NameOf(item);
+                if (name.Length == 0 || Reason(typeKey, item) is not { } reason) continue;
                 found.Add(new DeadResource(typeKey, name, reason, SizeOf(item)));
             }
 

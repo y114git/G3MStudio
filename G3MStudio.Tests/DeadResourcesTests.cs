@@ -71,7 +71,7 @@ public sealed class DeadResourcesTests
         var found = DeadResources.Find(workspace, QuickAccess.Empty, TestContext.Current.CancellationToken);
         Assert.DoesNotContain(found, d => d is { Type: "objects", Name: "obj_1" });
         Assert.DoesNotContain(found, d => d is { Type: "rooms", Name: "room_a" });
-        var hits = UsageSearch.UnreferencedAssets(workspace.Data, ReferenceCache.Of(workspace.Data).Get(workspace.Data, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        var hits = UsageSearch.UnreferencedAssets(workspace.Data, ReferenceCache.Of(workspace.Data).Get(workspace.Data, TestContext.Current.CancellationToken), cancellationToken: TestContext.Current.CancellationToken);
         Assert.DoesNotContain(hits, h => h.Type == "objects" && ResourceTypes.NameOf(h.Item) == "obj_1");
     }
 
@@ -141,6 +141,28 @@ public sealed class DeadResourcesTests
         var found = DeadResources.Find(workspace, QuickAccess.Empty, TestContext.Current.CancellationToken);
         Assert.Contains(found, d => d is { Type: "rooms", Name: "room_r", Reason: DeadReason.None });
         Assert.Contains(found, d => d is { Type: "objects", Name: "obj_0", Reason: DeadReason.None });
+        Assert.Contains(found, d => d is { Type: "objects", Name: "obj_1", Reason: DeadReason.None });
+    }
+
+    [Fact]
+    public async Task WhatAMaybeUsedResourceUsesIsNotListed()
+    {
+        // room_r is unused but has a nickname, so it may still be reached in a way the index cannot see; obj_0, used only by its creation code, must stay.
+        using var dir = new TempDir();
+        var (_, workspace) = await Open(dir, data =>
+        {
+            var group = new CodeImportGroup(data);
+            group.QueueReplace("gml_RoomCC_room_r_Create", "instance_create_depth(0, 0, 0, obj_0);");
+            group.Import();
+#pragma warning disable CA2000 // the data model owns what is added to it
+            data.Rooms.Add(new GameMakerRoom { Name = data.Strings.MakeString("room_r", out _), CreationCodeId = data.Code.First(c => c.Name?.Content == "gml_RoomCC_room_r_Create") });
+#pragma warning restore CA2000
+        });
+        workspace.Nicknames.Set("rooms:room_r", "intro");
+
+        var found = DeadResources.Find(workspace, QuickAccess.Empty, TestContext.Current.CancellationToken);
+        Assert.Contains(found, d => d is { Type: "rooms", Name: "room_r", Reason: DeadReason.Nickname });
+        Assert.DoesNotContain(found, d => d is { Type: "objects", Name: "obj_0" });
         Assert.Contains(found, d => d is { Type: "objects", Name: "obj_1", Reason: DeadReason.None });
     }
 
