@@ -1,4 +1,5 @@
 using G3MLib.DataFile.Models;
+using G3MLib.Modding.Resources;
 using G3MStudio.Core.Notifications;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
@@ -198,19 +199,15 @@ public sealed partial class MainWindow
         if (await PickFolder(Loc.Current["sprites.pickFramesFolder"]) is not { } folder) return;
         try
         {
-            var pngs = await Task.Run(() =>
-            {
-                using (workspace.Lock.Read())
-                {
-                    var count = workspace.Data.Sprites.FirstOrDefault(s => s.Name.Content == sprite)?.Textures.Count ?? 0;
-                    return Enumerable.Range(0, count).Select(i => FramePicture.ToPng(FramePicture.Read(workspace.Data, sprite, i))).ToList();
-                }
-            });
-            var paths = pngs.Select((_, i) => CopyPackage.PathInside(folder, $"{sprite}_{i}.png")).ToList();
-            var existing = paths.Count(File.Exists);
+            List<FrameJob> jobs;
+            using (workspace.Lock.Read()) jobs = FramePicture.ExportJobs(workspace.Data, sprite, folder);
+            var existing = jobs.Count(j => File.Exists(j.Path));
             if (existing > 0 && !await Confirm(Loc.Current["sprites.framesOverwriteTitle"], Loc.Current.Format("sprites.framesOverwrite", ("count", existing), ("folder", folder)))) return;
-            foreach (var (path, png) in paths.Zip(pngs)) await File.WriteAllBytesAsync(path, png);
-            Notify(NotificationLevel.Info, Loc.Current.Format("sprites.framesExported", ("count", pngs.Count), ("sprite", Shown("sprites", sprite)), ("folder", folder)));
+            await Task.Run(() =>
+            {
+                using (workspace.Lock.Read()) FramePicture.ExportFrames(jobs);
+            });
+            Notify(NotificationLevel.Info, Loc.Current.Format("sprites.framesExported", ("count", jobs.Count), ("sprite", Shown("sprites", sprite)), ("folder", folder)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or MagickException or InvalidOperationException)
         {
