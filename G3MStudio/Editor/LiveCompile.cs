@@ -54,6 +54,9 @@ public static class LiveCompile
         }
     }
 
+    /// <summary>Drops the compile context of <paramref name="workspace"/>; the next check builds it again.</summary>
+    public static void Release(Workspace workspace) => States.Remove(workspace);
+
     private static GlobalDecompileContext ContextFor(Workspace workspace, GameMakerData data)
     {
         var box = States.GetValue(workspace, _ => new StrongBox<State>());

@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using G3MStudio.Core.Notifications;
 using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
+using G3MStudio.Editor;
 using G3MStudio.Localization;
 
 namespace G3MStudio;
@@ -160,6 +161,7 @@ public sealed partial class MainWindow
         CodeSearch.Forget(workspace);
         ReferenceCache.Of(workspace.Data).Invalidate();
         workspace.ReleaseDecompileContext();
+        LiveCompile.Release(workspace);
     }
 
     private int _pageTicks;
