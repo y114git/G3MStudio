@@ -21,7 +21,7 @@ public sealed record DeadResource(string Type, string Name, DeadReason Reason, l
 /// its name as a string in code (or a code string that is a prefix of the name; one or two characters only when code joins more text to them), a global init script, the default
 /// font, a nickname, a tag or a favourite mark. Those are listed as maybe used. Uses held only by numbers cannot be seen by the index: before GameMaker 2023.8
 /// code names every asset by its number, so in such a file no resource counts as safe.
-/// shortcut: a resource used only by other dead resources is not found; delete the dead ones and scan again.
+/// A resource used only by other unused resources is listed too, so a whole dead chain shows at once.
 /// </summary>
 public static class DeadResources
 {
@@ -41,28 +41,23 @@ public static class DeadResources
             // Older bytecode compiles sprite_index = spr_x or room_goto(rm_y) to plain integers, which the index cannot tell from other numbers.
             var numeric = !data.IsVersionAtLeast(2023, 8);
             var found = new List<DeadResource>();
-            foreach (var type in ResourceTypes.All.Where(t => UsageSearch.AssetTypes.Contains(t.Key)))
+            foreach (var (typeKey, item) in UsageSearch.UnreferencedAssets(data, index, cancellationToken))
             {
-                var items = (type.Items(data) ?? []).ToList();
-                foreach (var item in items)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var name = ResourceTypes.NameOf(item);
-                    if (name.Length == 0 || index.FindUsages(item).Any(r => !UsageSearch.OwnedBy(r.Owner, item, type.Key, name))) continue;
-                    if (item is GameMakerScript && index.FindFunctionUsages(UsageSearch.CodeNameOf(name)).Count > 0) continue;
-                    var key = ResourceTypes.KeyOf(type.Key, name);
-                    var reason =
-                        literals.Contains(name) ? DeadReason.NameInCode
-                        : HasLiteralPrefix(literals, joined, name) ? DeadReason.NamePrefixInCode
-                        : item is GameMakerScript { Code: { } code } && inits.Contains(code.ParentEntry ?? code) ? DeadReason.GlobalInit
-                        : type.Key == "fonts" && ReferenceEquals(item, items[0]) ? DeadReason.DefaultFont
-                        : numeric ? DeadReason.NumericRefs
-                        : workspace.Nicknames.Of(key) is not null ? DeadReason.Nickname
-                        : quick.TagsOf(key).Count > 0 ? DeadReason.Tag
-                        : quick.IsFavourite(key) ? DeadReason.Favourite
-                        : DeadReason.None;
-                    found.Add(new DeadResource(type.Key, name, reason, SizeOf(item)));
-                }
+                var name = ResourceTypes.NameOf(item);
+                if (name.Length == 0) continue;
+                if (item is GameMakerScript && index.FindFunctionUsages(UsageSearch.CodeNameOf(name)).Count > 0) continue;
+                var key = ResourceTypes.KeyOf(typeKey, name);
+                var reason =
+                    literals.Contains(name) ? DeadReason.NameInCode
+                    : HasLiteralPrefix(literals, joined, name) ? DeadReason.NamePrefixInCode
+                    : item is GameMakerScript { Code: { } code } && inits.Contains(code.ParentEntry ?? code) ? DeadReason.GlobalInit
+                    : typeKey == "fonts" && ReferenceEquals(item, data.Fonts[0]) ? DeadReason.DefaultFont
+                    : numeric ? DeadReason.NumericRefs
+                    : workspace.Nicknames.Of(key) is not null ? DeadReason.Nickname
+                    : quick.TagsOf(key).Count > 0 ? DeadReason.Tag
+                    : quick.IsFavourite(key) ? DeadReason.Favourite
+                    : DeadReason.None;
+                found.Add(new DeadResource(typeKey, name, reason, SizeOf(item)));
             }
 
             return found;

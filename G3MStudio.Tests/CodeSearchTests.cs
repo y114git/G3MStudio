@@ -203,8 +203,10 @@ public sealed class CodeSearchTests(ITestOutputHelper output)
                 workspace.Data.GameObjects.Add(new G3MLib.DataFile.Models.GameMakerGameObject { Name = workspace.Data.Strings.MakeString("obj_child", out _), ParentId = workspace.Data.GameObjects[0] });
                 var hits = await UsageSearch.FindUnreferencedAsync(workspace, TestContext.Current.CancellationToken);
                 Assert.Contains(hits, h => h is { OwnerType: "objects", OwnerName: "obj_child" });
-                Assert.DoesNotContain(hits, h => h.OwnerName == "obj_0"); // its child refers to it
-                foreach (var hit in hits) Assert.Empty(await UsageSearch.FindAsync(workspace, hit.OwnerType!, hit.OwnerName, TestContext.Current.CancellationToken));
+                Assert.Contains(hits, h => h is { OwnerType: "objects", OwnerName: "obj_0" }); // only its unused child refers to it
+                // Whatever still uses a listed asset is listed too.
+                foreach (var hit in hits)
+                    Assert.All(await UsageSearch.FindAsync(workspace, hit.OwnerType!, hit.OwnerName, TestContext.Current.CancellationToken), u => Assert.Contains(hits, h => h.OwnerType == u.OwnerType && h.OwnerName == u.OwnerName));
             }
             finally { window.Close(); }
         });

@@ -1,3 +1,4 @@
+using G3MLib.DataFile;
 using G3MLib.DataFile.Models;
 using G3MLib.DataFile.References;
 
@@ -64,7 +65,44 @@ public static class UsageSearch
     /// <summary>The types Find Unreferenced Assets looks through: the assets a game makes, not the sections of the file.</summary>
     public static readonly string[] AssetTypes = ["sprites", "tileSets", "sounds", "paths", "scripts", "shaders", "fonts", "timelines", "objects", "rooms", "sequences", "animationCurves", "particleSystems"];
 
-    /// <summary>Every asset of the types that no entry of the file refers to (UTMT-SRCH-04), from one reverse reference index. A room or an object the game starts with by position still counts as unreferenced.</summary>
+    /// <summary>
+    /// Every asset of the types that nothing live refers to, whole chains included: an asset used only by assets found unused is found too, and a use by the asset itself does not count.
+    /// One source for Find Unreferenced Assets and the unused resources window, so the two never disagree.
+    /// </summary>
+    public static IReadOnlyList<(string Type, object Item)> UnreferencedAssets(GameMakerData data, ReferenceIndex index, CancellationToken cancellationToken = default)
+    {
+        var dead = new HashSet<object>(index.FindUnreferenced(UnreferencedKind.Assets, transitive: true), ReferenceEqualityComparer.Instance);
+        var all = ResourceTypes.All.Where(t => AssetTypes.Contains(t.Key)).SelectMany(t => (t.Items(data) ?? []).Select(item => (Type: t.Key, Item: item))).ToList();
+        // The library counts the code of a dead resource as a live user, because the code entry owns its references, not the object or room that holds it.
+        // Repeat with that code counted as part of its holder until nothing more turns up.
+        var holders = new Dictionary<object, object[]>(ReferenceEqualityComparer.Instance);
+        bool Gone(object owner, object candidate) => ReferenceEquals(owner, candidate) || dead.Contains(owner)
+            || owner is GameMakerCode code && HoldersOf(index, holders, code).Any(h => ReferenceEquals(h, candidate) || dead.Contains(h));
+        bool grew;
+        do
+        {
+            grew = false;
+            foreach (var (_, item) in all)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!dead.Contains(item) && index.FindUsages(item).All(r => Gone(r.Owner, item)) && dead.Add(item)) grew = true;
+            }
+        }
+        while (grew);
+
+        return [.. all.Where(a => dead.Contains(a.Item))];
+    }
+
+    // The entries that hold the code entry (an object's event, a room's creation code); a child entry is held through its parent.
+    private static object[] HoldersOf(ReferenceIndex index, Dictionary<object, object[]> cache, GameMakerCode code)
+    {
+        if (cache.TryGetValue(code, out var known)) return known;
+        var found = index.FindUsages(code).Select(r => r.Owner);
+        if (code.ParentEntry is { } parent) found = found.Concat(index.FindUsages(parent).Select(r => r.Owner));
+        return cache[code] = [.. found.Where(o => o is not GameMakerCode)];
+    }
+
+    /// <summary>Every asset of the types that no live entry of the file refers to (UTMT-SRCH-04), from one reverse reference index. A room or an object the game starts with by position still counts as unreferenced.</summary>
     public static async Task<IReadOnlyList<UsageHit>> FindUnreferencedAsync(Workspace workspace, CancellationToken cancellationToken = default)
     {
         return await Task.Run(() =>
@@ -72,15 +110,7 @@ public static class UsageSearch
             using (workspace.Lock.Read())
             {
                 var index = ReferenceCache.Of(workspace.Data).Get(workspace.Data, cancellationToken);
-                var found = new List<UsageHit>();
-                foreach (var type in ResourceTypes.All.Where(t => AssetTypes.Contains(t.Key)))
-                    foreach (var item in type.Items(workspace.Data) ?? [])
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        if (index.FindUsages(item).Count == 0) found.Add(new UsageHit(type.Key, ResourceTypes.NameOf(item), string.Empty));
-                    }
-
-                return (IReadOnlyList<UsageHit>)found;
+                return (IReadOnlyList<UsageHit>)[.. UnreferencedAssets(workspace.Data, index, cancellationToken).Select(d => new UsageHit(d.Type, ResourceTypes.NameOf(d.Item), string.Empty))];
             }
         }, cancellationToken);
     }
@@ -144,8 +174,12 @@ public static class UsageSearch
         return await Task.Run(() =>
         {
             using (workspace.Lock.Read())
-                return (IReadOnlyList<UsageHit>)[.. workspace.Data.Rooms.SelectMany(r => (r.Layers ?? []).Where(l => l.TilesData is { Background: { } b } t && b.Name.Content == set && t.TileData.Any(row => row.Any(c => (c & 0x7FFFF) == index)))
-                    .Select(l => new UsageHit("rooms", ResourceTypes.NameOf(r), l.LayerName?.Content ?? string.Empty)))];
+            {
+                if (ResourceTypes.Find(workspace.Data, ResourceTypes.KeyOf("tileSets", set)) is not GameMakerBackground background) return (IReadOnlyList<UsageHit>)[];
+                // The library masks the flip and rotate flags off each cell; one hit per layer, not per cell.
+                return [.. ReferenceIndex.FindTileUses(workspace.Data, background, index).Select(u => (u.Room, u.Layer)).Distinct()
+                    .Select(u => new UsageHit("rooms", ResourceTypes.NameOf(u.Room), u.Layer?.LayerName?.Content ?? string.Empty))];
+            }
         }, cancellationToken);
     }
 

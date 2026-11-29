@@ -45,7 +45,7 @@ public sealed class DeadResourcesTests
         DeadReason? Reason(string type, string name) => found.FirstOrDefault(d => d.Type == type && d.Name == name)?.Reason;
 
         Assert.Equal(DeadReason.None, Reason("objects", "obj_0"));
-        Assert.Null(Reason("objects", "obj_1")); // its child refers to it
+        Assert.Equal(DeadReason.None, Reason("objects", "obj_1")); // only its child refers to it, and the child is unused too
         Assert.Equal(DeadReason.None, Reason("objects", "obj_2"));
         Assert.Equal(DeadReason.Nickname, Reason("objects", "obj_3"));
         Assert.Equal(DeadReason.NameInCode, Reason("objects", "obj_4"));
@@ -100,6 +100,28 @@ public sealed class DeadResourcesTests
         Assert.Equal(DeadReason.NameInCode, found.Single(d => d.Name == "s1").Reason);
         Assert.Equal(DeadReason.NumericRefs, found.Single(d => d.Name == "obj_0").Reason);
         Assert.DoesNotContain(found, d => d.IsSafe);
+    }
+
+    [Fact]
+    public async Task AChainUsedOnlyByDeadResourcesIsListedAndASelfReferenceDoesNotCount()
+    {
+        using var dir = new TempDir();
+        var (_, workspace) = await Open(dir, data =>
+        {
+            // obj_0 is used only by the creation code of room_r, which nothing uses; obj_1 refers only to itself; obj_2 is used by obj_3 (a live parent chain through the room order).
+            var group = new CodeImportGroup(data);
+            group.QueueReplace("gml_RoomCC_room_r_Create", "instance_create_depth(0, 0, 0, obj_0);");
+            group.Import();
+#pragma warning disable CA2000 // the data model owns what is added to it
+            data.Rooms.Add(new GameMakerRoom { Name = data.Strings.MakeString("room_r", out _), CreationCodeId = data.Code.First(c => c.Name?.Content == "gml_RoomCC_room_r_Create") });
+#pragma warning restore CA2000
+            data.GameObjects[1].ParentId = data.GameObjects[1];
+        });
+
+        var found = DeadResources.Find(workspace, QuickAccess.Empty, TestContext.Current.CancellationToken);
+        Assert.Contains(found, d => d is { Type: "rooms", Name: "room_r", Reason: DeadReason.None });
+        Assert.Contains(found, d => d is { Type: "objects", Name: "obj_0", Reason: DeadReason.None });
+        Assert.Contains(found, d => d is { Type: "objects", Name: "obj_1", Reason: DeadReason.None });
     }
 
     [Fact]
