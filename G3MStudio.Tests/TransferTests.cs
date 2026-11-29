@@ -126,7 +126,7 @@ public sealed class TransferTests(ITestOutputHelper output)
             try
             {
                 await window.OpenAsync(copy);
-                window.Confirmer = (_, _) => Task.FromResult(true);
+                window.RepackChooser = () => (new G3MStudio.Core.Settings.RepackChoices(), null);
                 var workspace = window.Workspaces.Current!;
                 var sprites = workspace.Data.Sprites.Count;
                 var pagesBefore = workspace.Data.EmbeddedTextures.Count;

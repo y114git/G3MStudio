@@ -30,7 +30,6 @@ public static class Prompts
     public const string DeleteMany = "deleteMany";
     public const string MultiFolder = "multiFolder";
     public const string ReplaceFont = "replaceFont";
-    public const string RepackTextures = "repackTextures";
     public const string RevertToSaved = "revertToSaved";
     public const string DebuggerFlag = "debuggerFlag";
     public const string MigrateRunOptions = "migrateRunOptions";
@@ -51,7 +50,6 @@ public static class Prompts
         new(DeleteMany, false),
         new(MultiFolder, false), // a warning with one way on: the only choices are to ask or to go ahead
         new(ReplaceFont),
-        new(RepackTextures),
         new(RevertToSaved),
         new(DebuggerFlag),
         new(MigrateRunOptions),

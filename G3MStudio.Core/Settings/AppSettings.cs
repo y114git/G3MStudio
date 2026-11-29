@@ -100,6 +100,9 @@ public sealed record AppSettings
     /// <summary>Defaults of the auto-tile brush (<see cref="AutoTileOptions"/>).</summary>
     public AutoTileOptions AutoTile { get; init; } = new();
 
+    /// <summary>The last choices of the Repack Texture Pages dialog (<see cref="RepackChoices"/>).</summary>
+    public RepackChoices Repack { get; init; } = new();
+
     public string Language { get; init; } = "en";
 
     /// <summary>Memory budget in MB; 0 means no limit (as much as the system has free). The low-memory system runs either way.</summary>
@@ -397,6 +400,7 @@ public sealed record AppSettings
             Image = (Image ?? new()).Clamped(),
             Audio = (Audio ?? new()).Clamped(),
             AutoTile = (AutoTile ?? new()).Clamped(),
+            Repack = (Repack ?? new()).Clamped(),
             Diff = (Diff ?? new()).Clamped(),
             NewProjectKind = Enum.IsDefined(NewProjectKind) ? NewProjectKind : ProjectKind.Ask,
             Project = project with { AutoSaveSeconds = Math.Clamp(project.AutoSaveSeconds, 1, 3600), AutoSyncSeconds = Math.Clamp(project.AutoSyncSeconds, 1, 3600) },
