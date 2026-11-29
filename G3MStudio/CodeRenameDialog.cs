@@ -44,7 +44,7 @@ public static class CodeRenameDialog
     public static string Describe(CodeRenamePlan plan, Func<string, string>? entryLabel = null)
     {
         var lines = plan.Warnings.Select(w => Loc.Current[w]).ToList();
-        if (plan.Direct is not null) lines.Add(Loc.Current.Format("code.rename.direct", ("count", plan.Unreadable)));
+        if (plan.Unreadable > 0) lines.Add(Loc.Current.Format(plan.Direct is null ? "code.rename.skipped" : "code.rename.direct", ("count", plan.Unreadable)));
         lines.Add(plan.Changes.Count == 0 ? Loc.Current["code.rename.none"] : Loc.Current.Format("code.rename.across", ("uses", plan.Uses), ("strings", plan.Strings), ("entries", plan.Changes.Count)));
         lines.AddRange(plan.Changes.Take(6).Select(c => $"{entryLabel?.Invoke(c.Entry) ?? c.Entry}  {c.Uses}"));
         if (plan.Review.Count > 0)

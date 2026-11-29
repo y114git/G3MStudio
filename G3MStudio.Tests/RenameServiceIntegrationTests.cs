@@ -2,6 +2,7 @@ using Avalonia.Threading;
 using G3MLib.DataFile.Compiler;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
+using G3MStudio.Localization;
 
 namespace G3MStudio.Tests;
 
@@ -52,6 +53,22 @@ public sealed class RenameServiceIntegrationTests
         (string, string)[] items = [("objects", "obj_0"), ("objects", "obj_1")];
         var plan = BulkRename.Plan(items, new(RenameMode.Replace, "obj_0", "obj_1"), (_, n) => n == "obj_1");
         Assert.Equal(BulkRename.Taken, plan[0].Problem); // obj_1 is not renamed, so it stays taken
+    }
+
+    [Fact]
+    public async Task WhenTheNameTablesRefuseTheNewNameThePreviewSaysTheUndecompilableEntriesKeepTheOldName()
+    {
+        using var dir = new TempDir();
+        using var workspace = await CodeIntelUiTests.Open(dir);
+        workspace.Edit(new EditCodeCommand("gml_Script_probe", "global.hp = 1;\nglobal.life = 2;\n"));
+        var lines = CodeText.Disassemble(workspace.Data, "gml_Script_probe").Split('\n').ToList();
+        lines.Insert(lines.FindIndex(l => l.Length > 0 && l[0] is not (':' or ';')), "add.i.i");
+        workspace.Edit(new EditAssemblyCommand("gml_Script_probe", string.Join('\n', lines)));
+
+        var plan = await CodeRename.PlanAsync(workspace, "hp", "life", true, TestContext.Current.CancellationToken);
+        Assert.Null(plan.Direct);
+        Assert.Equal(1, plan.Unreadable);
+        Assert.Contains(Loc.Current.Format("code.rename.skipped", ("count", 1)), CodeRenameDialog.Describe(plan), StringComparison.Ordinal);
     }
 
     [Fact]

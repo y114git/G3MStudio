@@ -1074,6 +1074,7 @@
       "count": "{count:Cambiará|Cambiarán} {count} {count:lugar|lugares} de este código. Aún puedes renombrar.",
       "across": "Cambiarán {uses} {uses:uso|usos} y {strings} {strings:cadena|cadenas} en {entries} {entries:entrada|entradas} de código.",
       "direct": "{count} {count:entrada de código no se puede descompilar|entradas de código no se pueden descompilar}. El nombre se cambia en las tablas de nombres, así que cambian todos los usos, también los nombres tras un punto (other.name, claves de struct). Los literales de texto no se cambian.",
+      "skipped": "{count} {count:entrada de código que usa el nombre no se puede descompilar y conserva|entradas de código que usan el nombre no se pueden descompilar y conservan} el nombre antiguo, porque el nombre nuevo ya está en uso.",
       "invalid": "El nuevo nombre no es un nombre GML válido.",
       "same": "El nuevo nombre es igual al anterior.",
       "member": "Es un miembro de otra instancia. Solo cambia esta entrada de código.",

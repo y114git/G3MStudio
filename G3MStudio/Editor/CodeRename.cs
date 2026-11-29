@@ -10,7 +10,7 @@ public sealed record EntryChange(string Entry, string NewText, int Uses, int Str
 /// <param name="Warnings">Language keys of the problems found.</param>
 /// <param name="Review">Uses after a dot (other.name, struct keys, enum members) that are not renamed because they cannot be resolved safely; the user checks them by hand.</param>
 /// <param name="Direct">Set when entries that use the name cannot be decompiled: the name is then renamed in the name tables, which reaches every entry (and every use after a dot), and <paramref name="Changes"/> is not applied.</param>
-/// <param name="Unreadable">How many entries that use the name cannot be decompiled.</param>
+/// <param name="Unreadable">How many entries that use the name cannot be decompiled. Without <paramref name="Direct"/> they keep the old name.</param>
 public sealed record CodeRenamePlan(IReadOnlyList<EntryChange> Changes, IReadOnlyList<string> Warnings, IReadOnlyList<NameHit> Review, RenameNameCommand? Direct = null, int Unreadable = 0)
 {
     public int Uses => Changes.Sum(c => c.Uses);
@@ -57,20 +57,24 @@ public static class CodeRename
         return new CodeRenamePlan(changes, warnings, review, direct, count);
     }
 
-    // An entry that cannot be decompiled can only be reached through the name tables. That works when the name is a variable or function the rename service accepts.
+    // An entry that cannot be decompiled can only be reached through the name tables. That works when the name is a variable or function the rename service accepts;
+    // when it refuses, the count is still returned so the preview can say those entries keep the old name.
     private static (RenameNameCommand? Command, int Count) Direct(Workspace workspace, string oldName, string newName, System.Collections.Concurrent.ConcurrentBag<string> unreadable)
     {
         if (unreadable.IsEmpty) return (null, 0);
+        var refused = 0;
         using (workspace.Lock.Read())
         {
             foreach (var what in new[] { RenameNameCommand.Variable, RenameNameCommand.Function })
             {
                 var users = RenameNameCommand.UsersOf(workspace.Data, what, oldName).Intersect(unreadable).Count();
-                if (users > 0 && RenameNameCommand.Refusal(workspace.Data, what, oldName, newName) is null) return (new RenameNameCommand(what, oldName, newName), users);
+                if (users == 0) continue;
+                if (RenameNameCommand.Refusal(workspace.Data, what, oldName, newName) is null) return (new RenameNameCommand(what, oldName, newName), users);
+                refused = Math.Max(refused, users);
             }
         }
 
-        return (null, 0);
+        return (null, refused);
     }
 
     /// <summary>The edit that applies the plan: one undo step for every entry (or the direct rename, when entries cannot be decompiled). A compile error in one entry reverts the others and throws.</summary>
