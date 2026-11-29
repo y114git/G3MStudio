@@ -5,6 +5,7 @@ using System.Globalization;
 using Avalonia.Threading;
 using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
+using G3MStudio.Editor;
 using G3MStudio.Localization;
 using G3MStudio.Theme;
 
@@ -79,6 +80,9 @@ public sealed class StabilityBenchmarkTests(ITestOutputHelper output)
             Motion.TimedInHeadless = false;
             Motion.SetLevel(MotionPolicy.Medium);
             foreach (var tab in window.Docking.Tabs.Tabs.ToList()) window.Docking.CloseTab(tab.Id);
+            // The script tabs may have started the project symbol index, and a slow runner is still building it during the rounds. It is finished first, so its growth is not counted as the tabs'.
+            await GmlProjectSymbols.ReadyAsync(window.Workspaces.Current!);
+            Dispatcher.UIThread.RunJobs();
             var heap = new List<long>();
             for (var round = 0; round < 30; round++)
             {
