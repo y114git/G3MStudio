@@ -251,7 +251,7 @@ public partial class MainWindow
         {
             if (_reportedClashes.Add($"{user.Id}|{other.Id}|{gesture}"))
             {
-                var otherIsDefault = string.Equals(Registry.DefaultShortcut(other.Id), gesture, StringComparison.OrdinalIgnoreCase) && !Registry.IsOverridden(other.Id);
+                var otherIsDefault = Core.Commands.GestureComparer.Instance.Equals(Registry.DefaultShortcut(other.Id), gesture) && !Registry.IsOverridden(other.Id);
                 Notify(NotificationLevel.Warning, Loc.Current.Format(otherIsDefault ? "settings.shortcutClash" : "settings.shortcutClashUser", ("shortcut", gesture), ("user", Loc.Current["cmd." + user.Id]), ("other", Loc.Current["cmd." + other.Id])));
             }
         }

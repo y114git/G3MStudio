@@ -29,10 +29,12 @@ public sealed partial class ShortcutHarmonyTests
 
     private static string Canonical(string gesture) => string.Join('+', gesture.Split('+').Order(StringComparer.OrdinalIgnoreCase));
 
-    [Fact]
-    public void NoTwoDefaultsShareAGestureInOneContext()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NoTwoDefaultsShareAGestureInOneContext(bool macOS)
     {
-        var registry = AppCommands.Create(new FakeShell());
+        var registry = AppCommands.Create(new FakeShell(), macOS);
         foreach (var command in registry.All)
         {
             foreach (var gesture in command.Gestures)
@@ -178,5 +180,53 @@ public sealed partial class ShortcutHarmonyTests
         Assert.Equal("Backspace", Shortcuts.Display("Back", false));
         Assert.Equal("Enter", Shortcuts.Display("Return", false));
         Assert.Equal("Ctrl+.", Shortcuts.Display("Ctrl+OemPeriod", false));
+    }
+
+    /// <summary>Keys macOS keeps for itself or for text, written as registry text (Ctrl is Cmd there): app switching, show desktop, hide, minimize, Spotlight, screenshots, and moving by word.</summary>
+    private static readonly string[] MacTaken = ["Ctrl+Tab", "Ctrl+Shift+Tab", "F11", "Ctrl+H", "Ctrl+Alt+H", "Ctrl+M", "Ctrl+Space", "Ctrl+Alt+D", "Ctrl+Alt+Escape", "Ctrl+OemTilde", "Ctrl+Shift+D3", "Ctrl+Shift+D4", "Ctrl+Shift+D5", "Alt+Left", "Alt+Right", "Shift+Alt+Left", "Shift+Alt+Right"];
+
+    [Fact]
+    public void NoMacDefaultIsAKeyTheSystemOrTextTakes()
+    {
+        foreach (var command in AppCommands.Create(new FakeShell(), macOS: true).All)
+        {
+            foreach (var gesture in command.Gestures)
+                Assert.False(MacTaken.Any(t => Canonical(t).Equals(Canonical(gesture), StringComparison.OrdinalIgnoreCase)), $"{gesture} on {command.Id}");
+        }
+    }
+
+    [Fact]
+    public void TheControlKeyItselfIsShownAsCtrlBesideCmdOnMac()
+    {
+        Assert.Equal("Ctrl+Cmd+F", Shortcuts.Display("Control+Ctrl+F", true));
+        Assert.Equal("Ctrl+Tab", Shortcuts.Display("Control+Tab", false));
+        Assert.Equal(KeyModifiers.Control, Shortcuts.Parse("Control+Tab")!.KeyModifiers);
+    }
+
+    [Fact]
+    public void OnMacAPressOfControlIsRecordedApartFromCmd()
+    {
+        Assert.Equal("Control+Tab", Settings.ShortcutsEditor.Describe(new KeyEventArgs { Key = Key.Tab, KeyModifiers = KeyModifiers.Control }, macOS: true));
+        Assert.Equal("Ctrl+S", Settings.ShortcutsEditor.Describe(new KeyEventArgs { Key = Key.S, KeyModifiers = KeyModifiers.Meta }, macOS: true));
+        Assert.Equal("Ctrl+Tab", Settings.ShortcutsEditor.Describe(new KeyEventArgs { Key = Key.Tab, KeyModifiers = KeyModifiers.Control }, macOS: false));
+    }
+
+    [Fact]
+    public void AGestureIsTheSameInAnyOrderOfItsModifiers()
+    {
+        // The recorder writes Cmd before Control; the macOS defaults the other way round. Both name one key.
+        var registry = AppCommands.Create(new FakeShell(), macOS: true);
+        Assert.Contains(registry.UsersOf("Ctrl+Control+F", "edit.undo"), c => c.Id == "view.fullscreen");
+        registry.SetShortcut("code.expandSelection", "Ctrl+Shift+Control+Right");
+        Assert.False(registry.IsOverridden("code.expandSelection"));
+    }
+
+    [Fact]
+    public void OnMacTheMenusShowCmdAndTheControlKeyApart()
+    {
+        if (!OperatingSystem.IsMacOS()) return; // the menu text follows the system the tests run on
+        Assert.Equal("Ctrl+Cmd+F", Shortcuts.Display("Control+Ctrl+F"));
+        Assert.Equal("Ctrl+Shift+Cmd+Right", Shortcuts.Display("Control+Ctrl+Shift+Right"));
+        Assert.Equal("Shift+Cmd+]", Shortcuts.Display("Ctrl+Shift+OemCloseBrackets"));
     }
 }

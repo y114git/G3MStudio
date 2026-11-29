@@ -8,6 +8,18 @@ public sealed record Command(string Id, string? Shortcut, Action Run, string? Wh
     public IEnumerable<string> Gestures => Shortcut is null ? Aliases ?? [] : (Aliases ?? []).Prepend(Shortcut);
 }
 
+/// <summary>Compares gesture texts by their keys, in any order and any case: "Ctrl+Control+F" and "Control+Ctrl+F" are one gesture.</summary>
+public sealed class GestureComparer : IEqualityComparer<string>
+{
+    public static readonly GestureComparer Instance = new();
+
+    private static string Canonical(string gesture) => string.Join('+', gesture.Split('+').Select(p => p.ToUpperInvariant()).Order(StringComparer.Ordinal));
+
+    public bool Equals(string? x, string? y) => x is null || y is null ? x == y : Canonical(x) == Canonical(y);
+
+    public int GetHashCode(string obj) => StringComparer.Ordinal.GetHashCode(Canonical(obj));
+}
+
 /// <summary>The single list that menus, the palette and shortcuts render from (design/shell.md section 3.1).</summary>
 public sealed class CommandRegistry
 {
@@ -33,6 +45,14 @@ public sealed class CommandRegistry
         _defaults.Add(command.Id, command.Shortcut);
         _defaultAliases.Add(command.Id, command.Aliases ?? []);
         CommandsChanged?.Invoke();
+    }
+
+    /// <summary>Gives a command other default keys (the macOS ones) before any shortcut of the user is applied; its place in the list stays.</summary>
+    public void SetDefaults(string id, string? shortcut, IReadOnlyList<string> aliases)
+    {
+        _commands[id] = _commands[id] with { Shortcut = shortcut, Aliases = aliases };
+        _defaults[id] = shortcut;
+        _defaultAliases[id] = aliases;
     }
 
     public void Remove(string id)
@@ -73,10 +93,10 @@ public sealed class CommandRegistry
 
     /// <summary>The other commands that already use a gesture, as a primary or an alias.</summary>
     public IEnumerable<Command> UsersOf(string gesture, string exceptId) =>
-        _commands.Values.Where(c => c.Id != exceptId && c.Gestures.Contains(gesture, StringComparer.OrdinalIgnoreCase));
+        _commands.Values.Where(c => c.Id != exceptId && c.Gestures.Contains(gesture, GestureComparer.Instance));
 
     /// <summary>True when the primary gesture is one the user chose, not the default.</summary>
-    public bool IsOverridden(string id) => Find(id) is { Shortcut: not null } command && !string.Equals(command.Shortcut, DefaultShortcut(id), StringComparison.OrdinalIgnoreCase);
+    public bool IsOverridden(string id) => Find(id) is { Shortcut: not null } command && !GestureComparer.Instance.Equals(command.Shortcut, DefaultShortcut(id));
 
     /// <summary>The gestures a user's own primary shortcut shares with another command (for example a new default that landed on an old saved key). The user's command wins when a key is pressed.</summary>
     public IEnumerable<(Command User, Command Other, string Gesture)> OverrideClashes() =>

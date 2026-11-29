@@ -36,12 +36,19 @@ public sealed class ShortcutsEditor : UserControl
         Fill();
     }
 
-    /// <summary>The registry's shortcut text for a key press: Ctrl stands for Cmd on macOS, like the registry's own shortcuts.</summary>
-    public static string? Describe(KeyEventArgs e)
+    /// <summary>The registry's shortcut text for a key press: Ctrl stands for Cmd on macOS, like the registry's own shortcuts, and Control for the Control key there.</summary>
+    public static string? Describe(KeyEventArgs e) => Describe(e, OperatingSystem.IsMacOS());
+
+    internal static string? Describe(KeyEventArgs e, bool macOS)
     {
         if (e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin or Key.None) return null;
         var parts = new List<string>();
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta)) parts.Add("Ctrl");
+        if (macOS)
+        {
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Meta)) parts.Add("Ctrl");
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Control)) parts.Add("Control");
+        }
+        else if (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta)) parts.Add("Ctrl");
         if (e.KeyModifiers.HasFlag(KeyModifiers.Alt)) parts.Add("Alt");
         if (e.KeyModifiers.HasFlag(KeyModifiers.Shift)) parts.Add("Shift");
         parts.Add(e.Key.ToString());
@@ -80,7 +87,7 @@ public sealed class ShortcutsEditor : UserControl
             var aliases = command.Aliases ?? [];
             for (var i = 0; i < aliases.Count; i++) buttons.Children.Add(Slot($"ShortcutAlias_{id}_{i + 1}", i + 1, aliases[i]));
             buttons.Children.Add(Slot("ShortcutAdd_" + id, AddSlot, "+"));
-            var isDefault = command.Shortcut == _registry.DefaultShortcut(id) && aliases.SequenceEqual(_registry.DefaultAliases(id));
+            var isDefault = GestureComparer.Instance.Equals(command.Shortcut, _registry.DefaultShortcut(id)) && aliases.SequenceEqual(_registry.DefaultAliases(id), GestureComparer.Instance);
             var reset = new Button { Name = "ShortcutReset_" + id, Content = Loc.Current["settings.reset"], IsEnabled = !isDefault };
             reset.Click += (_, _) => Apply(id, _registry.DefaultShortcut(id), _registry.DefaultAliases(id));
             buttons.Children.Add(reset);

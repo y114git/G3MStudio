@@ -39,7 +39,10 @@ public static partial class Shortcuts
     [("OemComma", ","), ("OemPeriod", "."), ("OemPlus", "+"), ("OemMinus", "-"), ("OemQuestion", "/"), ("OemSemicolon", ";"), ("OemOpenBrackets", "["), ("OemCloseBrackets", "]"), ("OemPipe", "\\"), ("OemQuotes", "'"), ("OemTilde", "`"), ("OemBackslash", "\\"), ("Oem1", ";"), ("Oem2", "/"), ("Oem3", "`"), ("Oem4", "["), ("Oem5", "\\"), ("Oem6", "]"), ("Oem7", "'")];
 
     /// <summary>The text a person reads for a shortcut: punctuation keys as the character, not the key enum name, and Cmd where macOS reads Ctrl (see <see cref="Parse"/>).</summary>
-    public static string Display(string? shortcut) => shortcut is not null && MouseGestures.Is(shortcut) ? MouseButton().Replace(OperatingSystem.IsMacOS() ? shortcut.Replace("Ctrl", "Cmd", StringComparison.Ordinal) : shortcut, "Mouse $1") : Display(shortcut is null ? null : Parse(shortcut)?.ToString() ?? shortcut, OperatingSystem.IsMacOS()); // the platform's own key names, as the menus show them
+    public static string Display(string? shortcut) =>
+        shortcut is not null && MouseGestures.Is(shortcut) ? MouseButton().Replace(Modifiers(shortcut, OperatingSystem.IsMacOS()), "Mouse $1")
+        : shortcut is not null && Parse(shortcut) is { } gesture ? Display(gesture.ToString(), false) // the gesture already names Cmd and Ctrl as the platform reads them
+        : Display(shortcut, OperatingSystem.IsMacOS());
 
     [System.Text.RegularExpressions.GeneratedRegex(@"Mouse(\d)")]
     private static partial System.Text.RegularExpressions.Regex MouseButton();
@@ -61,15 +64,19 @@ public static partial class Shortcuts
             "PageDown" => "Page Down",
             _ => Num(m.Value[6..]),
         });
-        return macOS ? text.Replace("Ctrl", "Cmd", StringComparison.Ordinal) : text;
+        return Modifiers(text, macOS);
     }
+
+    /// <summary>Ctrl is the command key (Cmd on macOS); Control is the Control key itself, which only macOS tells apart.</summary>
+    private static string Modifiers(string text, bool macOS) =>
+        (macOS ? text.Replace("Ctrl", "Cmd", StringComparison.Ordinal) : text).Replace("Control", "Ctrl", StringComparison.Ordinal);
 
     private static string Num(string key) => Loc.Current.Format("settings.shortcutNum", ("key", key));
 
     /// <summary>The modifier of a command chord (copy, save, select all): Cmd on macOS, Ctrl elsewhere. Chords the views check by hand use it so they match the registry shortcuts, which <see cref="Parse"/> maps the same way.</summary>
     public static KeyModifiers Command { get; } = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
-    /// <summary>Registry shortcuts are written with Ctrl; macOS uses Cmd for the same keys.</summary>
+    /// <summary>Registry shortcuts are written with Ctrl; macOS uses Cmd for the same keys. Control names the Control key on every system.</summary>
     public static KeyGesture? Parse(string? shortcut)
     {
         if (shortcut is null) return null;

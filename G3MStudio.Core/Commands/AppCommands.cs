@@ -13,7 +13,25 @@ public static partial class AppCommands
     /// <summary>Set while the tab in front is a sprite, a room, a sound, a font or a tile set, which the commands of the Sprite, Room, Sound, Font and Tile Set menus work on.</summary>
     public const string SpriteTab = "spriteTab", PictureTab = "pictureTab", SoundTab = "soundTab", RoomTab = "roomTab", FontTab = "fontTab", TileSetTab = "tileSetTab", ProjectOn = "projectOn", ProjectOff = "projectOff";
 
-    public static CommandRegistry Create(IShell shell)
+    /// <summary>
+    /// The macOS defaults of the commands whose usual keys the system takes there. In shortcut text Ctrl reads as Cmd on macOS and Control is the Control key itself.
+    /// Cmd+Tab switches apps, F11 shows the desktop, Cmd+Opt+H hides the other apps, and Opt with an arrow moves by word in text; these follow Safari, Xcode and VS Code for Mac instead.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, (string Shortcut, string[] Aliases)> MacDefaults = new Dictionary<string, (string, string[])>
+    {
+        ["tabs.next"] = ("Ctrl+Shift+OemCloseBrackets", ["Control+Tab", "Ctrl+PageDown"]),
+        ["tabs.previous"] = ("Ctrl+Shift+OemOpenBrackets", ["Control+Shift+Tab", "Ctrl+PageUp"]),
+        ["view.fullscreen"] = ("Control+Ctrl+F", []),
+        ["dock.toggleAll"] = ("Control+Ctrl+H", []),
+        ["tabs.back"] = ("Control+OemMinus", []),
+        ["tabs.forward"] = ("Control+Shift+OemMinus", []),
+        ["code.expandSelection"] = ("Control+Ctrl+Shift+Right", []),
+        ["code.shrinkSelection"] = ("Control+Ctrl+Shift+Left", []),
+    };
+
+    public static CommandRegistry Create(IShell shell) => Create(shell, OperatingSystem.IsMacOS());
+
+    public static CommandRegistry Create(IShell shell, bool macOS)
     {
         var registry = new CommandRegistry();
         AddFileAndRun(registry, shell);
@@ -23,6 +41,8 @@ public static partial class AppCommands
         AddNavigation(registry, shell);
         foreach (var (id, shortcut) in CodeCommands) registry.Add(new Command(id, shortcut, () => shell.CodeCommand(id), CodeTab));
         foreach (var (id, shortcut) in ImageCommands) registry.Add(new Command(id, shortcut, () => shell.ImageCommand(id), ImageTab, Aliases: ImageAliases.GetValueOrDefault(id)));
+        if (macOS)
+            foreach (var (id, (shortcut, aliases)) in MacDefaults) registry.SetDefaults(id, shortcut, aliases);
         return registry;
     }
 
