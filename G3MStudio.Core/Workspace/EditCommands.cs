@@ -93,6 +93,7 @@ public abstract class EditCommand
         UnsharePicturesCommand.Name => UnsharePicturesCommand.FromArgs(args),
         ClearReferencesCommand.Name => ClearReferencesCommand.FromArgs(args),
         CopyResourcesCommand.Name => CopyResourcesCommand.FromArgs(args),
+        YyImportCommand.Name => YyImportCommand.FromArgs(args),
         FrameOwnPictureCommand.Name => FrameOwnPictureCommand.FromArgs(args),
         SpriteFromAreaCommand.Name => SpriteFromAreaCommand.FromArgs(args),
         TextureFitCommand.Name => TextureFitCommand.FromArgs(args),

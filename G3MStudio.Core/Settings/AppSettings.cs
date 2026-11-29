@@ -208,6 +208,9 @@ public sealed record AppSettings
     /// <summary>Where the tabs of the editors sit: along the top, or as a list at the left or right of the editor (<c>ui.editorTabs</c>).</summary>
     public EditorTabsPlace EditorTabs { get; init; } = EditorTabsPlace.Top;
 
+    /// <summary>The GameMaker format of the last Export as GameMaker Asset (.yy); the next one offers it first.</summary>
+    public G3MLib.DataFile.Interop.YyFormat YyExportFormat { get; init; } = G3MLib.DataFile.Interop.YyFormat.Lts2022;
+
     /// <summary>Width in pixels of the tab list when the tabs sit at a side (<c>ui.editorTabListWidth</c>).</summary>
     public int EditorTabListWidth { get; init; } = 170;
 

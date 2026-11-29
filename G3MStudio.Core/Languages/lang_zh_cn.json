@@ -129,6 +129,7 @@
       "revert": "还原到已保存...",
       "exportSelection": "将所选资源导出到文件夹...",
       "exportAll": "将全部资源导出到文件夹...",
+      "exportYy": "导出为 GameMaker 资源 (.yy)...",
       "transfer": "传输资源...",
       "import": "从文件夹导入资源...",
       "importFiles": "从文件导入图片、声音和代码...",
@@ -874,6 +875,7 @@
       "copyProperties": "复制属性",
       "unsharePictures": "为副本创建独立图片",
       "copyResources": "复制资源",
+      "yyImport": "导入 GameMaker 资源",
       "curvePoint": "编辑曲线点",
       "deleteString": "删除字符串",
       "editString": "编辑字符串",
@@ -2760,10 +2762,15 @@
       "exportPackage": "将所选资源保存为一个包。",
       "exportSelection": "将所选资源作为可编辑、可再次导入的文件写入文件夹。",
       "exportAll": "将全部资源作为文件写入文件夹。",
+      "exportYy": "将所选的精灵、声音、脚本、对象和房间写成可用于项目的 GameMaker 资源 (.yy)。",
       "exportMod": "将你的更改保存为模组 ZIP。",
       "exportPack": "将显示的更改保存为模组包。"
     },
     "exportDone": "已导出到 {folder}。",
+    "yy": {
+      "formatTitle": "导出为 GameMaker 资源",
+      "formatLabel": "选择这些文件所用的 GameMaker 版本。"
+    },
     "summary": "已写入 {written} 项，跳过 {skipped} 项，警告 {warnings} 项，失败 {failed} 项。",
     "cancelledExport": "导出已取消。未保留任何内容。",
     "failed": "操作失败：{reason}",
@@ -2819,6 +2826,7 @@
       "nothing": "{source} 中没有可导入的内容。{reasons}",
       "failed": "未导入任何内容：{reason}",
       "unchanged": "没有更改：文件内容与数据文件相同（{count} 个资源）。",
+      "yyLeftOut": ".yy 导入时略过 ({count}): {list}",
       "done": "已导入 {count} 个资源；{unchanged} 个内容相同，保持不变。编辑 > 撤销可撤回此次导入。",
       "fileCount": "{count} 个文件"
     }

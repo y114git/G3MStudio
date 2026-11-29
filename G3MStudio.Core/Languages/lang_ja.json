@@ -129,6 +129,7 @@
       "revert": "保存済みの状態に戻す...",
       "exportSelection": "選択したリソースをフォルダーにエクスポート...",
       "exportAll": "すべてのリソースをフォルダーにエクスポート...",
+      "exportYy": "GameMakerアセット (.yy) として書き出し...",
       "transfer": "リソースを転送...",
       "import": "フォルダーからリソースをインポート...",
       "importFiles": "ファイルから画像、サウンド、コードをインポート...",
@@ -874,6 +875,7 @@
       "copyProperties": "プロパティをコピー",
       "unsharePictures": "コピーに専用の画像を割り当て",
       "copyResources": "リソースをコピー",
+      "yyImport": "GameMakerアセットのインポート",
       "curvePoint": "カーブの点を編集",
       "deleteString": "文字列を削除",
       "editString": "文字列を編集",
@@ -2760,10 +2762,15 @@
       "exportPackage": "選択したリソースを 1 つのパッケージとして保存します。",
       "exportSelection": "選択したリソースを、編集して再インポートできるファイルとしてフォルダーに書き出します。",
       "exportAll": "すべてのリソースをファイルとしてフォルダーに書き出します。",
+      "exportYy": "選択したスプライト、サウンド、スクリプト、オブジェクト、ルームを、プロジェクト用のGameMakerアセット (.yy) として書き出します。",
       "exportMod": "変更を Mod ZIP として保存します。",
       "exportPack": "表示中の変更をモッドパックとして保存します。"
     },
     "exportDone": "{folder} にエクスポートしました。",
+    "yy": {
+      "formatTitle": "GameMakerアセットとして書き出し",
+      "formatLabel": "ファイルを使うGameMakerのバージョンを選んでください。"
+    },
     "summary": "書き込み {written} 件、スキップ {skipped} 件、警告 {warnings} 件、失敗 {failed} 件。",
     "cancelledExport": "エクスポートをキャンセルしました。何も保持されていません。",
     "failed": "操作に失敗しました: {reason}",
@@ -2819,6 +2826,7 @@
       "nothing": "{source} にはインポートできるものがありません。{reasons}",
       "failed": "何もインポートしませんでした: {reason}",
       "unchanged": "何も変わっていません。ファイルの内容はデータファイルと同じです ({count} 個のリソース)。",
+      "yyLeftOut": ".yyのインポートで除外されたもの ({count}): {list}",
       "done": "{count} 個のリソースをインポートしました。{unchanged} 個は同じ内容だったのでそのままです。編集 > 元に戻す でインポートを取り消せます。",
       "fileCount": "{count} 個のファイル"
     }

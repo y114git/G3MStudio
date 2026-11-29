@@ -75,6 +75,9 @@ public interface IShell : IOrganizeShell
 
     void ExportAll();
 
+    /// <summary>Writes the selected sprites, sounds, scripts, objects and rooms as GameMaker IDE assets (.yy).</summary>
+    void ExportYy();
+
     /// <summary>One entry for every way resources move between data files and folders: asks which one (import from a file, copy, package, files, mod ZIP, mod pack).</summary>
     void Transfer();
 

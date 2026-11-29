@@ -129,6 +129,7 @@
       "revert": "Volver a lo guardado...",
       "exportSelection": "Exportar los recursos seleccionados a una carpeta...",
       "exportAll": "Exportar todos los recursos a una carpeta...",
+      "exportYy": "Exportar como recurso de GameMaker (.yy)...",
       "transfer": "Transferir recursos...",
       "import": "Importar recursos desde una carpeta...",
       "importFiles": "Importar imágenes, sonidos y código desde archivos...",
@@ -874,6 +875,7 @@
       "copyProperties": "Copiar propiedades",
       "unsharePictures": "Imágenes propias para la copia",
       "copyResources": "Copiar recursos",
+      "yyImport": "Importar recursos de GameMaker",
       "curvePoint": "Editar punto de curva",
       "deleteString": "Eliminar cadena",
       "editString": "Editar cadena",
@@ -2760,10 +2762,15 @@
       "exportPackage": "Guardar los recursos seleccionados como un paquete.",
       "exportSelection": "Escribir los recursos seleccionados en una carpeta como archivos que puedes editar e importar de nuevo.",
       "exportAll": "Escribir todos los recursos en una carpeta como archivos.",
+      "exportYy": "Escribe los sprites, sonidos, scripts, objetos y salas seleccionados como recursos de GameMaker (.yy) para un proyecto.",
       "exportMod": "Guardar tus cambios como un ZIP de mod.",
       "exportPack": "Guardar los cambios mostrados como paquete de mod."
     },
     "exportDone": "Exportado a {folder}.",
+    "yy": {
+      "formatTitle": "Exportar como recurso de GameMaker",
+      "formatLabel": "Elige la versión de GameMaker para la que son los archivos."
+    },
     "summary": "{written} escritos, {skipped} omitidos, {warnings} avisos, {failed} fallidos.",
     "cancelledExport": "Exportación cancelada. No se conservó nada.",
     "failed": "La operación falló: {reason}",
@@ -2819,6 +2826,7 @@
       "nothing": "No hay nada que importar en {source}. {reasons}",
       "failed": "No se importó nada: {reason}",
       "unchanged": "No cambió nada: los archivos tienen lo mismo que el archivo de datos ({count} {count:recurso|recursos}).",
+      "yyLeftOut": "Omitido en la importación de .yy ({count}): {list}",
       "done": "{count:Se importó|Se importaron} {count} {count:recurso|recursos}; {unchanged} ya coincidían y se quedaron igual. Edición > Deshacer revierte la importación.",
       "fileCount": "{count} archivos"
     }

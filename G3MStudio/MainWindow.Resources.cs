@@ -234,6 +234,7 @@ public partial class MainWindow
         {
             // Several selected: only the commands that work on all of them. Delete ends the organize group: a group of one would stand alone.
             menu.Items.Add(Item("file.exportSelection"));
+            if (YyKeys().Count > 0) menu.Items.Add(Item("file.exportYy"));
             menu.Items.Add(Item("edit.duplicate"));
             menu.Items.Add(Item("edit.copyToOtherFile"));
             menu.Items.Add(new Separator());
@@ -245,6 +246,7 @@ public partial class MainWindow
         {
             foreach (var entry in ResourceMenuFor(ResourceTypes.KeyOf(row.Key, row.Text))) menu.Items.Add(entry);
             menu.Items.Add(Item("file.exportSelection"));
+            if (YyExport.Types.Contains(row.Key)) menu.Items.Add(Item("file.exportYy"));
             menu.Items.Add(new Separator());
             foreach (var id in OrganizeSingle) menu.Items.Add(Item(id));
             if (Explorer.ParentOf(row) is { } owner && IsContainer(owner)) menu.Items.Add(Item("organize.removeFromGroup"));

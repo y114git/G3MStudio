@@ -58,6 +58,7 @@ public static partial class AppCommands
         Add("file.revert", null, shell.RevertToSaved, WorkspaceOpen);
         Add("file.exportSelection", null, shell.ExportSelection, WorkspaceOpen);
         Add("file.exportAll", null, shell.ExportAll, WorkspaceOpen);
+        Add("file.exportYy", null, shell.ExportYy, WorkspaceOpen);
         Add("file.transfer", null, shell.Transfer, WorkspaceOpen);
         Add("file.import", null, shell.ImportResources, WorkspaceOpen);
         Add("file.importPackage", null, shell.ImportPackage, WorkspaceOpen);

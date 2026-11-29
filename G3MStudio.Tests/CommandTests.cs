@@ -67,6 +67,7 @@ internal sealed class FakeShell : IShell
     public void FindUses() { }
     public void ExportSelection() { }
     public void ExportAll() { }
+    public void ExportYy() { }
     public void Transfer() { }
     public void ImportResources() { }
 

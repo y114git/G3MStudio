@@ -73,6 +73,9 @@ public sealed record ImportItem(string Type, string Name, ImportParts Parts, boo
     /// <summary>The folder of the export layout the item belongs in (Sprites, GameObjects).</summary>
     public string? LayoutFolder { get; init; }
 
+    /// <summary>The GameMaker IDE asset (.yy) this item comes from; the library reads it, so the other fields only describe it for the preview.</summary>
+    public string? Yy { get; init; }
+
     public string? Refusal { get; init; }
 
     /// <summary>A part that is left out, and why; the rest of the item is imported.</summary>
@@ -81,7 +84,7 @@ public sealed record ImportItem(string Type, string Name, ImportParts Parts, boo
     public string Key => ResourceTypes.KeyOf(Type, Name);
 
     /// <summary>Sprites and sounds can be added under a second name; the other types are read by the library under their own name only.</summary>
-    public bool CanCopy => Type is "sprites" or "sounds";
+    public bool CanCopy => Type is "sprites" || (Type is "sounds" && Yy is null);
 }
 
 /// <summary>Everything a scan found: the resources, and the files and folders it could not use with the reason.</summary>
@@ -94,6 +97,9 @@ public sealed record ImportScan(IReadOnlyList<ImportItem> Items, IReadOnlyList<s
 /// <summary>The import's edit, the keys of the resources it changes (copies under their new names), and how many it left alone because their files hold what they already have.</summary>
 public sealed record ImportBuild(EditCommand? Command, IReadOnlyList<string> Keys, int Unchanged)
 {
+    /// <summary>The part of the edit that reads .yy assets; after it ran, its <see cref="YyImportCommand.Skipped"/> lists what the library left out.</summary>
+    public YyImportCommand? Yy { get; init; }
+
     public int Changed => Keys.Count;
 }
 
@@ -125,12 +131,13 @@ public static partial class ResourceImport
         var ignored = new List<string>();
         var emitters = new List<string>();
         var loose = new List<string>();
+        var yyFiles = new List<string>();
         foreach (var raw in paths)
         {
             var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
             if (File.Exists(path))
             {
-                loose.Add(path);
+                (Path.GetExtension(path).Equals(".yy", StringComparison.OrdinalIgnoreCase) ? yyFiles : loose).Add(path);
                 continue;
             }
 
@@ -140,6 +147,7 @@ public static partial class ResourceImport
                 continue;
             }
 
+            if (ScanYyFolder(data, path, items, ignored)) continue;
             var name = Path.GetFileName(path);
             var parent = Path.GetFileName(Path.GetDirectoryName(path) ?? "");
             if (IsLayoutFolder(name)) ScanTypeFolder(data, path, items, ignored, emitters, loose);
@@ -155,15 +163,17 @@ public static partial class ResourceImport
         }
 
         items.AddRange(ScanLoose(data, loose, ignored));
+        ScanYy(data, yyFiles, items, ignored);
         return new ImportScan(Twice(items), ignored, emitters);
     }
 
     /// <summary>True for a file the import reads (a picture, sound, GML, ASM or JSON file) and for a folder of the export layout; drop uses it to tell an import from a file to open.</summary>
     public static bool CanImport(string path)
     {
-        if (File.Exists(path)) return FileImport.TypeOf(path) is not null || Path.GetExtension(path).ToLowerInvariant() is ".asm" or ".json";
+        if (File.Exists(path)) return FileImport.TypeOf(path) is not null || Path.GetExtension(path).ToLowerInvariant() is ".asm" or ".json" or ".yy";
         if (!Directory.Exists(path)) return false;
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (YyFilesIn(full).Any()) return true;
         if (IsLayoutFolder(Path.GetFileName(full)) || TypeOfFolder.ContainsKey(Path.GetFileName(Path.GetDirectoryName(full) ?? ""))) return true;
         try
         {
@@ -354,6 +364,7 @@ public static partial class ResourceImport
             return item with { Refusal = $"This entry shares the code of {parent.Name?.Content}; import that one instead." };
         if (!item.Exists && item.Type != "code" && RenameService.IsNameInUse(data, item.Name) && !item.CanCopy)
             return item with { Refusal = $"'{item.Name}' is already the name of another resource." };
+        if (item.Yy is not null && item.Type != "sprites") return item;
         if (!item.Exists && item.Type == "sprites" && !item.Parts.HasFlag(ImportParts.Pictures)) return item with { Refusal = "A new sprite needs its pictures." };
         if (!item.Exists && item.Type == "sounds" && !item.Parts.HasFlag(ImportParts.Audio)) return item with { Refusal = "A new sound needs its audio file." };
         if (item.Exists && item.Type == "sounds" && item.Parts.HasFlag(ImportParts.Audio) && data.Sounds.ByName(item.Name)?.AudioFile is null)

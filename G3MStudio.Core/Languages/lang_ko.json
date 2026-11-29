@@ -129,6 +129,7 @@
       "revert": "저장된 상태로 되돌리기...",
       "exportSelection": "선택한 리소스를 폴더로 내보내기...",
       "exportAll": "모든 리소스를 폴더로 내보내기...",
+      "exportYy": "GameMaker 에셋(.yy)으로 내보내기...",
       "transfer": "리소스 전송...",
       "import": "폴더에서 리소스 가져오기...",
       "importFiles": "파일에서 그림, 사운드, 코드 가져오기...",
@@ -874,6 +875,7 @@
       "copyProperties": "속성 복사",
       "unsharePictures": "사본에 전용 그림 부여",
       "copyResources": "리소스 복사",
+      "yyImport": "GameMaker 에셋 가져오기",
       "curvePoint": "곡선 점 편집",
       "deleteString": "문자열 삭제",
       "editString": "문자열 편집",
@@ -2760,10 +2762,15 @@
       "exportPackage": "선택한 리소스를 하나의 패키지로 저장합니다.",
       "exportSelection": "선택한 리소스를 편집하고 다시 가져올 수 있는 파일로 폴더에 씁니다.",
       "exportAll": "모든 리소스를 파일로 폴더에 씁니다.",
+      "exportYy": "선택한 스프라이트, 사운드, 스크립트, 오브젝트, 룸을 프로젝트용 GameMaker 에셋(.yy)으로 저장합니다.",
       "exportMod": "변경 사항을 모드 ZIP으로 저장합니다.",
       "exportPack": "표시된 변경을 모드 팩으로 저장합니다."
     },
     "exportDone": "{folder}(으)로 내보냈습니다.",
+    "yy": {
+      "formatTitle": "GameMaker 에셋으로 내보내기",
+      "formatLabel": "파일을 사용할 GameMaker 버전을 고르세요."
+    },
     "summary": "{written}개 기록, {skipped}개 건너뜀, 경고 {warnings}개, 실패 {failed}개.",
     "cancelledExport": "내보내기가 취소되었습니다. 아무것도 남지 않았습니다.",
     "failed": "작업에 실패했습니다: {reason}",
@@ -2819,6 +2826,7 @@
       "nothing": "{source}에 가져올 것이 없습니다. {reasons}",
       "failed": "아무것도 가져오지 않았습니다: {reason}",
       "unchanged": "바뀐 것이 없습니다. 파일 내용이 데이터 파일과 같습니다 (리소스 {count}개).",
+      "yyLeftOut": ".yy 가져오기에서 제외됨 ({count}): {list}",
       "done": "리소스 {count}개를 가져왔습니다. {unchanged}개는 내용이 같아 그대로 두었습니다. 편집 > 실행 취소로 가져오기를 되돌릴 수 있습니다.",
       "fileCount": "파일 {count}개"
     }

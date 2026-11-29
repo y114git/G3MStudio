@@ -46,7 +46,7 @@ public static partial class AppCommands
     public static readonly (string TitleKey, string[] Ids)[] TransferGroups =
     [
         ("transfer.groupIn", ["file.import", "file.importPackage", "file.importFiles", "file.importSheetNew", "file.importCodeFolder", "file.importCodeFiles"]),
-        ("transfer.groupOut", ["edit.copyToOtherFile", "organize.exportPackage", "file.exportSelection", "file.exportAll"]),
+        ("transfer.groupOut", ["edit.copyToOtherFile", "organize.exportPackage", "file.exportSelection", "file.exportYy", "file.exportAll"]),
         ("transfer.groupMods", ["mods.exportMod", "mods.exportPack"]),
     ];
 

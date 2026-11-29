@@ -17,7 +17,9 @@ public static partial class ResourceImport
         // A copy's name must not be one that an added resource of this import takes.
         var taken = choiceList.Where(c => c.Action == ImportAction.Add).Select(c => c.Item.Name).ToHashSet(StringComparer.Ordinal);
         var keys = new List<string>();
+        var yyItems = new List<(ImportItem Item, string Name, bool Replace)>();
         var unchanged = 0;
+        YyImportCommand? yy = null;
         var scratch = Directory.CreateTempSubdirectory("g3mstudio-import-").FullName;
         var addDir = Path.Combine(scratch, "add");
         var batch = new Batch([], [], Path.Combine(scratch, "replace"), Path.Combine(scratch, "current"));
@@ -29,6 +31,14 @@ public static partial class ResourceImport
                 var own = PartsTaken(item, action, parts);
                 if (own == ImportParts.None) continue;
                 var name = action == ImportAction.AddCopy ? CopyName(data, item.Name, taken) : item.Name;
+                // The library reads .yy assets of these types in one go, as one edit built after the loop.
+                if (item.Yy is not null && item.Type != "sprites")
+                {
+                    yyItems.Add((item, name, action == ImportAction.Replace));
+                    keys.Add(ResourceTypes.KeyOf(item.Type, name));
+                    continue;
+                }
+
                 var before = commands.Count + steps.Count;
                 try
                 {
@@ -65,6 +75,12 @@ public static partial class ResourceImport
                 else unchanged++;
             }
 
+            if (yyItems.Count > 0)
+            {
+                yy = YyImportCommand.Build(yyItems, allowLarge);
+                commands.Add(yy);
+            }
+
             if (steps.Count > 0)
             {
                 try
@@ -92,7 +108,7 @@ public static partial class ResourceImport
             CopyPackage.TryDelete(scratch);
         }
 
-        return new ImportBuild(commands.Count switch { 0 => null, 1 => commands[0], _ => new GroupCommand(commands) }, keys, unchanged);
+        return new ImportBuild(commands.Count switch { 0 => null, 1 => commands[0], _ => new GroupCommand(commands) }, keys, unchanged) { Yy = yy };
     }
 
     private static void Sprite(GameMakerData data, ImportItem item, string name, ImportParts own, bool replace, Batch batch)
@@ -114,6 +130,12 @@ public static partial class ResourceImport
             commands.Add(current is not null && (w, h) == ((int)current.Width, (int)current.Height)
                 ? new GroupCommand([new FramesImportCommand(name, FramePicture.ToPngs(frames, FramePicture.MaxPngBytes), true), new RecalcMaskCommand(name)])
                 : FramesImportCommand.Build(data, name, frames, true));
+        }
+
+        if (item.Yy is not null)
+        {
+            if (own.HasFlag(ImportParts.Properties)) YySpriteSettings(data, item, name, replace && !newFrames, commands);
+            return;
         }
 
         if (!own.HasFlag(ImportParts.Properties) || item.Json is null) return;

@@ -74,6 +74,39 @@ public sealed partial class MainWindow
 
     public void ExportAll() => ExportAllAsync().Forget();
 
+    public void ExportYy() => ExportYyAsync().Forget();
+
+    /// <summary>Tests set this to answer the format question without the dialog.</summary>
+    public Func<G3MLib.DataFile.Interop.YyFormat, Task<G3MLib.DataFile.Interop.YyFormat?>>? YyFormatChooser { get; set; }
+
+    // The selected sprites, sounds, scripts, objects and rooms; the other types have no .yy form.
+    private List<(string Type, string Name)> YyKeys() => [.. BulkResources.Split(ActionKeys()).Where(i => YyExport.Types.Contains(i.Type))];
+
+    /// <summary>Asks for the GameMaker format (the last choice comes first), then writes the selected resources as .yy assets to a folder.</summary>
+    public async Task ExportYyAsync()
+    {
+        if (Workspaces.Current is not { } workspace) return;
+        var all = ActionKeys();
+        var items = YyKeys();
+        if (items.Count == 0)
+        {
+            if (all.Count > 0 && ResourceTypes.SplitKey(all[0]) is var (type, _)) Notify(NotificationLevel.Info, Loc.Current.Format("transfer.unsupported", ("type", Loc.Current["explorer.type." + type])));
+            return;
+        }
+
+        var last = Workspaces.Settings.Current.YyExportFormat;
+        var format = YyFormatChooser is { } choose ? await choose(last) : await AskYyFormatAsync(last);
+        if (format is not { } chosen || await PickFolder(Loc.Current["transfer.pickExport"]) is not { } folder) return;
+        if (chosen != last) Workspaces.Settings.Update(s => s with { YyExportFormat = chosen });
+        await RunOperationAsync(workspace.Name, (progress, token) => YyExport.ExportAsync(workspace, folder, items, chosen, progress, token), folder);
+    }
+
+    private async Task<G3MLib.DataFile.Interop.YyFormat?> AskYyFormatAsync(G3MLib.DataFile.Interop.YyFormat last)
+    {
+        var picked = await ProjectDialogs.AskChoiceAsync(this, Loc.Current["transfer.yy.formatTitle"], Loc.Current["transfer.yy.formatLabel"], ["LTS 2022", "LTS 2026"], null, (int)last);
+        return picked is { } index ? (G3MLib.DataFile.Interop.YyFormat)index : null;
+    }
+
     public void Transfer() => TransferAsync().Forget();
 
     /// <summary>Asks which way to move resources, then runs that command (tests set <see cref="TransferChooser"/>).</summary>
@@ -331,6 +364,7 @@ public sealed partial class MainWindow
         }
 
         Notify(NotificationLevel.Info, Loc.Current.Format("transfer.import.done", ("count", build.Changed), ("unchanged", build.Unchanged)));
+        if (build.Yy is { Skipped.Count: > 0 } yy) Notify(NotificationLevel.Warning, Loc.Current.Format("transfer.import.yyLeftOut", ("count", yy.Skipped.Count), ("list", string.Join("; ", yy.Skipped.Take(5)) + (yy.Skipped.Count > 5 ? $" ... +{yy.Skipped.Count - 5}" : ""))));
         // One resource opens; several are left in the Explorer, the last one selected.
         var imported = build.Keys.Where(k => !k.StartsWith("code:", StringComparison.Ordinal)).ToList();
         if (imported.LastOrDefault() is { } last)

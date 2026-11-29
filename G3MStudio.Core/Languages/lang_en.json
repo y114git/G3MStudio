@@ -129,6 +129,7 @@
       "revert": "Revert to Saved...",
       "exportSelection": "Export Selected Resources to a Folder...",
       "exportAll": "Export All Resources to a Folder...",
+      "exportYy": "Export as GameMaker Asset (.yy)...",
       "transfer": "Transfer Resources...",
       "import": "Import Resources from a Folder...",
       "importFiles": "Import Pictures, Sounds and Code from Files...",
@@ -874,6 +875,7 @@
       "copyProperties": "Copy properties",
       "unsharePictures": "Give the copy its own pictures",
       "copyResources": "Copy resources",
+      "yyImport": "Import GameMaker assets",
       "curvePoint": "Edit curve point",
       "deleteString": "Delete string",
       "editString": "Edit string",
@@ -2760,10 +2762,15 @@
       "exportPackage": "Save the selected resources as one package.",
       "exportSelection": "Write the selected resources to a folder as files you can edit and import again.",
       "exportAll": "Write every resource to a folder as files.",
+      "exportYy": "Write the selected sprites, sounds, scripts, objects and rooms as GameMaker assets (.yy) for a project.",
       "exportMod": "Save your changes as a mod ZIP.",
       "exportPack": "Save the shown changes as a mod pack."
     },
     "exportDone": "Exported to {folder}.",
+    "yy": {
+      "formatTitle": "Export as GameMaker Asset",
+      "formatLabel": "Pick the GameMaker version the files are for."
+    },
     "summary": "{written} written, {skipped} skipped, {warnings} warnings, {failed} failed.",
     "cancelledExport": "Export cancelled. Nothing was kept.",
     "failed": "The operation failed: {reason}",
@@ -2819,6 +2826,7 @@
       "nothing": "Nothing to import in {source}. {reasons}",
       "failed": "Nothing was imported: {reason}",
       "unchanged": "Nothing changed: the files hold what the data file already has ({count} {count:resource|resources}).",
+      "yyLeftOut": "Left out of the .yy import ({count}): {list}",
       "done": "Imported {count} {count:resource|resources}; {unchanged} already matched and stayed as they were. Edit > Undo takes the import back.",
       "fileCount": "{count} files"
     }

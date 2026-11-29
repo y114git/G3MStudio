@@ -129,6 +129,7 @@
       "revert": "還原到已儲存...",
       "exportSelection": "將所選資源匯出到資料夾...",
       "exportAll": "將全部資源匯出到資料夾...",
+      "exportYy": "匯出為 GameMaker 資源 (.yy)...",
       "transfer": "傳輸資源...",
       "import": "從資料夾匯入資源...",
       "importFiles": "從檔案匯入圖片、聲音和程式碼...",
@@ -874,6 +875,7 @@
       "copyProperties": "複製屬性",
       "unsharePictures": "為副本建立獨立圖片",
       "copyResources": "複製資源",
+      "yyImport": "匯入 GameMaker 資源",
       "curvePoint": "編輯曲線點",
       "deleteString": "刪除字串",
       "editString": "編輯字串",
@@ -2760,10 +2762,15 @@
       "exportPackage": "將所選資源儲存為一個套件。",
       "exportSelection": "將所選資源以可編輯、可再次匯入的檔案寫入資料夾。",
       "exportAll": "將全部資源以檔案寫入資料夾。",
+      "exportYy": "將所選的精靈、音效、腳本、物件和房間寫成可用於專案的 GameMaker 資源 (.yy)。",
       "exportMod": "將你的變更儲存為模組 ZIP。",
       "exportPack": "將顯示的變更儲存為模組套件。"
     },
     "exportDone": "已匯出到 {folder}。",
+    "yy": {
+      "formatTitle": "匯出為 GameMaker 資源",
+      "formatLabel": "選擇這些檔案所用的 GameMaker 版本。"
+    },
     "summary": "已寫入 {written} 項，略過 {skipped} 項，警告 {warnings} 項，失敗 {failed} 項。",
     "cancelledExport": "匯出已取消。未保留任何內容。",
     "failed": "操作失敗：{reason}",
@@ -2819,6 +2826,7 @@
       "nothing": "{source} 中沒有可匯入的內容。{reasons}",
       "failed": "未匯入任何內容：{reason}",
       "unchanged": "沒有變更：檔案內容與資料檔相同（{count} 個資源）。",
+      "yyLeftOut": ".yy 匯入時略過 ({count}): {list}",
       "done": "已匯入 {count} 個資源；{unchanged} 個內容相同，保持不變。編輯 > 復原可撤回這次匯入。",
       "fileCount": "{count} 個檔案"
     }
