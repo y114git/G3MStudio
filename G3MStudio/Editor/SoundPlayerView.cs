@@ -20,6 +20,7 @@ public sealed class SoundPlayerView : StackPanel
     private readonly byte[] _loaded;
     private readonly ExternalAudio? _external;
     private readonly ExternalSource? _source;
+    private readonly int _externalVersion;
     private volatile byte[]? _externalBytes; // read on a pool thread by the decode of the player, then used for the system player and the file type
     private readonly Func<string, bool> _open;
     private readonly TextBlock _status = new() { Name = "SoundStatus", Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
@@ -38,6 +39,7 @@ public sealed class SoundPlayerView : StackPanel
     {
         (_sound, _name, _bytes, _open, _external) = (sound, name, bytes, open, external);
         _loaded = bytes();
+        _externalVersion = external?.Version ?? 0;
         Name = "SoundPlayer";
         Spacing = 4;
         if (_loaded.Length == 0 && sound is not null) _source = external?.Locate(sound);
@@ -90,7 +92,7 @@ public sealed class SoundPlayerView : StackPanel
     public string Options => _sound is null ? "" : Loc.Current.Format("sounds.options", ("flags", _sound.Flags.ToString()), ("volume", _sound.Volume.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)), ("pitch", _sound.Pitch.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)));
 
     /// <summary>True once the sound holds other audio than this view was made for (Replace Audio, the recorder, Undo): the view shows the old length and size until it is built again.</summary>
-    public bool IsStale => !ReferenceEquals(_loaded, Bytes()) && (_loaded.Length > 0 || Bytes().Length > 0);
+    public bool IsStale => (!ReferenceEquals(_loaded, Bytes()) && (_loaded.Length > 0 || Bytes().Length > 0)) || (_external?.Version ?? 0) != _externalVersion;
 
     private byte[] Bytes() => _bytes();
 

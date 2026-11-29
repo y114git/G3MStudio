@@ -21,6 +21,7 @@ public sealed partial class WorkspaceService
         await WhenRead(read, identity, full);
         var workspace = new Workspace(full, await identity, await read, warnings);
         workspace.RememberStamp(stamp);
+        _ = workspace.ExternalAudio; // made now: an audio group edit replayed from the journal finds it through the model
         try
         {
             workspace.StartJournal(UserData);

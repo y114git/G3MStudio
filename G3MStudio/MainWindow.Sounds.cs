@@ -140,7 +140,9 @@ public sealed partial class MainWindow
     /// <summary>Puts WAV, OGG or MP3 bytes into a sound as the kind the sound stores (WAV or OGG): another kind is decoded and encoded again. One undoable step; false when nothing changed.</summary>
     internal async Task<bool> ReplaceAudioWithAsync(Workspace workspace, string sound, byte[] file)
     {
-        var stored = workspace.Data.Sounds.FirstOrDefault(s => s.Name.Content == sound)?.AudioFile?.Data is { } current && SoundAudio.Format(current) == "wav" ? "wav" : "ogg";
+        var target = workspace.Data.Sounds.FirstOrDefault(s => s.Name.Content == sound);
+        var held = target?.AudioFile?.Data ?? (target is null ? null : await Task.Run(() => workspace.ExternalAudio.Load(target))); // a sound in an audio group file keeps its kind there
+        var stored = held is not null && SoundAudio.Format(held) == "wav" ? "wav" : "ogg";
         var bytes = await Task.Run(() => AudioCodec.Convert(file, stored));
         var done = await PutAudioAsync(workspace, sound, bytes);
         if (done && stored == "wav") TellDepthConverted(file, sound); // an OGG sound keeps its format, so no 16 bit is stored

@@ -219,7 +219,7 @@ public sealed class SavePipelineTests
         using var cts = new CancellationTokenSource();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Pipeline(dir, hook: (step, _) => { if (step == SaveStep.Writing) cts.Cancel(); }).SaveAsync(data, target, null, cts.Token));
+            Pipeline(dir, hook: (step, _) => { if (step == SaveStep.Writing) cts.Cancel(); }).SaveAsync(data, target, cancellationToken: cts.Token));
 
         Assert.Equal(before, (await File.ReadAllBytesAsync(target, TestContext.Current.CancellationToken)));
         Assert.False(File.Exists(target + SavePipeline.NextSuffix));

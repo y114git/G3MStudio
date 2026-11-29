@@ -44,6 +44,7 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         Close();
         var workspace = new Workspace(full, await identity, data, warnings);
         workspace.RememberStamp(stamp);
+        _ = workspace.ExternalAudio; // made now: an audio group edit replayed from the journal finds it through the model
         try
         {
             workspace.StartJournal(UserData); // holds the journal, so no other Studio is saving this file: a temp file of a killed save can go

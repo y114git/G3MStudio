@@ -128,6 +128,71 @@ public sealed class ExternalAudioTests
         Assert.Null(f.Workspace.ExternalAudio.Load(f.Group)); // and what is in the file now is not an audio group file: nothing, no exception
     }
 
+    private static readonly byte[] Replacement = AudioCodec.Encode(new PcmAudio([.. Enumerable.Repeat(-0.5f, 4000)], 1, 8000), "wav");
+
+    private static byte[] Entry(string groupFile)
+    {
+        using var file = G3MLib.Modding.Resources.AudioGroupFile.Open(groupFile);
+        return file.GetEntry(0).ToArray();
+    }
+
+    [Fact]
+    public async Task ReplacingAGroupSoundWritesTheGroupFileOnlyWhenTheDataFileIsSaved()
+    {
+        using var dir = new TempDir();
+        var f = await Make(dir);
+        var group = dir.File("audiogroup1.dat");
+        var before = await File.ReadAllBytesAsync(group, TestContext.Current.CancellationToken);
+        var pipeline = new SavePipeline(new UserData(dir.File("user")));
+
+        Assert.True(f.Workspace.Edit(new ReplaceAudioCommand("snd_group", Replacement)));
+        Assert.Equal(Replacement, f.Workspace.ExternalAudio.Load(f.Group)); // the player sees it at once
+        Assert.Equal(before, await File.ReadAllBytesAsync(group, TestContext.Current.CancellationToken)); // the file is not touched yet
+        Assert.True(f.Workspace.ExternalAudio.HasPending);
+
+        f.Workspace.History.Undo();
+        Assert.Equal(Streamed, f.Workspace.ExternalAudio.Load(f.Group));
+        Assert.False(f.Workspace.ExternalAudio.HasPending);
+        Assert.Equal(before, await File.ReadAllBytesAsync(group, TestContext.Current.CancellationToken));
+
+        f.Workspace.History.Redo();
+        var saved = await f.Workspace.SaveAsync(pipeline, null, TestContext.Current.CancellationToken);
+        Assert.True(saved.Saved, saved.Message);
+        Assert.Equal(Replacement, Entry(group));
+        Assert.False(f.Workspace.ExternalAudio.HasPending);
+        Assert.Equal(before, await File.ReadAllBytesAsync(pipeline.BackupSlot(group, 1), TestContext.Current.CancellationToken)); // the old file is kept like the data file's
+
+        await f.Service.OpenAsync(dir.File("data.win"), cancellationToken: TestContext.Current.CancellationToken);
+        var reopened = Assert.IsType<Workspace>(f.Service.Current);
+        Assert.Equal(Replacement, reopened.ExternalAudio.Load(reopened.Data.Sounds.Single(s => s.Name.Content == "snd_group")));
+    }
+
+    [Fact]
+    public async Task AFailedSaveLeavesTheDataFileAndTheGroupFileAsTheyWereAndTheEditPending()
+    {
+        using var dir = new TempDir();
+        var f = await Make(dir);
+        var (data, group) = (dir.File("data.win"), dir.File("audiogroup1.dat"));
+        var (dataBefore, groupBefore) = (await File.ReadAllBytesAsync(data, TestContext.Current.CancellationToken), await File.ReadAllBytesAsync(group, TestContext.Current.CancellationToken));
+        Assert.True(f.Workspace.Edit(new ReplaceAudioCommand("snd_group", Replacement)));
+        File.SetAttributes(data, FileAttributes.ReadOnly); // the data file is replaced after the group file, so this fails the save late
+        try
+        {
+            var result = await f.Workspace.SaveAsync(new SavePipeline(new UserData(dir.File("user"))), null, TestContext.Current.CancellationToken);
+            Assert.False(result.Saved);
+        }
+        finally
+        {
+            File.SetAttributes(data, FileAttributes.Normal);
+        }
+
+        Assert.Equal(dataBefore, await File.ReadAllBytesAsync(data, TestContext.Current.CancellationToken));
+        Assert.Equal(groupBefore, await File.ReadAllBytesAsync(group, TestContext.Current.CancellationToken));
+        Assert.Empty(Directory.GetFiles(dir.Path, "*.g3mnew"));
+        Assert.True(f.Workspace.ExternalAudio.HasPending);
+        Assert.Equal(Replacement, f.Workspace.ExternalAudio.Load(f.Group));
+    }
+
     [Fact]
     public async Task TheSoundTabPlaysAGroupEntryAndAStreamedFileAndANoteNamesAMissingOne()
     {

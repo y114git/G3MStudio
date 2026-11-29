@@ -63,6 +63,7 @@ public sealed class ReplaceAudioCommand(string sound, byte[] audio, bool changeK
     public const int MaxBytes = 64 * 1024 * 1024;
 
     private byte[]? _before;
+    private ExternalAudio.Staged? _staged;
 
     public override long RetainedBytes => base.RetainedBytes + (_before?.Length ?? 0);
     private float _beforeLength;
@@ -82,14 +83,17 @@ public sealed class ReplaceAudioCommand(string sound, byte[] audio, bool changeK
     public override void Apply(GameMakerData data)
     {
         var target = data.Sounds.FirstOrDefault(s => s.Name.Content == sound) ?? throw new InvalidOperationException($"Sound '{sound}' does not exist.");
-        var file = target.AudioFile ?? throw new InvalidOperationException($"'{sound}' keeps its audio outside the data file, so there is nothing here to replace.");
+        var file = target.AudioFile;
+        // A sound in an audio group file: the new audio is held by the workspace and written by the next save, beside the data file.
+        var external = file is null ? ExternalAudio.Of(data) : null;
+        var held = file?.Data ?? external?.Current(target) ?? throw new InvalidOperationException($"'{sound}' keeps its audio outside the data file and the audio group file is not there, so there is nothing here to replace.");
         if (audio.Length == 0) throw new InvalidOperationException("The audio file is empty.");
         if (audio.Length > MaxBytes && !force) throw new RiskyRefusalException("risky.audioSizeTitle", "risky.audioSize", $"The audio file is {audio.Length / (1024 * 1024)} MB; the limit is 64 MB.");
         var kind = SoundAudio.Format(audio);
-        var current = SoundAudio.Format(file.Data);
+        var current = SoundAudio.Format(held);
         if ((kind is not ("wav" or "ogg") || kind != current && !(changeKind && current is "wav" or "ogg")) && !force) throw new RiskyRefusalException("risky.audioKindTitle", "risky.audioKind", $"'{sound}' holds {current.ToUpperInvariant()} audio: replace it with a {(current is "wav" or "ogg" ? current.ToUpperInvariant() : "WAV or OGG")} file.");
         var seconds = SoundAudio.Seconds(audio); // read first: nothing changes when the header is odd
-        (_before, _beforeLength) = (file.Data, target.AudioLength);
+        (_before, _beforeLength) = (held, target.AudioLength);
         _beforeKind = (target.Type, target.File, target.Flags);
         if (kind != current && kind is "wav" or "ogg") // forced audio of another kind keeps the old type and file name
         {
@@ -99,15 +103,17 @@ public sealed class ReplaceAudioCommand(string sound, byte[] audio, bool changeK
             target.Flags = kind == "ogg" ? target.Flags | GameMakerSound.AudioEntryFlags.IsCompressed : target.Flags & ~GameMakerSound.AudioEntryFlags.IsCompressed;
         }
 
-        file.Data = audio;
+        if (file is not null) file.Data = audio;
+        else _staged = external!.Stage(target, audio);
         if (seconds is { } length) target.AudioLength = (float)length;
     }
 
     public override void Revert(GameMakerData data)
     {
         var target = data.Sounds.FirstOrDefault(s => s.Name.Content == sound) ?? throw new InvalidOperationException($"Sound '{sound}' does not exist.");
-        if (_before is null || target.AudioFile is not { } file) throw new InvalidOperationException("The audio was never replaced.");
-        file.Data = _before;
+        if (_before is null) throw new InvalidOperationException("The audio was never replaced.");
+        if (target.AudioFile is { } file) file.Data = _before;
+        else ExternalAudio.Of(data)!.Unstage(target, _staged ?? throw new InvalidOperationException("The audio was never replaced."), _before);
         target.AudioLength = _beforeLength;
         // A sound that had no type or file name keeps the new one: the model does not take null there.
         if (_beforeKind.Type is { } kindType) target.Type = kindType;

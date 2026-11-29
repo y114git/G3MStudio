@@ -32,6 +32,7 @@ public sealed partial class ProjectLink
         _full = workspace.RecoveredEdits > 0 || record.Writing;
         workspace.History.Recorded += OnRecorded;
         workspace.BulkApplied += OnBulkApplied;
+        workspace.ExternalAudioWritten += OnExternalAudioWritten;
         workspace.History.Changed += () => Changed?.Invoke();
     }
 
@@ -65,6 +66,13 @@ public sealed partial class ProjectLink
     private void OnBulkApplied()
     {
         _full = true;
+        _lastChange = DateTimeOffset.Now;
+    }
+
+    // The project reads a sound's audio from its group file, which only the save replaces: the sounds are written again once the file holds the new audio.
+    private void OnExternalAudioWritten(IReadOnlyList<string> sounds)
+    {
+        foreach (var sound in sounds) _touched.Add(("Sounds", sound));
         _lastChange = DateTimeOffset.Now;
     }
 

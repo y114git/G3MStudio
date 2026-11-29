@@ -300,7 +300,7 @@ public sealed partial class ProjectLink
         try
         {
             using var merged = await GameMakerIO.ReadAsync(built, NoProgress.Instance, cancellationToken);
-            var result = await pipeline.SaveAsync(merged, _workspace.Path, null, cancellationToken);
+            var result = await pipeline.SaveAsync(merged, _workspace.Path, null, cancellationToken: cancellationToken);
             if (!result.Saved) return result;
             await Task.Run(() => ProcessMemory.Reclaim(blocking: true), CancellationToken.None);
             _workspace.RememberStamp(); // the merge wrote the file itself, so it is not a change by another program

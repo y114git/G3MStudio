@@ -125,14 +125,103 @@ public sealed partial class SavePipeline
         }
     }
 
-    private async Task<SaveResult> Replace(string next, string target, CancellationToken cancellationToken)
+    /// <summary>Builds the new file of every sidecar beside it; null when all are built, else why one could not be (the files built so far are removed).</summary>
+    private async Task<string?> BuildSidecars(IReadOnlyList<SidecarWrite> sidecars, CancellationToken cancellationToken)
+    {
+        foreach (var side in sidecars)
+        {
+            var temp = side.Target + NextSuffix;
+            try
+            {
+                CheckRoom(side.Target);
+                await DeleteWithRetry(temp, cancellationToken);
+                await Task.Run(() => side.Build(temp), CancellationToken.None); // reads and writes a whole file: not on the UI thread
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                FailureReport.Report(e, "save-sidecar", new Dictionary<string, string> { ["g3mlib.version"] = FailureReport.G3MLibVersion });
+                foreach (var built in sidecars) TryDelete(built.Target + NextSuffix);
+                return $"{Path.GetFileName(side.Target)}: {e.Message}";
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Copies each sidecar aside, then replaces it with its new file. A copy that fails, or a file that cannot be replaced, puts the ones already replaced back and returns the failure. The copy is what makes
+    /// that possible, so unlike the data file a sidecar is not replaced without one. Returns the (file, copy) pairs that were replaced, for <see cref="RollBack"/> and the backup rotation.
+    /// </summary>
+    private async Task<(List<(string File, string Copy)> Swapped, SaveResult? Failure)> SwapSidecars(IReadOnlyList<SidecarWrite> sidecars, CancellationToken cancellationToken)
+    {
+        List<(string File, string Copy)> swapped = [];
+        try
+        {
+            foreach (var side in sidecars)
+            {
+                var copy = BackupSlot(side.Target, 1) + PartSuffix;
+                try
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(copy) ?? ".");
+                    File.Copy(side.Target, copy, overwrite: true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    FailureReport.Report(e, "save-backup", new Dictionary<string, string> { ["g3mlib.version"] = FailureReport.G3MLibVersion });
+                    return Failed(new SaveResult(false, SaveFailure.ValidationFailed, $"{Path.GetFileName(side.Target)} could not be copied aside first: {e.Message}"));
+                }
+
+                var result = await Replace(side.Target + NextSuffix, side.Target, cancellationToken, hook: false);
+                if (!result.Saved)
+                {
+                    TryDelete(copy);
+                    return Failed(result);
+                }
+
+                swapped.Add((side.Target, copy));
+            }
+        }
+        catch (Exception e) when (e is not SaveInterruptedException)
+        {
+            RollBack(swapped);
+            throw;
+        }
+
+        return (swapped, null);
+
+        (List<(string, string)>, SaveResult?) Failed(SaveResult result)
+        {
+            RollBack(swapped);
+            foreach (var side in sidecars) TryDelete(side.Target + NextSuffix);
+            return ([], result);
+        }
+    }
+
+    /// <summary>Puts the sidecars that were replaced back from their copies. A copy that cannot be put back is left where it is, for the user to find.</summary>
+    private static void RollBack(List<(string File, string Copy)> swapped)
+    {
+        foreach (var (file, copy) in swapped)
+        {
+            try
+            {
+                File.Copy(copy, file, overwrite: true);
+                File.Delete(copy);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                FailureReport.Report(e, "save-rollback", new Dictionary<string, string> { ["g3mlib.version"] = FailureReport.G3MLibVersion });
+            }
+        }
+    }
+
+    private async Task<SaveResult> Replace(string next, string target, CancellationToken cancellationToken, bool hook = true)
     {
         for (var attempt = 0; ; attempt++)
         {
             try
             {
                 File.Move(next, target, overwrite: true);
-                Hook?.Invoke(SaveStep.Replaced, next);
+                if (hook) Hook?.Invoke(SaveStep.Replaced, next);
                 return new SaveResult(true);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -161,12 +250,13 @@ public sealed partial class SavePipeline
     // held by the first or see the first one's write tables cleared halfway.
     private static readonly SemaphoreSlim OneSave = new(1, 1);
 
-    public async Task<SaveResult> SaveAsync(GameMakerData data, string target, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default)
+    /// <summary>Writes the data file and, in the same save, the <paramref name="sidecars"/> (audio group files): all are replaced, or all stay as they were.</summary>
+    public async Task<SaveResult> SaveAsync(GameMakerData data, string target, IProgress<GameMakerProgress>? progress = null, IReadOnlyList<SidecarWrite>? sidecars = null, CancellationToken cancellationToken = default)
     {
         await OneSave.WaitAsync(cancellationToken);
         try
         {
-            return await SaveCoreAsync(data, target, progress, cancellationToken);
+            return await SaveCoreAsync(data, target, progress, sidecars ?? [], cancellationToken);
         }
         finally
         {

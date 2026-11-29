@@ -15,6 +15,9 @@ public enum SaveFailure { None, Locked, ReadOnly, ValidationFailed, ChangedOnDis
 /// <param name="Warning">A problem after a save that worked (the saved file could not be read back for its checksum); the save stands.</param>
 public sealed record SaveResult(bool Saved, SaveFailure Failure = SaveFailure.None, string? Message = null, string? Holder = null, Exception? BackupFailure = null, string? Warning = null);
 
+/// <summary>A file beside the data file that is written in the same save (an audio group file). <paramref name="Build"/> writes the new content to the path it is given and reads it back itself; an error it throws stops the save.</summary>
+public sealed record SidecarWrite(string Target, Action<string> Build);
+
 /// <summary>Models a process kill: thrown by the test hook, it skips all cleanup like a dead process would.</summary>
 public sealed class SaveInterruptedException : Exception;
 
@@ -46,7 +49,7 @@ public sealed partial class SavePipeline(UserData userData, int backupCount = 3)
     public string BackupSlot(string target, int slot) =>
         userData.Combine("backups", UserData.KeyFor(target), $"{Path.GetFileName(target)}.{slot}");
 
-    private async Task<SaveResult> SaveCoreAsync(GameMakerData data, string target, IProgress<GameMakerProgress>? progress, CancellationToken cancellationToken)
+    private async Task<SaveResult> SaveCoreAsync(GameMakerData data, string target, IProgress<GameMakerProgress>? progress, IReadOnlyList<SidecarWrite> sidecars, CancellationToken cancellationToken)
     {
         var next = target + NextSuffix;
         try
@@ -72,6 +75,12 @@ public sealed partial class SavePipeline(UserData userData, int backupCount = 3)
             }
 
             Hook?.Invoke(SaveStep.Validated, next);
+            if (sidecars.Count > 0 && await BuildSidecars(sidecars, cancellationToken) is { } sidecarProblem)
+            {
+                TryDelete(next);
+                return new SaveResult(false, SaveFailure.ValidationFailed, sidecarProblem);
+            }
+
             // The old file is copied aside first; the backup slots shift only after the replace worked, so failed saves never push good backups out.
             string? partial = null;
             Exception? backupFailure = null;
@@ -90,7 +99,28 @@ public sealed partial class SavePipeline(UserData userData, int backupCount = 3)
                 }
             }
 
-            var result = await Replace(next, target, cancellationToken);
+            // The audio group files go in first: a kill between the two leaves the old data file, whose journal still holds the edits, and a file that cannot be replaced stops the save before the data file is touched.
+            var (swapped, swapFailure) = sidecars.Count > 0 ? await SwapSidecars(sidecars, cancellationToken) : ([], null);
+            if (swapFailure is not null)
+            {
+                TryDelete(next);
+                if (partial is not null) TryDelete(partial);
+                return swapFailure;
+            }
+
+            SaveResult result;
+            try
+            {
+                result = await Replace(next, target, cancellationToken);
+            }
+            catch (Exception e) when (e is not SaveInterruptedException)
+            {
+                RollBack(swapped);
+                throw;
+            }
+
+            if (!result.Saved) RollBack(swapped);
+            else foreach (var (file, copy) in swapped) RotateBackups(file, copy);
             if (partial is null) return backupFailure is null ? result : result with { BackupFailure = backupFailure };
             if (result.Saved) RotateBackups(target, partial);
             else TryDelete(partial);
@@ -101,6 +131,7 @@ public sealed partial class SavePipeline(UserData userData, int backupCount = 3)
             if (e is not OperationCanceledException) FailureReport.Report(e, "save", FailureReport.FileTags(next, data));
             TryDelete(next);
             TryDelete(BackupSlot(target, 1) + PartSuffix);
+            foreach (var side in sidecars) TryDelete(side.Target + NextSuffix); // the copies stay: one may be all that is left of a file that could not be put back
             throw;
         }
     }

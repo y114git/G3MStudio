@@ -111,6 +111,9 @@ public sealed partial class Workspace
     /// <summary>Saves through the pipeline. Edits wait while it runs; on success the journal starts over from the saved file.</summary>
     public Task<SaveResult> SaveAsync(SavePipeline pipeline, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default) => SaveCoreAsync(pipeline, progress, true, cancellationToken);
 
+    /// <summary>A save wrote audio group files: the names of the sounds whose audio it replaced, so a project writes those sounds again from the new files.</summary>
+    internal event Action<IReadOnlyList<string>>? ExternalAudioWritten;
+
     /// <summary>A save nobody asked for (autosync): a file changed on disk is refused without a dialog, with <see cref="SaveFailure.ChangedOnDisk"/>.</summary>
     internal Task<SaveResult> SaveUnattendedAsync(SavePipeline pipeline, CancellationToken cancellationToken = default) => SaveCoreAsync(pipeline, null, false, cancellationToken);
 
@@ -123,9 +126,33 @@ public sealed partial class Workspace
         try
         {
             await WaitForAppliedEdits();
-            var result = await pipeline.SaveAsync(Data, Path, progress, linked.Token);
+            // Replaced audio group entries are written by this save and by no other step: the files beside the data file are not touched before.
+            IReadOnlyList<SidecarWrite> sidecars = [];
+            string? problem = null;
+            if (_externalAudio is { } external) sidecars = external.PlanSave(out problem);
+            if (problem is not null) return new SaveResult(false, SaveFailure.ValidationFailed, problem);
+            string[] written = [];
+            var saved = false;
+            SaveResult result;
+            try
+            {
+                if (sidecars.Count > 0)
+                {
+                    written = [.. _externalAudio!.PendingSounds()];
+                    _externalAudio.BeginWrite();
+                }
+
+                result = await pipeline.SaveAsync(Data, Path, progress, sidecars, linked.Token);
+                saved = result.Saved;
+            }
+            finally
+            {
+                if (sidecars.Count > 0) _externalAudio!.EndWrite(saved);
+            }
+
             if (result.BackupFailure is { } backupFailure) ReportDataWriteFailure(backupFailure);
             if (!result.Saved) return result;
+            if (sidecars.Count > 0) ExternalAudioWritten?.Invoke(written);
 
             // No cancellation from here: the file is already replaced, so the journal must follow.
             RememberStamp();
@@ -171,7 +198,7 @@ public sealed partial class Workspace
         try
         {
             await WaitForAppliedEdits();
-            return await pipeline.SaveAsync(Data, target, progress, linked.Token);
+            return await pipeline.SaveAsync(Data, target, progress, cancellationToken: linked.Token);
         }
         finally
         {
