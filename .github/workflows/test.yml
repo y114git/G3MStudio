@@ -57,6 +57,7 @@ jobs:
         with:
           name: test-output-${{ matrix.name }}
           path: .test-shards/*.txt
+          include-hidden-files: true
           retention-days: 14
 
   # A runner that is never acquired (macOS capacity) cancels its job: start the same tests again, twice at most.
