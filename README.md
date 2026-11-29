@@ -50,6 +50,7 @@
 - [Privacy](#privacy)
 - [The G3M Family](#the-g3m-family)
 - [Build From Source](#build-from-source)
+- [Credits and Thanks](#credits-and-thanks)
 - [Legal](#legal)
 
 </details>
@@ -156,7 +157,7 @@ Anonymous crash reports and usage statistics are on by default and can be switch
 | --- | --- |
 | [G3M](https://github.com/y114git/G3M) | Desktop mod manager for GameMaker games. |
 | [G3MTool](https://github.com/y114git/G3MTool) | GUI and command line tool for patching, merging and inspecting data files. |
-| [G3MLib](https://github.com/y114git/G3MLib) | The .NET library that reads, writes, decompiles and patches GameMaker data files. G3MStudio uses G3MLib 1.1.7. |
+| [G3MLib](https://github.com/y114git/G3MLib) | The .NET library that reads, writes, decompiles and patches GameMaker data files. G3MStudio uses G3MLib 1.1.8. |
 | [G3MWiki](https://g3m.gitbook.io/g3m-wiki) | Documentation for all of them. |
 
 ## Build From Source
@@ -170,6 +171,12 @@ dotnet test G3MStudio.slnx
 ```
 
 Release zips come from the manual `Build and Release G3MStudio` workflow. It builds the six zips, starts each one as a smoke test, and can publish a release. The release tag is the version of the zips, for example `1.0.0`, which is what the updater looks for.
+
+## Credits and Thanks
+
+G3MStudio would not exist without [UndertaleModTool](https://github.com/UnderminersTeam/UndertaleModTool) and the Underminers team. G3MLib, the library under G3MStudio, includes code derived from UndertaleModLib (GPL-3.0) and from [Underanalyzer](https://github.com/UnderminersTeam/Underanalyzer) (MPL-2.0), and years of their work on the GameMaker data format are what made it possible.
+
+Thank you to everyone who contributed to [UndertaleModTool](https://github.com/UnderminersTeam/UndertaleModTool/graphs/contributors) and [Underanalyzer](https://github.com/UnderminersTeam/Underanalyzer/graphs/contributors), and to the modding community for the reports and ideas.
 
 ## Legal
 
