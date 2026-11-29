@@ -101,6 +101,9 @@ public sealed class SessionTests
     {
         using var dir = new TempDir();
         var path = TestData.WriteSample(dir);
+        // The same file in the folder of a test running beside this one is not this user's file: the search must not reach it.
+        using var neighbour = new TempDir();
+        TestData.WriteSample(neighbour);
         await HeadlessApp.Run(async () =>
         {
             var first = Start(dir);

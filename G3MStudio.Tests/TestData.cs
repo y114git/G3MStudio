@@ -7,7 +7,10 @@ namespace G3MStudio.Tests;
 /// <summary>A temp folder that is removed with the test.</summary>
 public sealed class TempDir : IDisposable
 {
-    public string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "g3mstudio-tests", Guid.NewGuid().ToString("N"));
+    // Each folder sits alone in a parent of its own: a search one level up (a lost data file looks in the sibling folders) never reaches the files of a test running beside it.
+    private readonly string _root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "g3mstudio-tests", Guid.NewGuid().ToString("N"));
+
+    public string Path => System.IO.Path.Combine(_root, "work");
 
     public TempDir() => Directory.CreateDirectory(Path);
 
@@ -18,9 +21,9 @@ public sealed class TempDir : IDisposable
         // Git writes its objects read-only, which blocks the delete on Windows.
         try
         {
-            foreach (var file in Directory.EnumerateFiles(Path, "*", SearchOption.AllDirectories))
+            foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
                 if (new FileInfo(file).IsReadOnly) System.IO.File.SetAttributes(file, FileAttributes.Normal);
-            Directory.Delete(Path, true);
+            Directory.Delete(_root, true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* a handle still open in a background export must not fail the test */ }
     }
