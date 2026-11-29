@@ -24,13 +24,13 @@ public sealed class ProblemsPanel : UserControl
     {
         _list.ItemTemplate = new FuncDataTemplate<Problem>((p, _) =>
         {
-            var text = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = p is null ? "" : $"{SourceLabel?.Invoke(p.Source) ?? p.Source}({p.Line},{p.Column}) {p.Code}: {MessageLabel?.Invoke(p.Message) ?? p.Message}" };
+            var text = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = p is null ? "" : $"{SourceLabel?.Invoke(p.Source) ?? p.Source}{(p.Line > 0 ? $"({p.Line},{p.Column})" : "")} {p.Code}: {MessageLabel?.Invoke(p.Message) ?? p.Message}" };
             // A thin bar in the colour of the severity, the same colours as the squiggles.
             var bar = new Border { Width = 3, Margin = new Avalonia.Thickness(0, 0, 6, 0), Background = Avalonia.Application.Current?.FindResource(p?.Severity switch { "Error" => "Danger", "Info" => "Info", _ => "Warning" }) as Avalonia.Media.IBrush };
             DockPanel.SetDock(bar, Avalonia.Controls.Dock.Left);
             var row = new DockPanel { Children = { bar, text } };
             // The source of a problem that is not a run error is a code entry: its card has the ID, and the full text for a row that is trimmed.
-            if (p is not null) HoverCards.Attach(row, p.Code == "RUN" ? null : ResourceTypes.KeyOf("code", p.Source), text.Text ?? "");
+            if (p is not null) HoverCards.Attach(row, p.Code == "RUN" ? null : p.Resource ?? (p.Line > 0 ? ResourceTypes.KeyOf("code", p.Source) : null), text.Text ?? "");
             return row;
         });
         _list.DoubleTapped += (_, _) => { if (_list.SelectedItem is Problem problem) OpenRequested?.Invoke(problem); };

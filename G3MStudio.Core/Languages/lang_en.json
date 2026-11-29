@@ -311,6 +311,8 @@
       "disassemble": "Disassembly of Code Entry...",
       "hexView": "Hex View of Data File...",
       "offsetMap": "Write Chunk Offset Map",
+      "checkData": "Check Data File",
+      "repairData": "Repair Data File...",
       "writeDebugData": "Write Debug Data...",
       "repackTextures": "Repack Texture Pages...",
       "exportPage": "Export Texture Page...",
@@ -541,6 +543,8 @@
       "varInstance": "Instance variables",
       "varGlobal": "Global variables",
       "varLocals": "Most locals in a script",
+      "recomputeCounts": "Recompute",
+      "recomputeCountsTip": "Set the counters from the variables and code locals of the file.",
       "sounds": "Sounds",
       "paths": "Paths",
       "scripts": "Scripts",
@@ -938,7 +942,8 @@
       "timelineMomentCopy": "Copy timeline moment",
       "timelineShift": "Shift timeline moments",
       "uiLayer": "Edit UI layer",
-      "varCounts": "Change variable counts"
+      "varCounts": "Change variable counts",
+      "repairData": "Repair data file"
     },
     "newResource": "New {type}: {name}",
     "newResources": "New {count} {count:resource|resources}",
@@ -3472,6 +3477,17 @@
     "zoomIn": "Zoom In",
     "fit": "Fit",
     "actual": "Actual size"
+  },
+  "integrity": {
+    "title": "Repair data file",
+    "checking": "Checking the data file",
+    "clean": "No problems found in the data file.",
+    "found": "{count} problems found. See the Problems panel.",
+    "confirm": "This repairs broken links between code, scripts, functions, rooms and sounds, puts code entries back in order, adds missing code locals and sets the variable counters. Undo puts everything back. Repair now?",
+    "repairing": "Repairing the data file",
+    "nothing": "Nothing to repair.",
+    "done": "Repaired the data file: {count} fixes. Undo puts everything back.",
+    "doneLeft": "Repaired the data file: {count} fixes. {left} problems remain, see the Problems panel."
   },
   "textures": {
     "title": "Repack texture pages",

@@ -86,6 +86,7 @@ public abstract class EditCommand
         ResourceListCommand.Name => ResourceListCommand.FromArgs(args),
         ResourceMoveCommand.Name => ResourceMoveCommand.FromArgs(args),
         VariableCountsCommand.Name => VariableCountsCommand.FromArgs(args),
+        RepairDataCommand.Name => RepairDataCommand.FromArgs(args),
         ReplaceAudioCommand.Name => ReplaceAudioCommand.FromArgs(args),
         ReplacePageCommand.Name => ReplacePageCommand.FromArgs(args),
         ReplaceItemCommand.Name => ReplaceItemCommand.FromArgs(args),

@@ -311,6 +311,8 @@
       "disassemble": "代码条目反汇编...",
       "hexView": "数据文件十六进制视图...",
       "offsetMap": "写出区块偏移表",
+      "checkData": "检查数据文件",
+      "repairData": "修复数据文件...",
       "writeDebugData": "写出调试数据...",
       "repackTextures": "重新打包纹理页...",
       "exportPage": "导出纹理页...",
@@ -541,6 +543,8 @@
       "varInstance": "实例变量",
       "varGlobal": "全局变量",
       "varLocals": "单个脚本最多局部变量",
+      "recomputeCounts": "重新计算",
+      "recomputeCountsTip": "根据文件中的变量和代码局部变量设置计数器。",
       "sounds": "声音",
       "paths": "路径",
       "scripts": "脚本",
@@ -938,7 +942,8 @@
       "timelineMomentCopy": "复制时间线时刻",
       "timelineShift": "平移时间线时刻",
       "uiLayer": "编辑 UI 图层",
-      "varCounts": "更改变量数量"
+      "varCounts": "更改变量数量",
+      "repairData": "修复数据文件"
     },
     "newResource": "新建{type}：{name}",
     "newResources": "新建 {count} 个资源",
@@ -3472,6 +3477,17 @@
     "zoomIn": "放大",
     "fit": "适应",
     "actual": "实际大小"
+  },
+  "integrity": {
+    "title": "修复数据文件",
+    "checking": "正在检查数据文件",
+    "clean": "数据文件中没有发现问题。",
+    "found": "发现 {count} 个问题。请查看“问题”面板。",
+    "confirm": "这会修复代码、脚本、函数、房间和声音之间损坏的链接，恢复代码条目的顺序，补上缺失的代码局部变量，并设置变量计数器。撤销可以全部还原。现在修复吗？",
+    "repairing": "正在修复数据文件",
+    "nothing": "没有需要修复的内容。",
+    "done": "已修复数据文件：共 {count} 项修复。撤销可以全部还原。",
+    "doneLeft": "已修复数据文件：共 {count} 项修复。仍有 {left} 个问题，请查看“问题”面板。"
   },
   "textures": {
     "title": "重新打包纹理页",

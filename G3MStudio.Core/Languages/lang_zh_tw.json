@@ -311,6 +311,8 @@
       "disassemble": "程式碼項目反組譯...",
       "hexView": "資料檔案十六進位視圖...",
       "offsetMap": "寫出區塊偏移表",
+      "checkData": "檢查資料檔案",
+      "repairData": "修復資料檔案...",
       "writeDebugData": "寫出偵錯資料...",
       "repackTextures": "重新打包紋理頁...",
       "exportPage": "匯出紋理頁...",
@@ -541,6 +543,8 @@
       "varInstance": "實例變數",
       "varGlobal": "全域變數",
       "varLocals": "單一指令碼最多區域變數",
+      "recomputeCounts": "重新計算",
+      "recomputeCountsTip": "依檔案中的變數和程式碼區域變數設定計數器。",
       "sounds": "聲音",
       "paths": "路徑",
       "scripts": "指令碼",
@@ -938,7 +942,8 @@
       "timelineMomentCopy": "複製時間軸時刻",
       "timelineShift": "平移時間軸時刻",
       "uiLayer": "編輯 UI 圖層",
-      "varCounts": "變更變數數量"
+      "varCounts": "變更變數數量",
+      "repairData": "修復資料檔案"
     },
     "newResource": "新增{type}：{name}",
     "newResources": "新增 {count} 個資源",
@@ -3472,6 +3477,17 @@
     "zoomIn": "放大",
     "fit": "符合",
     "actual": "實際大小"
+  },
+  "integrity": {
+    "title": "修復資料檔案",
+    "checking": "正在檢查資料檔案",
+    "clean": "資料檔案中沒有發現問題。",
+    "found": "發現 {count} 個問題。請查看「問題」面板。",
+    "confirm": "這會修復程式碼、腳本、函式、房間和音效之間損壞的連結，恢復程式碼項目的順序，補上缺少的程式碼區域變數，並設定變數計數器。復原可以全部還原。現在修復嗎？",
+    "repairing": "正在修復資料檔案",
+    "nothing": "沒有需要修復的內容。",
+    "done": "已修復資料檔案：共 {count} 項修復。復原可以全部還原。",
+    "doneLeft": "已修復資料檔案：共 {count} 項修復。仍有 {left} 個問題，請查看「問題」面板。"
   },
   "textures": {
     "title": "重新打包紋理頁",

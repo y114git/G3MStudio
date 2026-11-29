@@ -131,6 +131,8 @@ internal sealed class FakeShell : IShell
 
     public void ApplyModPack() { }
     public void RepackTextures() { }
+    public void CheckData() { }
+    public void RepairData() { }
     public void SaveRoomPng() { }
     public void PlayRoom() { }
     public void ExportTiles() { }

@@ -19,8 +19,39 @@ public sealed class CodeCompileException(string entry, IReadOnlyList<GmlDiagnost
     }
 }
 
-/// <summary>One line of the Problems panel. Line and column are one based; <paramref name="Length"/> is the length of the marked text, 0 when unknown.</summary>
-public sealed record Problem(string Source, string Severity, string Code, string Message, int Line, int Column, int Length = 0);
+/// <summary>
+/// One line of the Problems panel. Line and column are one based; <paramref name="Length"/> is the length of the marked text, 0 when unknown.
+/// A problem of the data file check names its resource in <paramref name="Resource"/> (a tab key), has no line, and opens that resource.
+/// </summary>
+public sealed record Problem(string Source, string Severity, string Code, string Message, int Line, int Column, int Length = 0, string? Resource = null);
+
+/// <summary>The rows of the Problems panel for what the data file check found.</summary>
+public static class IntegrityProblems
+{
+    public const string Key = "integrity";
+
+    // The chunk of a finding to the type key of the Explorer; a finding of a chunk not listed here (GEN8) has no resource to open.
+    private static string? TypeOf(string chunk) => chunk switch
+    {
+        "CODE" or "GLOB" => "code",
+        "SCPT" => "scripts",
+        "OBJT" => "objects",
+        "ROOM" => "rooms",
+        "SPRT" => "sprites",
+        "BGND" => "tileSets",
+        "FONT" => "fonts",
+        "SOND" => "sounds",
+        "TPAG" => "texturePageItems",
+        "PSEM" => "particleSystems",
+        _ => null,
+    };
+
+    public static IReadOnlyList<Problem> From(IEnumerable<G3MLib.Modding.Integrity.IntegrityIssue> issues) =>
+    [
+        .. issues.Where(i => i.Severity == G3MLib.Modding.Integrity.IntegritySeverity.Error).Select(i =>
+            new Problem(i.Resource ?? i.Chunk, "Error", i.Code, i.Message, 0, 0, 0, i.Resource is { Length: > 0 } name && TypeOf(i.Chunk) is { } type ? ResourceTypes.KeyOf(type, name) : null)),
+    ];
+}
 
 /// <summary>What the Problems panel lists: the latest problems of each source (a code entry), replaced as a whole.</summary>
 public sealed class ProblemsModel

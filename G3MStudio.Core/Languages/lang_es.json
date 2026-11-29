@@ -311,6 +311,8 @@
       "disassemble": "Desensamblado de la entrada de código...",
       "hexView": "Vista hexadecimal del archivo de datos...",
       "offsetMap": "Escribir mapa de desplazamientos de fragmentos",
+      "checkData": "Comprobar archivo de datos",
+      "repairData": "Reparar archivo de datos...",
       "writeDebugData": "Escribir datos de depuración...",
       "repackTextures": "Reempaquetar páginas de texturas...",
       "exportPage": "Exportar página de texturas...",
@@ -541,6 +543,8 @@
       "varInstance": "Variables de instancia",
       "varGlobal": "Variables globales",
       "varLocals": "Máximo de locales en un script",
+      "recomputeCounts": "Recalcular",
+      "recomputeCountsTip": "Fija los contadores a partir de las variables y las locales de código del archivo.",
       "sounds": "Sonidos",
       "paths": "Rutas",
       "scripts": "Scripts",
@@ -938,7 +942,8 @@
       "timelineMomentCopy": "Copiar momento de línea de tiempo",
       "timelineShift": "Desplazar momentos de línea de tiempo",
       "uiLayer": "Editar capa de interfaz",
-      "varCounts": "Cambiar recuento de variables"
+      "varCounts": "Cambiar recuento de variables",
+      "repairData": "Reparar archivo de datos"
     },
     "newResource": "Nuevo {type}: {name}",
     "newResources": "{count:Nuevo|Nuevos} {count} {count:recurso|recursos}",
@@ -3472,6 +3477,17 @@
     "zoomIn": "Acercar",
     "fit": "Ajustar",
     "actual": "Tamaño real"
+  },
+  "integrity": {
+    "title": "Reparar archivo de datos",
+    "checking": "Comprobando el archivo de datos",
+    "clean": "No se encontraron problemas en el archivo de datos.",
+    "found": "Se encontraron {count} problemas. Consulta el panel Problemas.",
+    "confirm": "Esto repara los enlaces rotos entre código, scripts, funciones, salas y sonidos, devuelve las entradas de código a su orden, añade las locales de código que faltan y fija los contadores de variables. Deshacer lo devuelve todo. ¿Reparar ahora?",
+    "repairing": "Reparando el archivo de datos",
+    "nothing": "No hay nada que reparar.",
+    "done": "Archivo de datos reparado: {count} correcciones. Deshacer lo devuelve todo.",
+    "doneLeft": "Archivo de datos reparado: {count} correcciones. Quedan {left} problemas, consulta el panel Problemas."
   },
   "textures": {
     "title": "Reempaquetar páginas de texturas",

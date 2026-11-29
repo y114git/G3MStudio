@@ -112,6 +112,8 @@ public static partial class AppCommands
         Add("tools.replacePage", null, shell.ReplacePage, WorkspaceOpen);
         Add("tools.resizePage", null, shell.ResizePage, WorkspaceOpen);
         Add("tools.repackTextures", null, shell.RepackTextures, WorkspaceOpen);
+        Add("tools.checkData", null, shell.CheckData, WorkspaceOpen);
+        Add("tools.repairData", null, shell.RepairData, WorkspaceOpen);
         Add("room.creationCode", null, shell.ShowCreationCode, RoomTab);
         Add("room.creationOrder", null, shell.ShowCreationOrder, RoomTab);
         Add("room.exportTiles", null, shell.ExportTiles, RoomTab);

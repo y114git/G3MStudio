@@ -226,6 +226,10 @@ public interface IShell : IOrganizeShell
 
     void RepackTextures();
 
+    void CheckData();
+
+    void RepairData();
+
     void SaveRoomPng();
 
     /// <summary>The layer, grid, snap and zoom buttons of the room editor in front.</summary>
