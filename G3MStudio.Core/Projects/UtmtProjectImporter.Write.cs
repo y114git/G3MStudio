@@ -28,7 +28,7 @@ public sealed partial class UtmtProjectImporter
         ProjectNames only, deleted;
         using (var original = await GameMakerIO.ReadAsync(baseFile, NoProgress.Instance, cancellationToken))
         {
-            (only, deleted) = await Task.Run(() => (DeltaProject.Changed(original, data, [], baseFile, null, cancellationToken), DeltaProject.Missing(original, data)), cancellationToken);
+            (only, deleted) = await Task.Run(() => (DeltaProject.Changed(original, data, [], baseFile, baseFile, cancellationToken), DeltaProject.Missing(original, data)), cancellationToken);
             await Task.Run(() => projects.KeepOriginal(id, baseFile, original), cancellationToken);
         }
 

@@ -84,7 +84,7 @@ public sealed partial class ProjectLink
         {
             theirsFile = await Exclusive(() =>
             {
-                var options = original is null ? new G3MProjectOptions { Name = Record.Name } : DeltaOptions(DeltaProject.Changed(original.Data, _workspace.Data, [], original.Path, _workspace.Path, cancellationToken), DeltaProject.Missing(original.Data, _workspace.Data));
+                var options = original is null ? new G3MProjectOptions { Name = Record.Name } : DeltaOptions(DeltaProject.Changed(original.Data, _workspace.Data, [], null, null, cancellationToken), DeltaProject.Missing(original.Data, _workspace.Data));
                 original?.Dispose(); // freed before the export allocates its own memory; disposing again at the end of the block does nothing
                 var path = G3MProjectService.Export(_workspace.Data, theirsDir, null, options, progress, cancellationToken).Path;
                 ProcessMemory.Reclaim(blocking: true);

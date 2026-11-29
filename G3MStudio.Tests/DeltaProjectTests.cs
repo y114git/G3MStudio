@@ -1,4 +1,5 @@
 using G3MLib.DataFile;
+using G3MLib.DataFile.Models;
 using G3MLib.DataFile.Project;
 using G3MStudio.Core.Projects;
 using G3MStudio.Core.Workspace;
@@ -167,6 +168,31 @@ public sealed class DeltaProjectTests
         using var data = await GameMakerIO.ReadAsync(built, cancellationToken: ct);
         Assert.Contains(data.Sprites, s => s.Name.Content == "mod_sprites");
         Assert.Contains(data.GameObjects, s => s.Name.Content == "obj_0");
+    }
+
+    [Fact]
+    public async Task AGameWithAnAudioGroupFileConvertsToDeltaWithNoDifference()
+    {
+        using var dir = new TempDir();
+        var ct = TestContext.Current.CancellationToken;
+        Directory.CreateDirectory(dir.File("game"));
+        var path = dir.File("game/data.win");
+#pragma warning disable CA2000 // the data model owns what is added to it
+        using (var data = TestData.Create(1))
+        {
+            data.AudioGroups.Add(new GameMakerAudioGroup { Name = data.Strings.MakeString("audiogroup_default"), Path = data.Strings.MakeString("") });
+            data.AudioGroups.Add(new GameMakerAudioGroup { Name = data.Strings.MakeString("ag_music"), Path = data.Strings.MakeString("audiogroup1.dat") });
+            data.Sounds.Add(new GameMakerSound { Name = data.Strings.MakeString("snd_ext"), AudioGroup = data.AudioGroups[1], AudioID = 0, AudioLength = 1 });
+            TestData.Write(path, data);
+        }
+#pragma warning restore CA2000
+
+        ExternalAudioTests.WriteGroup(dir.File("game/audiogroup1.dat"), [1, 2, 3, 4]);
+        var session = new ProjectMergeTests.Session(dir);
+        var workspace = await session.Open(path);
+        var link = await session.Service.Projects.EnableAsync(workspace, dir.File("projects"), cancellationToken: ct);
+        Assert.Equal(0, await link.ConvertToDeltaAsync(path, session.Pipeline, ct));
+        Assert.True(link.IsDelta);
     }
 
     [Fact]

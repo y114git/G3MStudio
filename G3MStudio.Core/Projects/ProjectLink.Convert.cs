@@ -49,7 +49,7 @@ public sealed partial class ProjectLink
                 G3MProjectService.Build(Path.Combine(fresh, Record.Name + G3MProjectService.FileExtension), original, check);
                 using var stream = File.OpenRead(check);
                 using var built = GameMakerIO.Read(stream);
-                return DataDiff.Compare(built, _workspace.Data, check, _workspace.Path, cancellationToken).Items.Count;
+                return DataDiff.Compare(built, _workspace.Data, original, _workspace.Path, cancellationToken).Items.Count; // the built file reads its group sounds from the original's folder, like the open file does from its own
             }, cancellationToken);
             if (wrong > 0) return wrong;
             var units = (await G3MProjectService.OpenAsync(ProjectFile, null, cancellationToken)).Resources.Select(r => r.Path.Split('/')[0]).Append(Path.GetFileName(ProjectFile)).Distinct(StringComparer.Ordinal).ToList();
