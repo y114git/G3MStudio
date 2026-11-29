@@ -84,6 +84,7 @@ public sealed class StabilityBenchmarkTests(ITestOutputHelper output)
             await GmlProjectSymbols.ReadyAsync(window.Workspaces.Current!);
             Dispatcher.UIThread.RunJobs();
             var heap = new List<long>();
+            var dumps = new List<string>();
             for (var round = 0; round < 30; round++)
             {
                 var tab = window.Docking.OpenTab("resource", ResourceTypes.KeyOf("objects", "obj_" + round), false);
@@ -99,12 +100,16 @@ public sealed class StabilityBenchmarkTests(ITestOutputHelper output)
                     }
 
                     heap.Add(GC.GetTotalMemory(true) / 1024);
+                    // Off the UI thread, so the dispatcher keeps running while the tool walks the heap.
+                    if (round >= 19) dumps.Add(await Task.Run(() => HeapDump.Take($"{label}-{round + 1}-tabs")));
                 }
             }
 
             output.WriteLine($"{label}: heap after 10, 20 and 30 opened and closed tabs, KB: {string.Join(" ", heap)}");
             // A leak grows with every tab, so the last ten tabs must stay flat. A one-time lazy load (fonts, glyph caches on the Linux runner) may land
             // in the middle ten and only counts against the 20 tab budget when it keeps growing afterwards.
+            var grown = await Task.Run(() => HeapDump.Growth(dumps.FirstOrDefault(), dumps.LastOrDefault()));
+            if (grown.Length > 0) output.WriteLine($"{label}: types that grew over the last 10 tabs:{Environment.NewLine}{grown}");
             Assert.True(heap[^1] - heap[1] < 4_096, $"{label}: the heap grew by {heap[^1] - heap[1]} KB over the last 10 tabs ({string.Join(" ", heap)} KB)");
             Assert.True(heap[^1] - heap[0] < 8_192 || heap[^1] - heap[1] < 1_024, $"{label}: the heap grew by {heap[^1] - heap[0]} KB over 20 more tabs");
             window.Workspaces.Close();

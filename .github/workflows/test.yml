@@ -43,6 +43,13 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet restore G3MStudio.slnx
+      # The tab heap benchmark grows only on this runner: heap dumps name the types that grow.
+      - name: Install the heap dump tool
+        if: matrix.name == 'macOS x64'
+        shell: bash
+        run: |
+          dotnet tool install --global dotnet-gcdump
+          echo "HEAP_DUMPS=$RUNNER_TEMP/heap-dumps" >> "$GITHUB_ENV"
       # The headless UI of one test process is single threaded: the classes are split over one process per core but one.
       - name: Test
         shell: bash
