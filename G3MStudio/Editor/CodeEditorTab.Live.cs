@@ -31,7 +31,7 @@ public sealed partial class CodeEditorTab
     /// <summary>Whether a live check is waiting for the typing pause, for tests.</summary>
     internal bool LivePending => _live.IsEnabled;
 
-    /// <summary>Reads the problems of a text; the parser, replaceable so tests can make it fail. The default expands the macros other entries declare, so they are never reported as errors.</summary>
+    /// <summary>Reads the problems of a text; replaceable so tests can make it fail. The default compiles it without linking (<see cref="LiveCompile"/>) and expands the macros other entries declare, so they are never reported as errors.</summary>
     public Func<string, IReadOnlyList<GmlDiagnostic>>? LiveParser { get; set; }
 
     private void InstallLive()
@@ -96,7 +96,8 @@ public sealed partial class CodeEditorTab
         try
         {
             var gms2 = _workspace.Gms2OrLater;
-            found = await Task.Run(() => LiveParser?.Invoke(text) ?? LiveCheck.Parse(text, MacroRegistry.Of(_workspace.Data).Table(Target)));
+            // The compile of the real game finds syntax and semantic errors; an entry it cannot take falls back to the plain parse.
+            found = await Task.Run(() => LiveParser?.Invoke(text) ?? LiveCompile.Check(_workspace, Target, text, cancel) ?? LiveCheck.Parse(text, MacroRegistry.Of(_workspace.Data).Table(Target)));
             // The code check reads brackets and statements from tokens: on text the parser rejects it would guess, so it waits for a clean parse.
             if (context is not null && !found.Any(d => d.Severity == DiagnosticSeverity.Error) && run == _liveRun)
                 issues = await Task.Run(() => Lint(text, gms2, context, cancel));
