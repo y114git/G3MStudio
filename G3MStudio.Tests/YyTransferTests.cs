@@ -79,4 +79,96 @@ public sealed class YyTransferTests
         Assert.NotNull(data.Rooms.ByName("rm_x"));
         Assert.Equal(["Mystery"], build.Yy!.Skipped);
     }
+
+    // One project folder of assets: a script, an object (with a Create event, optionally using a sprite) and a room with one instance of it.
+    private static string Project(string root, string tag, string? spriteName = null)
+    {
+        var scripts = Path.Combine(root, "scripts", "scr_s");
+        var objects = Path.Combine(root, "objects", "obj_a");
+        var rooms = Path.Combine(root, "rooms", "rm_a");
+        foreach (var d in new[] { scripts, objects, rooms }) Directory.CreateDirectory(d);
+        File.WriteAllText(Path.Combine(scripts, "scr_s.yy"), "{\"resourceType\":\"GMScript\",\"name\":\"scr_s\"}");
+        File.WriteAllText(Path.Combine(scripts, "scr_s.gml"), $"return \"{tag}\";");
+        File.WriteAllText(Path.Combine(objects, "Create_0.gml"), $"made = \"{tag}\";");
+        var spriteRef = spriteName is null ? "null" : $"{{\"name\":\"{spriteName}\",\"path\":\"sprites/{spriteName}/{spriteName}.yy\"}}";
+        File.WriteAllText(Path.Combine(objects, "obj_a.yy"), $$"""
+            {"resourceType":"GMObject","name":"obj_a","spriteId":{{spriteRef}},"eventList":[{"collisionObjectId":null,"eventNum":0,"eventType":0,"isDnD":false,"name":"","resourceType":"GMEvent"}]}
+            """);
+        var (x, width) = tag == "one" ? (10, 320) : (99, 640);
+        File.WriteAllText(Path.Combine(rooms, "rm_a.yy"), $$$"""
+            {"resourceType":"GMRoom","name":"rm_a","roomSettings":{"Width":{{{width}}},"Height":240},
+             "layers":[{"resourceType":"GMRInstanceLayer","name":"Inst_{{{tag}}}","depth":0,"visible":true,"instances":[
+              {"resourceType":"GMRInstance","name":"inst_1","objectId":{"name":"obj_a","path":"objects/obj_a/obj_a.yy"},"x":{{{x}}}.0,"y":5.0,"scaleX":1.0,"scaleY":1.0,"rotation":0.0,"colour":4294967295}]}]}
+            """);
+        return root;
+    }
+
+    private static string WithPicture(string root, string name)
+    {
+        var dir = Path.Combine(root, "sprites", name);
+        Directory.CreateDirectory(dir);
+        using var image = new MagickImage(MagickColors.Green, 8, 8);
+        image.Write(Path.Combine(dir, "f0.png"), MagickFormat.Png);
+        File.WriteAllText(Path.Combine(dir, name + ".yy"), $$$"""
+            {"resourceType":"GMSprite","name":"{{{name}}}","width":8,"height":8,"bbox_left":0,"bbox_right":7,"bbox_top":0,"bbox_bottom":7,"frames":[{"name":"f0","resourceType":"GMSpriteFrame"}],"sequence":{"xorigin":0,"yorigin":0}}
+            """);
+        return root;
+    }
+
+    private static string State(GameMakerData data)
+    {
+        var obj = data.GameObjects.ByName("obj_a");
+        var room = data.Rooms.ByName("rm_a");
+        var parts = new List<string>
+        {
+            CodeText.Decompile(data, "gml_GlobalScript_scr_s"),
+            CodeText.Decompile(data, "gml_Object_obj_a_Create_0"),
+            $"sprite={obj.Sprite?.Name.Content}",
+            $"room={room.Width}x{room.Height}",
+        };
+        foreach (var layer in room.Layers) parts.Add($"{layer.LayerName.Content}:{(layer.Data as G3MLib.DataFile.Models.GameMakerRoom.Layer.LayerInstancesData)?.Instances.Sum(i => i.X)}");
+        return string.Join("|", parts);
+    }
+
+    [Fact]
+    public void ReplacingAnObjectARoomAndAScriptThroughYyUndoesExactlyAndRedoes()
+    {
+        using var dir = new TempDir();
+        using var data = TestData.Create(0, true);
+        TestData.AddPage(data);
+        var history = new EditHistory(data);
+        history.Execute(BuildAll(data, ResourceImport.Scan(data, [Project(dir.File("one"), "one")])).Command!);
+        var before = State(data);
+        Assert.Contains("one", before, StringComparison.Ordinal);
+
+        var scan = ResourceImport.Scan(data, [Project(dir.File("two"), "two")]);
+        Assert.All(scan.Items, i => Assert.True(i.Exists));
+        history.Execute(BuildAll(data, scan).Command!);
+        var after = State(data);
+        Assert.NotEqual(before, after);
+        Assert.Contains("two", after, StringComparison.Ordinal);
+
+        history.Undo();
+        Assert.Equal(before, State(data));
+        history.Redo();
+        Assert.Equal(after, State(data));
+    }
+
+    [Fact]
+    public void ASpriteAnObjectUsingItAndARoomUsingTheObjectImportInOneBatch()
+    {
+        using var dir = new TempDir();
+        using var data = TestData.Create(0, true);
+        TestData.AddPage(data);
+        var root = WithPicture(Project(dir.File("p"), "one", "spr_b"), "spr_b");
+        var history = new EditHistory(data);
+        history.Execute(BuildAll(data, ResourceImport.Scan(data, [root])).Command!);
+        Assert.Equal("spr_b", data.GameObjects.ByName("obj_a")!.Sprite?.Name.Content);
+        Assert.Single(data.Rooms.ByName("rm_a")!.Layers);
+
+        history.Undo();
+        Assert.Null(data.Sprites.ByName("spr_b"));
+        Assert.Null(data.GameObjects.ByName("obj_a"));
+        Assert.Null(data.Rooms.ByName("rm_a"));
+    }
 }

@@ -19,6 +19,7 @@ public sealed class YyImportCommand : EditCommand
     private readonly byte[] _package;
     private ModelSnapshot? _snapshot;
     private ShallowMemento? _memento;
+    private List<EditCodeCommand.Snapshot> _code = [];
 
     public YyImportCommand(byte[] package, IReadOnlyList<CopyStep> steps)
     {
@@ -79,7 +80,7 @@ public sealed class YyImportCommand : EditCommand
         }
 
         var snapshot = new ModelSnapshot(data);
-        var memento = Remember(data);
+        var (memento, codeBefore) = Remember(data);
         var folder = Directory.CreateTempSubdirectory("g3mstudio-yy-").FullName;
         var skipped = new List<string>();
         try
@@ -110,12 +111,14 @@ public sealed class YyImportCommand : EditCommand
         {
             snapshot.Restore();
             memento.Restore();
+            foreach (var code in codeBefore) code.Restore();
             throw new InvalidDataException(e.Message, e);
         }
         catch
         {
             snapshot.Restore();
             memento.Restore();
+            foreach (var code in codeBefore) code.Restore();
             throw;
         }
         finally
@@ -123,7 +126,7 @@ public sealed class YyImportCommand : EditCommand
             CopyPackage.TryDelete(folder);
         }
 
-        (_snapshot, _memento, Skipped) = (snapshot, memento, skipped);
+        (_snapshot, _memento, _code, Skipped) = (snapshot, memento, codeBefore, skipped);
     }
 
     public override void Revert(GameMakerData data)
@@ -131,12 +134,14 @@ public sealed class YyImportCommand : EditCommand
         if (_snapshot is null || _memento is null) throw new InvalidOperationException("The import was never applied.");
         _snapshot.Restore();
         _memento.Restore();
+        foreach (var code in _code) code.Restore();
     }
 
     // The items the import changes in place: the ones it replaces and the code entries that belong to them.
-    private ShallowMemento Remember(GameMakerData data)
+    private (ShallowMemento, List<EditCodeCommand.Snapshot>) Remember(GameMakerData data)
     {
         var memento = new ShallowMemento();
+        var code = new List<EditCodeCommand.Snapshot>();
         foreach (var step in Steps.Where(s => s.Replace))
         {
             memento.Capture(ResourceTypes.Find(data, ResourceTypes.KeyOf(step.Type, step.Name)), 3);
@@ -148,9 +153,14 @@ public sealed class YyImportCommand : EditCommand
                 "rooms" => [$"gml_Room_{step.Name}_", $"gml_RoomCC_{step.Name}_"],
                 _ => [],
             };
-            foreach (var entry in data.Code.Where(c => c.Name?.Content is { } n && prefixes.Any(p => n.StartsWith(p, StringComparison.Ordinal)))) memento.Capture(entry, 2);
+            foreach (var entry in data.Code.Where(c => c.Name?.Content is { } n && prefixes.Any(p => n.StartsWith(p, StringComparison.Ordinal))))
+            {
+                memento.Capture(entry, 2);
+                // The compiler rewrites an existing entry in place, with the function entries under it; the code edit's snapshot keeps all of that.
+                if (entry.ParentEntry is null) code.Add(new EditCodeCommand.Snapshot(data, entry));
+            }
         }
 
-        return memento;
+        return (memento, code);
     }
 }
