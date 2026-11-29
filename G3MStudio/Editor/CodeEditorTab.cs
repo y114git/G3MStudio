@@ -136,6 +136,7 @@ public sealed partial class CodeEditorTab : DockPanel
         {
             workspace.History.Changed -= OnHistoryChanged;
             workspace.Locks.Changed -= OnLocksChanged;
+            workspace.DecompilerSettingsChanged -= OnDecompilerChanged;
             // A running timer is a root of the dispatcher: a closed tab must not stay reachable until it fires. The colouring it owed is done when the tab is shown again.
             if (_retokenize.IsEnabled)
             {
@@ -164,6 +165,7 @@ public sealed partial class CodeEditorTab : DockPanel
         {
             workspace.History.Changed += OnHistoryChanged;
             workspace.Locks.Changed += OnLocksChanged;
+            workspace.DecompilerSettingsChanged += OnDecompilerChanged;
             OnLocksChanged();
             if (_retokenizeOwed)
             {
@@ -320,6 +322,12 @@ public sealed partial class CodeEditorTab : DockPanel
 
     /// <summary>The entry (or its owner) is locked in Studio: the text cannot be typed into.</summary>
     private bool Locked => _workspace.Locks.Covers(Entry) || _workspace.Locks.Covers(Target);
+
+    /// <summary>The tab on screen shows a new decompiler setting at once; a hidden one, or one with typed changes, waits until it is shown or applied.</summary>
+    private void OnDecompilerChanged()
+    {
+        if (IsEffectivelyVisible && Ready.IsCompleted && !HasPending) Ready = LoadAsync();
+    }
 
     private void OnLocksChanged()
     {

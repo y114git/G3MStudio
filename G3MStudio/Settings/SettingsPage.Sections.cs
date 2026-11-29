@@ -267,6 +267,7 @@ public sealed partial class SettingsPage
         return
         [
             Heading("settings.decompiler"),
+            new TextBlock { Text = Loc.Current["settings.decompilerNote"], Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Hint, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
             decompiler,
         ];
     }

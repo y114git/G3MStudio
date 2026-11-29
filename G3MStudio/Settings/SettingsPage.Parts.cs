@@ -19,7 +19,10 @@ public sealed partial class SettingsPage
         foreach (var field in DecompilerOptions.Fields)
         {
             var name = field.Name;
-            var label = DecompilerOptions.Label(name);
+            // A setting the library adds later has no text yet: its own name, split into words, stands in.
+            var key = "settings.decompilerOptions." + name;
+            var label = Loc.Current.Has(key) ? Loc.Current[key] : DecompilerOptions.Label(name);
+            var tip = Loc.Current.Has(key + "Tip") ? Loc.Current[key + "Tip"] : null;
             var current = s.Decompiler.TryGetValue(name, out var saved) && DecompilerOptions.Valid(field, saved) ? saved : DecompilerOptions.DefaultOf(field);
             void Store(string value)
             {
@@ -36,11 +39,14 @@ public sealed partial class SettingsPage
                     if (DecompilerOptions.Valid(field, box.Text ?? "")) Store(box.Text ?? "");
                     else box.Text = current;
                 };
+                ToolTip.SetTip(box, tip);
                 rows.Add(new StackPanel { Spacing = 4, Tag = label, Children = { new TextBlock { Text = label }, box } });
             }
             else
             {
-                rows.Add(DecompilerSwitch(name, label, current == "true", Store));
+                var check = DecompilerSwitch(name, label, current == "true", Store);
+                ToolTip.SetTip(check, tip);
+                rows.Add(check);
             }
         }
 

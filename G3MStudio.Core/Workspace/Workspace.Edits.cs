@@ -180,7 +180,14 @@ public sealed partial class Workspace
     /// <summary>Counts decompiler setting changes, which are not edits but alter the text of every code entry.</summary>
     public int DecompilerRevision { get; private set; }
 
-    public void DecompilerChanged() => DecompilerRevision++;
+    /// <summary>Raised after a decompiler setting changed, so the code on screen can be made again.</summary>
+    public event Action? DecompilerSettingsChanged;
+
+    public void DecompilerChanged()
+    {
+        DecompilerRevision++;
+        DecompilerSettingsChanged?.Invoke();
+    }
 
     private GlobalDecompileContext? _decompileContext;
     private readonly Lock _contextLock = new();
