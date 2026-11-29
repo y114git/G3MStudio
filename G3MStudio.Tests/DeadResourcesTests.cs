@@ -56,6 +56,26 @@ public sealed class DeadResourcesTests
     }
 
     [Fact]
+    public async Task WhatTheRoomOrderStartsWithIsNotUnused()
+    {
+        using var dir = new TempDir();
+        var (_, workspace) = await Open(dir, data =>
+        {
+#pragma warning disable CA2000 // the data model owns what is added to it
+            var room = new GameMakerRoom { Name = data.Strings.MakeString("room_a", out _) };
+            room.GameObjects.Add(new GameMakerRoom.GameObject { ObjectDefinition = data.GameObjects[1], InstanceID = 100001 });
+            data.Rooms.Add(room);
+            data.GeneralInfo.RoomOrder.Add(new GameMakerResourceById<GameMakerRoom, GameMakerChunkROOM>(room));
+#pragma warning restore CA2000
+        });
+        var found = DeadResources.Find(workspace, QuickAccess.Empty, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(found, d => d is { Type: "objects", Name: "obj_1" });
+        Assert.DoesNotContain(found, d => d is { Type: "rooms", Name: "room_a" });
+        var hits = UsageSearch.UnreferencedAssets(workspace.Data, ReferenceCache.Of(workspace.Data).Get(workspace.Data, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(hits, h => h.Type == "objects" && ResourceTypes.NameOf(h.Item) == "obj_1");
+    }
+
+    [Fact]
     public async Task AFileWithTwoHundredThousandStringsIsScannedQuickly()
     {
         using var dir = new TempDir();
