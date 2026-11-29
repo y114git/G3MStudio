@@ -3063,6 +3063,7 @@
     "exited": "{name} exited with code {code}.",
     "notRunning": "No game is running.",
     "failed": "Could not start the game: {reason}",
+    "groupAudioSaved": "This game loads its audio group files by fixed names, so the run plays the saved audio. Save to hear the replaced audio in the game.",
     "tempWarning": "The game runs from a temporary copy of your data file. Changes the game makes are not kept, and your data file is not changed.",
     "linkFailed": "Could not link {path} for the run.",
     "linkHint": "The folder next to the game folder has {names}, but the game folder does not. If the game has no music or text, add it in Settings > Run > Files and folders to link (for example ../mus).",

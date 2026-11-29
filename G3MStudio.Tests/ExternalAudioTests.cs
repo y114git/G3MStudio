@@ -45,12 +45,12 @@ public sealed class ExternalAudioTests
 
     private sealed record Fixture(WorkspaceService Service, Workspace Workspace, string Folder, GameMakerSound Group, GameMakerSound Stream, GameMakerSound Inside);
 
-    private static async Task<Fixture> Make(TempDir dir, bool groupFile = true, bool streamFile = true)
+    private static async Task<Fixture> Make(TempDir dir, bool groupFile = true, bool streamFile = true, bool storedPath = true)
     {
         using (var data = TestData.Create(0))
         {
             data.AudioGroups.Add(new GameMakerAudioGroup { Name = data.Strings.MakeString("audiogroup_default"), Path = data.Strings.MakeString("") }); // group 0 is the data file itself
-            var group = new GameMakerAudioGroup { Name = data.Strings.MakeString("ag_music"), Path = data.Strings.MakeString("audiogroup1.dat") };
+            var group = new GameMakerAudioGroup { Name = data.Strings.MakeString("ag_music"), Path = data.Strings.MakeString(storedPath ? "audiogroup1.dat" : "") }; // before GameMaker 2024 the data file names no group file
             data.AudioGroups.Add(group);
             var id = data.AudioGroups.Count - 1;
             var inside = new GameMakerEmbeddedAudio { Data = Streamed };
@@ -218,6 +218,26 @@ public sealed class ExternalAudioTests
         Assert.Equal("audiogroup1.dat", f.Workspace.Data.AudioGroups[1].Path.Content); // only the copy points at the throwaway file
         using var copy = await GameMakerIO.ReadAsync(dir.File("g3mstudio_run.tmp"), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(ExternalAudio.RunPrefix + "audiogroup1.dat", copy.AudioGroups[1].Path.Content);
+        Assert.True(f.Workspace.ExternalAudio.HasPending);
+    }
+
+    [Fact]
+    public async Task AGameThatNamesNoGroupFileStillCopiesItsReplacedAudioAndItsRunSaysItPlaysTheSavedAudio()
+    {
+        using var dir = new TempDir();
+        var f = await Make(dir, storedPath: false);
+        var pipeline = new SavePipeline(new UserData(dir.File("user")));
+        Assert.True(f.Workspace.Edit(new ReplaceAudioCommand("snd_group", Replacement)));
+        Assert.True(f.Workspace.ExternalAudio.RunPlaysSavedAudio);
+
+        Directory.CreateDirectory(dir.File("copy"));
+        var saved = await f.Workspace.SaveCopyAsync(pipeline, dir.File("copy/data.win"), cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(saved.Saved, saved.Message);
+        Assert.Equal(Replacement, Entry(dir.File("copy/audiogroup1.dat")));
+
+        var run = await f.Workspace.SaveCopyAsync(pipeline, dir.File("g3mstudio_run.tmp"), runCopy: true, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(run.Saved, run.Message);
+        Assert.False(File.Exists(dir.File(ExternalAudio.RunPrefix + "audiogroup1.dat"))); // the game would never load it
         Assert.True(f.Workspace.ExternalAudio.HasPending);
     }
 

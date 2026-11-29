@@ -71,8 +71,7 @@ public sealed class ExternalAudio : IDisposable
         if (sound.AudioFile?.Data is { Length: > 0 } || Path.GetDirectoryName(_workspace.Path) is not { } folder) return null;
         if (sound.GroupID > 0 && sound.AudioID >= 0)
         {
-            var name = _workspace.Data.AudioGroups is { } groups && sound.GroupID < groups.Count && groups[sound.GroupID]?.Path?.Content is { Length: > 0 } path ? path : $"audiogroup{sound.GroupID}.dat";
-            return Beside(folder, name) is { } group ? new ExternalSource(ExternalKind.Group, group, File.Exists(group)) : null;
+            return Beside(folder, GroupFileName(sound.GroupID)) is { } group ? new ExternalSource(ExternalKind.Group, group, File.Exists(group)) : null;
         }
 
         if (sound.File?.Content is not { Length: > 0 } file || Beside(folder, file) is not { } streamed) return null;
@@ -108,6 +107,23 @@ public sealed class ExternalAudio : IDisposable
             }
 
             return _reader.GetAudio(sound, out _)?.ToArray();
+        }
+    }
+
+    // The data file names its group files only from GameMaker 2024 on; older games load audiogroupN.dat.
+    private string? StoredGroupPath(int group) => _workspace.Data.AudioGroups is { } groups && group < groups.Count && groups[group]?.Path?.Content is { Length: > 0 } path ? path : null;
+
+    private string GroupFileName(int group) => StoredGroupPath(group) ?? $"audiogroup{group}.dat";
+
+    /// <summary>
+    /// True when replaced audio waits in a group file the data file does not name. A game loads such a file by its fixed name, so a run copy cannot point at a changed one,
+    /// and the run plays the saved audio until the user saves.
+    /// </summary>
+    public bool RunPlaysSavedAudio
+    {
+        get
+        {
+            lock (_gate) return _edits.Keys.Any(group => StoredGroupPath(group) is null);
         }
     }
 
@@ -224,7 +240,8 @@ public sealed class ExternalAudio : IDisposable
             for (var group = 1; group < groups.Count; group++)
             {
                 _edits.TryGetValue(group, out var edit);
-                if (forRun && edit is null || groups[group]?.Path?.Content is not { Length: > 0 } name) continue;
+                if (forRun && (edit is null || StoredGroupPath(group) is null)) continue;
+                var name = GroupFileName(group);
                 var source = Beside(from, name);
                 if (source is null || !File.Exists(source)) continue;
                 var shown = name;

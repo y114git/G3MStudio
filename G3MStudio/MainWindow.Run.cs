@@ -274,6 +274,7 @@ public sealed partial class MainWindow
         }
 
         _runCopyKey = key;
+        if (workspace.ExternalAudio.RunPlaysSavedAudio) Notify(NotificationLevel.Info, Loc.Current["run.groupAudioSaved"]);
         return spec;
     }
 

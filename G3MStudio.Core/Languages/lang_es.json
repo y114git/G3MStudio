@@ -3063,6 +3063,7 @@
     "exited": "{name} terminó con el código {code}.",
     "notRunning": "No se está ejecutando ningún juego.",
     "failed": "No se pudo iniciar el juego: {reason}",
+    "groupAudioSaved": "Este juego carga sus archivos de grupo de audio por nombres fijos, así que la ejecución usa el audio guardado. Guarda para oír el audio reemplazado en el juego.",
     "tempWarning": "El juego se ejecuta desde una copia temporal del archivo de datos. Los cambios del juego no se guardan y el archivo de datos no cambia.",
     "linkFailed": "No se pudo enlazar {path} para la ejecución.",
     "linkHint": "Junto a la carpeta del juego hay {names}, pero la carpeta del juego no los tiene. Si el juego no tiene música o texto, añádelo en Configuración > Ejecutar > Archivos y carpetas a enlazar (por ejemplo ../mus).",
