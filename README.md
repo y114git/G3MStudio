@@ -135,7 +135,7 @@ Download the zip for your system from the [Releases](https://github.com/y114git/
 There is no installer. Unpack the zip into a folder you can write to (not `C:\Program Files`, because the updater writes next to the program) and start the program. The program is not signed, so the first start needs one extra step:
 
 - **Windows:** SmartScreen may block it. Click **More info**, then **Run anyway**.
-- **macOS:** Right-click `G3MStudio.app`, choose **Open**, then **Open** again. If macOS still refuses, run `xattr -dr com.apple.quarantine G3MStudio.app` in a terminal.
+- **macOS:** Open `G3MStudio.app` once and close the warning with **Done**. Then open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. If macOS still refuses, paste one line into Terminal and press Enter: `xattr -dr com.apple.quarantine ~/Downloads/G3MStudio.app` for the app in Downloads, or `xattr -dr com.apple.quarantine /Applications/G3MStudio.app` for the app in Applications. For another folder, type `xattr -dr com.apple.quarantine ` with the space at the end and drag `G3MStudio.app` onto the Terminal window.
 - **Linux:** Run `chmod +x G3MStudio`. It needs `libfontconfig` and an X11 or Wayland session.
 
 See [Install](https://g3m.gitbook.io/g3m-wiki/g3mstudio/getting-started/install) and [First launch](https://g3m.gitbook.io/g3m-wiki/g3mstudio/getting-started/first-launch) in the wiki.

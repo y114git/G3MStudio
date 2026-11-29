@@ -6,6 +6,7 @@ namespace G3MStudio.Core.Links;
 /// <summary>
 /// Declares the g3mstudio:// scheme and the data file types in the Info.plist of the app bundle the program runs from, so macOS lists G3MStudio under
 /// "Open With". The types use the Alternate rank: the app is offered but never takes a default from another program.
+/// The release bundle is signed and ships these declarations in its Info.plist (G3MStudio/Assets/Info.plist); this covers a bundle built without them.
 /// shortcut: the plist is edited as text, once (a marker key says it was done); a bundle that is read-only or signed is left alone.
 /// </summary>
 public static class MacBundle

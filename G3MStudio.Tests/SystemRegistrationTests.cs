@@ -299,4 +299,14 @@ public sealed class SystemRegistrationTests
         Assert.Equal(256, BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)));
         Assert.True(ico.AsSpan().IndexOf(png.AsSpan(0, 16)) >= 0);
     }
+
+    [Fact]
+    public void TheShippedInfoPlistAlreadyDeclaresTheLinkSchemeAndEveryDataFileType()
+    {
+        // The release signs the bundle, and a signed bundle never edits its own Info.plist: the declarations must come with the build.
+        var plist = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "G3MStudio", "Assets", "Info.plist"));
+        Assert.Equal(plist, MacBundle.Merge(plist));
+        Assert.Contains("<string>g3mstudio</string>", plist, StringComparison.Ordinal);
+        foreach (var extension in FileAssociations.Extensions) Assert.Contains($"<string>{extension[1..]}</string>", plist, StringComparison.Ordinal);
+    }
 }

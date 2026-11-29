@@ -147,33 +147,15 @@ jobs:
             $resourcesDirectory = Join-Path $bundleDirectory 'G3MStudio.app/Contents/Resources'
             New-Item -ItemType Directory -Force -Path $resourcesDirectory | Out-Null
             Copy-Item -LiteralPath 'G3MStudio/Assets/G3MStudio.icns' -Destination $resourcesDirectory
-            @"
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>CFBundleDevelopmentRegion</key>
-            <string>en</string>
-            <key>CFBundleExecutable</key>
-            <string>G3MStudio</string>
-            <key>CFBundleIconFile</key>
-            <string>G3MStudio</string>
-            <key>CFBundleIdentifier</key>
-            <string>space.y114.g3mstudio</string>
-            <key>CFBundleName</key>
-            <string>G3MStudio</string>
-            <key>CFBundlePackageType</key>
-            <string>APPL</string>
-            <key>CFBundleShortVersionString</key>
-            <string>$version</string>
-            <key>CFBundleVersion</key>
-            <string>$version</string>
-            <key>NSHighResolutionCapable</key>
-            <true/>
-          </dict>
-          </plist>
-          "@ | Set-Content -LiteralPath (Join-Path $bundleDirectory 'G3MStudio.app/Contents/Info.plist') -Encoding utf8NoBOM
-            $required = 'G3MStudio.app/Contents/MacOS/G3MStudio', 'G3MStudio.app/Contents/Info.plist'
+            # The link scheme and the data file types are declared here: the app never edits a signed bundle.
+            (Get-Content -Raw -LiteralPath 'G3MStudio/Assets/Info.plist').Replace('$version', $version) | Set-Content -LiteralPath (Join-Path $bundleDirectory 'G3MStudio.app/Contents/Info.plist') -Encoding utf8NoBOM -NoNewline
+            # The publish step signs the executable alone; macOS calls a downloaded bundle "damaged" unless the signature also seals its Info.plist.
+            $app = Join-Path $bundleDirectory 'G3MStudio.app'
+            & codesign --force --sign - $app
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            & codesign --verify --strict --verbose=2 $app
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $required = 'G3MStudio.app/Contents/MacOS/G3MStudio', 'G3MStudio.app/Contents/Info.plist', 'G3MStudio.app/Contents/_CodeSignature/CodeResources'
           } else {
             Copy-Item -LiteralPath $executable -Destination $bundleDirectory
             if (-not $IsWindows) {
@@ -221,6 +203,12 @@ jobs:
             Expand-Archive -LiteralPath $archive -DestinationPath $directory
           } else {
             & unzip -q $archive -d $directory
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+          if ('${{ matrix.rid }}' -like 'osx-*') {
+            # The seal must survive the zip, as a user unpacks it.
+            & codesign --verify --strict --verbose=2 (Join-Path $directory 'G3MStudio.app')
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
 
