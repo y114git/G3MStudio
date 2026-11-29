@@ -100,10 +100,10 @@ public static class ModPackApplier
         return make(PackState.Unverified, OlderPack, merge);
     }
 
-    /// <summary>The choice for an item that needs one; keeping the target is the default for a conflict, as it loses nothing, and the pack's version for an item of an older pack.</summary>
+    /// <summary>The choice for an item that needs one; keeping the target is the default for a conflict, as it loses nothing, and the pack's version for an added or replaced item of an older pack (a removal of an older pack is never preselected).</summary>
     public static Resolution ChoiceOf(PackItemPlan item, IReadOnlyDictionary<string, Resolution>? choices) =>
         choices is not null && choices.TryGetValue(item.Key, out var choice) && (choice != Resolution.MergeCode || item.Merge is { Clean: true }) ? choice
-        : item.State == PackState.Unverified ? Resolution.KeepTheirs : Resolution.KeepMine;
+        : item.State == PackState.Unverified && item.Entry.Change.Op != "remove" ? Resolution.KeepTheirs : Resolution.KeepMine;
 
     private static readonly string[] Order = [.. CopyPlanner.Supported];
 

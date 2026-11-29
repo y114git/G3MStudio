@@ -235,6 +235,21 @@ public sealed class ModPackTests : IDisposable
     }
 
     [Fact]
+    public async Task AnOlderPackNeverPreselectsARemoval()
+    {
+        using var left = await Open("a.win", Base());
+        using var right = await Open("b.win", Modded());
+        using var target = await Open("t.win", Base());
+        var pack = Pack(left, right);
+        var old = pack with { Manifest = pack.Manifest with { FormatVersion = 1 } };
+
+        var plan = ModPackApplier.Plan(old, target.Data, Token);
+        var removal = Assert.Single(plan.Items, i => i.Entry.Change.Op == "remove" && i.State == PackState.Unverified);
+        Assert.Equal(Resolution.KeepMine, ModPackApplier.ChoiceOf(removal, null));
+        Assert.Equal(Resolution.KeepTheirs, ModPackApplier.ChoiceOf(Assert.Single(plan.Items, i => i.Key == "sprites:spr_a"), null));
+    }
+
+    [Fact]
     public async Task ApplyingOneItemAtATimeMakesMineLikeTheOtherAndUndoes()
     {
         using var mine = await Open("a.win", Base());
