@@ -20,12 +20,18 @@ public sealed class CodeCompileException(string entry, IReadOnlyList<GmlDiagnost
 }
 
 /// <summary>
-/// One line of the Problems panel. Line and column are one based; <paramref name="Length"/> is the length of the marked text, 0 when unknown.
-/// A problem of the data file check names its resource in <paramref name="Resource"/> (a tab key), has no line, and opens that resource.
+/// One line of the Problems panel. Line and column are one based.
 /// </summary>
-public sealed record Problem(string Source, string Severity, string Code, string Message, int Line, int Column, int Length = 0, string? Resource = null);
+public sealed record Problem(string Source, string Severity, string Code, string Message, int Line, int Column)
+{
+    /// <summary>The length of the marked text, 0 when unknown.</summary>
+    public int Length { get; init; }
 
-/// <summary>The rows of the Problems panel for what the data file check found.</summary>
+    /// <summary>A problem of the data file check names its resource here (a tab key), has no line, and opens that resource.</summary>
+    public string? Resource { get; init; }
+}
+
+/// <summary>Turns the errors of the data file check into Problems panel rows. A finding gets a resource key when its chunk has an Explorer type, so a click opens it.</summary>
 public static class IntegrityProblems
 {
     public const string Key = "integrity";
@@ -49,7 +55,7 @@ public static class IntegrityProblems
     public static IReadOnlyList<Problem> From(IEnumerable<G3MLib.Modding.Integrity.IntegrityIssue> issues) =>
     [
         .. issues.Where(i => i.Severity == G3MLib.Modding.Integrity.IntegritySeverity.Error).Select(i =>
-            new Problem(i.Resource ?? i.Chunk, "Error", i.Code, i.Message, 0, 0, 0, i.Resource is { Length: > 0 } name && TypeOf(i.Chunk) is { } type ? ResourceTypes.KeyOf(type, name) : null)),
+            new Problem(i.Resource ?? i.Chunk, "Error", i.Code, i.Message, 0, 0) { Resource = i.Resource is { Length: > 0 } name && TypeOf(i.Chunk) is { } type ? ResourceTypes.KeyOf(type, name) : null }),
     ];
 }
 
@@ -66,7 +72,7 @@ public sealed class ProblemsModel
     {
         if (diagnostics.Count == 0) { Clear(source); return; }
         // The compiler can report the same spot twice with the same code (a short and a longer wording); the panel shows the first.
-        _bySource[source] = [.. diagnostics.Select(d => new Problem(source, d.Severity.ToString(), d.Code, d.Message, d.Span.StartLine, d.Span.StartColumn, d.MacroName is null ? d.Span.Length : 0)).DistinctBy(p => (p.Code, p.Line, p.Column))];
+        _bySource[source] = [.. diagnostics.Select(d => new Problem(source, d.Severity.ToString(), d.Code, d.Message, d.Span.StartLine, d.Span.StartColumn) { Length = d.MacroName is null ? d.Span.Length : 0 }).DistinctBy(p => (p.Code, p.Line, p.Column))];
         Changed?.Invoke();
     }
 

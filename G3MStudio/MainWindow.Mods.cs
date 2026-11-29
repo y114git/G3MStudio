@@ -103,6 +103,7 @@ public sealed partial class MainWindow
         if (workspace.History.IsDirty) return PatchService.CreatePatchAsync(original, workspace.Path, output, cacheOptions: cache, cancellationToken: token);
         return Task.Run(() =>
         {
+            // The read lock belongs to this thread, so it must be held here while the call finishes; this pool thread has no context to deadlock on.
             using (workspace.Lock.Read()) return PatchService.CreatePatchAsync(original, workspace.Path, output, precomputedModifiedData: workspace.Data, cacheOptions: cache, cancellationToken: token).GetAwaiter().GetResult();
         }, token);
     }
@@ -199,7 +200,7 @@ public sealed partial class MainWindow
                 using var zip = System.IO.Compression.ZipFile.OpenRead(zipPath);
                 foreach (var patch in usable)
                 {
-                    using var payload = ModImport.Open(zip, patch);
+                    using var payload = ModImport.OpenSeekable(zip, patch);
                     // Runs on the pool thread of ApplyBulkAsync, where blocking cannot deadlock.
                     var result = PatchService.ApplyPatchAsync(workspace.Data, payload, new PatchApplyOptions { DataFilePath = workspace.Path }, StepLog, token).GetAwaiter().GetResult();
                     if (result.Success) continue;

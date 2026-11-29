@@ -29,6 +29,21 @@ public sealed class ModImportTests
     }
 
     [Fact]
+    public void ALargePayloadIsExtractedToASeekableTempFileThatIsGoneAfterwards()
+    {
+        using var dir = new TempDir();
+        var mod = ModImport.Read(MakeZip(dir));
+        using var zip = ZipFile.OpenRead(dir.File("mod.zip"));
+        using (var small = ModImport.OpenSeekable(zip, mod.Patches[0])) Assert.False(small.CanSeek);
+        var big = ModImport.OpenSeekable(zip, mod.Patches[0], memoryLimit: 0);
+        Assert.True(big.CanSeek);
+        using (var reader = new StreamReader(big, leaveOpen: true)) Assert.Equal("payload a.g3mpatch", reader.ReadToEnd());
+        var temp = ((FileStream)big).Name;
+        big.Dispose();
+        Assert.False(File.Exists(temp));
+    }
+
+    [Fact]
     public void OnlyPatchOperationsAreReadIncludingThoseInGroupsAndTheyMatchADataFileByName()
     {
         using var dir = new TempDir();

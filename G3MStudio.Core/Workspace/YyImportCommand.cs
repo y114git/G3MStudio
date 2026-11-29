@@ -58,7 +58,7 @@ public sealed class YyImportCommand : EditCommand
             {
                 var target = Path.Combine(scratch, item.Type, name);
                 Directory.CreateDirectory(target);
-                var source = Path.GetDirectoryName(item.Yy)!;
+                var source = Path.GetDirectoryName(item.Yy) ?? throw new InvalidOperationException($"{item.Name} has no .yy folder.");
                 // The files beside the .yy only: a project folder holds other assets in the folders around it.
                 foreach (var file in Directory.GetFiles(source)) File.Copy(file, Path.Combine(target, Path.GetFileName(file) == Path.GetFileName(item.Yy) ? name + ".yy" : Path.GetFileName(file)), true);
             }

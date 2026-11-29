@@ -28,7 +28,7 @@ public sealed class RepairDataCommand : EditCommand
     /// <summary>What the last run changed, one line per kind of repair.</summary>
     public IReadOnlyList<string> Repairs { get; private set; } = [];
 
-    /// <summary>The problems the repair could not fix.</summary>
+    /// <summary>The errors of the integrity check that are still there after the last run, because no repair rule covers them.</summary>
     public IReadOnlyList<IntegrityIssue> Remaining { get; private set; } = [];
 
     public static RepairDataCommand FromArgs(IReadOnlyDictionary<string, string> _) => new();

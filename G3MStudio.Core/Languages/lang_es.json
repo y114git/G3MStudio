@@ -2981,8 +2981,8 @@
     "compared": "Informe guardado en {path}. Diferencias: {count}.",
     "mergedReport": "El informe de conflictos está en {path}.",
     "xdelta": {
-      "missing": "No se encontró xdelta3. Indica su ruta en Ajustes > Mods o añádelo al PATH.",
-      "missingAt": "No se encontró xdelta3 en {path}. Corrige la ruta en Ajustes > Mods.",
+      "missing": "No se encontró xdelta3. Indica su ruta en Configuración > Mods o añádelo al PATH.",
+      "missingAt": "No se encontró xdelta3 en {path}. Corrige la ruta en Configuración > Mods.",
       "pickPatch": "Archivo de parche xdelta",
       "pickModified": "Archivo de datos modificado (el que tiene los cambios)",
       "pickPatchOut": "Guardar el parche xdelta como",

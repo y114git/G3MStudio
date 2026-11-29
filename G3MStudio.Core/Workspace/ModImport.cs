@@ -77,6 +77,31 @@ public static class ModImport
     /// <summary>Opens one payload as a stream, without a copy on disk. The stream cannot seek; the archive must stay open while it is read.</summary>
     public static Stream Open(ZipArchive zip, ModPatch patch) => Entry(zip, patch).Open();
 
+    /// <summary>Payloads above this size are not read through memory: the library buffers a stream that cannot seek in a MemoryStream, which holds about 2 GB at most.</summary>
+    public const long MemoryPayloadBytes = 512L * 1024 * 1024;
+
+    /// <summary>
+    /// Opens one payload for the library. A payload up to <paramref name="memoryLimit"/> comes straight from the archive (the library buffers it in memory);
+    /// a larger one is extracted to a temp file, which can seek and is deleted when the stream is disposed.
+    /// </summary>
+    public static Stream OpenSeekable(ZipArchive zip, ModPatch patch, long memoryLimit = MemoryPayloadBytes)
+    {
+        var entry = Entry(zip, patch);
+        if (entry.Length <= memoryLimit) return entry.Open();
+        var file = new FileStream(Path.GetTempFileName(), FileMode.Create, FileAccess.ReadWrite, FileShare.None, 81920, FileOptions.DeleteOnClose);
+        try
+        {
+            using (var source = entry.Open()) source.CopyTo(file);
+            file.Position = 0;
+            return file;
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
+    }
+
     private static ZipArchiveEntry Entry(ZipArchive zip, ModPatch patch)
     {
         var member = patch.Member ?? throw new InvalidDataException("The payload is not inside the mod.");

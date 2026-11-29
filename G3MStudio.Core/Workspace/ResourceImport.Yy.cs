@@ -76,7 +76,7 @@ public static partial class ResourceImport
     private static ImportItem YyItem(GameMakerData data, string file, JsonElement root, string type)
     {
         var name = Text(root, "name") ?? "";
-        var folder = Path.GetDirectoryName(file)!;
+        var folder = Path.GetDirectoryName(file) ?? throw new ArgumentException("The .yy file has no folder.", nameof(file));
         var item = new ImportItem(type, name, ImportParts.Properties, CopyPlanner.Exists(data, type, name)) { Yy = file };
         if (!CopyPackage.IsSafeName(name)) return item with { Refusal = $"'{name}' cannot be used as a file name." };
         switch (type)
@@ -114,7 +114,7 @@ public static partial class ResourceImport
     // The settings of a sprite the frame commands do not set: the box, its mode and the origin. With compare, values the sprite already has are left alone.
     private static void YySpriteSettings(GameMakerData data, ImportItem item, string name, bool compare, List<EditCommand> commands)
     {
-        var root = YyFile.Parse(item.Yy!);
+        var root = YyFile.Parse(item.Yy ?? throw new ArgumentException("The item has no .yy file.", nameof(item)));
         var sprite = compare ? data.Sprites.FirstOrDefault(s => s.Name.Content == name) : null;
         void Set(string path, int value, long? current)
         {

@@ -126,4 +126,20 @@ public sealed class RenameServiceIntegrationTests
         Assert.Contains("\"obj_0\"", CodeText.Decompile(data, "gml_Script_probe"), StringComparison.Ordinal);
         Assert.Equal("0", EditCommand.Create(RenameResourcesCommand.Name, history.Items[^1].Args).Args["strings"]);
     }
+
+    [Fact]
+    public void ASwapOfObjectsThatShareACollisionEventNameIsOneUndoStep()
+    {
+        using var data = TestData.Create(2);
+        data.GameObjects[0].EventHandlerFor(G3MLib.DataFile.Models.EventType.Collision, 1u, data).Name.Content = "gml_Object_obj_0_Collision_obj_1_0";
+        var history = new EditHistory(data);
+        var original = TestData.Bytes(data);
+
+        history.Execute(new RenameResourcesCommand([new("objects", "obj_0", "obj_1"), new("objects", "obj_1", "obj_0")]));
+        Assert.Equal(["obj_1", "obj_0"], data.GameObjects.Select(o => o.Name.Content));
+        Assert.Contains(data.Code, c => c.Name.Content == "gml_Object_obj_1_Collision_obj_0_0");
+
+        history.Undo();
+        Assert.Equal(original, TestData.Bytes(data));
+    }
 }

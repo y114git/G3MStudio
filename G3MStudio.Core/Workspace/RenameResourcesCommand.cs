@@ -41,25 +41,19 @@ public sealed class RenameResourcesCommand(IReadOnlyList<ResourceRename> renames
         var resources = renames.Select(r => Find(data, r)).ToList();
         _literals.Reattach(data);
         if (!renameStrings)
-            for (var i = 0; i < resources.Count; i++) _literals.Detach(data, resources[i], renames[i].Old, index);
+            foreach (var (resource, rename) in resources.Zip(renames)) _literals.Detach(data, resource, rename.Old, index);
         var left = resources.Select((resource, i) => RenameRequest.ForResource(resource, renames[i].New)).ToList();
         _rounds.Clear();
         try
         {
-            while (left.Count > 0)
+            // Two renames that change one name string (a collision event of two renamed objects) cannot share a round. When they also swap names,
+            // the first of them would take a name that is still in use, so every resource goes through a unique temporary name first.
+            if (RenameService.PlanRenames(data, left, index).Conflicts.Any(c => c.Reason == RenameFailure.Overlap))
             {
-                var plan = RenameService.PlanRenames(data, left, index);
-                var overlapping = plan.Conflicts.Where(c => c.Reason == RenameFailure.Overlap).Select(c => c.Request).ToHashSet();
-                if (overlapping.Count > 0)
-                {
-                    plan = RenameService.PlanRenames(data, left.Where(r => !overlapping.Contains(r)), index);
-                    left = [.. left.Where(overlapping.Contains)];
-                }
-                else left = [];
-
-                if (plan.Conflicts.Count > 0) throw new InvalidOperationException(plan.Conflicts[0].Message);
-                _rounds.Add(RenameService.Apply(plan));
+                RunRounds(data, [.. resources.Select(r => RenameRequest.ForResource(r, $"g3m_tmp_{Guid.NewGuid():N}"))], index);
             }
+
+            RunRounds(data, left, index);
         }
         catch
         {
@@ -75,6 +69,24 @@ public sealed class RenameResourcesCommand(IReadOnlyList<ResourceRename> renames
         for (var i = _rounds.Count - 1; i >= 0; i--) _rounds[i].Undo();
         _rounds.Clear();
         _literals.Reattach(data);
+    }
+
+    private void RunRounds(GameMakerData data, List<RenameRequest> left, ReferenceIndex index)
+    {
+        while (left.Count > 0)
+        {
+            var plan = RenameService.PlanRenames(data, left, index);
+            var overlapping = plan.Conflicts.Where(c => c.Reason == RenameFailure.Overlap).Select(c => c.Request).ToHashSet();
+            if (overlapping.Count > 0)
+            {
+                plan = RenameService.PlanRenames(data, left.Where(r => !overlapping.Contains(r)), index);
+                left = [.. left.Where(overlapping.Contains)];
+            }
+            else left = [];
+
+            if (plan.Conflicts.Count > 0) throw new InvalidOperationException(plan.Conflicts[0].Message);
+            _rounds.Add(RenameService.Apply(plan));
+        }
     }
 
     private static GameMakerNamedResource Find(GameMakerData data, ResourceRename r) =>

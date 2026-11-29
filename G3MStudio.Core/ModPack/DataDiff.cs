@@ -41,7 +41,7 @@ public static class DataDiff
     /// <summary>Hold the read locks of both files when called off the UI thread.</summary>
     public static DiffResult Compare(GameMakerData left, GameMakerData right, CancellationToken cancellationToken = default) => Compare(left, right, null, null, cancellationToken);
 
-    /// <summary>The paths of the files let the hash read sounds that sit in audio group files beside them.</summary>
+    /// <summary>Compares two data files by content. A path lets the hash read sounds kept in audio group files beside that file; with null such sounds are left out.</summary>
     public static DiffResult Compare(GameMakerData left, GameMakerData right, string? leftPath, string? rightPath, CancellationToken cancellationToken = default)
     {
         using var l = new Fingerprinter(left, leftPath);

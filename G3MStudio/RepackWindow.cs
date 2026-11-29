@@ -94,7 +94,10 @@ public sealed class RepackWindow : Window
             _summary.Text = Describe(plan);
             _ok.IsEnabled = plan.GroupCount > 0;
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException)
+        {
+            // A newer plan replaced this one; it sets the summary.
+        }
         catch (Exception e) when (e is InvalidOperationException or InvalidDataException or ArgumentException or AggregateException)
         {
             // A choice the library refuses (a page size smaller than a picture) is told, and OK stays off.

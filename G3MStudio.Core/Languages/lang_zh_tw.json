@@ -1177,7 +1177,7 @@
     "diffContext": "統一文字的上下文行數",
     "diffPicture": "圖片比較方式",
     "modsCache": "保留資料檔的分析結果,加快重複執行",
-    "modsCacheTip": "修補、合併與比較會把資料檔的雜湊儲存在 G3MStudio 的資料夾中。對同一個遊戲再次執行時會略過這部分工作。",
+    "modsCacheTip": "修補、合併與比較會把資料檔案的雜湊儲存在 G3MStudio 的資料夾中。對同一個遊戲再次執行時會略過這部分工作。",
     "modsCacheSize": "分析快取佔用 {size} MB。",
     "modsCacheClear": "清除分析快取",
     "modsCacheClearTip": "刪除已儲存的分析結果。下次執行時會重新產生。",
@@ -2983,18 +2983,18 @@
     "xdelta": {
       "missing": "找不到 xdelta3。請在 設定 > 模組 中設定其路徑,或將其加入 PATH。",
       "missingAt": "在 {path} 找不到 xdelta3。請在 設定 > 模組 中修正路徑。",
-      "pickPatch": "xdelta 修補檔",
+      "pickPatch": "xdelta 修補檔案",
       "pickModified": "修改後的資料檔(含有變更的檔案)",
       "pickPatchOut": "將 xdelta 修補儲存為",
       "applying": "正在套用 xdelta 修補",
-      "applied": "已將修補後的資料檔儲存到 {path}。",
+      "applied": "已將修補後的資料檔案儲存到 {path}。",
       "creating": "正在建立 xdelta 修補",
       "created": "xdelta 修補已儲存到 {path}。"
     },
     "bps": {
-      "pickPatch": "BPS 修補檔",
+      "pickPatch": "BPS 修補檔案",
       "applying": "正在套用 BPS 修補",
-      "applied": "已將修補後的資料檔儲存到 {path}。"
+      "applied": "已將修補後的資料檔案儲存到 {path}。"
     },
     "pickModOut": "將模組儲存為",
     "packaging": "正在打包模組",

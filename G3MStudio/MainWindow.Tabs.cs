@@ -89,7 +89,7 @@ public sealed partial class MainWindow
 
     private void OpenProblem(Problem problem)
     {
-        if (problem.Line == 0) { if (problem.Resource is { } key) OpenEntry(key); }
+        if (problem.Resource is { } key) OpenEntry(key);
         else if (problem.Code != "RUN") OpenCodeAt(problem.Source, problem.Line, problem.Column);
         else if (problem.Source == RunProblemSource) Docking.ShowPanel("Output");
         else OpenRunLocation(new GmlLocation(problem.Source, problem.Line));
