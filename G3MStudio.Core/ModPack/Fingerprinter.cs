@@ -45,12 +45,18 @@ public sealed class Fingerprinter(GameMakerData data, string? path = null) : IDi
         if (!Groups.TryGetValue(type, out var group)) return null;
         _all ??= ResourceHashService.HashAll(data, path);
         if (!_all[group].TryGetValue(name, out var hash)) return null;
-        // The library hashes a tile set's grid but not its picture, and a particle system only by the names of its emitters.
-        if (type == "tileSets" && PropertyModel.FindRoot(data, type, name) is { } root) return Combine(hash, Textures(root).Select(item => Pixels(item, name)));
+        // The library hash of a tile set and a font holds the picture's place on its texture page, so a repack would change it: the rows without the place, and the pixels, stand for it.
+        // A particle system is hashed by the library only by the names of its emitters.
+        if (type is "tileSets" or "fonts" && PropertyModel.FindRoot(data, type, name) is { } root) return Combine("", RowsWithoutPlace(root).Concat(PictureOf(root).Select(item => Pixels(item, name))));
         if (type == "particleSystems" && data.ParticleSystems.FirstOrDefault(p => p?.Name?.Content == name) is { } system)
             return Combine(hash, system.Emitters.Select(e => Encoding.UTF8.GetBytes(_all["ParticleSystemEmitters"].GetValueOrDefault(e?.Resource?.Name?.Content ?? "", ""))));
         return hash;
     }
+
+    private static IEnumerable<byte[]> RowsWithoutPlace(object root) =>
+        PropertyModel.Describe(root).Where(r => !r.Path.StartsWith("Texture", StringComparison.Ordinal)).Select(r => Encoding.UTF8.GetBytes(r.Path + "=" + r.Value + (char)10));
+
+    private static IEnumerable<GameMakerTexturePageItem> PictureOf(object root) => root is GameMakerFont font ? new[] { font.Texture }.OfType<GameMakerTexturePageItem>() : Textures(root);
 
     private static string Combine(string hash, IEnumerable<byte[]> parts)
     {

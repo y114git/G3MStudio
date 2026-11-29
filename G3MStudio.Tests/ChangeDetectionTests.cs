@@ -68,6 +68,40 @@ public sealed class ChangeDetectionTests
             PagePixels.Write(item.TexturePage, [(item.SourceX, item.SourceY, picture)]);
         }));
 
+    // The same pixels at another place on the page: a repack, not a change.
+    private static void MoveTexture(GameMakerTexturePageItem item)
+    {
+        var picture = PagePixels.Read(item.TexturePage, item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight);
+        item.SourceX = 96;
+        item.SourceY = 96;
+        PagePixels.Write(item.TexturePage, [(item.SourceX, item.SourceY, picture)]);
+    }
+
+    [Fact]
+    public void ATileSetPictureMovedOnItsPageIsNotAChange() =>
+        Assert.Empty(Changed((d, _) => MoveTexture(d.Backgrounds.Single(b => b.Name.Content == "ts_a").Texture)));
+
+    [Fact]
+    public void AFontPictureMovedOnItsPageIsNotAChange()
+    {
+        static void AddFont(GameMakerData d)
+        {
+#pragma warning disable CA2000 // the data model owns what is added to it
+            var item = new GameMakerTexturePageItem { TexturePage = d.EmbeddedTextures[0], SourceX = 32, SourceY = 32, SourceWidth = 16, SourceHeight = 16, TargetWidth = 16, TargetHeight = 16, BoundingWidth = 16, BoundingHeight = 16 };
+            d.TexturePageItems.Add(item);
+            d.Fonts.Add(new GameMakerFont { Name = d.Strings.MakeString("fnt_a"), DisplayName = d.Strings.MakeString("Arial"), Texture = item });
+#pragma warning restore CA2000
+        }
+
+        using var left = Fixture((d, _) => AddFont(d));
+        using var right = Fixture((d, _) =>
+        {
+            AddFont(d);
+            MoveTexture(d.Fonts.Single(f => f.Name.Content == "fnt_a").Texture);
+        });
+        Assert.DoesNotContain(DataDiff.Compare(left, right, Token).Items, i => i.Type == "fonts");
+    }
+
     [Fact]
     public async Task ASoundKeptInAnAudioGroupFileCountsWhenThePathIsGiven()
     {
