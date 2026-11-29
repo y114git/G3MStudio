@@ -1479,7 +1479,8 @@
     "opExport": "내보내기",
     "opImport": "가져오기",
     "opFont": "글꼴 바꾸기",
-    "opRecord": "녹음"
+    "opRecord": "녹음",
+    "opRepack": "다시 패킹 계획"
   },
   "git": {
     "noProject": "Git은 프로젝트 폴더를 추적합니다. Git을 사용하려면 이 데이터 파일의 프로젝트를 사용하도록 설정하세요.",

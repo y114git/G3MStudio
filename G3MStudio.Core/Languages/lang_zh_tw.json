@@ -1479,7 +1479,8 @@
     "opExport": "匯出",
     "opImport": "匯入",
     "opFont": "取代字型",
-    "opRecord": "錄製"
+    "opRecord": "錄製",
+    "opRepack": "重新打包的規劃"
   },
   "git": {
     "noProject": "Git 會追蹤專案資料夾。請為此資料檔案啟用專案以使用 Git。",

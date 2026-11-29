@@ -1479,7 +1479,8 @@
     "opExport": "the export",
     "opImport": "the import",
     "opFont": "the font change",
-    "opRecord": "the recording"
+    "opRecord": "the recording",
+    "opRepack": "planning the repack"
   },
   "git": {
     "noProject": "Git tracks the project folder. Enable the project for this data file to use Git.",

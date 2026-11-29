@@ -1479,7 +1479,8 @@
     "opExport": "la exportación",
     "opImport": "la importación",
     "opFont": "el cambio de fuente",
-    "opRecord": "grabar"
+    "opRecord": "grabar",
+    "opRepack": "planificar el reempaquetado"
   },
   "git": {
     "noProject": "Git sigue la carpeta del proyecto. Activa el proyecto de este archivo de datos para usar Git.",

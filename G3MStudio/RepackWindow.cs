@@ -103,6 +103,11 @@ public sealed class RepackWindow : Window
             // A choice the library refuses (a page size smaller than a picture) is told, and OK stays off.
             if (!token.IsCancellationRequested) _summary.Text = (e as AggregateException)?.GetBaseException().Message ?? e.Message;
         }
+        catch (OutOfMemoryException)
+        {
+            // Large pages for many pictures can need more memory than there is; the plan is dropped and OK stays off.
+            if (!token.IsCancellationRequested) _summary.Text = Loc.Current.Format("memory.failed", ("name", Loc.Current["memory.opRepack"]));
+        }
     }
 
     internal static string Describe(RepackPlan plan)
