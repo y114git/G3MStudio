@@ -182,7 +182,7 @@ public sealed partial class CodeEditorTab
         else { GoToDefinition(Editor.CaretOffset); return; }
         PeekText = shown;
         PeekLine = LineOf(shown, at);
-        var peek = GmlColorizer.CreateEditor(shown, readOnly: true, out var peekColors);
+        var peek = GmlColorizer.CreateEditor(shown, readOnly: true, out var peekColors, _workspace.Gms2OrLater);
         peekColors.Classifier = GmlNames.For(_workspace); // functions and assets get the colours they have in the file itself
         peek.Width = 560;
         peek.Height = 220;
@@ -249,7 +249,7 @@ public sealed partial class CodeEditorTab
         var caret = Editor.CaretOffset;
         var from = Math.Max(0, caret - 3000);
         var window = Editor.Document.GetText(from, caret - from);
-        if (GmlSignatures.CallAt(GmlDoc.Parse(window), window.Length) is not { } call) return null;
+        if (GmlSignatures.CallAt(GmlDoc.Parse(window, _workspace.Gms2OrLater), window.Length) is not { } call) return null;
         // A function of this text keeps its /// doc comment: the hint shows the text of each @param.
         var own = ((IOverlayHost)this).FreshDoc is { } fresh && GameFunctions.FromDoc(fresh, call.Name, null) is { } entry ? Signature.FromReference(entry) : null;
         return (own ?? GmlNames.SignatureOf(_workspace, call.Name), call.Argument) is ({ } sig, var argument) ? (sig, argument) : null;

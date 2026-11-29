@@ -27,7 +27,7 @@ public sealed partial class CodeEditorTab : IOverlayHost
         {
             if (_doc is null || _docVersion != _textVersion)
             {
-                _doc = GmlDoc.Parse(Editor.Text);
+                _doc = GmlDoc.Parse(Editor.Text, _workspace.Gms2OrLater);
                 _docVersion = _textVersion;
             }
 

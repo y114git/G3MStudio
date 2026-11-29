@@ -26,7 +26,7 @@ public sealed class TextFileView : DockPanel
     {
         _applied = text;
         Name = "TextFileView";
-        _editor = GmlColorizer.CreateEditor(text, false, out var colorizer);
+        _editor = GmlColorizer.CreateEditor(text, false, out var colorizer, true);
         _editor.Name = "TextFile";
         _search = SearchPanel.Install(_editor);
         _search.IsReplaceMode = true;
@@ -42,7 +42,7 @@ public sealed class TextFileView : DockPanel
         LanguageWatch.Follow(this, Relabel);
         _editor.TextChanged += (_, _) =>
         {
-            colorizer.Tokenize(_editor.Text);
+            colorizer.Tokenize(_editor.Text, true);
             _editor.TextArea.TextView.Redraw();
             Changed?.Invoke();
         };

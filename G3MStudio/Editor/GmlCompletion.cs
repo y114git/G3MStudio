@@ -35,6 +35,7 @@ public sealed class GmlCompletion
     private readonly Func<IReadOnlyDictionary<string, string>>? _aliases;
     private readonly Func<string, string>? _place;
     private readonly Func<GmlDoc?>? _doc;
+    private readonly bool _gms2;
     private (GmlDoc Doc, IReadOnlyList<KeyValuePair<string, string>> Names)? _own;
     private CompletionWindow? _window;
     private TabStops? _stops;
@@ -43,7 +44,7 @@ public sealed class GmlCompletion
     /// <param name="source">Where the names, signatures and members come from.</param>
     public GmlCompletion(TextEditor editor, GmlCompletionSource source)
     {
-        (_aliases, _place, _doc) = (source.Aliases, source.Place, source.Doc);
+        (_aliases, _place, _doc, _gms2) = (source.Aliases, source.Place, source.Doc, source.Gms2OrLater);
         (_editor, _names, _signature, _members, _isGame) = (editor, source.Names, source.Signature ?? (_ => null), source.Members, source.IsGame ?? (_ => false));
         editor.TextArea.TextEntered += (_, e) =>
         {
@@ -106,14 +107,14 @@ public sealed class GmlCompletion
         {
             if (_members is null || start >= 2 && char.IsDigit(_editor.Document.GetCharAt(start - 2))) return;
             // shortcut: the text is tokenized again for each dot, fine for a code entry; share the tab's token document if it ever shows.
-            var members = _members(GmlDoc.Parse(_editor.Text), start - 1);
+            var members = _members(GmlDoc.Parse(_editor.Text, _gms2), start - 1);
             matches = prefix.Length == 0 ? [.. members.Take(MostShown)] : Match(members, prefix);
         }
         else
         {
             // What this text declares (locals, parameters, its functions, macros and enums) comes first; a game name with the same spelling is the same entry.
             // The tokens of the last typing pause: a name declared since then comes with the next pause, and a key press never tokenizes the text.
-            var doc = _doc?.Invoke() ?? GmlDoc.Parse(_editor.Text);
+            var doc = _doc?.Invoke() ?? GmlDoc.Parse(_editor.Text, _gms2);
             if (!ReferenceEquals(_own?.Doc, doc)) _own = (doc, DocNames(doc));
             var own = _own.Value.Names;
             var keys = own.Select(o => o.Key).ToHashSet(StringComparer.Ordinal);
@@ -308,6 +309,7 @@ public sealed class GmlCompletion
 /// <param name="IsGame">Whether a function name is defined by the game, not by GameMaker; the list tells them apart.</param>
 /// <param name="Aliases">Nicknames that are one word, each with the name of its resource; they complete and insert the name. Null leaves them out.</param>
 /// <param name="Place">The code entry a game function is defined in as the interface shows it (its nickname); null shows the entry name.</param>
+/// <param name="Gms2OrLater">The string rules of the file's GameMaker version, for text tokenized here.</param>
 /// <param name="Doc">The tokens of the text from the last typing pause, so the names the text declares are not tokenized per key; null tokenizes the text.</param>
 public sealed record GmlCompletionSource(
     Func<IReadOnlyList<KeyValuePair<string, string>>> Names,
@@ -316,4 +318,5 @@ public sealed record GmlCompletionSource(
     Func<string, bool>? IsGame = null,
     Func<IReadOnlyDictionary<string, string>>? Aliases = null,
     Func<string, string>? Place = null,
-    Func<GmlDoc?>? Doc = null);
+    Func<GmlDoc?>? Doc = null,
+    bool Gms2OrLater = true);

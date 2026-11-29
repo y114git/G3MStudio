@@ -9,7 +9,7 @@ public sealed class CodeIntelIndexTests
 {
     private const string Config = "#macro TOP_SPEED 12\nenum Team { red, blue }\n";
 
-    private static bool Unknown(GmlLintContext context, string text) => GmlLint.Analyze(GmlDoc.Parse(text), context).Any(i => i.Diagnostic.Code == GmlLint.UnknownVariable);
+    private static bool Unknown(GmlLintContext context, string text) => GmlLint.Analyze(GmlDoc.Parse(text, true), context).Any(i => i.Diagnostic.Code == GmlLint.UnknownVariable);
 
     [Fact]
     public async Task BeforeTheFirstIndexNoNameIsCalledUnknownAndAfterItTyposAre()

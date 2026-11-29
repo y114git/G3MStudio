@@ -17,14 +17,14 @@ public sealed class FunctionDeleteTests
     [InlineData("self.foo = function() { return 1; };\nx = 1;", "x = 1;")]
     [InlineData("x = 1; var foo = function() {}\ny = 2;", "x = 1; \ny = 2;")]
     [InlineData("foo = function() { return 1; };\nx = 1;", "x = 1;")]
-    public void TheDeclarationIsCutOutWithItsLine(string text, string expected) => Assert.Equal(expected, FunctionSource.Remove(text, "foo"));
+    public void TheDeclarationIsCutOutWithItsLine(string text, string expected) => Assert.Equal(expected, FunctionSource.Remove(text, "foo", true));
 
     [Theory]
     [InlineData("function bar() { function foo() { return 1; } }")] // inside another function
     [InlineData("function foo() { return 1; }\nfunction foo() { return 2; }")] // declared twice
     [InlineData("function bar() { return 1; }")] // not declared
     [InlineData("function foo()\n    return 1;")] // no braces
-    public void ADeclarationThatCannotBeLocatedSafelyIsNotCut(string text) => Assert.Null(FunctionSource.Remove(text, "foo"));
+    public void ADeclarationThatCannotBeLocatedSafelyIsNotCut(string text) => Assert.Null(FunctionSource.Remove(text, "foo", true));
 
     // A library script with foo and bar, a script of its own, and code that calls them.
     private static string WriteGame(TempDir dir, bool barCallsFoo)

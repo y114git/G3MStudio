@@ -127,11 +127,11 @@ public sealed class GmlReferenceTests
     public void MembersAfterADotComeFromGlobalsConstructorsAndKnownVariables()
     {
         const string text = "global.score = 1;\nglobal.lives = 3;\nfunction Hero() constructor { hp = 10; mp = 5; }\nvar h = new Hero();\nh.hp = 2;\nglobal.";
-        var doc = GmlDoc.Parse(text);
+        var doc = GmlDoc.Parse(text, true);
         Assert.Equal(["lives", "score"], GmlMembers.After(doc, text.Length - 1, ["x"]).Select(m => m.Key));
         var h = text.IndexOf("h.hp", StringComparison.Ordinal) + 1;
         Assert.Equal(["hp", "mp"], GmlMembers.After(doc, h, ["x"]).Select(m => m.Key));
-        var other = GmlDoc.Parse("y.a = 1;\ny.");
+        var other = GmlDoc.Parse("y.a = 1;\ny.", true);
         Assert.Equal(["a", "x"], GmlMembers.After(other, 9, ["x"]).Select(m => m.Key));
     }
 
@@ -158,7 +158,7 @@ public sealed class GmlReferenceTests
     public void ExpandingTheSelectionGrowsFromWordToBracketsToLineToText()
     {
         const string text = "foo(bar, baz);\nx = 1;";
-        var doc = GmlDoc.Parse(text);
+        var doc = GmlDoc.Parse(text, true);
         var at = text.IndexOf("baz", StringComparison.Ordinal) + 1;
         var word = GmlSelection.Expand(doc, at, at)!.Value;
         Assert.Equal("baz", text[word.Start..word.End]);

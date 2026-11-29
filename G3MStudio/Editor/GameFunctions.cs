@@ -161,7 +161,7 @@ public static class GameFunctions
                 }
             }
 
-            if (text is not null && GmlDoc.Parse(text) is var doc && FromDoc(doc, name, where) is { } found)
+            if (text is not null && GmlDoc.Parse(text, workspace.Gms2OrLater) is var doc && FromDoc(doc, name, where) is { } found)
             {
                 var declared = GmlLint.Functions(doc).FirstOrDefault(f => f.Name >= 0 && doc.Slice(f.Name) == name);
                 return new(found, code, declared is null || declared.Constructor ? null : GmlLint.RequiredArguments(doc, declared), declared?.Constructor == true);

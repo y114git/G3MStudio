@@ -32,7 +32,7 @@ public sealed partial class MainWindow
             var context = workspace.DecompileContext();
             try
             {
-                using (workspace.Lock.Read()) text = FunctionSource.Remove(CodeText.Decompile(workspace.Data, plan.Entry, context), UsageSearch.CodeNameOf(name));
+                using (workspace.Lock.Read()) text = FunctionSource.Remove(CodeText.Decompile(workspace.Data, plan.Entry, context), UsageSearch.CodeNameOf(name), workspace.Gms2OrLater);
             }
             catch (Exception e) when (e is InvalidOperationException or G3MLib.Analyzer.Decompiler.DecompilerException)
             {

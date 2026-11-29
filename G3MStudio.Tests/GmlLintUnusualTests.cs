@@ -63,7 +63,7 @@ public sealed class GmlLintUnusualTests
     {
         var report = new List<string>();
         foreach (var text in Cases)
-            foreach (var issue in GmlLint.Analyze(GmlDoc.Parse(text), Context, TestContext.Current.CancellationToken))
+            foreach (var issue in GmlLint.Analyze(GmlDoc.Parse(text, true), Context, TestContext.Current.CancellationToken))
                 report.Add($"{issue.Diagnostic.Code} {issue.Diagnostic.Severity} '{text[issue.Diagnostic.Span.StartOffset..issue.Diagnostic.Span.EndOffset]}' {issue.Diagnostic.Message} in: {text.ReplaceLineEndings(" ")}");
         Assert.True(report.Count == 0, string.Join(Environment.NewLine, report));
     }

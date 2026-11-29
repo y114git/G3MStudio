@@ -13,7 +13,7 @@ public sealed partial class CodeEditorTab
     private IReadOnlyList<AssetNumberEdit> AssetNumbersIn(string text)
     {
         var types = EditorOptions.AssetNumberTypes;
-        using (_workspace.Lock.Read()) return AssetNumberReplacer.Find(text, new AssetNames(_workspace.Data), AssetNumbersApply.ParametersFor(_workspace), types.Contains);
+        using (_workspace.Lock.Read()) return AssetNumberReplacer.Find(text, new AssetNames(_workspace.Data), AssetNumbersApply.ParametersFor(_workspace), _workspace.Gms2OrLater, types.Contains);
     }
 
     /// <summary>Writes the names for the numbers of the selection (the whole entry when nothing is selected) as one undo step; returns how many were replaced.</summary>

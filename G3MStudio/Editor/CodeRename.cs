@@ -36,7 +36,7 @@ public static class CodeRename
         foreach (var (entry, text) in CodeScan.TextsContaining(workspace, oldName, cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var doc = GmlDoc.Parse(text);
+            var doc = GmlDoc.Parse(text, workspace.Gms2OrLater);
             var (rename, unsure) = GmlSymbols.AcrossReferences(doc, oldName);
             var lines = text.Split('\n');
             foreach (var (start, _) in unsure)

@@ -14,7 +14,7 @@ public sealed class CodeColourTests
         {
             IBrush variable = new SolidColorBrush(Colors.Plum), op = new SolidColorBrush(Colors.White);
             var colorizer = new GmlColorizer(key => key switch { "Syntax.Variable" => variable, "Syntax.Operator" => op, _ => null });
-            colorizer.Tokenize("abcmq = 1;");
+            colorizer.Tokenize("abcmq = 1;", true);
             var first = colorizer.Tokens.Select((t, i) => (t, i)).First(x => x.t.Kind == GmlTokenKind.Identifier).i;
             Assert.Same(variable, colorizer.BrushOf(first));
             return Task.CompletedTask;
@@ -58,9 +58,9 @@ public sealed class CodeColourTests
         await HeadlessApp.Run(() =>
         {
             const string text = "var total = 0;\nfoo(1, 2);\nif (total > 3) { total += foo(4); }\nname = \"text\";\n// comment\nrepeat (3) { foo(total); }\nx = total + 1;\ny = foo(x) + total;\nreturn \"done\";\n";
-            var editor = GmlColorizer.CreateEditor(text, false, out var colors);
+            var editor = GmlColorizer.CreateEditor(text, false, out var colors, true);
             colors.Classifier = name => name == "foo" ? "Function" : null;
-            colors.Tokenize(text);
+            colors.Tokenize(text, true);
             var window = new Avalonia.Controls.Window { Width = 600, Height = 400, Content = editor };
             window.Show();
             try
@@ -94,7 +94,7 @@ public sealed class CodeColourTests
                 Check(typedAfter.Length, 1, "first key");
                 editor.Document.Insert(offset + 1, "8");
                 Check(typedAfter.Length, 2, "second key");
-                colors.Tokenize(editor.Text); // the new tokens arrive: the same colours, swapped in at once
+                colors.Tokenize(editor.Text, true); // the new tokens arrive: the same colours, swapped in at once
                 Check(typedAfter.Length, 2, "retokenized");
             }
             finally { window.Close(); }
@@ -108,7 +108,7 @@ public sealed class CodeColourTests
         await HeadlessApp.Run(() =>
         {
             const string text = "foo(1);\nbar = 2;\n";
-            var editor = GmlColorizer.CreateEditor(text, false, out var colors);
+            var editor = GmlColorizer.CreateEditor(text, false, out var colors, true);
             var window = new Avalonia.Controls.Window { Width = 600, Height = 400, Content = editor };
             window.Show();
             try
@@ -124,7 +124,7 @@ public sealed class CodeColourTests
                 editor.TextArea.TextView.Redraw();
                 window.UpdateLayout();
                 Assert.Equal(1, Colours());
-                colors.Tokenize(editor.Text);
+                colors.Tokenize(editor.Text, true);
                 editor.TextArea.TextView.Redraw();
                 window.UpdateLayout();
                 Assert.True(Colours() > 1);

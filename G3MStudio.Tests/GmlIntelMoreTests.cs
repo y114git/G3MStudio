@@ -19,7 +19,7 @@ public sealed class GmlIntelMoreTests
     [Fact]
     public void QuickFixesChangeTheSpellingDeclareOrCommentAndKnownNamesGetNone()
     {
-        var doc = GmlDoc.Parse("draw_txt(1);\nvar ok = 1; ok = mystery;");
+        var doc = GmlDoc.Parse("draw_txt(1);\nvar ok = 1; ok = mystery;", true);
         static bool Known(string n) => n is "draw_text" or "ok";
         string[] names = ["draw_text", "draw_sprite", "ok"];
         var spelling = GmlQuickFixes.For(doc, 2, Known, names, false);
@@ -35,7 +35,7 @@ public sealed class GmlIntelMoreTests
     [Fact]
     public void FunctionsDeclaredInTheTextGiveRealParameterNamesWithDefaultsOptional()
     {
-        var doc = GmlDoc.Parse("function move(dx, dy, speed = 4) {}\nvar f = function(a) {};");
+        var doc = GmlDoc.Parse("function move(dx, dy, speed = 4) {}\nvar f = function(a) {};", true);
         var move = GmlSignatures.FromDoc(doc, "move")!;
         Assert.Equal("move(dx, dy, [speed])", move.Label);
         Assert.Equal(2, move.Required);
@@ -50,7 +50,7 @@ public sealed class GmlIntelMoreTests
     [Fact]
     public void ColourLiteralsAreIndexedForTheSwatchesAndFoundByOffset()
     {
-        var doc = GmlDoc.Parse("a = c_red; b = $FF8800; c = 0x12; d = #00FF00;");
+        var doc = GmlDoc.Parse("a = c_red; b = $FF8800; c = 0x12; d = #00FF00;", true);
         Assert.Equal(3, doc.Colors.Count);
         Assert.Equal(doc.Text.IndexOf("$FF8800", StringComparison.Ordinal), doc.Colors[doc.NextColor(11)].Offset);
         Assert.Equal(-1, doc.NextColor(doc.Text.Length));
@@ -59,9 +59,9 @@ public sealed class GmlIntelMoreTests
     [Fact]
     public void StringsThatEqualANameAreFoundAndOnlyWholeLiteralsCount()
     {
-        var doc = GmlDoc.Parse("v = \"hp\"; w = \"hp2\"; x = @\"hp\";");
+        var doc = GmlDoc.Parse("v = \"hp\"; w = \"hp2\"; x = @\"hp\";", true);
         Assert.Single(GmlSymbols.StringReferences(doc, "hp"));
-        var hits = CodeScan.InText("e", "global.hp = 1;\nshow(\"hp\"); // hp\nother.hp = 2;", "hp").ToList();
+        var hits = CodeScan.InText("e", "global.hp = 1;\nshow(\"hp\"); // hp\nother.hp = 2;", "hp", true).ToList();
         Assert.Equal([(1, false), (2, true)], hits.Select(h => (h.Line, h.InString)));
     }
 

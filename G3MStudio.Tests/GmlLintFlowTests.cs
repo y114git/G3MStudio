@@ -23,7 +23,7 @@ public sealed class GmlLintFlowTests
         OwnRequired: name => name == "scr_spawn" ? 2 : null,
         IsOwnConstructor: name => name == "Shape");
 
-    private static IReadOnlyList<LintIssue> Lint(string text) => GmlLint.Analyze(GmlDoc.Parse(text), Context);
+    private static IReadOnlyList<LintIssue> Lint(string text) => GmlLint.Analyze(GmlDoc.Parse(text, true), Context);
 
     private static IEnumerable<LintIssue> Of(string text, string code) => Lint(text).Where(i => i.Diagnostic.Code == code);
 
@@ -169,16 +169,16 @@ public sealed class GmlLintFlowTests
     [Fact]
     public void ProjectSymbolsFindMacrosEnumsGlobalvarsAndDynamicNames()
     {
-        var found = GmlProjectSymbols.Extract("gml_Script_cfg", "#macro LIMIT 7\nenum Mode { a, b }\nglobalvar best, worst;\nvariable_instance_set(id, \"stamina\", 1);\nvariable_global_set(\"level\", 2);\nvariable_instance_set(id, name, 1);\n");
+        var found = GmlProjectSymbols.Extract("gml_Script_cfg", "#macro LIMIT 7\nenum Mode { a, b }\nglobalvar best, worst;\nvariable_instance_set(id, \"stamina\", 1);\nvariable_global_set(\"level\", 2);\nvariable_instance_set(id, name, 1);\n", true);
         Assert.Equal(["LIMIT macro", "Mode enum", "best global", "worst global", "stamina variable", "level global"], found.Select(s => $"{s.Name} {s.Kind}"));
         Assert.Equal("#macro LIMIT 7", found[0].Preview);
-        Assert.Empty(GmlProjectSymbols.Extract("gml_Script_plain", "x = 1;\n"));
+        Assert.Empty(GmlProjectSymbols.Extract("gml_Script_plain", "x = 1;\n", true));
     }
 
     [Fact]
     public void RequiredArgumentsComeFromTheDeclaration()
     {
-        var doc = GmlDoc.Parse("function f(a, b, c = 1) { return a + b + c; }\nfunction g(a, b) { if (is_undefined(b)) b = 1; return a + b; }\nfunction h() { return argument0; }");
+        var doc = GmlDoc.Parse("function f(a, b, c = 1) { return a + b + c; }\nfunction g(a, b) { if (is_undefined(b)) b = 1; return a + b; }\nfunction h() { return argument0; }", true);
         var functions = GmlLint.Functions(doc);
         Assert.Equal([2, 1, null], functions.Select(f => GmlLint.RequiredArguments(doc, f)));
     }

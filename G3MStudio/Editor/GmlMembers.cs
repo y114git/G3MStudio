@@ -184,9 +184,9 @@ public static class GmlMembers
     }
 
     /// <summary>The names a text assigns without var, as name = ... or self.name = ...; what a Create event adds to its object.</summary>
-    public static IReadOnlyList<string> AssignedNames(string text)
+    public static IReadOnlyList<string> AssignedNames(string text, bool gms2OrLater)
     {
-        var doc = GmlDoc.Parse(text);
+        var doc = GmlDoc.Parse(text, gms2OrLater);
         return [.. Assigned(doc, new OutlineItem("", "", 0, text.Length)).Distinct(StringComparer.Ordinal)];
     }
 

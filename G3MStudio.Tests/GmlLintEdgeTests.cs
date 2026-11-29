@@ -66,7 +66,7 @@ public sealed class GmlLintEdgeTests
     public void RealisticCommentedCodeHasNoFindings()
     {
         Assert.DoesNotContain(LiveCheck.Parse(Commented), d => d.Severity == G3MLib.Analyzer.Compiler.DiagnosticSeverity.Error);
-        Assert.Empty(GmlLint.Analyze(GmlDoc.Parse(Commented), Context, TestContext.Current.CancellationToken).Select(i => $"{i.Diagnostic.Code} {Commented[i.Diagnostic.Span.StartOffset..i.Diagnostic.Span.EndOffset]}"));
+        Assert.Empty(GmlLint.Analyze(GmlDoc.Parse(Commented, true), Context, TestContext.Current.CancellationToken).Select(i => $"{i.Diagnostic.Code} {Commented[i.Diagnostic.Span.StartOffset..i.Diagnostic.Span.EndOffset]}"));
     }
 
     private static readonly GmlLintContext Context = new(
@@ -80,7 +80,7 @@ public sealed class GmlLintEdgeTests
         _ => null,
         _ => false);
 
-    private static IReadOnlyList<string> Codes(string text, GmlLintContext? context = null) => [.. GmlLint.Analyze(GmlDoc.Parse(text), context ?? Context).Select(i => i.Diagnostic.Code)];
+    private static IReadOnlyList<string> Codes(string text, GmlLintContext? context = null) => [.. GmlLint.Analyze(GmlDoc.Parse(text, true), context ?? Context).Select(i => i.Diagnostic.Code)];
 
     [Theory]
     [InlineData("function f() { return 1; // done\n}\nf();")]
@@ -109,7 +109,7 @@ public sealed class GmlLintEdgeTests
     public void LiteralsTheTokenizerSplitsAreNoNames(string text)
     {
         Assert.Empty(Codes(text));
-        Assert.Empty(GmlDoc.Parse(text).Named("FF00"));
+        Assert.Empty(GmlDoc.Parse(text, true).Named("FF00"));
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class GmlLintEdgeTests
     public void ANameAfterAnAccessorInAVarIsDeclared()
     {
         const string text = "var map = ds_map_create();\nvar a = map[? \"k\"], b;\nshow_debug_message(a);";
-        var doc = GmlDoc.Parse(text);
+        var doc = GmlDoc.Parse(text, true);
         Assert.True(GmlScopes.Declarations(text, doc.Tokens).Locals.ContainsKey("b"));
         var close = doc.PairOf(doc.TokenStartingAt(text.IndexOf("[?", StringComparison.Ordinal)));
         Assert.Equal(text.IndexOf(']', StringComparison.Ordinal), doc.Start(close));

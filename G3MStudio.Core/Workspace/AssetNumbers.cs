@@ -64,9 +64,9 @@ public sealed class AssetParameters
     public bool IsBuiltin(string function) => _functions.ContainsKey(function);
 
     /// <summary>Counts the calls in <paramref name="text"/> that pass an asset name to a function this table does not know; call <see cref="Seal"/> when every entry was read.</summary>
-    public void Learn(string text, AssetNames names)
+    public void Learn(string text, AssetNames names, bool gms2OrLater)
     {
-        var tokens = GmlTokenizer.Tokenize(text, true);
+        var tokens = GmlTokenizer.Tokenize(text, gms2OrLater);
         foreach (var (call, argument, index) in Arguments(tokens, text))
         {
             if (_functions.ContainsKey(call)) continue;
@@ -161,10 +161,10 @@ public sealed class AssetNames
 public static class AssetNumberReplacer
 {
     /// <summary>The replacements for one code text. <paramref name="allowed"/> limits the asset types; null allows all.</summary>
-    public static IReadOnlyList<AssetNumberEdit> Find(string text, AssetNames names, AssetParameters parameters, Func<string, bool>? allowed = null)
+    public static IReadOnlyList<AssetNumberEdit> Find(string text, AssetNames names, AssetParameters parameters, bool gms2OrLater, Func<string, bool>? allowed = null)
     {
         var edits = new List<AssetNumberEdit>();
-        var tokens = GmlTokenizer.Tokenize(text, true);
+        var tokens = GmlTokenizer.Tokenize(text, gms2OrLater);
         void Consider(int token, string? type)
         {
             if (type is null || allowed?.Invoke(type) == false || tokens[token].Kind != GmlTokenKind.Number) return;

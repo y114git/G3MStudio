@@ -75,9 +75,9 @@ public sealed class CodeIntelLocalTests
             Assert.Null(GmlProjectSymbols.Find(workspace, "TOP_SPEED", except: "gml_Script_config"));
 
             var context = GmlLintSource.For(workspace, "gml_Script_probe");
-            var issues = GmlLint.Analyze(GmlDoc.Parse("x = TOP_SPEED + stamina;\n"), context);
+            var issues = GmlLint.Analyze(GmlDoc.Parse("x = TOP_SPEED + stamina;\n", true), context);
             Assert.DoesNotContain(issues, i => i.Diagnostic.Code is GmlLint.UnknownVariable);
-            Assert.Contains(GmlLint.Analyze(GmlDoc.Parse("x = TOP_SPEDE;\n"), context), i => i.Diagnostic.Code == GmlLint.UnknownVariable);
+            Assert.Contains(GmlLint.Analyze(GmlDoc.Parse("x = TOP_SPEDE;\n", true), context), i => i.Diagnostic.Code == GmlLint.UnknownVariable);
 
             tab.Editor.Text = "x = TOP_SPEED;\n";
             var hover = tab.HoverTextAt(6) ?? "";

@@ -172,7 +172,7 @@ public static class GmlNames
             {
                 try
                 {
-                    foreach (var variable in GmlMembers.AssignedNames(CodeText.Decompile(workspace.Data, code, context))) names.Add(variable);
+                    foreach (var variable in GmlMembers.AssignedNames(CodeText.Decompile(workspace.Data, code, context), workspace.Gms2OrLater)) names.Add(variable);
                 }
                 catch (Exception e) when (e is not OutOfMemoryException)
                 {

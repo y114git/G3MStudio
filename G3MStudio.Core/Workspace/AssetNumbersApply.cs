@@ -37,7 +37,7 @@ public static class AssetNumbersApply
         var done = 0;
         await Parallel.ForEachAsync(entries, new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Environment.ProcessorCount }, (entry, _) =>
         {
-            if (TryDecompile(workspace, entry, context) is { } text) parameters.Learn(text, names);
+            if (TryDecompile(workspace, entry, context) is { } text) parameters.Learn(text, names, workspace.Gms2OrLater);
             var finished = Interlocked.Increment(ref done);
             if (finished % 64 == 0 || finished == entries.Length) progress?.Report((finished, entries.Length * 2));
             return ValueTask.CompletedTask;
@@ -68,7 +68,7 @@ public static class AssetNumbersApply
             {
                 if (TryDecompile(workspace, entry, context) is { } text)
                 {
-                    var found = AssetNumberReplacer.Find(text, names, parameters, allowed);
+                    var found = AssetNumberReplacer.Find(text, names, parameters, workspace.Gms2OrLater, allowed);
                     if (found.Count > 0) edits.Add((new EditCodeCommand(entry, AssetNumberReplacer.Apply(text, found)), entry, found.Count));
                 }
                 else

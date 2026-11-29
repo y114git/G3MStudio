@@ -26,7 +26,7 @@ public sealed class GameCodeIntelTests
     [Fact]
     public void AGameFunctionIsDescribedLikeABuiltInOne()
     {
-        var entry = GameFunctions.FromDoc(GmlDoc.Parse(Declared), "add", "code:probe")!;
+        var entry = GameFunctions.FromDoc(GmlDoc.Parse(Declared, true), "add", "code:probe")!;
         Assert.True(entry.Game);
         Assert.Equal("add(a, [b])", entry.Signature);
         Assert.Equal("real", entry.Parameters[0].Type);
@@ -34,13 +34,13 @@ public sealed class GameCodeIntelTests
         Assert.Contains("add(a, [b])  ->  real", text, StringComparison.Ordinal);
         Assert.Contains("a: real - The first one", text, StringComparison.Ordinal);
         Assert.Contains("code: probe", text, StringComparison.Ordinal);
-        Assert.Null(GameFunctions.FromDoc(GmlDoc.Parse("var add = 1;"), "add", null));
+        Assert.Null(GameFunctions.FromDoc(GmlDoc.Parse("var add = 1;", true), "add", null));
     }
 
     [Fact]
     public void TheVariableCardReadsTheTypeFromTheFirstAssignment()
     {
-        var doc = GmlDoc.Parse("global.score = 0;\nvar name = \"x\";\nvar list = [1];\nvar o = new Thing();\n");
+        var doc = GmlDoc.Parse("global.score = 0;\nvar name = \"x\";\nvar list = [1];\nvar o = new Thing();\n", true);
         Assert.Equal("real", GmlHover.ValueType(doc, GmlHover.FirstAssignment(doc, "score", global: true)));
         Assert.Equal("string", GmlHover.ValueType(doc, GmlHover.FirstAssignment(doc, "name", global: false)));
         Assert.Equal("array", GmlHover.ValueType(doc, GmlHover.FirstAssignment(doc, "list", global: false)));

@@ -73,10 +73,10 @@ public sealed partial class CodeEditorTab : DockPanel
         _workspace = workspace;
         _loader = loader;
         Entry = entry;
-        Editor = GmlColorizer.CreateEditor("", readOnly: true, out _colorizer);
+        Editor = GmlColorizer.CreateEditor("", readOnly: true, out _colorizer, workspace.Gms2OrLater);
         Editor.Name = "Code";
         _colorizer.Classifier = GmlNames.For(workspace);
-        _ = new GmlCompletion(Editor, new GmlCompletionSource(GmlNames.Completions(workspace), name => GmlNames.SignatureOf(workspace, name), (doc, dot) => GmlMembers.After(doc, dot, InstanceVariables, MemberContext(workspace)), name => GmlNames.IsGameFunction(workspace, name), () => GmlNames.Aliases(workspace), workspace.Nicknames.CodeLabel, () => _doc));
+        _ = new GmlCompletion(Editor, new GmlCompletionSource(GmlNames.Completions(workspace), name => GmlNames.SignatureOf(workspace, name), (doc, dot) => GmlMembers.After(doc, dot, InstanceVariables, MemberContext(workspace)), name => GmlNames.IsGameFunction(workspace, name), () => GmlNames.Aliases(workspace), workspace.Nicknames.CodeLabel, () => _doc, workspace.Gms2OrLater));
         InstallGoTo();
         InstallIntel(workspace);
         InstallLive();
@@ -363,11 +363,11 @@ public sealed partial class CodeEditorTab : DockPanel
         try
         {
             // The tokens, the document and the folds of a big entry take long to make: they are made here too, off the UI thread, unless the text is the one on show.
-            var shown = Editor.Text;
+            var (shown, gms2) = (Editor.Text, _workspace.Gms2OrLater);
             var (load, parsed) = await Task.Run(() =>
             {
                 var l = WithAssetNames(Load());
-                return (l, l.Text != shown ? Parse(l.Text) : null);
+                return (l, l.Text != shown ? Parse(l.Text, gms2) : null);
             });
             if (id != _loadId) return;
             (_loadedVersion, _loadedRevision) = (version, revision);
@@ -426,9 +426,9 @@ public sealed partial class CodeEditorTab : DockPanel
 
     private sealed record Parsed(GmlAnalysis Analysis, GmlDoc Doc, IReadOnlyList<NewFolding> Foldings);
 
-    private static Parsed Parse(string text)
+    private static Parsed Parse(string text, bool gms2OrLater)
     {
-        var analysis = GmlColorizer.Analyze(text);
+        var analysis = GmlColorizer.Analyze(text, gms2OrLater);
         var doc = GmlDoc.FromTokens(text, analysis.Tokens);
         return new Parsed(analysis, doc, GmlStructure.Foldings(doc));
     }
@@ -436,14 +436,14 @@ public sealed partial class CodeEditorTab : DockPanel
     private void Retokenize()
     {
         _retokenize.Stop();
-        var (text, version, run) = (Editor.Text, _textVersion, ++_retokenizeRun);
+        var (text, version, run, gms2) = (Editor.Text, _textVersion, ++_retokenizeRun, _workspace.Gms2OrLater);
         if (text.Length < AsyncRetokenizeFrom)
         {
-            Apply(Parse(text), version);
+            Apply(Parse(text, gms2), version);
             return;
         }
 
-        Retokenized = Task.Run(() => Parse(text)).ContinueWith(done =>
+        Retokenized = Task.Run(() => Parse(text, gms2)).ContinueWith(done =>
         {
             // A newer text or a newer run took over meanwhile: its own result is the one to show.
             if (done.IsCompletedSuccessfully && run == _retokenizeRun && version == _textVersion) Apply(done.Result, version);

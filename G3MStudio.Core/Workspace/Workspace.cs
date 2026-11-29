@@ -36,6 +36,9 @@ public sealed partial class Workspace(string path, DataFileIdentity identity, Ga
 
     public GameMakerData Data { get; } = data;
 
+    /// <summary>Whether the code of this file uses the string rules of GameMaker Studio 2 (escapes, @"" and $"" strings); GameMaker 1.4 has none of them.</summary>
+    public bool Gms2OrLater => Data.IsVersionAtLeast(2);
+
     /// <summary>Guards the model for background jobs, as G3MLib describes for hosts.</summary>
     public ModelLock Lock { get; } = new();
 

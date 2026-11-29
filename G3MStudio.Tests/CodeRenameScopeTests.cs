@@ -10,7 +10,7 @@ public sealed class CodeRenameScopeTests
     {
         var at = -1;
         for (var i = 0; i <= occurrence; i++) at = text.IndexOf(word, at + 1, StringComparison.Ordinal);
-        var plan = GmlSymbols.PlanRename(GmlDoc.Parse(text), at, newName, _ => false)!;
+        var plan = GmlSymbols.PlanRename(GmlDoc.Parse(text, true), at, newName, _ => false)!;
         return GmlSymbols.Apply(text, plan.Edits);
     }
 
@@ -59,7 +59,7 @@ public sealed class CodeRenameScopeTests
     [Fact]
     public void ARenameAcrossCodeRenamesSelfAndGlobalAndHoldsBackTheOtherMembers()
     {
-        var doc = GmlDoc.Parse("hp = 1;\nself.hp = 2;\nglobal.hp = 3;\nother.hp = 4;\ninst.hp += 1;\nvar s = { hp: 5 };\nenum E { hp }\nx = E.hp;");
+        var doc = GmlDoc.Parse("hp = 1;\nself.hp = 2;\nglobal.hp = 3;\nother.hp = 4;\ninst.hp += 1;\nvar s = { hp: 5 };\nenum E { hp }\nx = E.hp;", true);
         var (rename, review) = GmlSymbols.AcrossReferences(doc, "hp");
         Assert.Equal(3, rename.Count);
         Assert.Equal(["other.hp = 4;", "inst.hp += 1;", "var s = { hp: 5 };", "enum E { hp }", "x = E.hp;"], review.Select(r => Line(doc.Text, r.Start)));
@@ -68,7 +68,7 @@ public sealed class CodeRenameScopeTests
     [Fact]
     public void ASelfMemberWithALocalOfTheSameNameNeedsReview()
     {
-        var (rename, review) = GmlSymbols.AcrossReferences(GmlDoc.Parse("var hp = 1;\nself.hp = hp;"), "hp");
+        var (rename, review) = GmlSymbols.AcrossReferences(GmlDoc.Parse("var hp = 1;\nself.hp = hp;", true), "hp");
         Assert.Equal(2, rename.Count);
         Assert.Single(review);
     }

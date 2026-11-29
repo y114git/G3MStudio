@@ -42,7 +42,7 @@ public sealed class ShaderSourceView : TabControl
         foreach (var (title, property, text) in present)
         {
             // The GML colors also suit GLSL comments, numbers and the shared keywords; shader types stay plain.
-            var box = GmlColorizer.CreateEditor(text ?? string.Empty, workspace is null, out var colorizer);
+            var box = GmlColorizer.CreateEditor(text ?? string.Empty, workspace is null, out var colorizer, true);
             box.Name = "Shader_" + property;
             _boxes[property] = box;
             var search = AvaloniaEdit.Search.SearchPanel.Install(box); // the same find and replace as the code tab
@@ -51,7 +51,7 @@ public sealed class ShaderSourceView : TabControl
             box.AttachedToVisualTree += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => SearchPanelTexts.Apply(search), Avalonia.Threading.DispatcherPriority.Loaded);
             box.TextChanged += (_, _) =>
             {
-                colorizer.Tokenize(box.Text);
+                colorizer.Tokenize(box.Text, true);
                 box.TextArea.TextView.Redraw();
             };
             var page = new StackPanel { Spacing = 4 };

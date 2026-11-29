@@ -16,7 +16,7 @@ public sealed class CodeHelpFinishTests
     private static List<string> Members(string text, string marker, GmlMemberContext? context = null)
     {
         var dot = text.LastIndexOf(marker, StringComparison.Ordinal) + marker.Length - 1;
-        return [.. GmlMembers.After(GmlDoc.Parse(text), dot, ["x"], context).Select(m => m.Key)];
+        return [.. GmlMembers.After(GmlDoc.Parse(text, true), dot, ["x"], context).Select(m => m.Key)];
     }
 
     [Fact]

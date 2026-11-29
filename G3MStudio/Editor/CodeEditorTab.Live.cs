@@ -95,10 +95,11 @@ public sealed partial class CodeEditorTab
         IReadOnlyList<LintIssue> issues = [];
         try
         {
+            var gms2 = _workspace.Gms2OrLater;
             found = await Task.Run(() => LiveParser?.Invoke(text) ?? LiveCheck.Parse(text, MacroRegistry.Of(_workspace.Data).Table(Target)));
             // The code check reads brackets and statements from tokens: on text the parser rejects it would guess, so it waits for a clean parse.
             if (context is not null && !found.Any(d => d.Severity == DiagnosticSeverity.Error) && run == _liveRun)
-                issues = await Task.Run(() => Lint(text, context, cancel));
+                issues = await Task.Run(() => Lint(text, gms2, context, cancel));
         }
         catch (OperationCanceledException)
         {
@@ -132,11 +133,11 @@ public sealed partial class CodeEditorTab
     internal IEnumerable<QuickFix> LintFixesAt(int offset) => _problemsVersion != _textVersion ? [] :
         _lintIssues.Where(i => i.Fix is not null && offset >= i.Diagnostic.Span.StartOffset && offset <= i.Diagnostic.Span.EndOffset).Select(i => i.Fix).OfType<QuickFix>();
 
-    private static IReadOnlyList<LintIssue> Lint(string text, GmlLintContext context, CancellationToken cancellationToken)
+    private static IReadOnlyList<LintIssue> Lint(string text, bool gms2OrLater, GmlLintContext context, CancellationToken cancellationToken)
     {
         try
         {
-            return GmlLint.Analyze(GmlDoc.Parse(text), context, cancellationToken);
+            return GmlLint.Analyze(GmlDoc.Parse(text, gms2OrLater), context, cancellationToken);
         }
         catch (Exception e) when (e is not (OutOfMemoryException or OperationCanceledException)) // a stopped run is dropped by the caller
         {

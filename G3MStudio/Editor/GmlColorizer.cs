@@ -88,13 +88,13 @@ public sealed class GmlColorizer : DocumentColorizingTransformer
         return position;
     }
 
-    public static GmlAnalysis Analyze(string text, bool gms2OrLater = true)
+    public static GmlAnalysis Analyze(string text, bool gms2OrLater)
     {
         var tokens = GmlTokenizer.Tokenize(text, gms2OrLater);
         return new GmlAnalysis(text, tokens, GmlScopes.Find(text, tokens), BraceFoldings(text, tokens), BracketDepths(text, tokens));
     }
 
-    public void Tokenize(string text, bool gms2OrLater = true) => Apply(Analyze(text, gms2OrLater));
+    public void Tokenize(string text, bool gms2OrLater) => Apply(Analyze(text, gms2OrLater));
 
     public void Apply(GmlAnalysis analysis)
     {
@@ -186,14 +186,14 @@ public sealed class GmlColorizer : DocumentColorizingTransformer
         return _brushes.GetValueOrDefault(token.Kind);
     }
 
-    /// <summary>A highlighted GML view of the text, using the Syntax.* brushes of the theme. Read-only unless asked otherwise.</summary>
-    public static TextEditor CreateEditor(string text, bool readOnly = true) => CreateEditor(text, readOnly, out _);
+    /// <summary>A highlighted GML view of the text, using the Syntax.* brushes of the theme. Read-only unless asked otherwise. Uses the GameMaker Studio 2 string rules; a view of game code passes the file's own rules to the overload below.</summary>
+    public static TextEditor CreateEditor(string text, bool readOnly = true) => CreateEditor(text, readOnly, out _, true);
 
     /// <summary>As above, and hands back the colorizer so an editable view can tokenize again after a change.</summary>
-    public static TextEditor CreateEditor(string text, bool readOnly, out GmlColorizer colorizer)
+    public static TextEditor CreateEditor(string text, bool readOnly, out GmlColorizer colorizer, bool gms2OrLater)
     {
         colorizer = new GmlColorizer(Resource<IBrush>);
-        colorizer.Tokenize(text);
+        colorizer.Tokenize(text, gms2OrLater);
         var editor = new TextEditor
         {
             IsReadOnly = readOnly,

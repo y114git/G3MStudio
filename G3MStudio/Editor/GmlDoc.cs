@@ -25,7 +25,7 @@ public sealed class GmlDoc
 
     public IReadOnlyList<GmlToken> Tokens { get; }
 
-    public static GmlDoc Parse(string text, bool gms2OrLater = true) => new(text, GmlTokenizer.Tokenize(text, gms2OrLater));
+    public static GmlDoc Parse(string text, bool gms2OrLater) => new(text, GmlTokenizer.Tokenize(text, gms2OrLater));
 
     public static GmlDoc FromTokens(string text, IReadOnlyList<GmlToken> tokens) => new(text, tokens);
 

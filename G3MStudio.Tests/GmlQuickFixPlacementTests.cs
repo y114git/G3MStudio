@@ -8,7 +8,7 @@ public sealed class GmlQuickFixPlacementTests
 
     private static IReadOnlyList<QuickFix> Fixes(string text, string at, bool problem = false)
     {
-        var doc = GmlDoc.Parse(text);
+        var doc = GmlDoc.Parse(text, true);
         return GmlQuickFixes.For(doc, text.IndexOf(at, StringComparison.Ordinal) + 1, _ => false, NoNames, problem);
     }
 

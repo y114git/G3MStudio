@@ -18,7 +18,7 @@ public static class CodeScan
 
     /// <summary>The same on the calling thread. Never call it on the UI thread: it decompiles every entry.</summary>
     public static IReadOnlyList<NameHit> FindName(Workspace workspace, string name, CancellationToken cancellationToken = default) =>
-        [.. TextsContaining(workspace, name, cancellationToken).SelectMany(t => InText(t.Entry, t.Text, name)).OrderBy(h => h.Entry, StringComparer.Ordinal).ThenBy(h => h.Line)];
+        [.. TextsContaining(workspace, name, cancellationToken).SelectMany(t => InText(t.Entry, t.Text, name, workspace.Gms2OrLater)).OrderBy(h => h.Entry, StringComparer.Ordinal).ThenBy(h => h.Line)];
 
     /// <summary>Every top-level code entry whose decompiled text contains the name (anywhere, so uses after a dot are included), in entry order.</summary>
     public static IReadOnlyList<(string Entry, string Text)> TextsContaining(Workspace workspace, string name, CancellationToken cancellationToken = default)
@@ -49,9 +49,9 @@ public static class CodeScan
     }
 
     /// <summary>The hits of one text: plain uses of the name (and global.name), and string literals that are exactly the name.</summary>
-    public static IEnumerable<NameHit> InText(string entry, string text, string name)
+    public static IEnumerable<NameHit> InText(string entry, string text, string name, bool gms2OrLater)
     {
-        var doc = GmlDoc.Parse(text);
+        var doc = GmlDoc.Parse(text, gms2OrLater);
         var lines = text.Split('\n');
         var found = GmlSymbols.References(doc, name).Select(r => (r.Start, InString: false))
             .Concat(GmlSymbols.StringReferences(doc, name).Select(r => (r.Start, InString: true)));

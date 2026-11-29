@@ -7,9 +7,9 @@ public static class FunctionSource
     /// The text without the declaration of <paramref name="name"/> (function name() {}, or var, static, self. or a plain name = function() {};), or null when it cannot be done safely:
     /// the name is declared more or less than once, the function sits inside another function, or it has no body.
     /// </summary>
-    public static string? Remove(string text, string name)
+    public static string? Remove(string text, string name, bool gms2OrLater)
     {
-        var doc = GmlDoc.Parse(text);
+        var doc = GmlDoc.Parse(text, gms2OrLater);
         var all = GmlLint.Functions(doc);
         // The library leaves a member assignment unnamed; self.name = function() {} is the one form of it that names a function of the script.
         bool SelfAssigned(GmlFunction f) => f.Name < 0 && f.Keyword >= 4 && doc.IsPunct(f.Keyword - 1, '=') && doc.Slice(f.Keyword - 2) == name && doc.IsPunct(f.Keyword - 3, '.') && doc.Slice(f.Keyword - 4) == "self";

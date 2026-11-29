@@ -31,7 +31,7 @@ public sealed class GmlLintTests(ITestOutputHelper output)
         _ => null,
         _ => false);
 
-    private static IReadOnlyList<LintIssue> Lint(string text, GmlLintContext? context = null) => GmlLint.Analyze(GmlDoc.Parse(text), context ?? Context);
+    private static IReadOnlyList<LintIssue> Lint(string text, GmlLintContext? context = null) => GmlLint.Analyze(GmlDoc.Parse(text, true), context ?? Context);
 
     private static IReadOnlyList<string> Codes(string text, GmlLintContext? context = null) => [.. Lint(text, context).Select(i => i.Diagnostic.Code)];
 
@@ -290,8 +290,8 @@ public sealed class GmlLintTests(ITestOutputHelper output)
         var context = Context with { IsKnown = known.Contains, Names = known };
         // About 25 000 lines, far past what one code entry holds in a real game.
         var text = string.Concat(Enumerable.Repeat(Clean.Replace("return hp;", "", StringComparison.Ordinal), 400)) + "missing_name(1);\n";
-        var doc = GmlDoc.Parse(text);
-        GmlLint.Analyze(GmlDoc.Parse(Clean), context, TestContext.Current.CancellationToken); // warm up
+        var doc = GmlDoc.Parse(text, true);
+        GmlLint.Analyze(GmlDoc.Parse(Clean, true), context, TestContext.Current.CancellationToken); // warm up
         var watch = Stopwatch.StartNew();
         var issues = GmlLint.Analyze(doc, context, TestContext.Current.CancellationToken);
         watch.Stop();
@@ -305,6 +305,6 @@ public sealed class GmlLintTests(ITestOutputHelper output)
     {
         using var cancel = new CancellationTokenSource();
         cancel.Cancel();
-        Assert.Throws<OperationCanceledException>(() => GmlLint.Analyze(GmlDoc.Parse(Clean), Context, cancel.Token));
+        Assert.Throws<OperationCanceledException>(() => GmlLint.Analyze(GmlDoc.Parse(Clean, true), Context, cancel.Token));
     }
 }

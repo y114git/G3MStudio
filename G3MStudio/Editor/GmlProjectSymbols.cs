@@ -170,7 +170,7 @@ public static class GmlProjectSymbols
                     using (workspace.Lock.Read()) text = CodeText.Decompile(workspace.Data, entry, context);
                 }
 
-                read[entry] = Extract(entry, text);
+                read[entry] = Extract(entry, text, workspace.Gms2OrLater);
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
@@ -191,11 +191,11 @@ public static class GmlProjectSymbols
     }
 
     /// <summary>Only declarations: #macro and enum names, globalvar names, and names set by a string literal through the variable_*_set calls.</summary>
-    public static ProjectSymbol[] Extract(string entry, string text)
+    public static ProjectSymbol[] Extract(string entry, string text, bool gms2OrLater)
     {
         // Most entries declare nothing: skip the tokenizer for them.
         if (!text.Contains("#macro", StringComparison.Ordinal) && !text.Contains("enum", StringComparison.Ordinal) && !text.Contains("globalvar", StringComparison.Ordinal) && !text.Contains("_set", StringComparison.Ordinal)) return [];
-        var doc = GmlDoc.Parse(text);
+        var doc = GmlDoc.Parse(text, gms2OrLater);
         var found = new List<ProjectSymbol>();
         var tokens = doc.Tokens;
         string Line(int token)

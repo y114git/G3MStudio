@@ -15,7 +15,7 @@ public sealed class AssetNumberReplacerTests
     }
 
     private static string Replace(string text, AssetNames names, AssetParameters parameters, Func<string, bool>? allowed = null) =>
-        AssetNumberReplacer.Apply(text, AssetNumberReplacer.Find(text, names, parameters, allowed));
+        AssetNumberReplacer.Apply(text, AssetNumberReplacer.Find(text, names, parameters, true, allowed));
 
     [Fact]
     public async Task ANumberThatIsAWholeAssetArgumentBecomesTheName()
@@ -49,7 +49,7 @@ public sealed class AssetNumberReplacerTests
         using (data)
         {
             Assert.Equal("spawn(2);", Replace("spawn(2);", names, parameters));
-            parameters.Learn("spawn(obj_0); spawn(obj_1);", names);
+            parameters.Learn("spawn(obj_0); spawn(obj_1);", names, true);
             parameters.Seal();
             Assert.Equal("spawn(obj_2);", Replace("spawn(2);", names, parameters));
         }
@@ -61,7 +61,7 @@ public sealed class AssetNumberReplacerTests
         var (data, names, parameters) = await OpenAsync();
         using (data)
         {
-            parameters.Learn("mix(obj_0); mix(scr_1);", names);
+            parameters.Learn("mix(obj_0); mix(scr_1);", names, true);
             parameters.Seal();
             Assert.Equal("mix(2);", Replace("mix(2);", names, parameters));
         }
