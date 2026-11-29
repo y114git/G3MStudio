@@ -168,6 +168,68 @@ public sealed class ExternalAudioTests
     }
 
     [Fact]
+    public async Task SaveAsIntoAnotherFolderWritesTheReplacedAudioBesideTheCopyAndKeepsTheOriginalPending()
+    {
+        using var dir = new TempDir();
+        var f = await Make(dir);
+        var pipeline = new SavePipeline(new UserData(dir.File("user")));
+        var groupBefore = await File.ReadAllBytesAsync(dir.File("audiogroup1.dat"), TestContext.Current.CancellationToken);
+        Assert.True(f.Workspace.Edit(new ReplaceAudioCommand("snd_group", Replacement)));
+
+        Directory.CreateDirectory(dir.File("copy"));
+        var saved = await f.Workspace.SaveCopyAsync(pipeline, dir.File("copy/data.win"), cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(saved.Saved, saved.Message);
+        Assert.Equal(Replacement, Entry(dir.File("copy/audiogroup1.dat")));
+        Assert.Equal(groupBefore, await File.ReadAllBytesAsync(dir.File("audiogroup1.dat"), TestContext.Current.CancellationToken)); // the open file keeps its own files
+        Assert.True(f.Workspace.ExternalAudio.HasPending);
+        await f.Service.OpenAsync(dir.File("copy/data.win"), cancellationToken: TestContext.Current.CancellationToken);
+        var reopened = Assert.IsType<Workspace>(f.Service.Current);
+        Assert.Equal(Replacement, reopened.ExternalAudio.Load(reopened.Data.Sounds.Single(s => s.Name.Content == "snd_group")));
+    }
+
+    [Fact]
+    public async Task SaveAsIntoTheSameFolderIsRefusedWhileGroupAudioIsPendingAndWritesNothing()
+    {
+        using var dir = new TempDir();
+        var f = await Make(dir);
+        Assert.True(f.Workspace.Edit(new ReplaceAudioCommand("snd_group", Replacement)));
+
+        var result = await f.Workspace.SaveCopyAsync(new SavePipeline(new UserData(dir.File("user"))), dir.File("other.win"), cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal((false, SaveFailure.GroupAudioPending), (result.Saved, result.Failure));
+        Assert.False(File.Exists(dir.File("other.win")));
+        Assert.Equal(Streamed, Entry(dir.File("audiogroup1.dat")));
+        Assert.True(f.Workspace.ExternalAudio.HasPending);
+    }
+
+    [Fact]
+    public async Task TheRunCopyGetsTheReplacedAudioInThrowawayGroupFilesAndTheModelKeepsItsGroupName()
+    {
+        using var dir = new TempDir();
+        var f = await Make(dir);
+        Assert.True(f.Workspace.Edit(new ReplaceAudioCommand("snd_group", Replacement)));
+
+        var result = await f.Workspace.SaveCopyAsync(new SavePipeline(new UserData(dir.File("user"))), dir.File("g3mstudio_run.tmp"), runCopy: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.Saved, result.Message);
+        Assert.Equal(Replacement, Entry(dir.File(ExternalAudio.RunPrefix + "audiogroup1.dat")));
+        Assert.Equal(Streamed, Entry(dir.File("audiogroup1.dat")));
+        Assert.Equal("audiogroup1.dat", f.Workspace.Data.AudioGroups[1].Path.Content); // only the copy points at the throwaway file
+        using var copy = await GameMakerIO.ReadAsync(dir.File("g3mstudio_run.tmp"), cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(ExternalAudio.RunPrefix + "audiogroup1.dat", copy.AudioGroups[1].Path.Content);
+        Assert.True(f.Workspace.ExternalAudio.HasPending);
+    }
+
+    [Fact]
+    public void AnAudioEditOnAModelWithoutAWorkspaceThrowsAClearError()
+    {
+        using var data = TestData.Create(0);
+        var error = Assert.Throws<InvalidOperationException>(() => ExternalAudio.Require(data));
+        Assert.Contains("no workspace", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AFailedSaveLeavesTheDataFileAndTheGroupFileAsTheyWereAndTheEditPending()
     {
         using var dir = new TempDir();

@@ -152,29 +152,34 @@ public sealed partial class SavePipeline
     /// Copies each sidecar aside, then replaces it with its new file. A copy that fails, or a file that cannot be replaced, puts the ones already replaced back and returns the failure. The copy is what makes
     /// that possible, so unlike the data file a sidecar is not replaced without one. Returns the (file, copy) pairs that were replaced, for <see cref="RollBack"/> and the backup rotation.
     /// </summary>
-    private async Task<(List<(string File, string Copy)> Swapped, SaveResult? Failure)> SwapSidecars(IReadOnlyList<SidecarWrite> sidecars, CancellationToken cancellationToken)
+    private async Task<(List<(string File, string? Copy)> Swapped, SaveResult? Failure)> SwapSidecars(IReadOnlyList<SidecarWrite> sidecars, CancellationToken cancellationToken)
     {
-        List<(string File, string Copy)> swapped = [];
+        List<(string File, string? Copy)> swapped = [];
         try
         {
             foreach (var side in sidecars)
             {
-                var copy = BackupSlot(side.Target, 1) + PartSuffix;
-                try
+                // A file that is not there yet (a group file copied to a new folder) or a throwaway one has nothing to put back: a rollback deletes it.
+                string? copy = null;
+                if (side.Backup && File.Exists(side.Target))
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(copy) ?? ".");
-                    File.Copy(side.Target, copy, overwrite: true);
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    FailureReport.Report(e, "save-backup", new Dictionary<string, string> { ["g3mlib.version"] = FailureReport.G3MLibVersion });
-                    return Failed(new SaveResult(false, SaveFailure.ValidationFailed, $"{Path.GetFileName(side.Target)} could not be copied aside first: {e.Message}"));
+                    copy = BackupSlot(side.Target, 1) + PartSuffix;
+                    try
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(copy) ?? ".");
+                        File.Copy(side.Target, copy, overwrite: true);
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        FailureReport.Report(e, "save-backup", new Dictionary<string, string> { ["g3mlib.version"] = FailureReport.G3MLibVersion });
+                        return Failed(new SaveResult(false, SaveFailure.ValidationFailed, $"{Path.GetFileName(side.Target)} could not be copied aside first: {e.Message}"));
+                    }
                 }
 
                 var result = await Replace(side.Target + NextSuffix, side.Target, cancellationToken, hook: false);
                 if (!result.Saved)
                 {
-                    TryDelete(copy);
+                    if (copy is not null) TryDelete(copy);
                     return Failed(result);
                 }
 
@@ -189,7 +194,7 @@ public sealed partial class SavePipeline
 
         return (swapped, null);
 
-        (List<(string, string)>, SaveResult?) Failed(SaveResult result)
+        (List<(string, string?)>, SaveResult?) Failed(SaveResult result)
         {
             RollBack(swapped);
             foreach (var side in sidecars) TryDelete(side.Target + NextSuffix);
@@ -198,14 +203,18 @@ public sealed partial class SavePipeline
     }
 
     /// <summary>Puts the sidecars that were replaced back from their copies. A copy that cannot be put back is left where it is, for the user to find.</summary>
-    private static void RollBack(List<(string File, string Copy)> swapped)
+    private static void RollBack(List<(string File, string? Copy)> swapped)
     {
         foreach (var (file, copy) in swapped)
         {
             try
             {
-                File.Copy(copy, file, overwrite: true);
-                File.Delete(copy);
+                if (copy is null) File.Delete(file);
+                else
+                {
+                    File.Copy(copy, file, overwrite: true);
+                    File.Delete(copy);
+                }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

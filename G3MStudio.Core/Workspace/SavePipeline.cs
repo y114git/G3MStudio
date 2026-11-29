@@ -5,7 +5,7 @@ namespace G3MStudio.Core.Workspace;
 
 public enum SaveStep { Writing, Written, Validated, BackupRotated, BackedUp, Replaced }
 
-public enum SaveFailure { None, Locked, ReadOnly, ValidationFailed, ChangedOnDisk }
+public enum SaveFailure { None, Locked, ReadOnly, ValidationFailed, ChangedOnDisk, GroupAudioPending }
 
 /// <param name="Saved">True when the target now holds the new file.</param>
 /// <param name="Failure">Why the save did not happen.</param>
@@ -15,8 +15,11 @@ public enum SaveFailure { None, Locked, ReadOnly, ValidationFailed, ChangedOnDis
 /// <param name="Warning">A problem after a save that worked (the saved file could not be read back for its checksum); the save stands.</param>
 public sealed record SaveResult(bool Saved, SaveFailure Failure = SaveFailure.None, string? Message = null, string? Holder = null, Exception? BackupFailure = null, string? Warning = null);
 
-/// <summary>A file beside the data file that is written in the same save (an audio group file). <paramref name="Build"/> writes the new content to the path it is given and reads it back itself; an error it throws stops the save.</summary>
-public sealed record SidecarWrite(string Target, Action<string> Build);
+/// <summary>
+/// A file beside the data file that is written in the same save (an audio group file). <paramref name="Build"/> writes the new content to the path it is given and reads it back itself; an error it throws stops the save.
+/// A <paramref name="Backup"/> of false (a throwaway run copy) is replaced without a copy aside and is deleted again when the save fails.
+/// </summary>
+public sealed record SidecarWrite(string Target, Action<string> Build, bool Backup = true);
 
 /// <summary>Models a process kill: thrown by the test hook, it skips all cleanup like a dead process would.</summary>
 public sealed class SaveInterruptedException : Exception;
@@ -120,7 +123,7 @@ public sealed partial class SavePipeline(UserData userData, int backupCount = 3)
             }
 
             if (!result.Saved) RollBack(swapped);
-            else foreach (var (file, copy) in swapped) RotateBackups(file, copy);
+            else foreach (var (file, copy) in swapped.Where(x => x.Copy is not null)) RotateBackups(file, copy!);
             if (partial is null) return backupFailure is null ? result : result with { BackupFailure = backupFailure };
             if (result.Saved) RotateBackups(target, partial);
             else TryDelete(partial);

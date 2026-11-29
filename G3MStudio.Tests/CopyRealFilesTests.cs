@@ -127,7 +127,7 @@ public sealed partial class CopyRealFilesTests(ITestOutputHelper output)
                     try { await ResourceCopier.CopyAsync(source, target, single, null, token); }
                     catch (Exception e) { Say($"  bisect {item.Type}:{item.Name}: copy failed {e.Message}"); continue; }
                     SaveResult result;
-                    try { result = await target.SaveCopyAsync(pipeline, dir.File("bisect.win"), null, token); }
+                    try { result = await target.SaveCopyAsync(pipeline, dir.File("bisect.win"), cancellationToken: token); }
                     catch (Exception e) { Say($"  bisect {item.Type}:{item.Name}: save threw {e.GetType().Name} {string.Join(" / ", e.Message.Split('\n').Take(3))}"); target.Undo(); continue; }
                     Say($"  bisect {item.Type}:{item.Name} ({single.Applied.Count()} items): save {(result.Saved ? "ok" : "FAILED " + result.Message?.Split('\n')[0])}");
                     target.Undo();
@@ -140,7 +140,7 @@ public sealed partial class CopyRealFilesTests(ITestOutputHelper output)
                         try
                         {
                             await ResourceCopier.CopyAsync(source, target, part, null, token);
-                            var partResult = await target.SaveCopyAsync(pipeline, dir.File("bisect.win"), null, token);
+                            var partResult = await target.SaveCopyAsync(pipeline, dir.File("bisect.win"), cancellationToken: token);
                             Say($"    bisect group {group.Key} ({part.Applied.Count()} items): save {(partResult.Saved ? "ok" : "FAILED")}");
                             if (!partResult.Saved)
                             {
@@ -493,7 +493,7 @@ public sealed partial class CopyRealFilesTests(ITestOutputHelper output)
         int loadWarnings, Action<string> fail, CancellationToken token)
     {
         var watch = Stopwatch.StartNew();
-        var result = await target.SaveCopyAsync(pipeline, path, null, token);
+        var result = await target.SaveCopyAsync(pipeline, path, cancellationToken: token);
         var saveMs = watch.Elapsed.TotalMilliseconds;
         if (!result.Saved) { fail($"[{label}] save failed: {result}"); return false; }
         watch.Restart();

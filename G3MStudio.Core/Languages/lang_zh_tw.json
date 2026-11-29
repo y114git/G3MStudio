@@ -1144,6 +1144,7 @@
     "overwrite": "覆寫",
     "changed": "G3MStudio 開啟或上次儲存 {name} 之後，另一個程式修改了它。要用你的版本覆寫它，還是將你的版本另存為副本?",
     "changedRefused": "未儲存「{name}」: 它在 G3MStudio 之外被修改。你的編輯已保留。",
+    "groupAudioPending": "未儲存「{name}」: 取代的音訊尚未儲存,同一資料夾中的副本無法擁有自己的音訊群組檔案。請另存到其他資料夾,或先儲存目前開啟的檔案。",
     "checksumWarning": "已儲存 {name}，但之後無法檢查該檔案: {reason}"
   },
   "quick": {

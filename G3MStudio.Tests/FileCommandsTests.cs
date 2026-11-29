@@ -104,7 +104,7 @@ public sealed class FileCommandsTests
         var during = true;
         var pipeline = new SavePipeline(userData) { Hook = (step, _) => { if (step == SaveStep.Written) during = workspace.Edit(new RenameResourceCommand("objects", "obj_0", "obj_a")); } };
 
-        Assert.True((await workspace.SaveCopyAsync(pipeline, dir.File("copy.win"), null, TestContext.Current.CancellationToken)).Saved);
+        Assert.True((await workspace.SaveCopyAsync(pipeline, dir.File("copy.win"), cancellationToken: TestContext.Current.CancellationToken)).Saved);
 
         Assert.False(during);
         Assert.Equal("obj_a", workspace.Data.GameObjects[0].Name.Content);

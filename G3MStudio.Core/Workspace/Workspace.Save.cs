@@ -129,17 +129,17 @@ public sealed partial class Workspace
             // Replaced audio group entries are written by this save and by no other step: the files beside the data file are not touched before.
             IReadOnlyList<SidecarWrite> sidecars = [];
             string? problem = null;
-            if (_externalAudio is { } external) sidecars = external.PlanSave(out problem);
+            if (_externalAudio is { } planned) sidecars = planned.PlanSave(out problem);
             if (problem is not null) return new SaveResult(false, SaveFailure.ValidationFailed, problem);
             string[] written = [];
             var saved = false;
             SaveResult result;
             try
             {
-                if (sidecars.Count > 0)
+                if (_externalAudio is { } external && sidecars.Count > 0)
                 {
-                    written = [.. _externalAudio!.PendingSounds()];
-                    _externalAudio.BeginWrite();
+                    written = [.. external.PendingSounds()];
+                    external.BeginWrite();
                 }
 
                 result = await pipeline.SaveAsync(Data, Path, progress, sidecars, linked.Token);
@@ -147,7 +147,7 @@ public sealed partial class Workspace
             }
             finally
             {
-                if (sidecars.Count > 0) _externalAudio!.EndWrite(saved);
+                if (_externalAudio is { } external && sidecars.Count > 0) external.EndWrite(saved);
             }
 
             if (result.BackupFailure is { } backupFailure) ReportDataWriteFailure(backupFailure);
@@ -187,8 +187,12 @@ public sealed partial class Workspace
         }
     }
 
-    /// <summary>Writes the model to another file (Save As, Save a Copy). Edits wait while it runs, as for a save, so the file never holds half an edit.</summary>
-    public async Task<SaveResult> SaveCopyAsync(SavePipeline pipeline, string target, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Writes the model to another file (Save As, Save a Copy, the run copy). Edits wait while it runs, as for a save, so the file never holds half an edit. While replaced audio group entries wait, the group files go
+    /// with it: into another folder under their names, or for a <paramref name="runCopy"/> beside it under throwaway names. Into the folder of the open file that cannot be done without changing the files the open file
+    /// uses, so it is refused with <see cref="SaveFailure.GroupAudioPending"/> (nothing is written and nothing is deleted).
+    /// </summary>
+    public async Task<SaveResult> SaveCopyAsync(SavePipeline pipeline, string target, bool runCopy = false, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         // The open file itself is a normal save: identity, journal and the saved mark follow it.
         if (string.Equals(System.IO.Path.GetFullPath(target), Path, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
@@ -198,7 +202,32 @@ public sealed partial class Workspace
         try
         {
             await WaitForAppliedEdits();
-            return await pipeline.SaveAsync(Data, target, progress, cancellationToken: linked.Token);
+            IReadOnlyList<SidecarWrite> sidecars = [];
+            IReadOnlyDictionary<int, string> renamed = new Dictionary<int, string>();
+            if (_externalAudio is { } external)
+            {
+                sidecars = external.PlanCopy(target, runCopy, out var refused, out renamed, out var problem);
+                if (refused) return new SaveResult(false, SaveFailure.GroupAudioPending, "Replaced audio is waiting for a save. Save As into another folder, or save first.");
+                if (problem is not null) return new SaveResult(false, SaveFailure.ValidationFailed, problem);
+            }
+
+            var original = new Dictionary<int, string?>();
+            using (Lock.Write())
+                foreach (var (group, name) in renamed)
+                {
+                    original[group] = Data.AudioGroups[group].Path.Content;
+                    Data.AudioGroups[group].Path.Content = name; // the same string object: a new one would not be in the string table
+                }
+
+            try
+            {
+                return await pipeline.SaveAsync(Data, target, progress, sidecars, linked.Token);
+            }
+            finally
+            {
+                using (Lock.Write())
+                    foreach (var (group, path) in original) Data.AudioGroups[group].Path.Content = path;
+            }
         }
         finally
         {

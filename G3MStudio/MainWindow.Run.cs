@@ -260,7 +260,7 @@ public sealed partial class MainWindow
         SaveResult written;
         try
         {
-            written = await workspace.SaveCopyAsync(Pipeline, temp); // edits wait while the copy is written
+            written = await workspace.SaveCopyAsync(Pipeline, temp, runCopy: true); // edits wait while the copy is written; replaced group audio goes beside it under throwaway names
         }
         finally
         {
@@ -282,7 +282,9 @@ public sealed partial class MainWindow
         _runCopyKey = null;
         try
         {
-            if (Path.GetFileName(path) == RunTempName && File.Exists(path)) File.Delete(path);
+            if (Path.GetFileName(path) != RunTempName) return;
+            if (File.Exists(path)) File.Delete(path);
+            foreach (var group in Directory.EnumerateFiles(Path.GetDirectoryName(path) ?? ".", ExternalAudio.RunPrefix + "*.dat")) File.Delete(group);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

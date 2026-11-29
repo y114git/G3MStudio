@@ -104,7 +104,7 @@ public sealed class ReplaceAudioCommand(string sound, byte[] audio, bool changeK
         }
 
         if (file is not null) file.Data = audio;
-        else _staged = external!.Stage(target, audio);
+        else _staged = ExternalAudio.Require(data).Stage(target, audio);
         if (seconds is { } length) target.AudioLength = (float)length;
     }
 
@@ -113,7 +113,7 @@ public sealed class ReplaceAudioCommand(string sound, byte[] audio, bool changeK
         var target = data.Sounds.FirstOrDefault(s => s.Name.Content == sound) ?? throw new InvalidOperationException($"Sound '{sound}' does not exist.");
         if (_before is null) throw new InvalidOperationException("The audio was never replaced.");
         if (target.AudioFile is { } file) file.Data = _before;
-        else ExternalAudio.Of(data)!.Unstage(target, _staged ?? throw new InvalidOperationException("The audio was never replaced."), _before);
+        else ExternalAudio.Require(data).Unstage(target, _staged ?? throw new InvalidOperationException("The audio was never replaced."), _before);
         target.AudioLength = _beforeLength;
         // A sound that had no type or file name keeps the new one: the model does not take null there.
         if (_beforeKind.Type is { } kindType) target.Type = kindType;

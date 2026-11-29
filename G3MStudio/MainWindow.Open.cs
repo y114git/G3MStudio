@@ -248,6 +248,7 @@ public sealed partial class MainWindow
                 { Failure: SaveFailure.ReadOnly } => (NotificationLevel.Error, Loc.Current.Format("save.readOnly", ("name", name))),
                 { Failure: SaveFailure.Locked } => (NotificationLevel.Error, Loc.Current.Format("save.lockedUnknown", ("name", name))),
                 { Failure: SaveFailure.ChangedOnDisk } => (NotificationLevel.Warning, Loc.Current.Format("save.changedRefused", ("name", name))),
+                { Failure: SaveFailure.GroupAudioPending } => (NotificationLevel.Warning, Loc.Current.Format("save.groupAudioPending", ("name", name))),
                 _ => (NotificationLevel.Error, Loc.Current.Format("save.invalid", ("name", name), ("detail", result.Message ?? ""))),
             };
             Notify(level, text);

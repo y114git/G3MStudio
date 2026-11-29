@@ -59,6 +59,12 @@ public sealed class ExternalAudio : IDisposable
     /// <summary>The edit commands find the store of their workspace through the model they are applied to.</summary>
     internal static ExternalAudio? Of(GameMakerData data) => Registry.TryGetValue(data, out var found) ? found : null;
 
+    /// <summary>The store of the model, or a clear error for a model that no workspace holds (an audio group edit needs its workspace).</summary>
+    internal static ExternalAudio Require(GameMakerData data) => Of(data) ?? throw new InvalidOperationException("This model has no workspace, so audio group files cannot be edited on it.");
+
+    /// <summary>Starts the name of the audio group files written for a run copy, so they never replace the real ones.</summary>
+    public const string RunPrefix = "g3mstudio_run_";
+
     /// <summary>Where the audio of a sound that has none in the data file is, or null when the sound keeps its audio inside the data file or has no audio to look for.</summary>
     public ExternalSource? Locate(GameMakerSound sound)
     {
@@ -186,6 +192,58 @@ public sealed class ExternalAudio : IDisposable
                 var path = edit.Path;
                 var replaced = edit.Replaced.ToDictionary(); // a copy: the player may still ask while the save runs
                 writes.Add(new SidecarWrite(path, temp => Build(path, temp, replaced)));
+            }
+
+            return writes;
+        }
+    }
+
+    /// <summary>
+    /// The group files that go with a copy of the data file at <paramref name="target"/> while replaced audio waits. Another folder gets every group file the data needs, with the replaced entries in place, under
+    /// the same names. A run copy (<paramref name="forRun"/>) gets only the changed ones under <see cref="RunPrefix"/> names, listed in <paramref name="renamed"/> so the copy of the model points at them.
+    /// A copy in the same folder cannot hold its own group files: <paramref name="refused"/> is set and nothing is planned. Nothing is planned either when nothing waits.
+    /// </summary>
+    internal IReadOnlyList<SidecarWrite> PlanCopy(string target, bool forRun, out bool refused, out IReadOnlyDictionary<int, string> renamed, out string? problem)
+    {
+        (refused, problem) = (false, null);
+        var names = new Dictionary<int, string>();
+        renamed = names;
+        lock (_gate)
+        {
+            if (_edits.Count == 0 || Path.GetDirectoryName(_workspace.Path) is not { } from) return [];
+            var folder = Path.GetDirectoryName(Path.GetFullPath(target)) ?? ".";
+            var same = string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(from)), Path.TrimEndingDirectorySeparator(folder), OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+            if (same && !forRun)
+            {
+                refused = true;
+                return [];
+            }
+
+            List<SidecarWrite> writes = [];
+            var groups = _workspace.Data.AudioGroups;
+            for (var group = 1; group < groups.Count; group++)
+            {
+                _edits.TryGetValue(group, out var edit);
+                if (forRun && edit is null || groups[group]?.Path?.Content is not { Length: > 0 } name) continue;
+                var source = Beside(from, name);
+                if (source is null || !File.Exists(source)) continue;
+                var shown = name;
+                if (forRun) names[group] = shown = Path.Combine(Path.GetDirectoryName(name) ?? "", RunPrefix + Path.GetFileName(name));
+                if (Beside(folder, shown) is not { } dest) continue;
+                if (edit is null)
+                {
+                    writes.Add(new SidecarWrite(dest, temp => File.Copy(source, temp, overwrite: true)));
+                    continue;
+                }
+
+                if (FileStamp.Of(edit.Path) != edit.Stamp)
+                {
+                    problem = $"{Path.GetFileName(edit.Path)} was changed outside G3MStudio after its audio was replaced. Undo the replace and do it again.";
+                    return [];
+                }
+
+                var replaced = edit.Replaced.ToDictionary();
+                writes.Add(new SidecarWrite(dest, temp => Build(source, temp, replaced), Backup: !forRun));
             }
 
             return writes;
