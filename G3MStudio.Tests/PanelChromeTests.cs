@@ -139,4 +139,38 @@ public sealed class PanelChromeTests
             finally { window.Close(); }
         });
     }
+
+    [Fact]
+    public async Task TheWheelScrollsTheTabsAlsoWithThePointerBetweenTwoTabs()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir, objects: 12);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = await Shown(dir, path, "en", 100, 800, 450);
+            try
+            {
+                for (var n = 0; n < 11; n++) window.Docking.OpenTab("resource", "objects:obj_" + n, false);
+                await Settle(window);
+                var strip = window.DockHost.GetVisualDescendants().OfType<DocumentTabStrip>().First();
+                var scroll = strip.GetVisualDescendants().OfType<ScrollViewer>().First();
+                var tabs = strip.GetVisualDescendants().OfType<DocumentTabStripItem>().OrderBy(t => t.TranslatePoint(default, window)!.Value.X).ToList();
+                Assert.True(scroll.Extent.Width > scroll.Viewport.Width, "the tabs must overflow the strip");
+                var view = scroll.Presenter!;
+                tabs = [.. tabs.Where(t => t.TranslatePoint(default, view)!.Value.X >= 0 && t.TranslatePoint(new Point(t.Bounds.Width, 0), view)!.Value.X <= view.Bounds.Width)];
+                Assert.True(tabs.Count >= 2, "two whole tabs must show");
+                var first = tabs[0];
+                var at = first.TranslatePoint(new Point(first.Bounds.Width, first.Bounds.Height / 2), window)!.Value;
+                // The point just past the first tab, before the next one starts.
+                var gap = new Point(at.X + 0.5, at.Y);
+                Assert.Null((Avalonia.Input.InputExtensions.InputHitTest(window, gap) as Visual)?.FindAncestorOfType<DocumentTabStripItem>(true));
+                var before = scroll.Offset.X;
+                Assert.True(before > 0, "the strip must have room to scroll back");
+                Avalonia.Headless.HeadlessWindowExtensions.MouseWheel(window, gap, new Vector(0, 1));
+                await Settle(window);
+                Assert.NotEqual(before, scroll.Offset.X);
+            }
+            finally { window.Close(); }
+        });
+    }
 }

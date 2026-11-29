@@ -114,6 +114,8 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
+  <!-- The gaps between tabs belong to the scroll area, so the wheel scrolls the tabs there too: without a background they are not hit. -->
+  <Style Selector="dockc|DocumentTabStrip /template/ ScrollViewer /template/ ScrollContentPresenter, dockc|ToolTabStrip /template/ ScrollViewer /template/ ScrollContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
   <!-- Tabs as a list at the side: a title longer than the list is cut with dots and the tab fills the list. -->
   <Style Selector="dockc|DocumentTabStrip.tabList dockc|DocumentTabStripItem"><Setter Property="HorizontalContentAlignment" Value="Stretch" /></Style>
   <Style Selector="dockc|DocumentTabStrip.tabList dockc|DocumentTabStripItem TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis" /><Setter Property="MaxWidth" Value="{DynamicResource Tab.ListTextMax}" /></Style>
