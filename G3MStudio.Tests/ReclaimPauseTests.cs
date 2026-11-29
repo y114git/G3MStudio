@@ -22,7 +22,8 @@ public sealed class ReclaimPauseTests(ITestOutputHelper output)
         var paused = (GC.GetTotalPauseDuration() - pause).TotalMilliseconds;
         output.WriteLine($"pause {paused:F1} ms");
         Assert.True(GC.CollectionCount(2) > gen2);
-        Assert.False(dead.IsAlive);
+        // A background collection returns before it ends: on a busy machine the garbage is freed a moment later.
+        Assert.True(SpinWait.SpinUntil(() => !dead.IsAlive, TimeSpan.FromSeconds(10)));
         Budget.AssertUnder(paused, 150, "pause of ProcessMemory.Reclaim", output);
         GC.KeepAlive(live);
     }
