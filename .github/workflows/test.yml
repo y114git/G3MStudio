@@ -51,12 +51,20 @@ jobs:
         run: |
           cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
           bash tools/test-parallel.sh $(( cpus > 2 ? cpus - 1 : 2 ))
+      - name: Keep the test output
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-output-${{ matrix.name }}
+          path: .test-shards/*.txt
+          retention-days: 14
 
   # A runner that is never acquired (macOS capacity) cancels its job: start the same tests again, twice at most.
+  # Only a cancelled run starts again: a failed test stays red with its output, so it gets fixed instead of retried away.
   retry:
     name: Start the tests again
     needs: test
-    if: ${{ always() && needs.test.result != 'success' && github.event_name != 'pull_request' && fromJSON(github.event.inputs.attempt || '1') < 3 }}
+    if: ${{ always() && needs.test.result == 'cancelled' && github.event_name != 'pull_request' && fromJSON(github.event.inputs.attempt || '1') < 3 }}
     runs-on: ubuntu-latest
     permissions:
       actions: write

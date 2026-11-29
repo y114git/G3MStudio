@@ -2,8 +2,8 @@
 # Runs the test project as several processes at once. The headless UI session of one process is single threaded,
 # so the speed-up comes from splitting the test classes over processes (each has its own session and static state).
 # Usage: tools/test-parallel.sh [shards] [previous.trx]   (shards can also come from TEST_SHARDS, the output folder from TEST_OUT; default shards = min(cpu/3, 6): more processes only fight over the cores; the trx, by default the last run, only balances the split)
-# A test that fails in a shard runs once more on its own: time budgets measured while the other shards draw use more than they would alone. It counts as passed
-# only when that run passes, and the summary names it. TEST_CONFIGURATION picks the build configuration (Debug by default).
+# A test that only missed a time budget in a shard runs once more on its own: budgets measured while the other shards draw use more than they would alone.
+# It counts as passed only when that run passes, and the summary names it. Any other failure fails the run. TEST_CONFIGURATION picks the build configuration (Debug by default).
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -65,7 +65,8 @@ for f in "$out"/shard*.txt; do
   [ "$(cat "${f%.txt}.code")" = 0 ] || bad=1
 done
 
-# Failed tests run again alone. A shard that ended without a failed test (a crash, a hang) stays a failure.
+# A test that only missed a time budget runs again alone: budgets measured while the other shards draw use more time than they would alone.
+# Every other failure stands, also when it would pass on a second try: a test that fails only sometimes is a bug to fix.
 failed="$(grep -hE "^  Failed " "$out"/shard*.txt | sed -E 's/^  Failed ([^ (]*).*/\1/' | sort -u)"
 if [ "$bad" = 1 ] && [ -n "$failed" ]; then
   crashed=0
@@ -73,13 +74,24 @@ if [ "$bad" = 1 ] && [ -n "$failed" ]; then
     [ "$(cat "${f%.txt}.code")" = 0 ] || grep -qE "^  Failed " "$f" || crashed=1
     grep -qE "^(Passed|Failed)!" "$f" || crashed=1
   done
-  filter="$(echo "$failed" | sed 's/^/FullyQualifiedName=/' | paste -sd '|' -)"
-  if dotnet test G3MStudio.Tests --no-build --nologo -c "$config" --filter "$filter" --blame-hang-timeout 12m > "$out/rerun.txt" 2>&1 && [ "$crashed" = 0 ]; then
-    echo "passed when run alone (they failed beside the other shards):"
-    echo "$failed" | sed 's/^/  /'
-    bad=0
-  else
-    grep -E "^(Passed|Failed)!|^  Failed " "$out/rerun.txt" | sed 's/^/rerun: /'
+  timing="" real=""
+  for t in $failed; do
+    # The error block of the test: from its Failed line to the next result line.
+    reason="$(awk -v t="  Failed $t" 'index($0, t) == 1 { on = 1; next } on && /^  (Failed|Passed|Skipped) |^(Passed|Failed)!/ { on = 0 } on' "$out"/shard*.txt)"
+    if echo "$reason" | grep -qE "budget [0-9]+ ms|blocked the UI thread for"; then timing="$timing $t"; else real="$real $t"; fi
+  done
+  if [ "$crashed" = 0 ] && [ -z "$real" ]; then
+    filter="$(echo $timing | tr ' ' '\n' | sed 's/^/FullyQualifiedName=/' | paste -sd '|' -)"
+    if dotnet test G3MStudio.Tests --no-build --nologo -c "$config" --filter "$filter" --blame-hang-timeout 12m > "$out/rerun.txt" 2>&1; then
+      echo "within their time budgets when run alone (they missed them beside the other shards):"
+      echo $timing | tr ' ' '\n' | sed 's/^/  /'
+      bad=0
+    else
+      grep -E "^(Passed|Failed)!|^  Failed " "$out/rerun.txt" | sed 's/^/rerun: /'
+    fi
+  elif [ -n "$real" ]; then
+    echo "failed (not a time budget, so not run again):"
+    echo $real | tr ' ' '\n' | sed 's/^/  /'
   fi
 fi
 echo "elapsed $(( $(date +%s) - start )) s, shards $shards"
