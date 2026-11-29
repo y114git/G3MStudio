@@ -19,9 +19,12 @@ internal sealed class LiteralDetacher
     /// </summary>
     public bool Moved { get; private set; }
 
-    public void Detach(GameMakerData data, GameMakerNamedResource resource, string oldName, ReferenceIndex index)
+    public void Detach(GameMakerData data, GameMakerNamedResource resource, string oldName, ReferenceIndex index) => Detach(data, resource.Name, oldName, index);
+
+    /// <summary>The same for the literals that share the name entry <paramref name="name"/> (of a variable or a function).</summary>
+    public void Detach(GameMakerData data, GameMakerString name, string oldName, ReferenceIndex index)
     {
-        var literals = index.FindUsages(resource.Name).Where(u => u.InstructionOffset >= 0 && u.Holder is GameMakerInstruction { ValueString: not null }).Select(u => (GameMakerInstruction)u.Holder).Distinct().ToList();
+        var literals = index.FindUsages(name).Where(u => u.InstructionOffset >= 0 && u.Holder is GameMakerInstruction { ValueString: not null }).Select(u => (GameMakerInstruction)u.Holder).Distinct().ToList();
         if (literals.Count == 0) return;
         var own = data.Strings.MakeString(oldName, true);
         _added.Add(own);
