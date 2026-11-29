@@ -11,11 +11,12 @@ public sealed record ResourceRename(string Type, string Old, string New);
 /// Renames several resources as one edit, through G3MLib's rename service, which judges name clashes on the names after the whole batch: names may swap or shift
 /// (a to b and b to a). Renames whose code entries share a name string (a collision event of two renamed objects) run in a later round of the same edit.
 /// </summary>
-public sealed class RenameResourcesCommand(IReadOnlyList<ResourceRename> renames) : EditCommand
+public sealed class RenameResourcesCommand(IReadOnlyList<ResourceRename> renames, bool renameStrings = true) : EditCommand
 {
     public const string Name = "renameMany";
 
     private readonly List<RenameChangeSet> _rounds = [];
+    private readonly LiteralDetacher _literals = new();
     private IReadOnlyList<ProjectTouch>? _touches;
 
     public override string Kind => Name;
@@ -24,19 +25,23 @@ public sealed class RenameResourcesCommand(IReadOnlyList<ResourceRename> renames
 
     public IReadOnlyList<ResourceRename> Renames => renames;
 
-    public override IReadOnlyDictionary<string, string> Args { get; } = new Dictionary<string, string> { ["items"] = JsonSerializer.Serialize(renames) };
+    public override IReadOnlyDictionary<string, string> Args { get; } = new Dictionary<string, string> { ["items"] = JsonSerializer.Serialize(renames) }
+        .Concat(renameStrings ? [] : [new KeyValuePair<string, string>("strings", "0")]).ToDictionary();
 
-    public static RenameResourcesCommand FromArgs(IReadOnlyDictionary<string, string> args) => new(JsonSerializer.Deserialize<List<ResourceRename>>(args["items"]) ?? []);
+    public static RenameResourcesCommand FromArgs(IReadOnlyDictionary<string, string> args) => new(JsonSerializer.Deserialize<List<ResourceRename>>(args["items"]) ?? [], args.GetValueOrDefault("strings") != "0");
 
     public override IReadOnlyList<ProjectTouch>? Touches => _touches;
 
-    public override bool KeepsReferences => true;
+    public override bool KeepsReferences => _literals.IsEmpty;
 
     public override void Apply(GameMakerData data)
     {
         // The history drops the cached index after every edit but a rename, so it is never stale here.
         var index = ReferenceCache.Of(data).Get(data);
         var resources = renames.Select(r => Find(data, r)).ToList();
+        _literals.Reattach(data);
+        if (!renameStrings)
+            for (var i = 0; i < resources.Count; i++) _literals.Detach(data, resources[i], renames[i].Old, index);
         var left = resources.Select((resource, i) => RenameRequest.ForResource(resource, renames[i].New)).ToList();
         _rounds.Clear();
         try
@@ -69,6 +74,7 @@ public sealed class RenameResourcesCommand(IReadOnlyList<ResourceRename> renames
     {
         for (var i = _rounds.Count - 1; i >= 0; i--) _rounds[i].Undo();
         _rounds.Clear();
+        _literals.Reattach(data);
     }
 
     private static GameMakerNamedResource Find(GameMakerData data, ResourceRename r) =>

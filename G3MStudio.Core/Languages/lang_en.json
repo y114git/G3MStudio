@@ -1070,7 +1070,7 @@
       "none": "Nothing to rename.",
       "count": "{count} {count:place|places} in this code will change. You can still rename.",
       "across": "{uses} {uses:use|uses} and {strings} {strings:string|strings} in {entries} code {entries:entry|entries} will change.",
-      "direct": "{count} code {count:entry|entries} cannot be decompiled. The name is renamed in the name tables instead, so every use changes, including uses after a dot (other.name, structs).",
+      "direct": "{count} code {count:entry|entries} cannot be decompiled. The name is renamed in the name tables instead, so every use changes, including names after a dot (other.name, struct keys). String literals are not renamed.",
       "invalid": "The new name is not a valid GML name.",
       "same": "The new name is the same as the old one.",
       "member": "This is a member of another instance. Only this code entry changes.",

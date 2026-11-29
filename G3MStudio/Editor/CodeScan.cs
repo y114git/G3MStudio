@@ -40,7 +40,7 @@ public static class CodeScan
                 using (workspace.Lock.Read()) text = CodeText.Decompile(workspace.Data, entry, context);
                 if (text.Contains(name, StringComparison.Ordinal)) found.Add((entry, text));
             }
-            catch (Exception e) when (e is InvalidOperationException or ArgumentException or NullReferenceException or IndexOutOfRangeException)
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException or NullReferenceException or IndexOutOfRangeException or G3MLib.Analyzer.Decompiler.DecompilerException)
             {
                 // An entry the decompiler gives up on has no text to search.
                 unreadable?.Add(entry);

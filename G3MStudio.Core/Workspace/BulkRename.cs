@@ -78,14 +78,14 @@ public static class BulkRename
         return duplicated.Contains((type, next)) ? Duplicate : null;
     }
 
-    /// <summary>One undo step for every rename that can run; null when none can. A swap or a chain (a name that another rename gives up) goes through the rename service as one batch.</summary>
-    public static EditCommand? Command(IEnumerable<RenameStep> steps)
+    /// <summary>One undo step for every rename that can run; null when none can. A swap or a chain (a name that another rename gives up) goes through the rename service as one batch. With <paramref name="renameStrings"/> off, code string literals that equal an old name keep it.</summary>
+    public static EditCommand? Command(IEnumerable<RenameStep> steps, bool renameStrings = true)
     {
         var run = steps.Where(s => s.Runs).ToList();
         if (run.Count == 0) return null;
         var olds = run.Select(s => (s.Type, s.Old)).ToHashSet();
-        if (run.Any(s => olds.Contains((s.Type, s.New)))) return new RenameResourcesCommand([.. run.Select(s => new ResourceRename(s.Type, s.Old, s.New))]);
-        var each = run.Select(s => (EditCommand)new RenameResourceCommand(s.Type, s.Old, s.New)).ToList();
+        if (run.Any(s => olds.Contains((s.Type, s.New)))) return new RenameResourcesCommand([.. run.Select(s => new ResourceRename(s.Type, s.Old, s.New))], renameStrings);
+        var each = run.Select(s => (EditCommand)new RenameResourceCommand(s.Type, s.Old, s.New, renameStrings)).ToList();
         return each.Count == 1 ? each[0] : new GroupCommand(each);
     }
 }

@@ -147,8 +147,7 @@ public sealed partial class RenameResourceCommand(string type, string oldName, s
     public const string Name = "rename";
 
     private RenameChangeSet? _changes;
-    private GameMakerString? _literals;
-    private readonly List<(GameMakerInstruction Instruction, GameMakerResourceById<GameMakerString, GameMakerChunkSTRG> Before)> _detached = [];
+    private readonly LiteralDetacher _literals = new();
 
     public override string Kind => Name;
 
@@ -162,7 +161,7 @@ public sealed partial class RenameResourceCommand(string type, string oldName, s
     public override IReadOnlyList<ProjectTouch>? Touches => _touches;
 
     // Moved literals leave the cached index pointing at the old entry.
-    public override bool KeepsReferences => _detached.Count == 0;
+    public override bool KeepsReferences => _literals.IsEmpty;
 
     public override void Apply(GameMakerData data)
     {
@@ -170,15 +169,15 @@ public sealed partial class RenameResourceCommand(string type, string oldName, s
             ?? throw new InvalidOperationException($"'{oldName}' was not found in {type}.");
         // The history drops the cached index after every edit but a rename, so it is never stale here.
         var index = ReferenceCache.Of(data).Get(data);
-        _detached.Clear();
-        if (!renameStrings) DetachLiterals(data, resource, index);
+        _literals.Reattach(data);
+        if (!renameStrings) _literals.Detach(data, resource, oldName, index);
         try
         {
             _changes = RenameService.RenameResource(data, resource, newName, index);
         }
         catch
         {
-            Reattach(data);
+            _literals.Reattach(data);
             throw;
         }
 
@@ -188,28 +187,7 @@ public sealed partial class RenameResourceCommand(string type, string oldName, s
     public override void Revert(GameMakerData data)
     {
         _changes?.Undo();
-        Reattach(data);
-    }
-
-    /// <summary>Points every code string literal that equals the old name at a new entry with the same text, so the rename of the name entry leaves them alone.</summary>
-    private void DetachLiterals(GameMakerData data, GameMakerNamedResource resource, ReferenceIndex index)
-    {
-        var literals = index.FindUsages(resource.Name).Where(u => u.InstructionOffset >= 0 && u.Holder is GameMakerInstruction { ValueString: not null }).Select(u => (GameMakerInstruction)u.Holder).Distinct().ToList();
-        if (literals.Count == 0) return;
-        _literals = data.Strings.MakeString(oldName, true);
-        foreach (var instruction in literals)
-        {
-            _detached.Add((instruction, instruction.ValueString));
-            instruction.ValueString = new(_literals);
-        }
-    }
-
-    private void Reattach(GameMakerData data)
-    {
-        if (_literals is null) return;
-        foreach (var (instruction, before) in _detached) instruction.ValueString = before;
-        data.Strings.Remove(_literals);
-        _literals = null;
+        _literals.Reattach(data);
     }
 }
 

@@ -417,5 +417,5 @@ public sealed partial class MainWindow
         }, workspace.Nicknames).AskAsync(this);
     }
 
-    private static EditCommand? BulkRename_Command(IReadOnlyList<RenameStep> steps) => Core.Workspace.BulkRename.Command(steps);
+    private EditCommand? BulkRename_Command(IReadOnlyList<RenameStep> steps) => Core.Workspace.BulkRename.Command(steps, Workspaces.Settings.Current.RenameStrings);
 }
