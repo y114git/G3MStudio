@@ -56,7 +56,7 @@ public sealed class ExternalAudio : IDisposable
     /// <summary>Counts every change of the held audio, so an open player knows that its audio is out of date.</summary>
     public int Version { get; private set; }
 
-    /// <summary>The edit commands find the store of their workspace through the model they are applied to.</summary>
+    /// <summary>Null for a model that no opened workspace registered, such as one a test or a project merge builds by hand.</summary>
     internal static ExternalAudio? Of(GameMakerData data) => Registry.TryGetValue(data, out var found) ? found : null;
 
     /// <summary>The store of the model, or a clear error for a model that no workspace holds (an audio group edit needs its workspace).</summary>

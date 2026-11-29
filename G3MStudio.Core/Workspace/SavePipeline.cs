@@ -123,7 +123,7 @@ public sealed partial class SavePipeline(UserData userData, int backupCount = 3)
             }
 
             if (!result.Saved) RollBack(swapped);
-            else foreach (var (file, copy) in swapped.Where(x => x.Copy is not null)) RotateBackups(file, copy!);
+            else foreach (var (file, copy) in swapped) if (copy is not null) RotateBackups(file, copy);
             if (partial is null) return backupFailure is null ? result : result with { BackupFailure = backupFailure };
             if (result.Saved) RotateBackups(target, partial);
             else TryDelete(partial);
