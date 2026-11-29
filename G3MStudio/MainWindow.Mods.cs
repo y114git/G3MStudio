@@ -100,11 +100,14 @@ public sealed partial class MainWindow
     private Task<PatchCreateResult> CreatePatchFromAsync(string original, Workspace workspace, string output, CancellationToken token)
     {
         var cache = ModCache;
-        if (workspace.History.IsDirty) return PatchService.CreatePatchAsync(original, workspace.Path, output, cacheOptions: cache, cancellationToken: token);
-        return Task.Run(() =>
+        return Task.Run(async () =>
         {
+            PatchCreateResult? fromModel = null;
             // The read lock belongs to this thread, so it must be held here while the call finishes; this pool thread has no context to deadlock on.
-            using (workspace.Lock.Read()) return PatchService.CreatePatchAsync(original, workspace.Path, output, precomputedModifiedData: workspace.Data, cacheOptions: cache, cancellationToken: token).GetAwaiter().GetResult();
+            // Unsaved edits are checked under the same lock, so none can land between the check and the read.
+            using (workspace.Lock.Read())
+                if (!workspace.History.IsDirty) fromModel = PatchService.CreatePatchAsync(original, workspace.Path, output, precomputedModifiedData: workspace.Data, cacheOptions: cache, cancellationToken: token).GetAwaiter().GetResult();
+            return fromModel ?? await PatchService.CreatePatchAsync(original, workspace.Path, output, cacheOptions: cache, cancellationToken: token);
         }, token);
     }
 
