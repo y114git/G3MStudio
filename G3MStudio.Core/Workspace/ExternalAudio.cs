@@ -145,10 +145,17 @@ public sealed class ExternalAudio : IDisposable
         }
     }
 
+    private string GroupPath(GameMakerSound sound) => Locate(sound) is { Kind: ExternalKind.Group } source ? source.Path : throw new InvalidOperationException("The audio group file is not there.");
+
+    // Why a save must not use the edit: its file changed on disk after the audio was replaced. Null when it did not.
+    private static string? ChangedOutside(GroupEdit edit) => FileStamp.Of(edit.Path) != edit.Stamp
+        ? $"{Path.GetFileName(edit.Path)} was changed outside G3MStudio after its audio was replaced. Undo the replace and do it again."
+        : null;
+
     /// <summary>Holds new audio for the entry of a sound until the save. Returns what <see cref="Unstage"/> needs.</summary>
     internal Staged Stage(GameMakerSound sound, byte[] audio)
     {
-        var path = Locate(sound) is { Kind: ExternalKind.Group } source ? source.Path : throw new InvalidOperationException("The audio group file is not there.");
+        var path = GroupPath(sound);
         lock (_gate)
         {
             if (!_edits.TryGetValue(sound.GroupID, out var edit)) _edits[sound.GroupID] = edit = new GroupEdit(path, FileStamp.Of(path));
@@ -176,7 +183,7 @@ public sealed class ExternalAudio : IDisposable
             {
                 if (edit is null)
                 {
-                    var path = Locate(sound) is { Kind: ExternalKind.Group } source ? source.Path : throw new InvalidOperationException("The audio group file is not there.");
+                    var path = GroupPath(sound);
                     _edits[staged.Group] = edit = new GroupEdit(path, FileStamp.Of(path));
                 }
 
@@ -199,12 +206,7 @@ public sealed class ExternalAudio : IDisposable
             List<SidecarWrite> writes = [];
             foreach (var edit in _edits.Values)
             {
-                if (FileStamp.Of(edit.Path) != edit.Stamp)
-                {
-                    problem = $"{Path.GetFileName(edit.Path)} was changed outside G3MStudio after its audio was replaced. Undo the replace and do it again.";
-                    return [];
-                }
-
+                if ((problem = ChangedOutside(edit)) is not null) return [];
                 var path = edit.Path;
                 var replaced = edit.Replaced.ToDictionary(); // a copy: the player may still ask while the save runs
                 writes.Add(new SidecarWrite(path, temp => Build(path, temp, replaced)));
@@ -253,12 +255,7 @@ public sealed class ExternalAudio : IDisposable
                     continue;
                 }
 
-                if (FileStamp.Of(edit.Path) != edit.Stamp)
-                {
-                    problem = $"{Path.GetFileName(edit.Path)} was changed outside G3MStudio after its audio was replaced. Undo the replace and do it again.";
-                    return [];
-                }
-
+                if ((problem = ChangedOutside(edit)) is not null) return [];
                 var replaced = edit.Replaced.ToDictionary();
                 writes.Add(new SidecarWrite(dest, temp => Build(source, temp, replaced), Backup: !forRun));
             }
