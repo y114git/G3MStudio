@@ -55,7 +55,7 @@ public sealed partial class MainWindow
         if (await PickPatchFile(Loc.Current["mods.pickReport"], true) is not { } report) return;
         await RunPatchAsync("mods.comparing", async token =>
         {
-            var result = await G3MLib.Modding.Diffing.DiffService.CompareAsync(left.Path, right.Path, report, G3MLib.Modding.Diffing.DiffReportMode.Standard, null, token);
+            var result = await G3MLib.Modding.Diffing.DiffService.CompareAsync(left.Path, right.Path, report, ModsSettings.FullDiffReport ? G3MLib.Modding.Diffing.DiffReportMode.Full : G3MLib.Modding.Diffing.DiffReportMode.Standard, ModCache, token);
             return (result.Success, result.Success ? Loc.Current.Format("mods.compared", ("path", report), ("count", result.DifferenceCount)) : result.Error);
         });
     }

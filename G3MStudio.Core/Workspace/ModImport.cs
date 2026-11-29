@@ -66,14 +66,23 @@ public static class ModImport
     /// <summary>Copies one payload out of the ZIP into the folder, under its file name only. Returns the path.</summary>
     public static string Extract(string zipPath, ModPatch patch, string folder)
     {
-        var member = patch.Member ?? throw new InvalidDataException("The payload is not inside the mod.");
-        if (member.Contains("..", StringComparison.Ordinal)) throw new InvalidDataException("The payload path leaves the mod.");
         using var zip = ZipFile.OpenRead(zipPath);
-        var entry = zip.GetEntry(member) ?? throw new InvalidDataException("The payload " + member + " is not in the ZIP.");
-        if (entry.Length > MaxPayloadBytes) throw new InvalidDataException("The payload is larger than 4 GiB.");
+        var entry = Entry(zip, patch);
         Directory.CreateDirectory(folder);
-        var target = Path.Combine(folder, Path.GetFileName(member));
+        var target = Path.Combine(folder, Path.GetFileName(entry.FullName));
         entry.ExtractToFile(target, true);
         return target;
+    }
+
+    /// <summary>Opens one payload as a stream, without a copy on disk. The stream cannot seek; the archive must stay open while it is read.</summary>
+    public static Stream Open(ZipArchive zip, ModPatch patch) => Entry(zip, patch).Open();
+
+    private static ZipArchiveEntry Entry(ZipArchive zip, ModPatch patch)
+    {
+        var member = patch.Member ?? throw new InvalidDataException("The payload is not inside the mod.");
+        if (member.Contains("..", StringComparison.Ordinal)) throw new InvalidDataException("The payload path leaves the mod.");
+        var entry = zip.GetEntry(member) ?? throw new InvalidDataException("The payload " + member + " is not in the ZIP.");
+        if (entry.Length > MaxPayloadBytes) throw new InvalidDataException("The payload is larger than 4 GiB.");
+        return entry;
     }
 }

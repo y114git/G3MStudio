@@ -147,6 +147,9 @@ internal sealed class FakeShell : IShell
     public void ApplyPatch() { }
     public void ValidatePatch() { }
     public void ApplyMod() { }
+    public void ApplyXDelta() { }
+    public void CreateXDelta() { }
+    public void ApplyBps() { }
     public void Undo() { }
     public void Redo() { }
     public void Rename() { }

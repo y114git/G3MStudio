@@ -271,6 +271,12 @@ public interface IShell : IOrganizeShell
     void ValidatePatch();
     void ApplyMod();
 
+    void ApplyXDelta();
+
+    void CreateXDelta();
+
+    void ApplyBps();
+
     void Undo();
 
     void Redo();

@@ -1,7 +1,10 @@
 using G3MStudio.Core.Settings;
 using Avalonia.Platform.Storage;
+using G3MLib.Modding.Caching;
+using G3MLib.Modding.Logging;
 using G3MLib.Modding.Merging;
 using G3MLib.Modding.Patching;
+using G3MLib.Modding.Resources;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Core.Notifications;
 using G3MStudio.Localization;
@@ -40,6 +43,17 @@ public sealed partial class MainWindow
         return [.. files.Select(f => f.TryGetLocalPath()).OfType<string>()];
     }
 
+    private ModsOptions ModsSettings => Workspaces.Settings.Current.Mods;
+
+    /// <summary>The analysis cache of the library in Studio's data folder: a second run on the same game skips the hashing. None when the setting is off.</summary>
+    private G3MCacheOptions ModCache => ModsSettings.UseCache ? G3MCacheOptions.FromDirectory(Workspaces.Settings.UserData.Combine("g3mcache")) : G3MCacheOptions.None;
+
+    /// <summary>Receives (done, total) of every progress report of a Mods operation. Tests set it.</summary>
+    public Action<int, int>? PatchProgressProbe { get; set; }
+
+    /// <summary>The steps of an in-memory apply (one per resource type) go to the Output panel; the overlay follows the library's own percentage.</summary>
+    private IProgress<BatchProgress> StepLog => new Progress<BatchProgress>(p => _live.Log.Add($"{p.Item} {p.Done}/{p.Total}", false));
+
     public void ExportMod() => ExportModAsync().Forget();
 
     /// <summary>Makes a G3M mod zip from the open (saved) data file: a patch against the chosen original plus a generated mod_config.json to edit later.</summary>
@@ -67,7 +81,7 @@ public sealed partial class MainWindow
             var patch = Path.Combine(folder, "mod.g3mpatch");
             try
             {
-                var result = await PatchService.CreatePatchAsync(original, workspace.Path, patch, cancellationToken: token);
+                var result = await CreatePatchFromAsync(original, workspace, patch, token);
                 if (!result.Success) return (false, result.Error);
                 var game = workspace.Data.GeneralInfo?.Name?.Content ?? Path.GetFileNameWithoutExtension(workspace.Path);
                 ModPackage.Write(output, patch, workspace.Name, game, Path.GetFileName(workspace.Path));
@@ -78,6 +92,20 @@ public sealed partial class MainWindow
                 Directory.Delete(folder, true);
             }
         });
+
+    /// <summary>
+    /// Makes a patch from the original file to the saved data file of the workspace. With no unsaved edits the open data is the modified file, so the library takes it
+    /// instead of reading the file again; the call then runs on one pool thread under the read lock, which does not allow a change meanwhile.
+    /// </summary>
+    private Task<PatchCreateResult> CreatePatchFromAsync(string original, Workspace workspace, string output, CancellationToken token)
+    {
+        var cache = ModCache;
+        if (workspace.History.IsDirty) return PatchService.CreatePatchAsync(original, workspace.Path, output, cacheOptions: cache, cancellationToken: token);
+        return Task.Run(() =>
+        {
+            using (workspace.Lock.Read()) return PatchService.CreatePatchAsync(original, workspace.Path, output, precomputedModifiedData: workspace.Data, cacheOptions: cache, cancellationToken: token).GetAwaiter().GetResult();
+        }, token);
+    }
 
     public void MergePatches() => MergePatchesAsync().Forget();
 
@@ -96,8 +124,12 @@ public sealed partial class MainWindow
         if (await PickPatchFile(Loc.Current["mods.pickPatchOut"], true) is not { } output) return;
         await RunPatchAsync("mods.merging", async token =>
         {
-            var result = await MergeService.MergePatchesAsync(original, [.. patches], new MergeOptions { OutputPath = output, UseCodeMerge = true, UsePropertyMerge = true }, token);
-            return (result.Success, result.Success ? Loc.Current.Format("mods.merged", ("path", output), ("merged", result.AutoMerged), ("conflicts", result.TotalConflicts)) : result.Error);
+            // The library writes this report next to the output by itself when something conflicts; the setting asks for it in every case.
+            var report = Path.ChangeExtension(output, ".merge_log.md");
+            var result = await MergeService.MergePatchesAsync(original, [.. patches], new MergeOptions { OutputPath = output, UseCodeMerge = true, UsePropertyMerge = true, CacheOptions = ModCache, ReportPath = ModsSettings.MergeReport ? report : null }, token);
+            if (!result.Success) return (false, result.Error);
+            var text = Loc.Current.Format("mods.merged", ("path", output), ("merged", result.AutoMerged), ("conflicts", result.TotalConflicts));
+            return (true, (ModsSettings.MergeReport || result.TotalConflicts > 0) && File.Exists(report) ? text + " " + Loc.Current.Format("mods.mergedReport", ("path", report)) : text);
         });
     }
 
@@ -125,7 +157,7 @@ public sealed partial class MainWindow
         {
             PatchApplyResult? result = null;
             // ApplyBulkAsync runs the action on a pool thread, where blocking cannot deadlock.
-            await workspace.ApplyBulkAsync(() => result = PatchService.ApplyPatchAsync(workspace.Data, patch, new PatchApplyOptions { DataFilePath = workspace.Path }, null, token).GetAwaiter().GetResult(), true);
+            await workspace.ApplyBulkAsync(() => result = PatchService.ApplyPatchAsync(workspace.Data, patch, new PatchApplyOptions { DataFilePath = workspace.Path }, StepLog, token).GetAwaiter().GetResult(), true);
             return result is { Success: true } ? (true, Loc.Current.Format("mods.appliedOpen", ("name", name))) : (false, (result?.Error ?? Loc.Current["mods.unknownError"]) + " " + Loc.Current["mods.openPartly"]);
         });
     }
@@ -160,35 +192,22 @@ public sealed partial class MainWindow
         if (!await Confirm(Loc.Current["mods.modTitle"], Loc.Current.Format("mods.openModAsk", ("name", mod.Name), ("version", mod.Version), ("count", usable.Count), ("file", file)))) return;
         await RunPatchAsync("mods.applyingOpen", async token =>
         {
-            var work = Directory.CreateTempSubdirectory("g3mstudio-mod-").FullName;
-            try
+            string? error = null;
+            await workspace.ApplyBulkAsync(() =>
             {
-                string? error = null;
-                await workspace.ApplyBulkAsync(() =>
+                // The payloads are read straight from the archive; no copy goes to the temp folder.
+                using var zip = System.IO.Compression.ZipFile.OpenRead(zipPath);
+                foreach (var patch in usable)
                 {
-                    foreach (var (patch, index) in usable.Select((p, i) => (p, i)))
-                    {
-                        var payload = ModImport.Extract(zipPath, patch, Directory.CreateDirectory(Path.Combine(work, index.ToString(System.Globalization.CultureInfo.InvariantCulture))).FullName);
-                        // Runs on the pool thread of ApplyBulkAsync, where blocking cannot deadlock.
-                        var result = PatchService.ApplyPatchAsync(workspace.Data, payload, new PatchApplyOptions { DataFilePath = workspace.Path }, null, token).GetAwaiter().GetResult();
-                        if (result.Success) continue;
-                        error = result.Error;
-                        return;
-                    }
-                }, true);
-                return error is null ? (true, Loc.Current.Format("mods.appliedOpen", ("name", mod.Name))) : (false, error + " " + Loc.Current["mods.openPartly"]);
-            }
-            finally
-            {
-                try
-                {
-                    Directory.Delete(work, true);
+                    using var payload = ModImport.Open(zip, patch);
+                    // Runs on the pool thread of ApplyBulkAsync, where blocking cannot deadlock.
+                    var result = PatchService.ApplyPatchAsync(workspace.Data, payload, new PatchApplyOptions { DataFilePath = workspace.Path }, StepLog, token).GetAwaiter().GetResult();
+                    if (result.Success) continue;
+                    error = result.Error;
+                    return;
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    // The folder is in the temp folder; a payload that is still open is cleaned up with it later.
-                }
-            }
+            }, true);
+            return error is null ? (true, Loc.Current.Format("mods.appliedOpen", ("name", mod.Name))) : (false, error + " " + Loc.Current["mods.openPartly"]);
         });
     }
 
@@ -289,7 +308,7 @@ public sealed partial class MainWindow
                 {
                     var payload = ModImport.Extract(zipPath, usable[i], work);
                     var next = i == usable.Count - 1 ? output : Path.Combine(work, "step" + i + ".win");
-                    var result = await PatchService.ApplyPatchAsync(current, payload, next, cancellationToken: token);
+                    var result = await PatchService.ApplyPatchAsync(current, payload, next, verifyModifiedHash: ModsSettings.VerifyResult, cancellationToken: token);
                     if (!result.Success) return (false, result.Error);
                     current = next;
                 }
@@ -315,7 +334,7 @@ public sealed partial class MainWindow
             if (await PickPatchFile(Loc.Current["mods.pickPatchOut"], true) is not { } output) return;
             await RunPatchAsync("mods.creating", async token =>
             {
-                var result = await PatchService.CreatePatchAsync(original, workspace.Path, output, cancellationToken: token);
+                var result = await CreatePatchFromAsync(original, workspace, output, token);
                 return (result.Success, result.Success ? Loc.Current.Format("mods.created", ("path", output)) : result.Error);
             });
         }
@@ -353,7 +372,7 @@ public sealed partial class MainWindow
 
         await RunPatchAsync("mods.applying", async token =>
         {
-            var result = await PatchService.ApplyPatchAsync(data, patch, output, cancellationToken: token);
+            var result = await PatchService.ApplyPatchAsync(data, patch, output, verifyModifiedHash: ModsSettings.VerifyResult, cancellationToken: token);
             return (result.Success, result.Success ? Loc.Current.Format("mods.applied", ("path", output)) : result.Error);
         });
     }
@@ -363,7 +382,7 @@ public sealed partial class MainWindow
         if (await PickPatchFile(Loc.Current["mods.pickPatch"], false) is not { } patch) return;
         await RunPatchAsync("mods.validating", async token =>
         {
-            var result = await PatchService.ValidatePatchAsync(patch, Workspaces.Current?.Path, cancellationToken: token);
+            var result = await PatchService.ValidatePatchAsync(patch, Workspaces.Current?.Path, ModCache, token);
             return (result.Success, result.Success ? Loc.Current.Format("mods.valid", ("name", Path.GetFileName(patch))) : result.Error);
         });
     }
@@ -375,6 +394,14 @@ public sealed partial class MainWindow
         using var source = _exporting = new CancellationTokenSource();
         (_exportName, _exportDone, _exportTotal) = (what, 0, 0);
         ShowProgress();
+        // The library reports through a scope of this operation only: its messages go to the Output panel and its percentage to the overlay.
+        IProgress<ModdingProgress> progress = new Progress<ModdingProgress>(p =>
+        {
+            (_exportDone, _exportTotal) = p.IsComplete ? (100, 100) : (p.Current, p.Total);
+            PatchProgressProbe?.Invoke(_exportDone, _exportTotal);
+            ShowProgress();
+        });
+        using var scope = LogService.BeginScope(m => { if (m.Level != ModdingLogLevel.Trace) _live.Log.Add(m.Message, m.Level == ModdingLogLevel.Error); }, progress.Report);
         try
         {
             var (ok, text) = await run(source.Token);

@@ -92,6 +92,9 @@ public sealed record AppSettings
     /// <summary>Defaults of the data file comparison (<see cref="DiffOptions"/>).</summary>
     public DiffOptions Diff { get; init; } = new();
 
+    /// <summary>How the Mods menu runs the patch, merge, compare and xdelta tools (<see cref="ModsOptions"/>).</summary>
+    public ModsOptions Mods { get; init; } = new();
+
     /// <summary>Defaults of the image editor (<see cref="ImageOptions"/>).</summary>
     public ImageOptions Image { get; init; } = new();
 
@@ -405,6 +408,7 @@ public sealed record AppSettings
             AutoTile = (AutoTile ?? new()).Clamped(),
             Repack = (Repack ?? new()).Clamped(),
             Diff = (Diff ?? new()).Clamped(),
+            Mods = (Mods ?? new()).Clamped(),
             NewProjectKind = Enum.IsDefined(NewProjectKind) ? NewProjectKind : ProjectKind.Ask,
             Project = project with { AutoSaveSeconds = Math.Clamp(project.AutoSaveSeconds, 1, 3600), AutoSyncSeconds = Math.Clamp(project.AutoSyncSeconds, 1, 3600) },
         };

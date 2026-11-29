@@ -138,6 +138,9 @@ public static partial class AppCommands
         Add("mods.exportMod", null, shell.ExportMod, WorkspaceOpen);
         Add("mods.validatePatch", null, shell.ValidatePatch);
         Add("mods.applyMod", null, shell.ApplyMod);
+        Add("mods.applyXDelta", null, shell.ApplyXDelta);
+        Add("mods.createXDelta", null, shell.CreateXDelta);
+        Add("mods.applyBps", null, shell.ApplyBps);
         Add("file.close", "Ctrl+Alt+W", shell.CloseWorkspace, WorkspaceOpen);
         Add("file.exit", "Ctrl+Q", shell.Exit);
         Add("edit.undo", "Ctrl+Z", shell.Undo, WorkspaceOpen);

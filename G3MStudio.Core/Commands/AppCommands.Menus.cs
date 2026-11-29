@@ -65,7 +65,7 @@ public static partial class AppCommands
     public static readonly string[] OutsideMenuBar = [.. TabMenu.Where(id => id != "-"), "run.migrateOptions", "settings.resetPrompts"];
 
     /// <summary>The settings pages in the order of the Settings page, as language keys <c>settings.&lt;name&gt;</c>.</summary>
-    public static readonly string[] SettingsPages = ["appearance", "colors", "editor", "image", "sound", "diff", "rooms", "autoTile", "decompiler", "files", "projects", "run", "advanced", "privacy", "prompts", "modBase", "shortcuts"];
+    public static readonly string[] SettingsPages = ["appearance", "colors", "editor", "image", "sound", "diff", "rooms", "autoTile", "decompiler", "files", "projects", "run", "advanced", "privacy", "prompts", "mods", "modBase", "shortcuts"];
 
     /// <summary>The panels that can be shown again from View > Panels after they were closed. The key is the dock panel id.</summary>
     public static readonly string[] Panels = ["Explorer", "Search", "Inspector", "Problems", "Output", "Usages", "Reference", "History", "Git", "OpenEditors"];
@@ -92,7 +92,7 @@ public static partial class AppCommands
         ("menu.image", [.. ImageCommands.Select(c => c.Id)]),
         ("menu.code", [.. CodeCommands.Select(c => c.Id).SelectMany(id => CodeGroupStarts.Contains(id) ? new[] { "-", id } : [id])]),
         ("menu.run", ["run.game", "run.restart", "run.withRuntime", "run.stop"]),
-        ("menu.mods", ["mods.createPatch", "mods.applyPatch", "mods.applyMod", "mods.mergePatches", "mods.validatePatch", "-", "mods.compareDataFiles", "mods.applyPack", "mods.rememberBase", "mods.clearBase"]),
+        ("menu.mods", ["mods.createPatch", "mods.applyPatch", "mods.applyMod", "mods.mergePatches", "mods.validatePatch", "-", "mods.applyXDelta", "mods.createXDelta", "mods.applyBps", "-", "mods.compareDataFiles", "mods.applyPack", "mods.rememberBase", "mods.clearBase"]),
         ("menu.tools", ["tools.strings", "tools.roomOrder", "tools.textureGroups", "tools.audioGroups", "-", "tools.hexView", "tools.offsetMap", "tools.exportChunk", "tools.importChunk", "tools.writeDebugData", "tools.disassemble", "-", "tools.checkData", "tools.repairData", "-", "tools.repackTextures", "tools.exportPage", "tools.replacePage", "tools.resizePage", "-", "tools.runScript", "tools.runCommand", "tools.plugins"]),
         ("menu.window", ["tabs.next", "tabs.previous", "tabs.historyBack", "tabs.historyForward", "tabs.back", "tabs.forward", "-", "window.showAll", "window.closeAll"]),
         ("menu.layout", ["window.layout.studio", "window.layout.wide", "window.layout.code", "window.layout.canvas", "window.layout.minimal", "-", "window.layout.save", "window.layout.saved", "window.layout.reset", "-", "dock.toggleAll", "dock.toggleLeft", "dock.toggleRight", "dock.toggleBottom", "-", "dock.cycleEditorTabs"]),

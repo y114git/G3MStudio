@@ -172,6 +172,7 @@ public sealed partial class SettingsPage : UserControl
             x => x with { Overrides = d.Overrides, MemoryLimitMb = d.MemoryLimitMb, UndoLimitMb = d.UndoLimitMb, AskRiskyActions = d.AskRiskyActions, AllowUnsafeSilently = d.AllowUnsafeSilently },
             x => x with { CrashReports = d.CrashReports, UsageStats = d.UsageStats },
             Prompts.ResetAll,
+            x => x with { Mods = d.Mods },
             x => x with { ModBaseEnabled = d.ModBaseEnabled, ModBaseMaxMb = d.ModBaseMaxMb },
             x => x with { Shortcuts = d.Shortcuts },
         ];
@@ -206,7 +207,7 @@ public sealed partial class SettingsPage : UserControl
         (["settings.image"], () => ImageSection(s)), (["settings.sound"], () => SoundSection(s)), (["settings.diff"], () => DiffSection(s)),
         (["settings.rooms", "settings.autoTile"], () => RoomsSection(s)), (["settings.decompiler"], () => DecompilerSection(s)), (["settings.files"], () => FilesSection(s)),
         (["settings.projects"], () => ProjectsSection(s)), (["settings.run"], () => RunSection(s)), (["settings.advanced"], AdvancedSection),
-        (["settings.privacy"], () => PrivacySection(s)), (["settings.prompts"], () => PromptsSection(s)), (["settings.modBase"], () => ModBaseSection(s)), (["settings.shortcuts"], ShortcutsSection),
+        (["settings.privacy"], () => PrivacySection(s)), (["settings.prompts"], () => PromptsSection(s)), (["settings.mods", "settings.modBase"], () => [.. ModsSection(s), .. ModBaseSection(s)]), (["settings.shortcuts"], ShortcutsSection),
     ];
 
     private (TextBox Search, Button Clear) SearchBox()
