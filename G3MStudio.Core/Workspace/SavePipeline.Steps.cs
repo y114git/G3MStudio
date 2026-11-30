@@ -56,7 +56,7 @@ public sealed partial class SavePipeline
         }
 
         var needed = new FileInfo(target).Length + SpaceMargin;
-        if (free < needed) throw new IOException($"Not enough free space to save: {needed / (1024 * 1024)} MB needed, {free / (1024 * 1024)} MB free.");
+        if (free < needed) throw DiskFull.Error($"Not enough free space to save: {needed / (1024 * 1024)} MB needed, {free / (1024 * 1024)} MB free.");
     }
 
     /// <summary>Copies the current target next to the backup slots; the slots stay as they are until <see cref="RotateBackups"/>.</summary>

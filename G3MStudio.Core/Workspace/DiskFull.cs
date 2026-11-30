@@ -5,4 +5,7 @@ public static class DiskFull
 {
     // ENOSPC is 28 on Linux and macOS (the HResult of an IOException there is the error number); Windows has ERROR_HANDLE_DISK_FULL (39) and ERROR_DISK_FULL (112).
     public static bool Is(Exception e) => e is IOException io && (OperatingSystem.IsWindows() ? (io.HResult & 0xFFFF) is 39 or 112 : io.HResult == 28);
+
+    /// <summary>The error a free-space check raises before writing: the same kind <see cref="Is"/> knows, so it is shown and handled as a full drive.</summary>
+    public static IOException Error(string message) => new(message, OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28);
 }

@@ -22,7 +22,11 @@ public static class FailureReport
 {
     public static IFailureSink? Sink { get; set; }
 
-    public static void Report(Exception exception, string area, IReadOnlyDictionary<string, string>? tags = null) => Send(sink => sink.Capture(exception, area, null, tags ?? Empty));
+    public static void Report(Exception exception, string area, IReadOnlyDictionary<string, string>? tags = null)
+    {
+        if (Workspace.DiskFull.Is(exception)) return; // the user is told the drive is full; it is not a fault of the program
+        Send(sink => sink.Capture(exception, area, null, tags ?? Empty));
+    }
 
     /// <summary>A failure with a text that goes along as a small file (the hang report); the sink scrubs and caps it.</summary>
     public static void ProblemWithText(string area, string message, IReadOnlyDictionary<string, string> tags, string fileName, string text) => Send(sink => sink.CaptureWithText(null, area, message, tags, fileName, text));
