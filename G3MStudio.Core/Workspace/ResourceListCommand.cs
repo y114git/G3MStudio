@@ -219,7 +219,8 @@ public sealed class ResourceListCommand : EditCommand
             var collisions = data.GameObjects.SelectMany(o => o.Events[(int)EventType.Collision]).ToList();
             _shifted = [.. collisions.Where(e => e.EventSubtype > index)];
             foreach (var shifted in _shifted) shifted.EventSubtype--;
-            foreach (var code in owner.Events.SelectMany(e => e).SelectMany(e => e.Actions).Select(a => a.CodeId).OfType<GameMakerCode>().ToList()) Drop(data, code);
+            var leaving = owner.Events.SelectMany(e => e).ToHashSet();
+            foreach (var code in leaving.SelectMany(e => e.Actions).Select(a => a.CodeId).OfType<GameMakerCode>().Distinct().ToList()) DropUnheld(data, code, leaving);
         }
         else if (_item is GameMakerScript { Code: { } own })
         {
@@ -250,9 +251,15 @@ public sealed class ResourceListCommand : EditCommand
         foreach (var list in aimed)
             foreach (var doomed in list.Where(e => e.EventSubtype == index).ToList())
             {
-                foreach (var code in doomed.Actions.Select(a => a.CodeId).OfType<GameMakerCode>().ToList()) Drop(data, code);
+                foreach (var code in doomed.Actions.Select(a => a.CodeId).OfType<GameMakerCode>().ToList()) DropUnheld(data, code, new HashSet<GameMakerGameObject.Event> { doomed });
                 list.Remove(doomed);
             }
+    }
+
+    // Code another event or script still runs stays: taking it out would leave a reference the file cannot be saved with.
+    private static void DropUnheld(GameMakerData data, GameMakerCode code, IReadOnlySet<GameMakerGameObject.Event> leaving)
+    {
+        if (!CodeHolders.HeldOutside(data, code, leaving)) Drop(data, code);
     }
 
     private static void Drop(GameMakerData data, GameMakerCode code)

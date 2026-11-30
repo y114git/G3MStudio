@@ -54,7 +54,8 @@ public sealed class ObjectEventCommand : EditCommand
         else if (_operation == Remove)
         {
             if (existing is null) throw new InvalidOperationException($"{_object} has no such event.");
-            foreach (var code in existing.Actions.Select(a => a.CodeId).OfType<GameMakerCode>().ToList())
+            // Code another event or script still runs stays: taking it out would leave a reference the file cannot be saved with.
+            foreach (var code in existing.Actions.Select(a => a.CodeId).OfType<GameMakerCode>().Where(c => !CodeHolders.HeldOutside(data, c, new HashSet<GameMakerGameObject.Event> { existing })).ToList())
             {
                 data.Code.Remove(code);
                 if (data.CodeLocals is { } locals && locals.FirstOrDefault(x => x.Name == code.Name) is { } entry) locals.Remove(entry);

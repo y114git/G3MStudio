@@ -13,7 +13,7 @@ public sealed class RecalcMaskCommand(string sprite, int tolerance = 0) : EditCo
 {
     public const string Name = "recalcMask";
 
-    private byte[]?[] _old = [];
+    private (byte[]? Data, int Width, int Height)[] _old = []; // a new frame size changes the mask size too
 
     public override string Kind => Name;
 
