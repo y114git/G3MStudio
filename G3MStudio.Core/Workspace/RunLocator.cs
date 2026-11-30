@@ -73,6 +73,7 @@ public static class RunLocator
     /// <summary>Is the program a runner Studio knows (the game name, or a file called runner)? Anything else is allowed with a warning.</summary>
     public static RunnerCheck Check(string runner, string dataFile, string? gameFileName, bool fromProject = false)
     {
+        runner = Unquote(runner);
         var resolved = Resolve(runner, fromProject ? dataFile : null);
         if (resolved is null) return RunnerCheck.Missing;
         // A relative path from a global setting that lands inside the data folder could be a planted program: a matching name proves nothing.
@@ -95,10 +96,14 @@ public static class RunLocator
         return sameFolder && (GameNames(dataFile, gameFileName, !OperatingSystem.IsWindows()).Contains(Path.GetFileName(runner), StringComparer.OrdinalIgnoreCase) || NameMatches(runner, dataFile, gameFileName)) ? RunnerCheck.Known : RunnerCheck.Unknown;
     }
 
+    // Explorer's Copy as path puts quotes around the path.
+    private static string Unquote(string runner) => runner.Trim().Trim('"');
+
     /// <summary>The full path of a program given by path or by a bare name looked up on PATH; null when it is nowhere. A relative path with a separator is taken from the folder of <paramref name="dataFile"/>; without a data file, from the current directory.</summary>
     public static string? Resolve(string runner, string? dataFile = null)
     {
-        if (string.IsNullOrWhiteSpace(runner)) return null;
+        runner = Unquote(runner);
+        if (runner.Length == 0) return null;
         if (runner.IndexOfAny(['/', '\\']) >= 0 || Path.IsPathRooted(runner))
         {
             var full = Path.IsPathRooted(runner) || dataFile is null ? Path.GetFullPath(runner) : Path.GetFullPath(runner, Path.GetDirectoryName(Path.GetFullPath(dataFile)) ?? ".");

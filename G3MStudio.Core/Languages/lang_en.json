@@ -3345,6 +3345,7 @@
     "downloading": "Downloading from {host}...",
     "downloaded": "Downloaded to {path}",
     "downloadFailed": "The download failed: {reason}",
+    "badAddress": "This is not a valid link: {address}",
     "needsGame": "Open a game data file first, then start a new mod from its changes.",
     "unknown": "Link not recognised."
   },
@@ -3508,6 +3509,7 @@
     "tilesExported": "Tiles of {layer} in {room} were saved to {path}.",
     "tilesImported": "Tiles changed in {layer}: {count}.",
     "tilesBad": "The tile CSV was not used: {reason}",
+    "tilesExportFailed": "Could not save the tile CSV: {reason}",
     "pickImage": "Choose a picture to turn into tiles",
     "imgTitle": "Convert image to tile layer",
     "imgChoose": "Choose image...",

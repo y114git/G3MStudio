@@ -57,7 +57,7 @@ public sealed partial class MainWindow
         // The saved copy holds the edits, so the old workspace has nothing left to ask about.
         await OpenAsync(target, askAboutUnsaved: false);
         // Only when the new file is open do the edits of the old one stop waiting for recovery: they live in the new file now.
-        if (Workspaces.Current is not { } current || current.Path != Path.GetFullPath(target)) return false;
+        if (Workspaces.Current is not { } current || !PathRules.Same(current.Path, Path.GetFullPath(target))) return false;
         // The same file again shares the journal of the workspace that just opened it.
         var oldJournal = Journal.FileFor(Workspaces.UserData, old);
         if (oldJournal != Journal.FileFor(Workspaces.UserData, current.Path)) FileCleanup.TryDeleteFile(oldJournal); // another instance may hold it: the save itself succeeded

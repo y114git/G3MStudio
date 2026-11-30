@@ -3345,6 +3345,7 @@
     "downloading": "Скачивание с {host}...",
     "downloaded": "Скачано в {path}",
     "downloadFailed": "Не удалось скачать: {reason}",
+    "badAddress": "Это не ссылка: {address}",
     "needsGame": "Сначала откройте файл данных игры, затем создайте мод из его изменений.",
     "unknown": "Ссылка не распознана."
   },
@@ -3508,6 +3509,7 @@
     "tilesExported": "Плитки слоя {layer} в комнате {room} сохранены в {path}.",
     "tilesImported": "Изменено плиток в слое {layer}: {count}.",
     "tilesBad": "CSV с плитками не использован: {reason}",
+    "tilesExportFailed": "Не удалось сохранить CSV тайлов: {reason}",
     "pickImage": "Выберите картинку для превращения в плитки",
     "imgTitle": "Картинка в слой плиток",
     "imgChoose": "Выбрать картинку...",

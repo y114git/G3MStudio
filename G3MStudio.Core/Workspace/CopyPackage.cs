@@ -176,12 +176,13 @@ public static partial class CopyPackage
         using var zip = new ZipArchive(package);
         // The caps stop a pack that unpacks to far more than it weighs; the declared sizes can lie, so the bytes are counted while copying.
         if (zip.Entries.Count > MaxUnpackedFiles || zip.Entries.Sum(e => e.Length) > MaxUnpackedBytes) throw new InvalidDataException("The package holds too many files or unpacks to too much data.");
-        var root = Path.GetFullPath(directory);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        var inside = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
         var budget = MaxUnpackedBytes;
         foreach (var entry in zip.Entries)
         {
             var target = Path.GetFullPath(Path.Combine(root, entry.FullName));
-            if (!target.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new IOException($"The package entry '{entry.FullName}' leaves the target folder.");
+            if (!target.StartsWith(inside, StringComparison.Ordinal)) throw new IOException($"The package entry '{entry.FullName}' leaves the target folder.");
             if (entry.Name.Length == 0)
             {
                 Directory.CreateDirectory(target);

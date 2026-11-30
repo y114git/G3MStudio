@@ -3345,6 +3345,7 @@
     "downloading": "{host}에서 다운로드 중...",
     "downloaded": "{path}에 다운로드했습니다",
     "downloadFailed": "다운로드에 실패했습니다: {reason}",
+    "badAddress": "올바른 링크가 아닙니다: {address}",
     "needsGame": "먼저 게임 데이터 파일을 열기 한 다음, 그 변경 사항으로 새 모드를 만드세요.",
     "unknown": "링크를 인식할 수 없습니다."
   },
@@ -3508,6 +3509,7 @@
     "tilesExported": "{room}의 {layer} 타일을 {path}에 저장했습니다.",
     "tilesImported": "{layer}의 타일 {count}개를 바꿨습니다.",
     "tilesBad": "타일 CSV를 사용하지 못했습니다: {reason}",
+    "tilesExportFailed": "타일 CSV를 저장하지 못했습니다: {reason}",
     "pickImage": "타일로 바꿀 이미지 선택",
     "imgTitle": "이미지를 타일 레이어로 변환",
     "imgChoose": "이미지 선택...",

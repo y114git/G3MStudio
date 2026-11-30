@@ -3345,6 +3345,7 @@
     "downloading": "{host} からダウンロード中...",
     "downloaded": "{path} にダウンロードしました",
     "downloadFailed": "ダウンロードに失敗しました: {reason}",
+    "badAddress": "有効なリンクではありません: {address}",
     "needsGame": "まずゲームのデータファイルを開き、その変更から新しいMODを作成してください。",
     "unknown": "リンクを認識できません。"
   },
@@ -3508,6 +3509,7 @@
     "tilesExported": "{room} の {layer} のタイルを {path} に保存しました。",
     "tilesImported": "{layer} のタイルを {count} 個変更しました。",
     "tilesBad": "タイルの CSV を使えませんでした: {reason}",
+    "tilesExportFailed": "タイルの CSV を保存できませんでした: {reason}",
     "pickImage": "タイルにする画像を選択",
     "imgTitle": "画像をタイルレイヤーに変換",
     "imgChoose": "画像を選択...",

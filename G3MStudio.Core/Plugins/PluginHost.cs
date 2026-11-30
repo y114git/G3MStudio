@@ -538,7 +538,8 @@ public sealed class PluginHost
         }
 
         using var zip = ZipFile.OpenRead(source);
-        var root = Path.GetFullPath(target) + Path.DirectorySeparatorChar;
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(target));
+        var root = Path.EndsInDirectorySeparator(full) ? full : full + Path.DirectorySeparatorChar;
         var prefix = ZipRoot(zip);
         foreach (var entry in zip.Entries.Where(e => e.FullName.Length > prefix.Length && e.FullName.StartsWith(prefix, StringComparison.Ordinal)))
         {

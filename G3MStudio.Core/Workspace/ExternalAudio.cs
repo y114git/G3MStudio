@@ -327,7 +327,8 @@ public sealed class ExternalAudio : IDisposable
         {
             var full = Path.GetFullPath(Path.Combine(folder, name));
             var relative = Path.GetRelativePath(Path.GetFullPath(folder), full);
-            return relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative) ? null : full;
+            // A name may start with two dots (..intro.ogg); only a step up leaves the folder.
+            return relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) || Path.IsPathRooted(relative) ? null : full;
         }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
         {

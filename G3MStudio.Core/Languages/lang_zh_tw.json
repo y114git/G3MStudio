@@ -3345,6 +3345,7 @@
     "downloading": "正在從 {host} 下載...",
     "downloaded": "已下載到 {path}",
     "downloadFailed": "下載失敗：{reason}",
+    "badAddress": "這不是有效的連結：{address}",
     "needsGame": "請先開啟遊戲資料檔案，再依其變更建立新的模組。",
     "unknown": "無法辨識該連結。"
   },
@@ -3508,6 +3509,7 @@
     "tilesExported": "已將 {room} 中 {layer} 的圖塊儲存到 {path}。",
     "tilesImported": "已變更 {layer} 的 {count} 個圖塊。",
     "tilesBad": "未能使用圖塊 CSV：{reason}",
+    "tilesExportFailed": "無法儲存圖塊 CSV：{reason}",
     "pickImage": "選擇要轉換為圖塊的圖片",
     "imgTitle": "將圖片轉換為圖塊層",
     "imgChoose": "選擇圖片...",

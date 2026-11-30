@@ -55,7 +55,7 @@ public sealed partial class MainWindow
         var places = Places(workspace, hits);
         var title = Loc.Current.Format("explorer.deleteFunctionTitle", ("name", name));
         var what = plan.Kind == FunctionDeletePlan.Way.OwnScript
-            ? Loc.Current.Format("explorer.deleteFunctionOwn", ("name", name), ("script", plan.Script), ("entry", plan.Entry))
+            ? Loc.Current.Format("explorer.deleteFunctionOwn", ("script", plan.Script), ("entry", plan.Entry))
             : Loc.Current.Format("explorer.deleteFunctionInside", ("name", name), ("entry", plan.Entry));
         var uses = hits.Count == 0 ? Loc.Current["explorer.deleteFunctionUnused"] : Loc.Current.Format("explorer.deleteFunctionUsed", ("count", hits.Count), ("places", places));
         if (!await Confirm(Prompts.DeleteResource, title, what + Environment.NewLine + Environment.NewLine + uses, "common.delete")) return;

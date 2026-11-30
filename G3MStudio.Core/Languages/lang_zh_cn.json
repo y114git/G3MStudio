@@ -3345,6 +3345,7 @@
     "downloading": "正在从 {host} 下载...",
     "downloaded": "已下载到 {path}",
     "downloadFailed": "下载失败：{reason}",
+    "badAddress": "这不是有效的链接：{address}",
     "needsGame": "请先打开游戏数据文件，再根据其改动创建新的模组。",
     "unknown": "无法识别该链接。"
   },
@@ -3508,6 +3509,7 @@
     "tilesExported": "已将 {room} 中 {layer} 的图块保存到 {path}。",
     "tilesImported": "已更改 {layer} 的 {count} 个图块。",
     "tilesBad": "未能使用图块 CSV：{reason}",
+    "tilesExportFailed": "无法保存图块 CSV：{reason}",
     "pickImage": "选择要转换为图块的图片",
     "imgTitle": "将图片转换为图块层",
     "imgChoose": "选择图片...",

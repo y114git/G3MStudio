@@ -137,7 +137,7 @@ public sealed partial class MainWindow
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Notify(NotificationLevel.Error, Loc.Current.Format("rooms.tilesBad", ("reason", e.Message)));
+            Notify(NotificationLevel.Error, Loc.Current.Format("rooms.tilesExportFailed", ("reason", e.Message)));
         }
     }
 

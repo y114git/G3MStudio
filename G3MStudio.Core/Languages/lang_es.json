@@ -3345,6 +3345,7 @@
     "downloading": "Descargando desde {host}...",
     "downloaded": "Descargado en {path}",
     "downloadFailed": "La descarga falló: {reason}",
+    "badAddress": "Esto no es un enlace válido: {address}",
     "needsGame": "Abre primero un archivo de datos del juego y crea el mod a partir de sus cambios.",
     "unknown": "Enlace no reconocido."
   },
@@ -3508,6 +3509,7 @@
     "tilesExported": "Los tiles de {layer} en {room} se guardaron en {path}.",
     "tilesImported": "Tiles cambiados en {layer}: {count}.",
     "tilesBad": "No se usó el CSV de tiles: {reason}",
+    "tilesExportFailed": "No se pudo guardar el CSV de tiles: {reason}",
     "pickImage": "Elige una imagen para convertirla en tiles",
     "imgTitle": "Convertir imagen en capa de tiles",
     "imgChoose": "Elegir imagen...",

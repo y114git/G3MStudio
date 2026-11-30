@@ -23,7 +23,7 @@ public sealed partial class MainWindow
     {
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri))
         {
-            Notify(NotificationLevel.Error, Loc.Current.Format("links.downloadFailed", ("reason", address)));
+            Notify(NotificationLevel.Error, Loc.Current.Format("links.badAddress", ("address", address)));
             return;
         }
 
