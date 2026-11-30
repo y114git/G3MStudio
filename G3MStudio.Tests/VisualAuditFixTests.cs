@@ -38,11 +38,17 @@ public sealed class VisualAuditFixTests
             window.Show();
             await PanelChromeTests.Settle(window);
             var headings = window.GetVisualDescendants().OfType<ListBoxItem>().Where(i => i.Tag is null).ToList();
-            Assert.NotEmpty(headings);
+            Assert.Equal(3, headings.Count);
+            var label = window.GetVisualDescendants().OfType<ListBoxItem>().First(i => i.Tag is not null).GetVisualDescendants().OfType<TextBlock>().First();
             foreach (var heading in headings)
             {
                 Assert.True(heading.IsEnabled && !heading.IsHitTestVisible && !heading.Focusable);
-                Assert.Contains("muted", heading.GetVisualDescendants().OfType<TextBlock>().Single().Classes);
+                // A group title stands out from the ways under it: accent color, larger than a way's name, and a line between groups.
+                var title = heading.GetVisualDescendants().OfType<TextBlock>().Single();
+                Assert.Contains("accent", title.Classes);
+                Assert.True(title.FontSize > label.FontSize, $"title {title.FontSize}, way {label.FontSize}");
+                var rule = heading.GetVisualDescendants().OfType<Border>().First(b => b.Child == title);
+                Assert.Equal(heading == headings[0] ? 0 : 1, rule.BorderThickness.Top);
             }
 
             window.Close();

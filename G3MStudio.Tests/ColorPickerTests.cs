@@ -47,6 +47,50 @@ public sealed class ColorPickerTests
     }
 
     [Fact]
+    public async Task ABrightnessDragIsAppliedWhenTheButtonIsLetGo()
+    {
+        using var dir = new TempDir();
+        await HeadlessApp.Run(async () =>
+        {
+            var window = await PanelChromeTests.Shown(dir, TestData.WriteSample(dir), "en", 100, 1600, 900);
+            try
+            {
+                window.Registry.Execute("settings.open");
+                await PanelChromeTests.Settle(window);
+                var open = window.GetLogicalDescendants().OfType<Button>().First(b => b.Name == "ColorOpen_Accent");
+                open.Flyout!.ShowAt(open);
+                await PanelChromeTests.Settle(window);
+                var view = (ColorView)((Flyout)open.Flyout).Content!;
+                var slider = view.GetVisualDescendants().OfType<ColorSlider>().First(s => s.Name == "ColorSpectrumThirdComponentSlider");
+                var hsv = view.HsvColor;
+                var root = TopLevel.GetTopLevel(slider)!;
+                Avalonia.Point At(double share) => Avalonia.VisualExtensions.TranslatePoint(slider, new Avalonia.Point(slider.Bounds.Width / 2, slider.Bounds.Height * share), root)!.Value;
+                // A real drag down the brightness slider, with pauses long enough for the picker to store the color on the way.
+                Avalonia.Headless.HeadlessWindowExtensions.MouseDown(root, At(0.1), Avalonia.Input.MouseButton.Left);
+                for (var share = 0.3; share < 0.8; share += 0.2)
+                {
+                    Avalonia.Headless.HeadlessWindowExtensions.MouseMove(root, At(share));
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(700); // longer than both the picker pause and the typing pause
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                }
+
+                Assert.False(window.Workspaces.Settings.Current.Colors.ContainsKey("Accent"), "the app was recolored in the middle of the drag");
+                Avalonia.Headless.HeadlessWindowExtensions.MouseUp(root, At(0.7), Avalonia.Input.MouseButton.Left);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var dragged = view.Color;
+                Assert.True(Math.Abs(view.HsvColor.V - 0.3) < 0.08, $"the drag stopped on the way: {hsv} to {view.HsvColor}");
+                await Task.Delay(900);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                await PanelChromeTests.Settle(window);
+                Assert.Equal(dragged, view.Color);
+                Assert.Equal(dragged, Color.Parse(window.Workspaces.Settings.Current.Colors["Accent"]));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task TheOpenPickerIsNotCutOff()
     {
         using var dir = new TempDir();

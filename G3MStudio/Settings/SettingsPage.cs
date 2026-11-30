@@ -75,6 +75,14 @@ public sealed partial class SettingsPage : UserControl
 
     private static TextBlock Heading(string key) => new TextBlock { Text = Loc.Current[key], Margin = new Thickness(0, ModsUi.Space(3), 0, 0), Classes = { "accent" } }.TextSize("FontSize.Title");
 
+    /// <summary>A group inside a section: semibold text with a line above it, so it does not read as one more note. Not "accent": that class marks the sections.</summary>
+    private static Border SubHeading(string key)
+    {
+        var rule = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, ModsUi.Space(2), 0, 0), Margin = new Thickness(0, 8, 0, 0), Child = new TextBlock { Text = Loc.Current[key], FontWeight = Avalonia.Media.FontWeight.SemiBold } };
+        rule.Bind(Border.BorderBrushProperty, rule.GetResourceObservable("Border.Subtle"));
+        return rule;
+    }
+
     private static StackPanel Row(string labelKey, params Control[] controls)
     {
         var line = new WrapPanel { ItemSpacing = ModsUi.Space(2) };

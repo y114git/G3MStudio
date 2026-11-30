@@ -74,7 +74,7 @@ public sealed partial class SettingsPage
         var shows = new List<Action>(); // every row looks again after a change: the hover, pressed and selected colors follow the accent
         foreach (var (group, keys) in ThemeColors.Groups)
         {
-            block.Children.Add(new TextBlock { Text = Loc.Current[group], Classes = { "muted" }, Margin = new Thickness(0, 8, 0, 0) });
+            block.Children.Add(SubHeading(group));
             foreach (var key in keys)
             {
                 var label = Loc.Current["colors." + key];
@@ -89,7 +89,8 @@ public sealed partial class SettingsPage
                 var reset = new Button { Name = "ColorReset_" + key, Content = Loc.Current["settings.reset"] };
                 var shown = "";
                 var syncing = false;
-                var pending = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) }; // a drag in the picker is applied when it pauses, not at every pixel
+                var pending = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) }; // a change in the picker is applied when it pauses, not at every pixel
+                var dragging = false; // a drag is applied when the button is let go: recoloring the app mid-drag stalled the slider under the pointer
                 void Show()
                 {
                     var changed = _store.Current.Colors.TryGetValue(key, out var custom);
@@ -122,10 +123,19 @@ public sealed partial class SettingsPage
                 pending.Tick += (_, _) =>
                 {
                     pending.Stop();
-                    Commit();
+                    if (!dragging) Commit();
                 };
+                view.AddHandler(PointerPressedEvent, (_, _) => dragging = true, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+                view.AddHandler(PointerReleasedEvent, (_, _) =>
+                {
+                    if (!dragging) return;
+                    dragging = false;
+                    pending.Stop();
+                    Commit();
+                }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
                 if (open.Flyout is { } flyout) flyout.Closed += (_, _) =>
                 {
+                    dragging = false;
                     pending.Stop();
                     Commit();
                 };
@@ -134,7 +144,7 @@ public sealed partial class SettingsPage
                 typing.Tick += (_, _) =>
                 {
                     typing.Stop();
-                    if (ThemeColors.IsValid(box.Text?.Trim())) Commit();
+                    if (!dragging && ThemeColors.IsValid(box.Text?.Trim())) Commit(); // the picker writes the code too: a drag waits for the release
                 };
                 box.TextChanged += (_, _) =>
                 {

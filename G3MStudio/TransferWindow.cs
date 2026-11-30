@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -24,9 +25,15 @@ public sealed class TransferWindow : Window
         SizeToContent = SizeToContent.WidthAndHeight;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _modes.Labeled("cmd.file.transfer");
+        var first = true;
         foreach (var (titleKey, ids) in Core.Commands.AppCommands.TransferGroups)
         {
-            _modes.Items.Add(new ListBoxItem { IsHitTestVisible = false, Focusable = false, Content = new TextBlock { Text = Loc.Current[titleKey], FontWeight = FontWeight.SemiBold, Classes = { "muted" } } });
+            // A group title in the accent color and a size up, with a line above it, so it does not read as one more description.
+            var title = new TextBlock { Text = Loc.Current[titleKey], FontWeight = FontWeight.SemiBold, Classes = { "accent" } }.TextSize("FontSize.Title");
+            var rule = new Border { Child = title, BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0), Padding = new Thickness(0, first ? 0 : 10, 0, 2), Margin = new Thickness(0, first ? 0 : 8, 0, 0) };
+            rule.Bind(Border.BorderBrushProperty, rule.GetResourceObservable("Border.Subtle"));
+            first = false;
+            _modes.Items.Add(new ListBoxItem { IsHitTestVisible = false, Focusable = false, Content = rule });
             foreach (var id in ids)
             {
                 var label = Loc.Current["cmd." + id];

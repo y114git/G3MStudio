@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -63,7 +62,7 @@ public sealed partial class SettingsPage
         helpText.SelectionChanged += (_, _) => { if (!_building && helpText.SelectedIndex >= 0) _store.Update(x => x with { HelpLevel = helpLevels[helpText.SelectedIndex] }); };
 
         var sizePanel = new StackPanel { Spacing = Mods.ModsUi.Space(3), Tag = Loc.Current["settings.sizes"] };
-        sizePanel.Children.Add(new TextBlock { Text = Loc.Current["settings.sizes"], Classes = { "muted" }, Margin = new Thickness(0, 8, 0, 0) });
+        sizePanel.Children.Add(SubHeading("settings.sizes"));
         foreach (var (sizeKey, min, max, _) in ThemeSizes.All)
         {
             var key = sizeKey;
