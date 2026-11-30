@@ -211,6 +211,8 @@ public sealed partial class Workspace
     {
         using (Lock.Write())
         {
+            // Nothing left to undo is not an error: a held key or an editor that counted its own steps can ask once too often.
+            if (!History.CanUndo) return;
             _decompileContext = null;
             History.Undo();
         }
@@ -220,6 +222,7 @@ public sealed partial class Workspace
     {
         using (Lock.Write())
         {
+            if (!History.CanRedo) return; // as for undo
             _decompileContext = null;
             History.Redo();
         }
