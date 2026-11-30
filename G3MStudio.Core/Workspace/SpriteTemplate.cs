@@ -26,21 +26,21 @@ public static class SpriteTemplate
     {
         // A page made in place of another joins that page's texture group, so the game loads it with the resources it served.
         var group = like is null ? GroupOf(data) : like.TextureInfo; // null in older games, which keep no texture groups
-        var template = like ?? data.EmbeddedTextures.First(t => !t.TextureExternal);
+        // A file with no page of its own (all external, or none at all) gets a PNG page with the model's defaults.
+        var template = like ?? data.EmbeddedTextures.FirstOrDefault(t => !t.TextureExternal);
         var (w, h) = (checked((ushort)picture.Width), checked((ushort)picture.Height));
         var side = Math.Max(PageSize, (int)System.Numerics.BitOperations.RoundUpToPowerOf2(Math.Max(picture.Width, picture.Height)));
         using var canvas = new MagickImage(MagickColors.Transparent, (uint)side, (uint)side);
         canvas.Composite(picture, 0, 0, CompositeOperator.Copy);
         var page = new GameMakerEmbeddedTexture
         {
-            TextureData = new GameMakerEmbeddedTexture.TexData { Image = PageImage(canvas, template.TextureData.Image.Format) },
+            TextureData = new GameMakerEmbeddedTexture.TexData { Image = PageImage(canvas, template?.TextureData.Image.Format ?? GMImage.ImageFormat.Png) },
             IndexInGroup = group?.TexturePages.Count ?? 0,
             TextureWidth = side,
             TextureHeight = side,
-            Scaled = template.Scaled,
-            GeneratedMips = template.GeneratedMips,
             Name = new GameMakerString($"Texture {data.EmbeddedTextures.Count}"),
         };
+        if (template is not null) (page.Scaled, page.GeneratedMips) = (template.Scaled, template.GeneratedMips);
         if (group is not null) page.TextureInfo = group;
         data.EmbeddedTextures.Add(page);
         group?.TexturePages.Add(new(page));
