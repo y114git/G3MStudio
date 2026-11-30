@@ -5,7 +5,8 @@ namespace G3MStudio.Tests;
 [Collection("UiTask")]
 public sealed class UiTaskTests
 {
-    private static async Task<List<(Exception Error, string Area)>> Collect(Func<Task> start)
+    // A test that expects a report waits for it as long as a slow machine needs; one that expects none waits only briefly.
+    private static async Task<List<(Exception Error, string Area)>> Collect(Func<Task> start, bool expectReport = false)
     {
         var seen = new List<(Exception, string)>();
         var previous = UiTask.Observed;
@@ -14,7 +15,7 @@ public sealed class UiTaskTests
         try
         {
             await start();
-            try { await done.Task.WaitAsync(TimeSpan.FromMilliseconds(300)); }
+            try { await done.Task.WaitAsync(TimeSpan.FromMilliseconds(expectReport ? 10_000 : 300)); }
             catch (TimeoutException) { } // nothing was reported, which is the answer a test may want
             return seen;
         }
@@ -31,7 +32,7 @@ public sealed class UiTaskTests
         {
             Task.Run(static () => throw new InvalidOperationException("boom")).Forget("test.area");
             return Task.CompletedTask;
-        });
+        }, expectReport: true);
         var (error, area) = Assert.Single(seen);
         Assert.Equal("test.area", area);
         Assert.IsType<InvalidOperationException>(error);
@@ -62,7 +63,7 @@ public sealed class UiTaskTests
             returned = true;
             gate.SetResult();
             await Task.CompletedTask;
-        });
+        }, expectReport: true);
         Assert.True(returned);
         Assert.IsType<IOException>(Assert.Single(seen).Error);
     }
