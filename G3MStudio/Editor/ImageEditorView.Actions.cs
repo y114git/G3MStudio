@@ -67,19 +67,37 @@ public sealed partial class ImageEditorView
         if (cut) Canvas.Run(new ImageOp(ImageOps.Clear));
     }
 
+    // The bitmap on the system clipboard. On Linux (X11) another program asks for it only when it pastes, so it must stay alive until the next copy replaces it.
+    private Avalonia.Media.Imaging.Bitmap? _shared;
+    private int _shares;
+
     // The copy also goes to the system clipboard as a bitmap, so other programs can paste it and a later paste here is not shadowed by an older system image.
     private async Task ShareClipboardAsync(PixelBuffer pixels)
     {
+        Avalonia.Media.Imaging.Bitmap? bitmap = null;
+        var turn = ++_shares;
         try
         {
             if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
             using var stream = new MemoryStream(FramePicture.ToPng(pixels));
-            using var bitmap = new Avalonia.Media.Imaging.Bitmap(stream);
+            bitmap = new Avalonia.Media.Imaging.Bitmap(stream);
             await Avalonia.Input.Platform.ClipboardExtensions.SetBitmapAsync(clipboard, bitmap);
+            // Copies that overlap may reach the clipboard in either order, so an older one is never disposed here: the clipboard may hold it, and it is freed when it is finalized.
+            if (turn != _shares)
+            {
+                bitmap = null;
+                return;
+            }
+            (var old, _shared, bitmap) = (_shared, bitmap, null);
+            old?.Dispose();
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or NotSupportedException or System.Runtime.InteropServices.ExternalException)
         {
             // A platform without clipboard bitmaps keeps the internal copy, which Paste still uses.
+        }
+        finally
+        {
+            bitmap?.Dispose(); // only when it did not reach the clipboard
         }
     }
 
