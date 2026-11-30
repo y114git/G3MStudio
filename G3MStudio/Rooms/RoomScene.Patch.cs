@@ -8,16 +8,17 @@ namespace G3MStudio.Rooms;
 // halfway is then thrown away by the caller, so no step has to undo itself.
 public sealed partial class RoomScene
 {
-    // A page that is not decoded yet cannot be told from an instance without a picture, so a missing page makes the patch give up.
-    private static Func<GameMakerEmbeddedTexture, Bitmap?> Watch(Func<GameMakerEmbeddedTexture, Bitmap?> pageOf, Action missing) => texture =>
+    /// <summary>The picture of an item for a patch: found is false when it is not ready yet (the patch then gives up), true with a null bitmap when the item has no picture.</summary>
+    internal delegate bool PictureLookup(GameMakerTexturePageItem item, out Bitmap? picture);
+
+    private static Func<GameMakerTexturePageItem, Bitmap?> Watch(PictureLookup lookup, Action missing) => item =>
     {
-        var page = pageOf(texture);
-        if (page is null) missing();
-        return page;
+        if (!lookup(item, out var picture)) missing();
+        return picture;
     };
 
     // A builder that keeps the tint crops of this scene: a tinted instance edited again finds its crop, and a new one goes into the list the scene disposes.
-    private Builder Fresh(GameMakerRoom room, Func<GameMakerEmbeddedTexture, Bitmap?> pageOf) => new(room, pageOf) { Crops = _crops, Tinted = Tinted };
+    private Builder Fresh(GameMakerRoom room, Func<GameMakerTexturePageItem, Bitmap?> pictureOf) => new(room, pictureOf, Pieces) { Crops = _crops, Tinted = Tinted };
 
     private const int MaxInserts = 50;
 
@@ -45,10 +46,10 @@ public sealed partial class RoomScene
     /// and drops those that are gone from the room, without building the whole room.
     /// False when the draw list must be built again: an instance changed its number of items (its sprite changed), it is tinted, or a page is not decoded yet.
     /// </summary>
-    internal bool TryPatch(GameMakerRoom room, IReadOnlyCollection<GameObject> changed, IReadOnlySet<uint> gone, Func<GameMakerEmbeddedTexture, Bitmap?> pageOf)
+    internal bool TryPatch(GameMakerRoom room, IReadOnlyCollection<GameObject> changed, IReadOnlySet<uint> gone, PictureLookup pictureOf)
     {
         var lacking = false;
-        var watched = Watch(pageOf, () => lacking = true);
+        var watched = Watch(pictureOf, () => lacking = true);
         var slots = Slots();
         var fresh = new List<(List<int> At, List<RoomItem> Items)>(changed.Count);
         var inserts = new List<(GameObject Instance, List<RoomItem> Items)>();
@@ -127,7 +128,7 @@ public sealed partial class RoomScene
     }
 
     /// <summary>Draws the rows <paramref name="firstRow"/> to <paramref name="lastRow"/> of a tile layer again, after cells changed.</summary>
-    internal bool TryPatchTiles(GameMakerRoom room, Layer layer, int firstRow, int lastRow, Func<GameMakerEmbeddedTexture, Bitmap?> pageOf)
+    internal bool TryPatchTiles(GameMakerRoom room, Layer layer, int firstRow, int lastRow, PictureLookup pictureOf)
     {
         var run = Runs.FindIndex(r => r.Layer == layer);
         if (run < 0 || !RowStarts.TryGetValue(layer, out var starts)) return true; // not drawn (hidden, or no tile set picture)
@@ -135,7 +136,7 @@ public sealed partial class RoomScene
         (firstRow, lastRow) = (Math.Max(0, firstRow), Math.Min(starts.Length - 2, lastRow));
         if (firstRow > lastRow) return true;
         var lacking = false;
-        var build = Fresh(room, Watch(pageOf, () => lacking = true));
+        var build = Fresh(room, Watch(pictureOf, () => lacking = true));
         var local = new int[starts.Length];
         AddTiles(build, layer, tpag, firstRow, lastRow, local);
         if (lacking) return false;
@@ -156,7 +157,7 @@ public sealed partial class RoomScene
     /// Brings a layer in line with the model after its visibility or depth changed: a layer that is hidden loses its items, a layer that is shown gets them built (once), and one that
     /// changed depth moves its items to the place of the new depth. Only instance, tile and asset layers; the others (colour, background, effect) build the room again.
     /// </summary>
-    internal bool TryPatchLayer(GameMakerRoom room, Layer layer, Func<GameMakerEmbeddedTexture, Bitmap?> pageOf)
+    internal bool TryPatchLayer(GameMakerRoom room, Layer layer, PictureLookup pictureOf)
     {
         if (layer.InstancesData is null && layer.TilesData is null && layer.AssetsData is null) return false;
         var run = Runs.FindIndex(r => r.Layer == layer);
@@ -184,7 +185,7 @@ public sealed partial class RoomScene
         if (items is null)
         {
             var lacking = false;
-            var build = Fresh(room, Watch(pageOf, () => lacking = true));
+            var build = Fresh(room, Watch(pictureOf, () => lacking = true));
             var starts = AddLayer(build, layer);
             if (lacking || build.Fill is not null) return false;
             if (starts is not null) RowStarts[layer] = starts;

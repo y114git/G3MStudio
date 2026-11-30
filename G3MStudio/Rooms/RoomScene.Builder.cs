@@ -8,13 +8,14 @@ namespace G3MStudio.Rooms;
 
 public sealed partial class RoomScene
 {
-    private sealed partial class Builder(GameMakerRoom room, Func<GameMakerEmbeddedTexture, Bitmap?> pageOf)
+    // pictureOf gives the whole page of an item, or with pieces only the item's stored rectangle (its corner at 0, 0).
+    private sealed partial class Builder(GameMakerRoom room, Func<GameMakerTexturePageItem, Bitmap?> pictureOf, bool pieces)
     {
-        private readonly Dictionary<GameMakerEmbeddedTexture, Bitmap?> _pages = [];
+        private readonly Dictionary<GameMakerTexturePageItem, Bitmap?> _pictures = [];
         public readonly List<RoomItem> Items = [];
         public readonly List<RoomMarker> Markers = [];
         public List<Bitmap> Tinted = [];
-        public Dictionary<(GameMakerEmbeddedTexture Page, int X, int Y, int W, int H, uint Rgb), Bitmap?> Crops = [];
+        public Dictionary<(Bitmap Page, int X, int Y, int W, int H, uint Rgb), Bitmap?> Crops = [];
         public int Skipped;
         public int Notes;
         public uint? Fill;
@@ -24,12 +25,12 @@ public sealed partial class RoomScene
 
         public void Add(GameMakerTexturePageItem? tpag, (Rect Source, Rect Dest) cell, object? element = null, int flags = 0, ItemLook? look = null, uint? tint = null)
         {
-            if (tpag?.TexturePage is not { } texture) { Skipped++; return; }
-            if (!_pages.TryGetValue(texture, out var page)) _pages[texture] = page = pageOf(texture);
+            if (tpag?.TexturePage is null) { Skipped++; return; }
+            if (!_pictures.TryGetValue(tpag, out var page)) _pictures[tpag] = page = pictureOf(tpag);
             if (page is null) { Skipped++; return; }
             var (source, dest) = cell;
-            source = source.Translate(new Vector(tpag.SourceX, tpag.SourceY));
-            if (tint is { } rgb && TintedCrop(texture, page, source, rgb) is { } crop) (page, source) = (crop, new Rect(0, 0, crop.PixelSize.Width, crop.PixelSize.Height));
+            if (!pieces) source = source.Translate(new Vector(tpag.SourceX, tpag.SourceY));
+            if (tint is { } rgb && TintedCrop(page, source, rgb) is { } crop) (page, source) = (crop, new Rect(0, 0, crop.PixelSize.Width, crop.PixelSize.Height));
             Items.Add(new RoomItem(page, source, dest, element, flags, look));
         }
 
@@ -37,11 +38,11 @@ public sealed partial class RoomScene
         private const int MaxTintPixels = 4_000_000;
 
         // The crop of the page with every colour channel multiplied by the blend colour (alpha stays; the opacity is applied when drawing). One crop serves all items of the same picture and colour.
-        private Bitmap? TintedCrop(GameMakerEmbeddedTexture texture, Bitmap page, Rect source, uint rgb)
+        private Bitmap? TintedCrop(Bitmap page, Rect source, uint rgb)
         {
             var (x, y, w, h) = ((int)source.X, (int)source.Y, (int)source.Width, (int)source.Height);
             if (page is not WriteableBitmap pixels || w <= 0 || h <= 0 || (long)w * h > MaxTintPixels || x < 0 || y < 0 || x + w > pixels.PixelSize.Width || y + h > pixels.PixelSize.Height) return null;
-            if (Crops.TryGetValue((texture, x, y, w, h, rgb), out var made)) return made;
+            if (Crops.TryGetValue((page, x, y, w, h, rgb), out var made)) return made;
             var crop = new WriteableBitmap(new PixelSize(w, h), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
             int red = (int)(rgb & 0xFF), green = (int)((rgb >> 8) & 0xFF), blue = (int)((rgb >> 16) & 0xFF);
             var row = new byte[w * 4];
@@ -63,7 +64,7 @@ public sealed partial class RoomScene
             }
 
             Tinted.Add(crop);
-            Crops[(texture, x, y, w, h, rgb)] = crop;
+            Crops[(page, x, y, w, h, rgb)] = crop;
             return crop;
         }
 

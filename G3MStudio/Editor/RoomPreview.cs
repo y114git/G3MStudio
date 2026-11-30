@@ -404,7 +404,7 @@ public sealed partial class RoomPreview : DockPanel
         if (View.Scene is not { } scene || !Ready.IsCompleted || _workspace?.History.Last is not { } last) return false;
         var edit = new SceneEdit();
         if (!Classify(last, edit)) return false;
-        Avalonia.Media.Imaging.Bitmap? Page(GameMakerEmbeddedTexture page) => _textures.TryGet(page, out var bitmap) ? bitmap : null;
+        bool Page(GameMakerTexturePageItem item, out Avalonia.Media.Imaging.Bitmap? bitmap) => _textures.TryGetPiece(item, out bitmap);
         var layers = _room.Layers ?? [];
         foreach (var id in edit.Layers)
             if (layers.FirstOrDefault(l => l.LayerId == id) is not { } layer || !scene.TryPatchLayer(_room, layer, Page)) return false;

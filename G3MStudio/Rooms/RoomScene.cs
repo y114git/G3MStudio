@@ -91,6 +91,9 @@ public sealed partial class RoomScene : IDisposable
     /// <summary>True when the scene decoded its own pages, and so frees them. Pages from a <see cref="TextureBitmaps"/> belong to it.</summary>
     public bool OwnsPages { get; init; }
 
+    /// <summary>True when the items draw from pieces (each picture cut from its page, see <see cref="TextureBitmaps.GetPiecesAsync"/>) instead of whole pages; an edit patches the scene the same way.</summary>
+    public bool Pieces { get; init; }
+
     /// <summary>The colour-tinted crops the scene made of texture pages (instance, tile and layer blend colours). They always belong to the scene.</summary>
     public List<Bitmap> Tinted { get; init; } = [];
 
@@ -119,22 +122,23 @@ public sealed partial class RoomScene : IDisposable
         foreach (var page in Items.Select(i => i.Page).Distinct().Except(Tinted)) page.Dispose();
     }
 
-    /// <summary>Builds the scene with pages shared through <paramref name="textures"/>; the slow decoding happens off the UI thread.</summary>
+    /// <summary>Builds the scene with pictures shared through <paramref name="textures"/>; the slow decoding happens off the UI thread.</summary>
+    /// <remarks>Each item draws from a piece, its own picture cut from the page: a room keeps a few MB of pictures where whole pages are tens of MB each.</remarks>
     public static async Task<RoomScene> BuildAsync(GameMakerRoom room, TextureBitmaps textures)
     {
-        // One pass when every page is decoded already (the usual rebuild after an edit); the first build of a room collects the missing pages and builds again.
-        // The pages found are kept in a local list too, so the cache dropping one while the others decode cannot take a page from the second build.
-        var (pages, missing) = (new Dictionary<GameMakerEmbeddedTexture, Bitmap?>(), new HashSet<GameMakerEmbeddedTexture>());
-        var scene = Build(room, texture =>
+        // One pass when every piece is cut already (the usual rebuild after an edit); the first build of a room collects the missing pieces and builds again.
+        // The pieces found are kept in a local map too, so the cache dropping one past its budget while the others are cut cannot take a picture from the second build.
+        var (found, missing) = (new Dictionary<GameMakerTexturePageItem, Bitmap?>(), new HashSet<GameMakerTexturePageItem>());
+        var scene = Build(room, item =>
         {
-            if (textures.TryGet(texture, out var ready)) return pages[texture] = ready;
-            missing.Add(texture);
+            if (textures.TryGetPiece(item, out var ready)) return found[item] = ready;
+            missing.Add(item);
             return null;
-        }, ownsPages: false);
+        }, pieces: true, ownsPages: false);
         if (missing.Count == 0) return scene;
-        scene.Dispose(); // only crops of this pass; the pages belong to the cache
-        foreach (var texture in missing) pages[texture] = await textures.GetAsync(texture);
-        return Build(room, texture => pages.GetValueOrDefault(texture), ownsPages: false);
+        scene.Dispose(); // only crops of this pass; the pieces belong to the cache
+        foreach (var (item, piece) in await textures.GetPiecesAsync(missing)) found[item] = piece;
+        return Build(room, item => found.GetValueOrDefault(item), pieces: true, ownsPages: false);
     }
 
     /// <summary>The visible layers in draw order and how many items and markers each made, so a layer can be changed, moved or removed without building the room again.</summary>
@@ -152,7 +156,7 @@ public sealed partial class RoomScene : IDisposable
         public int Markers { get; set; }
     }
 
-    private Dictionary<(GameMakerEmbeddedTexture Page, int X, int Y, int W, int H, uint Rgb), Bitmap?> _crops = [];
+    private Dictionary<(Bitmap Page, int X, int Y, int W, int H, uint Rgb), Bitmap?> _crops = [];
 
     private Rect[]? _seen;
 
@@ -193,7 +197,14 @@ public sealed partial class RoomScene : IDisposable
 
     internal static RoomScene Build(GameMakerRoom room, Func<GameMakerEmbeddedTexture, Bitmap?> pageOf, bool ownsPages)
     {
-        var build = new Builder(room, pageOf);
+        // Each page is asked for once, however many items sit on it.
+        var pages = new Dictionary<GameMakerEmbeddedTexture, Bitmap?>();
+        return Build(room, item => item.TexturePage is not { } page ? null : pages.TryGetValue(page, out var known) ? known : pages[page] = pageOf(page), pieces: false, ownsPages);
+    }
+
+    private static RoomScene Build(GameMakerRoom room, Func<GameMakerTexturePageItem, Bitmap?> pictureOf, bool pieces, bool ownsPages)
+    {
+        var build = new Builder(room, pictureOf, pieces);
         var (runs, rowStarts) = (new List<LayerRun>(), new Dictionary<Layer, int[]>());
         if (room.Layers?.Count > 0)
         {
@@ -220,7 +231,7 @@ public sealed partial class RoomScene : IDisposable
             foreach (var background in (room.Backgrounds ?? []).Where(b => b is { Enabled: true, Foreground: true })) AddBackground(background);
         }
 
-        return new RoomScene { _crops = build.Crops, Width = room.Width, Height = room.Height, Items = build.Items, Skipped = build.Skipped, OwnsPages = ownsPages, Markers = build.Markers, Tinted = build.Tinted, Runs = runs, RowStarts = rowStarts, FillColor = room.Layers?.Count > 0 ? build.Fill : room.DrawBackgroundColor ? room.BackgroundColor : null };
+        return new RoomScene { _crops = build.Crops, Width = room.Width, Height = room.Height, Items = build.Items, Skipped = build.Skipped, OwnsPages = ownsPages, Pieces = pieces, Markers = build.Markers, Tinted = build.Tinted, Runs = runs, RowStarts = rowStarts, FillColor = room.Layers?.Count > 0 ? build.Fill : room.DrawBackgroundColor ? room.BackgroundColor : null };
     }
 
     // One layer's items and markers, as Build draws them. Returns the row starts of a tile layer, else null.
@@ -309,11 +320,9 @@ public sealed partial class RoomScene : IDisposable
     internal static WriteableBitmap? ToBitmap(GameMakerEmbeddedTexture texture) => ToBitmap(DecodePage(texture));
 
     /// <summary>The slow part, decoding the page to raw pixels. It reads only the model and may run on any thread.</summary>
-    internal static GMImage? DecodePage(GameMakerEmbeddedTexture texture)
-    {
-        var image = texture.TextureData?.Image;
-        return image is null || image.Width <= 1 ? null : image.ConvertToRawBgra();
-    }
+    internal static GMImage? DecodePage(GameMakerEmbeddedTexture texture) => DecodePage(texture.TextureData?.Image);
+
+    internal static GMImage? DecodePage(GMImage? image) => image is null || image.Width <= 1 ? null : image.ConvertToRawBgra();
 
     /// <summary>The cheap part, copying raw pixels into a bitmap. Needs the UI thread.</summary>
     internal static WriteableBitmap? ToBitmap(GMImage? raw)
