@@ -60,7 +60,7 @@ public sealed partial class MainWindow
         if (Workspaces.Current is not { } current || current.Path != Path.GetFullPath(target)) return false;
         // The same file again shares the journal of the workspace that just opened it.
         var oldJournal = Journal.FileFor(Workspaces.UserData, old);
-        if (oldJournal != Journal.FileFor(Workspaces.UserData, current.Path)) File.Delete(oldJournal);
+        if (oldJournal != Journal.FileFor(Workspaces.UserData, current.Path)) FileCleanup.TryDeleteFile(oldJournal); // another instance may hold it: the save itself succeeded
         return true;
     }
 }

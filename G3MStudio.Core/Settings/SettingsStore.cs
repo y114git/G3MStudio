@@ -132,7 +132,10 @@ public sealed class SettingsStore : IDisposable
     private SynchronizationContext? _context;
 
     /// <param name="change">Makes the new settings from the current ones.</param>
-    /// <param name="notify">False saves a setting only the next user reads (a remembered toggle) without telling the listeners, which re-apply every setting.</param>
+    /// <param name="notify">
+    /// False saves a setting only the next user reads (a remembered toggle) without telling the listeners, which re-apply every setting.
+    /// Such a setting is kept for this session even when the file cannot be written: a slider or a zoom must never fail over it.
+    /// </param>
     public void Update(Func<AppSettings, AppSettings> change, bool notify = true)
     {
         if (_unread) TryReadAgain();
@@ -142,7 +145,14 @@ public sealed class SettingsStore : IDisposable
         if (!_unread)
         {
             _written = JsonSerializer.Serialize(next, Json) + "\n";
-            UserData.WriteAllTextAtomic(FilePath, _written); // a failed write leaves the old settings in place
+            try
+            {
+                UserData.WriteAllTextAtomic(FilePath, _written); // a failed write leaves the old settings in place
+            }
+            catch (Exception e) when (!notify && e is IOException or UnauthorizedAccessException)
+            {
+                // kept in memory only
+            }
         }
 
         Current = next;

@@ -131,7 +131,8 @@ public sealed partial class SavePipeline(UserData userData, int backupCount = 3)
         }
         catch (Exception e) when (e is not SaveInterruptedException)
         {
-            if (e is not OperationCanceledException) FailureReport.Report(e, "save", FailureReport.FileTags(next, data));
+            // A folder removed while the file was open is told to the user and is no fault of the program.
+            if (e is not (OperationCanceledException or DirectoryNotFoundException)) FailureReport.Report(e, "save", FailureReport.FileTags(next, data));
             TryDelete(next);
             TryDelete(BackupSlot(target, 1) + PartSuffix);
             foreach (var side in sidecars) TryDelete(side.Target + NextSuffix); // the copies stay: one may be all that is left of a file that could not be put back

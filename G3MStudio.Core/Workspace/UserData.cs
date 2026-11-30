@@ -63,7 +63,19 @@ public sealed partial class UserData(string root, bool create = true)
         try
         {
             File.WriteAllText(temp, text);
-            File.Move(temp, path, overwrite: true);
+            // A virus scanner, a sync client or another instance reading the file can deny the replace for a moment.
+            for (var attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Move(temp, path, overwrite: true);
+                    break;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 4)
+                {
+                    Thread.Sleep(50 * attempt);
+                }
+            }
         }
         catch
         {
