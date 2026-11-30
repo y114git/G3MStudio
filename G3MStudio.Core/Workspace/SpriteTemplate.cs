@@ -33,7 +33,7 @@ public static class SpriteTemplate
         canvas.Composite(picture, 0, 0, CompositeOperator.Copy);
         var page = new GameMakerEmbeddedTexture
         {
-            TextureData = new GameMakerEmbeddedTexture.TexData { Image = GMImage.FromMagickImage(canvas).ConvertToFormat(template.TextureData.Image.Format) },
+            TextureData = new GameMakerEmbeddedTexture.TexData { Image = PageImage(canvas, template.TextureData.Image.Format) },
             IndexInGroup = group?.TexturePages.Count ?? 0,
             TextureWidth = side,
             TextureHeight = side,
@@ -47,6 +47,18 @@ public static class SpriteTemplate
         var item = new GameMakerTexturePageItem { TexturePage = page, SourceX = 0, SourceY = 0, SourceWidth = w, SourceHeight = h, TargetX = 0, TargetY = 0, TargetWidth = w, TargetHeight = h, BoundingWidth = w, BoundingHeight = h };
         data.TexturePageItems.Add(item);
         return item;
+    }
+
+    /// <summary>
+    /// A page picture in the given format. A PNG is written without the date and time chunks ImageMagick adds by default, so the same picture always
+    /// gives the same bytes and a saved data file does not carry the time of the edit.
+    /// </summary>
+    public static GMImage PageImage(IMagickImage<byte> picture, GMImage.ImageFormat format)
+    {
+        if (format != GMImage.ImageFormat.Png) return GMImage.FromMagickImage(picture).ConvertToFormat(format);
+        picture.Strip(); // the profiles and comments of a picture file, which the raw pixels of the other formats leave behind too
+        picture.Settings.SetDefine(MagickFormat.Png, "exclude-chunks", "date,time");
+        return GMImage.FromPng(picture.ToByteArray(MagickFormat.Png32));
     }
 
     /// <summary>Takes a page item made by <see cref="AddItem"/>, its page and its place in the group out again.</summary>

@@ -49,7 +49,7 @@ public sealed class ReplacePageCommand(string page, byte[] picture, bool force =
             using var image = ReplaceFrameCommand.ReadPicture(picture);
             if ((image.Width != (uint)current.Width || image.Height != (uint)current.Height) && !force)
                 throw new RiskyRefusalException("risky.pageSizeTitle", "risky.pageSize", $"The picture is {image.Width}x{image.Height}; the page is {current.Width}x{current.Height}. Use a picture of the page's size.");
-            _after = GMImage.FromMagickImage(image).ConvertToFormat(current.Format);
+            _after = SpriteTemplate.PageImage(image, current.Format);
         }
 
         _before = current;

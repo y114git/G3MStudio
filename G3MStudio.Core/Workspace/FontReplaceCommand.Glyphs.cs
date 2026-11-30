@@ -114,7 +114,7 @@ public sealed partial class FontReplaceCommand
         static uint Side(uint n) => Math.Max(64u, System.Numerics.BitOperations.RoundUpToPowerOf2(n));
         using var canvas = new MagickImage(MagickColors.Transparent, Side(atlas.Width), Side(atlas.Height));
         canvas.Composite(atlas, 0, 0, CompositeOperator.Copy);
-        return GMImage.FromMagickImage(canvas).ConvertToFormat(page.TextureData.Image.Format);
+        return SpriteTemplate.PageImage(canvas, page.TextureData.Image.Format);
     }
 
     /// <summary>The largest side of a grown sheet; GameMaker's texture pages go up to 8192.</summary>

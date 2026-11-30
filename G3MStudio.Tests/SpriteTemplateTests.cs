@@ -44,4 +44,19 @@ public sealed class SpriteTemplateTests
 
         Assert.False(tried == 0, "No corpus game has texture groups.");
     }
+
+    [Fact]
+    public async Task APngPageIsTheSameBytesWhenItIsMadeAgainLater()
+    {
+        // ImageMagick writes the time into a PNG by default: two saves of one edit a second apart then differed.
+        static byte[] Make()
+        {
+            using var picture = new ImageMagick.MagickImage(ImageMagick.MagickColors.Red, 8, 8);
+            return SpriteTemplate.PageImage(picture, G3MLib.DataFile.Util.GMImage.ImageFormat.Png).GetData();
+        }
+
+        var first = Make();
+        await Task.Delay(1100, TestContext.Current.CancellationToken);
+        Assert.Equal(first, Make());
+    }
 }
