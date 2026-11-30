@@ -69,6 +69,12 @@ public sealed partial class Workspace(string path, DataFileIdentity identity, Ga
     /// <summary>Reads the audio of sounds kept in audio group files or streamed files beside the data file; its files are closed with the workspace.</summary>
     public ExternalAudio ExternalAudio => LazyInitializer.EnsureInitialized(ref _externalAudio, () => new ExternalAudio(this));
 
+    /// <summary>True once the file is closed: work posted before that must not read the model.</summary>
+    public bool IsClosed
+    {
+        get { lock (_busyGate) return _disposeWanted; }
+    }
+
     /// <summary>Closing the file while a job reads the model must not pull it out from under the job: a save is cancelled, and the model is released when the last job ends.</summary>
     public void Dispose()
     {

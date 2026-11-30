@@ -438,7 +438,7 @@ public sealed partial class StringsWindow : Window
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 _building = false;
-                if (_closed || !task.IsCompletedSuccessfully) return;
+                if (_closed || _workspace.IsClosed || !task.IsCompletedSuccessfully) return;
                 // The task has completed successfully here, so Result does not block.
                 (_index, _indexVersion) = (task.Result, version);
                 Refresh();
