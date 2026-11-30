@@ -1,0 +1,58 @@
+# Changelog
+
+## [1.1.0] - 2026-11-30
+
+### Added
+
+- **Import Resources from Another Data File...** brings resources of a data file that is not open into the file in front. You tick the resources (filter by type or name, or select all shown), the next step shows what they use and what happens to names the file has already, and the import is one undo step. It is in **File > Transfer Resources...** and in the Explorer right-click menus.
+- **Import Resources from a Folder...** sits next to Export in the Explorer right-click menus. After an export, the message says where to find it.
+- One import for folders, packages and loose files, with a preview of what is added, replaced or refused, as one undo step. You can pick the folder an export wrote, one type folder such as `Rooms`, the folder of one resource, or the `.json` of a room, object or other resource. Loose pictures named `name_0.png`, `name_1.png` become the frames of sprite `name`, as UndertaleModTool exports them.
+- GameMaker IDE assets (`.yy`) import into the same preview and export from the Explorer menu (**Export as GameMaker Asset (.yy)...**) for sprites, sounds, scripts, objects and rooms.
+- **Sprite > Replace Frames from Files...** and **Sprite > Export Frames to a Folder...**.
+- **Tools > Check Data File** and **Tools > Repair Data File...**, which also recompute the variable counters.
+- Replace the audio of sounds that live in audio group files. The group files are written when the data file is saved.
+- **Repack Texture Pages...** shows its options and a plan before it runs, with progress, and remembers your choices.
+- **Find Dead Resources...** lists whole unused chains (a sprite used only by an unused object counts as unused too), and the tile palette menu finds the rooms that use a tile.
+- Mods: progress for long operations, an analysis cache that makes a second run on the same game faster, reports, and xdelta and BPS patches (**Apply XDelta Patch...**, **Create XDelta Patch...**, **Apply BPS Patch...**).
+- Rename works for code that cannot be decompiled and for swapping the names of two resources. The preview says when an entry keeps the old name.
+- The live code check compiles against the open game, so unknown names and other errors show before you apply.
+- A new font made from a font file takes every character the file has.
+- Single code checks can be turned off, and checks for deprecated functions are skipped in GameMaker 1 games.
+- Every decompiler setting has a name and an explanation in all seven languages, and the code tab updates at once when one changes.
+- Changes made outside G3MStudio to a project folder, such as a git pull in any app, are taken in without a command.
+- New default keys: `Ctrl+Shift+Z` for redo, `Ctrl+PageDown` and `Ctrl+PageUp` to switch tabs, numpad keys to zoom.
+
+### Changed
+
+- Rooms use much less memory: they keep only the small pieces of texture pages they draw instead of whole decoded pages.
+- **Count uses** in the Inspector counts on request until the reference index is ready, so opening a file stays fast.
+- Bulk sprite export decodes each texture page once.
+- The Explorer starts with its types folded.
+- Mod packs compare resources by their content, so layers, tiles, audio, events and more count as changes. Packs made by older versions are marked "not checked".
+- Texture pages are saved without date and time chunks, so saving the same pictures twice gives the same file.
+- Uses G3MLib 1.1.8 and Sentry 7.1.0.
+
+### Fixed
+
+- macOS: the app no longer opens as "damaged". The whole bundle is signed and ships its file types and link scheme.
+- macOS default keys no longer clash with system keys, and the Control key is recorded apart from Cmd.
+- Rebound undo, redo, select all, save and zoom keys work in every editor and floating window.
+- GameMaker 1 games: strings follow the game's own version in colors, completion, checks, rename, search and asset numbers.
+- Removing an event or an object no longer deletes code that another event, script or room still runs.
+- Undo of a collision mask recalculation restores the mask size too.
+- Undo and redo with nothing left to undo or redo no longer show an error.
+- A full disk during save is told plainly and is not sent as a crash report.
+- A settings file locked by another program is retried, and the setting is kept for this session when it still cannot be written.
+- A folder removed while its file was open, a journal another G3MStudio holds, and files that are not data files are no longer reported as crashes.
+- Files with empty resource slots, resources without a name or no code list no longer crash lookups, resizes, the shader editor or the property grid.
+- Sprite format fields that cannot be changed safely are read only in the property grid.
+- Copying a picture in the image editor no longer fails when another copy is still on its way to the clipboard.
+- The Strings window no longer fails when its file closes while the list is being built.
+- The image tab no longer fails on a frame number the sprite no longer has.
+- Texture pages kept outside the data file are not counted as unknown formats before they are loaded.
+- A sprite created in a data file with no texture page of its own gets a new page instead of failing.
+- The tab strip scrolls with the mouse wheel also when the pointer is between two tabs.
+
+## [1.0.0] - 2026-11-27
+
+First release.
