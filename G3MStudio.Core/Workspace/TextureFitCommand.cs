@@ -283,7 +283,7 @@ public sealed class TextureFitCommand(string type, string name, int frame, byte[
 
     /// <summary>The request for a picture of the given size for this item: a frame that shares its item asks for a new one.</summary>
     public static FitRequest RequestFor(GameMakerData data, string type, GameMakerTexturePageItem item, int width, int height) =>
-        type == "sprites" && data.Sprites.OfType<GameMakerSprite>().SelectMany(s => s.Textures).Count(t => ReferenceEquals(t.Texture, item)) > 1
+        type == "sprites" && data.Sprites.OfType<GameMakerSprite>().SelectMany(s => s.Textures).Count(t => ReferenceEquals(t?.Texture, item)) > 1
             ? new FitRequest(null, width, height, item)
             : new FitRequest(item, width, height);
 
@@ -351,7 +351,7 @@ public sealed class FramesFitCommand(string sprite, IReadOnlyList<int> frames, I
             list.Add(f);
         }
 
-        var shown = data.Sprites.OfType<GameMakerSprite>().SelectMany(s => s.Textures).Select(t => t.Texture).ToList();
+        var shown = data.Sprites.OfType<GameMakerSprite>().SelectMany(s => s.Textures).Select(t => t?.Texture).ToList();
         // a picture shown by more than these frames stays for the others, and these frames take a new one
         return ([.. order.Select(i => shown.Count(t => ReferenceEquals(t, i)) > byItem[i].Count ? new FitRequest(null, width, height, i) : new FitRequest(i, width, height))], [.. order.Select(i => byItem[i])]);
     }
