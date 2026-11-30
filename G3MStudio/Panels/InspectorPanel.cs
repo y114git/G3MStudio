@@ -17,6 +17,7 @@ public sealed class InspectorPanel : ScrollViewer
     private readonly TextBlock _realName = new() { Name = "InspectorRealName", Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false };
     private readonly TextBlock _type = new() { Name = "InspectorType", Classes = { "muted" } };
     private readonly TextBlock _uses = new() { Name = "InspectorUses", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+    private readonly Button _countUses = new Button { Name = "InspectorCountUses", IsVisible = false }.Tr(ContentControl.ContentProperty, "inspector.countUses");
     private readonly Button _find = new Button { Name = "InspectorFindUsages", IsVisible = false }.Tr(ContentControl.ContentProperty, "cmd.edit.findUsages");
     private readonly Button _findUses = new Button { Name = "InspectorFindUses", IsVisible = false }.Tr(ContentControl.ContentProperty, "cmd.edit.findUses");
     private readonly CheckBox _lock = new CheckBox { Name = "InspectorLock", IsVisible = false }.Tr(ContentControl.ContentProperty, "inspector.lock").Tr(ToolTip.TipProperty, "inspector.lockTip");
@@ -24,6 +25,7 @@ public sealed class InspectorPanel : ScrollViewer
     private Workspace? _workspace;
     private string? _key;
     private int? _count;
+    private object? _resource;
     private int? _id;
     private ExplorerRow? _row;
 
@@ -33,6 +35,12 @@ public sealed class InspectorPanel : ScrollViewer
         Focusable = true; // F6 can reach it and the arrow keys scroll it, even when it holds no button
         _find.Click += (_, _) => findUsages();
         _findUses.Click += (_, _) => findUses?.Invoke();
+        _countUses.Click += (_, _) =>
+        {
+            if (_workspace is not { } workspace || _resource is not { } resource) return;
+            _countUses.IsVisible = false; // one count at a time; the result takes its place
+            CountAsync(_version, workspace, resource).Forget();
+        };
         _lock.IsCheckedChanged += (_, _) =>
         {
             if (_workspace is not null && _key is not null && _lock.IsChecked is { } on && on != _workspace.Locks.IsLocked(_key)) _workspace.Locks.Set(_key, on);
@@ -42,6 +50,7 @@ public sealed class InspectorPanel : ScrollViewer
         _stack.Children.Add(_realName);
         _stack.Children.Add(_type);
         _stack.Children.Add(_uses);
+        _stack.Children.Add(_countUses);
         _stack.Children.Add(_find);
         _stack.Children.Add(_findUses);
         _stack.Children.Add(_lock);
@@ -79,7 +88,7 @@ public sealed class InspectorPanel : ScrollViewer
         (_workspace, _key, _count, _id, _row) = (null, null, null, null, row);
         (_title.Text, _realName.IsVisible, _type.Text) = (row.Text, false, KindOf(row));
         _uses.Text = Loc.Current.Format("explorer.count", ("count", row.Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)), ("n", row.Count));
-        _find.IsVisible = _findUses.IsVisible = _lock.IsVisible = false;
+        _find.IsVisible = _findUses.IsVisible = _lock.IsVisible = _countUses.IsVisible = false;
     }
 
     /// <summary>The tools of the tab in front (the layers of a room), shown above the resource summary; null when the tab has none.</summary>
@@ -96,7 +105,7 @@ public sealed class InspectorPanel : ScrollViewer
         {
             _title.Text = Loc.Current["inspector.none"]; // not a binding: a binding would put this text back over a name on the next language change
             (_type.Text, _uses.Text, _realName.IsVisible) = ("", "", false);
-            _find.IsVisible = _findUses.IsVisible = _lock.IsVisible = false;
+            _find.IsVisible = _findUses.IsVisible = _lock.IsVisible = _countUses.IsVisible = false;
             return;
         }
 
@@ -110,13 +119,21 @@ public sealed class InspectorPanel : ScrollViewer
         _uses.Text = "";
         _find.IsVisible = _findUses.IsVisible = _lock.IsVisible = true;
         _lock.IsChecked = workspace.Locks.IsLocked(key ?? "");
-        (_workspace, _key) = (workspace, key);
+        (_workspace, _key, _resource) = (workspace, key, resource);
+        // Counting needs the reference index of the whole file, tens of MB on a large game: a selection counts at once only when the index is there already.
+        _countUses.IsVisible = !ReferenceCache.Of(workspace.Data).IsBuilt;
+        if (!_countUses.IsVisible) await CountAsync(version, workspace, resource);
+    }
+
+    private async Task CountAsync(int version, Workspace workspace, object resource)
+    {
         try
         {
             var count = await UsageSearch.CountAsync(workspace, resource);
             if (version != _version) return; // a newer selection replaced this count otherwise
             _count = count;
             _uses.Text = Loc.Current.Format("inspector.uses", ("count", count));
+            _countUses.IsVisible = false;
         }
         catch (InvalidOperationException)
         {

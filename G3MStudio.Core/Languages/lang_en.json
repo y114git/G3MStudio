@@ -3404,6 +3404,7 @@
   "inspector": {
     "none": "Select a resource in the Explorer.",
     "uses": "Places that use it: {count}",
+    "countUses": "Count uses",
     "lock": "Read only",
     "lockTip": "G3MStudio refuses edits of this resource while this is checked. The data file itself is not write protected.",
     "kindFolder": "Folder",

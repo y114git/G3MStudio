@@ -3404,6 +3404,7 @@
   "inspector": {
     "none": "請在資源管理員中選擇一個資源。",
     "uses": "在 {count} 處使用",
+    "countUses": "統計使用次數",
     "lock": "唯讀",
     "lockTip": "勾選期間 G3MStudio 會拒絕編輯此資源。資料檔案本身不會被寫入保護。",
     "kindFolder": "資料夾",

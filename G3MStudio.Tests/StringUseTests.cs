@@ -77,6 +77,17 @@ public sealed class StringUseTests
             await panel.ShowAsync(workspace, "objects:obj_0");
             Assert.Equal("obj_0", texts["InspectorName"].Text);
             Assert.Equal(Localization.Loc.Current["explorer.type.objects"] + ", ID 0", texts["InspectorType"].Text);
+            // No reference index yet: the count waits for the button, so a selection does not build the index of the whole file.
+            var count = panel.GetLogicalDescendants().OfType<Avalonia.Controls.Button>().Single(b => b.Name == "InspectorCountUses");
+            Assert.True(count.IsVisible);
+            Assert.True(string.IsNullOrEmpty(texts["InspectorUses"].Text));
+            Assert.False(ReferenceCache.Of(workspace.Data).IsBuilt);
+            count.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+            await CommandSweep.Until(() => !string.IsNullOrEmpty(texts["InspectorUses"].Text));
+            Assert.False(count.IsVisible);
+            // With the index built, the next selection counts at once.
+            await panel.ShowAsync(workspace, "objects:obj_1");
+            Assert.False(count.IsVisible);
             Assert.False(string.IsNullOrEmpty(texts["InspectorUses"].Text));
             await panel.ShowAsync(workspace, null);
             Assert.Equal(Localization.Loc.Current["inspector.none"], texts["InspectorName"].Text);

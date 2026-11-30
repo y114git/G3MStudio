@@ -3404,6 +3404,7 @@
   "inspector": {
     "none": "Selecciona un recurso en el Explorador.",
     "uses": "Lugares donde se usa: {count}",
+    "countUses": "Contar usos",
     "lock": "Solo lectura",
     "lockTip": "Mientras esté marcada, G3MStudio no permite editar este recurso. El archivo de datos en sí no se protege contra escritura.",
     "kindFolder": "Carpeta",

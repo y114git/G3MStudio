@@ -3404,6 +3404,7 @@
   "inspector": {
     "none": "탐색기에서 리소스를 고르세요.",
     "uses": "{count}곳에서 사용",
+    "countUses": "사용처 세기",
     "lock": "읽기 전용",
     "lockTip": "체크한 동안 G3MStudio는 이 리소스의 편집을 거부합니다. 데이터 파일 자체는 쓰기 보호되지 않습니다.",
     "kindFolder": "폴더",
