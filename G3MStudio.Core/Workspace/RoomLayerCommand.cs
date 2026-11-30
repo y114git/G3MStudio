@@ -105,7 +105,7 @@ public sealed class RoomLayerCommand : EditCommand
             case AddBackground:
                 return new Layer.LayerBackgroundData { ParentLayer = layer };
             case AddTiles:
-                var set = data.Backgrounds.FirstOrDefault(b => b.Name.Content == _args["tileSet"]) ?? throw new InvalidOperationException($"Tile set '{_args["tileSet"]}' does not exist.");
+                var set = data.Backgrounds.FirstOrDefault(b => b?.Name?.Content == _args["tileSet"]) ?? throw new InvalidOperationException($"Tile set '{_args["tileSet"]}' does not exist.");
                 uint columns = (uint)Math.Max(1, (int)Math.Ceiling((double)room.Width / Math.Max(1, set.GMS2TileWidth))), rows = (uint)Math.Max(1, (int)Math.Ceiling((double)room.Height / Math.Max(1, set.GMS2TileHeight)));
                 var tiles = new uint[rows][];
                 for (var y = 0; y < rows; y++) tiles[y] = new uint[columns];
@@ -128,7 +128,7 @@ public sealed class RoomLayerCommand : EditCommand
 
     public override void Apply(GameMakerData data)
     {
-        var room = data.Rooms.FirstOrDefault(r => r.Name.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.");
+        var room = data.Rooms.FirstOrDefault(r => r?.Name?.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.");
         var layers = room.Layers ?? throw new InvalidOperationException($"Room '{_room}' has no layers.");
         if (_operation is AddInstances or AddAssets or AddBackground or AddTiles or AddPath or AddEffect or Duplicate)
         {
@@ -215,7 +215,7 @@ public sealed class RoomLayerCommand : EditCommand
 
     public override void Revert(GameMakerData data)
     {
-        var room = data.Rooms.FirstOrDefault(r => r.Name.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.");
+        var room = data.Rooms.FirstOrDefault(r => r?.Name?.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.");
         var layers = room.Layers ?? throw new InvalidOperationException($"Room '{_room}' has no layers.");
         if (_layer is null) throw new InvalidOperationException("The edit was never applied.");
         switch (_operation)

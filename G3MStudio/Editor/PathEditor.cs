@@ -61,7 +61,7 @@ public sealed class PathEditor : DockPanel
     /// <summary>Draws the named room behind the path, or nothing for an unknown name.</summary>
     public void ShowBackdrop(string? room)
     {
-        var found = _workspace?.Data.Rooms.FirstOrDefault(r => r.Name.Content == room);
+        var found = _workspace?.Data.Rooms.FirstOrDefault(r => r?.Name?.Content == room);
         View.Backdrop = found is null ? null : (new Rect(0, 0, found.Width, found.Height), [.. (found.Layers ?? []).SelectMany(l => l.InstancesData?.Instances ?? []).Select(i => new Point(i.X, i.Y))]);
     }
 

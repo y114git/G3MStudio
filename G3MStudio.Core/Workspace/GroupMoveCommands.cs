@@ -46,7 +46,7 @@ public sealed class TextureGroupMoveCommand(string kind, IReadOnlyList<string> n
     public override void Apply(GameMakerData data)
     {
         var groups = data.TextureGroupInfo ?? throw new InvalidOperationException("The data file has no texture groups.");
-        var target = groups.FirstOrDefault(g => g.Name.Content == group) ?? throw new InvalidOperationException($"Texture group '{group}' does not exist.");
+        var target = groups.FirstOrDefault(g => g?.Name?.Content == group) ?? throw new InvalidOperationException($"Texture group '{group}' does not exist.");
         var lists = groups.Select(g => Members(g, kind) ?? throw new InvalidDataException($"Unknown resource kind '{kind}'.")).Where(l => l is not null).ToList();
         _before = [.. lists.Select(l => (l, l.Cast<object?>().ToArray()))];
         var targetList = Members(target, kind) ?? throw new InvalidDataException($"Unknown resource kind '{kind}'.");
@@ -109,8 +109,8 @@ public sealed class AudioGroupMoveCommand(IReadOnlyList<string> names, string gr
 
     public override void Apply(GameMakerData data)
     {
-        var target = data.AudioGroups?.FirstOrDefault(g => g.Name.Content == group) ?? throw new InvalidOperationException($"Audio group '{group}' does not exist.");
-        var sounds = names.Select(n => data.Sounds.FirstOrDefault(s => s.Name.Content == n) ?? throw new InvalidOperationException($"Sound '{n}' does not exist.")).ToList();
+        var target = data.AudioGroups?.FirstOrDefault(g => g?.Name?.Content == group) ?? throw new InvalidOperationException($"Audio group '{group}' does not exist.");
+        var sounds = names.Select(n => data.Sounds.FirstOrDefault(s => s?.Name?.Content == n) ?? throw new InvalidOperationException($"Sound '{n}' does not exist.")).ToList();
         _before = [.. sounds.Select(s => (s, s.AudioGroup))];
         foreach (var sound in sounds) sound.AudioGroup = target;
     }

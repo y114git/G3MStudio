@@ -45,7 +45,7 @@ public sealed class SequenceEventCommand(string sequence, string list, string op
 
     private IList Find(GameMakerData data)
     {
-        var owner = data.Sequences?.FirstOrDefault(q => q.Name.Content == sequence) ?? throw new InvalidOperationException($"Sequence '{sequence}' does not exist.");
+        var owner = data.Sequences?.FirstOrDefault(q => q?.Name?.Content == sequence) ?? throw new InvalidOperationException($"Sequence '{sequence}' does not exist.");
         return list switch
         {
             Moments => owner.Moments,

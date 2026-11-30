@@ -33,7 +33,7 @@ public sealed class ImportMaskCommand : EditCommand
 
     private G3MLib.DataFile.Models.GameMakerSprite.MaskEntry Entry(GameMakerData data)
     {
-        var sprite = data.Sprites.FirstOrDefault(s => s.Name.Content == _sprite) ?? throw new InvalidOperationException($"Sprite '{_sprite}' does not exist.");
+        var sprite = data.Sprites.FirstOrDefault(s => s?.Name?.Content == _sprite) ?? throw new InvalidOperationException($"Sprite '{_sprite}' does not exist.");
         return _index >= 0 && _index < sprite.CollisionMasks.Count ? sprite.CollisionMasks[_index] : throw new InvalidOperationException($"Sprite '{_sprite}' has no mask {_index}.");
     }
 

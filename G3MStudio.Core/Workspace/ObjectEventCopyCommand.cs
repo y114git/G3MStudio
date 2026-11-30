@@ -46,7 +46,7 @@ public sealed class ObjectEventCopyCommand(string from, uint type, uint subtype,
 
     public override void Apply(GameMakerData data)
     {
-        var source = data.GameObjects.FirstOrDefault(o => o.Name.Content == from) ?? throw new InvalidOperationException($"Object '{from}' does not exist.");
+        var source = data.GameObjects.FirstOrDefault(o => o?.Name?.Content == from) ?? throw new InvalidOperationException($"Object '{from}' does not exist.");
         var entry = source.Events.ElementAtOrDefault((int)type)?.FirstOrDefault(e => e.EventSubtype == subtype)?.Actions.Select(a => a.CodeId?.Name?.Content).OfType<string>().FirstOrDefault()
             ?? throw new InvalidOperationException($"{from} has no such event.");
         var text = CodeText.Decompile(data, entry);
@@ -154,7 +154,7 @@ public sealed class ObjectEventOrderCommand(string gameObject, uint type, uint s
         new(a["object"], uint.Parse(a["type"], CultureInfo.InvariantCulture), uint.Parse(a["subtype"], CultureInfo.InvariantCulture), int.Parse(a["delta"], CultureInfo.InvariantCulture));
 
     private GameMakerPointerList<GameMakerGameObject.Event> List(GameMakerData data) =>
-        (data.GameObjects.FirstOrDefault(o => o.Name.Content == gameObject) ?? throw new InvalidOperationException($"Object '{gameObject}' does not exist.")).Events[(int)type];
+        (data.GameObjects.FirstOrDefault(o => o?.Name?.Content == gameObject) ?? throw new InvalidOperationException($"Object '{gameObject}' does not exist.")).Events[(int)type];
 
     public override void Apply(GameMakerData data)
     {
@@ -209,11 +209,11 @@ public sealed class ObjectParentCommand(string gameObject, string parent) : Edit
 
     public override void Apply(GameMakerData data)
     {
-        var owner = data.GameObjects.FirstOrDefault(o => o.Name.Content == gameObject) ?? throw new InvalidOperationException($"Object '{gameObject}' does not exist.");
+        var owner = data.GameObjects.FirstOrDefault(o => o?.Name?.Content == gameObject) ?? throw new InvalidOperationException($"Object '{gameObject}' does not exist.");
         GameMakerGameObject? chosen = null;
         if (parent.Length > 0)
         {
-            chosen = data.GameObjects.FirstOrDefault(o => o.Name.Content == parent) ?? throw new InvalidOperationException($"Object '{parent}' does not exist.");
+            chosen = data.GameObjects.FirstOrDefault(o => o?.Name?.Content == parent) ?? throw new InvalidOperationException($"Object '{parent}' does not exist.");
             if (WouldLoop(owner, chosen)) throw new InvalidOperationException($"{parent} is {gameObject} or one of its children, so it cannot be the parent.");
         }
 
@@ -224,7 +224,7 @@ public sealed class ObjectParentCommand(string gameObject, string parent) : Edit
     public override void Revert(GameMakerData data)
     {
         if (!_done) throw new InvalidOperationException("The edit was never applied.");
-        var owner = data.GameObjects.FirstOrDefault(o => o.Name.Content == gameObject) ?? throw new InvalidOperationException($"Object '{gameObject}' does not exist.");
+        var owner = data.GameObjects.FirstOrDefault(o => o?.Name?.Content == gameObject) ?? throw new InvalidOperationException($"Object '{gameObject}' does not exist.");
         owner.ParentId = _old;
     }
 }

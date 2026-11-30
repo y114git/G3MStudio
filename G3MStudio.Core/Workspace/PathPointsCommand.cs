@@ -48,7 +48,7 @@ public sealed class PathPointsCommand : EditCommand
     public static PathPointsCommand FromArgs(IReadOnlyDictionary<string, string> a) => new(a["path"], a["operation"], int.Parse(a["index"], CultureInfo.InvariantCulture),
         float.Parse(a["x"], CultureInfo.InvariantCulture), float.Parse(a["y"], CultureInfo.InvariantCulture), a.ContainsKey("force"));
 
-    private GameMakerPath Find(GameMakerData data) => data.Paths.FirstOrDefault(p => p.Name.Content == _path) ?? throw new InvalidOperationException($"Path '{_path}' does not exist.");
+    private GameMakerPath Find(GameMakerData data) => data.Paths.FirstOrDefault(p => p?.Name?.Content == _path) ?? throw new InvalidOperationException($"Path '{_path}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

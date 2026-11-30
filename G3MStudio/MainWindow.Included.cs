@@ -130,7 +130,7 @@ public sealed partial class MainWindow
         try
         {
             using (workspace.Lock.Read())
-                return type == "embeddedAudio" ? workspace.Data.EmbeddedAudio.FirstOrDefault(e => e.Name.Content == name)?.Data : File.ReadAllBytes(new IncludedFiles(workspace.Path).Resolve(name));
+                return type == "embeddedAudio" ? workspace.Data.EmbeddedAudio.FirstOrDefault(e => e?.Name?.Content == name)?.Data : File.ReadAllBytes(new IncludedFiles(workspace.Path).Resolve(name));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {

@@ -39,11 +39,11 @@ public sealed class RoomCreationCodeCommand(string room, uint instanceId) : Edit
 
     public override void Apply(GameMakerData data)
     {
-        var owner = data.Rooms.FirstOrDefault(r => r.Name.Content == room) ?? throw new InvalidOperationException($"Room '{room}' does not exist.");
+        var owner = data.Rooms.FirstOrDefault(r => r?.Name?.Content == room) ?? throw new InvalidOperationException($"Room '{room}' does not exist.");
         if (CodeOf(owner, instanceId) is not null) throw new InvalidOperationException(instanceId == 0 ? $"Room '{room}' already has creation code." : $"Instance {instanceId} already has creation code.");
         var instance = instanceId == 0 ? null : RoomInstanceCommand.Lists(owner).SelectMany(l => l).FirstOrDefault(i => i.InstanceID == instanceId) ?? throw new InvalidOperationException($"Room '{room}' has no instance {instanceId}.");
         var name = CodeName(room, instanceId);
-        var existing = data.Code.FirstOrDefault(c => c.Name.Content == name);
+        var existing = data.Code.FirstOrDefault(c => c?.Name?.Content == name);
         _created = existing is null ? GameMakerCode.CreateEmptyEntry(data, name) : null;
         _createdLocals = _created is null ? null : data.CodeLocals?.FirstOrDefault(l => l.Name == _created.Name);
         var code = existing ?? _created;

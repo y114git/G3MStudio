@@ -41,7 +41,7 @@ public sealed class NineSliceCommand(string sprite, bool enabled, SliceEdges edg
         return new(a["sprite"], a["enabled"] == "1", new SliceEdges(e[0], e[1], e[2], e[3]), tiles);
     }
 
-    private static GameMakerSprite Find(GameMakerData data, string name) => data.Sprites.FirstOrDefault(s => s.Name.Content == name) ?? throw new InvalidOperationException($"Sprite '{name}' does not exist.");
+    private static GameMakerSprite Find(GameMakerData data, string name) => data.Sprites.FirstOrDefault(s => s?.Name?.Content == name) ?? throw new InvalidOperationException($"Sprite '{name}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

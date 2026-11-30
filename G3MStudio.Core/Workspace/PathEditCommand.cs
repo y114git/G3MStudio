@@ -50,7 +50,7 @@ public sealed class PathEditCommand(string path, string operation, IReadOnlyList
 
     public override void Apply(GameMakerData data)
     {
-        var target = data.Paths.FirstOrDefault(p => p.Name.Content == path) ?? throw new InvalidOperationException($"Path '{path}' does not exist.");
+        var target = data.Paths.FirstOrDefault(p => p?.Name?.Content == path) ?? throw new InvalidOperationException($"Path '{path}' does not exist.");
         var points = target.Points;
         _before = [.. points];
         _positions = [.. points.Select(p => (p.X, p.Y))];
@@ -63,7 +63,7 @@ public sealed class PathEditCommand(string path, string operation, IReadOnlyList
     public override void Revert(GameMakerData data)
     {
         if (_before is null) throw new InvalidOperationException("The edit was never applied.");
-        var target = data.Paths.FirstOrDefault(p => p.Name.Content == path) ?? throw new InvalidOperationException($"Path '{path}' does not exist.");
+        var target = data.Paths.FirstOrDefault(p => p?.Name?.Content == path) ?? throw new InvalidOperationException($"Path '{path}' does not exist.");
         target.Points.Clear();
         foreach (var (point, at) in _before.Zip(_positions))
         {

@@ -83,7 +83,7 @@ public sealed class RoomInstanceCommand : EditCommand
         if (room.GameObjects is { } flat) yield return flat;
     }
 
-    private GameMakerRoom FindRoom(GameMakerData data) => data.Rooms.FirstOrDefault(r => r.Name.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.");
+    private GameMakerRoom FindRoom(GameMakerData data) => data.Rooms.FirstOrDefault(r => r?.Name?.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.");
 
     private uint Id { get; set; }
 
@@ -95,7 +95,7 @@ public sealed class RoomInstanceCommand : EditCommand
         _slots.Clear();
         if (_operation == Add)
         {
-            var definition = data.GameObjects.FirstOrDefault(o => o.Name.Content == _object) ?? throw new InvalidOperationException($"Object '{_object}' does not exist.");
+            var definition = data.GameObjects.FirstOrDefault(o => o?.Name?.Content == _object) ?? throw new InvalidOperationException($"Object '{_object}' does not exist.");
             var layer = (room.Layers ?? []).Select(l => l.InstancesData?.Instances).FirstOrDefault(l => l is not null);
             if (layer is null && HasLayers(room)) throw new InvalidOperationException($"Room '{_room}' has no instance layer; add one first.");
             _oldLastObj = data.GeneralInfo.LastObj;
@@ -210,7 +210,7 @@ public sealed class RoomInstanceCommand : EditCommand
             case "imageindex": i.ImageIndex = Whole(value); break;
             case "imagespeed": i.ImageSpeed = float.Parse(value, CultureInfo.InvariantCulture); break;
             case "object":
-                i.ObjectDefinition = data.GameObjects.FirstOrDefault(o => o.Name.Content == value) ?? throw new InvalidOperationException($"Object '{value}' does not exist.");
+                i.ObjectDefinition = data.GameObjects.FirstOrDefault(o => o?.Name?.Content == value) ?? throw new InvalidOperationException($"Object '{value}' does not exist.");
                 break;
             default: throw new InvalidDataException($"Unknown instance field '{field}'.");
         }

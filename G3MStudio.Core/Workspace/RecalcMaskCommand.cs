@@ -53,8 +53,8 @@ public sealed class RecalcMaskCommand(string sprite, int tolerance = 0) : EditCo
 
     public override void Apply(GameMakerData data)
     {
-        var target = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
-        _old = [.. target.CollisionMasks.Select(m => m?.Data)];
+        var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        _old = [.. target.CollisionMasks.Select(m => (m?.Data, m?.Width ?? 0, m?.Height ?? 0))];
         var raw = new Dictionary<GameMakerEmbeddedTexture, GMImage?>();
         for (var i = 0; i < target.CollisionMasks.Count; i++)
         {
@@ -71,8 +71,8 @@ public sealed class RecalcMaskCommand(string sprite, int tolerance = 0) : EditCo
 
     public override void Revert(GameMakerData data)
     {
-        var target = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
-        foreach (var (bytes, mask) in _old.Zip(target.CollisionMasks))
-            if (bytes is not null) mask.Data = bytes;
+        var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        foreach (var (old, mask) in _old.Zip(target.CollisionMasks))
+            if (mask is not null && old.Data is { } bytes) (mask.Data, mask.Width, mask.Height) = (bytes, old.Width, old.Height);
     }
 }

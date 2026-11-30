@@ -225,7 +225,7 @@ public sealed partial class MainWindow
         {
             if (await ReadFontFileAsync(file) is not { } bytes) return;
 
-            var size = workspace.Data.Fonts.FirstOrDefault(f => f.Name.Content == name)?.EmSize ?? 0;
+            var size = workspace.Data.Fonts.FirstOrDefault(f => f?.Name?.Content == name)?.EmSize ?? 0;
             if (!await Confirm(Prompts.ReplaceFont, Loc.Current["fonts.replace"], Loc.Current.Format("fonts.replaceAsk", ("name", Shown("fonts", name)), ("file", Path.GetFileName(file)), ("size", size.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture))))) return;
             if (Workspaces.Current != workspace) return; // another file was opened while the question was up
             var command = new FontReplaceCommand(name, bytes);

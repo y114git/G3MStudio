@@ -33,7 +33,7 @@ public sealed class PhysicsVertexCommand(string obj, string operation, int index
         new(a["object"], a["operation"], int.Parse(a["index"], CultureInfo.InvariantCulture), float.Parse(a["x"], CultureInfo.InvariantCulture), float.Parse(a["y"], CultureInfo.InvariantCulture));
 
     private GameMakerObservableList<GameMakerGameObject.GameMakerPhysicsVertex> Vertices(GameMakerData data) =>
-        (data.GameObjects.FirstOrDefault(o => o.Name.Content == obj) ?? throw new InvalidOperationException($"Object '{obj}' does not exist.")).PhysicsVertices;
+        (data.GameObjects.FirstOrDefault(o => o?.Name?.Content == obj) ?? throw new InvalidOperationException($"Object '{obj}' does not exist.")).PhysicsVertices;
 
     public override void Apply(GameMakerData data)
     {

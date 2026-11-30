@@ -153,7 +153,7 @@ public static class GameFunctions
             using (workspace.Lock.Read())
             {
                 // A function of a global script has no script of its own under its plain name: its text is in the global script that holds it.
-                var script = workspace.Data.Scripts.FirstOrDefault(s => s.Name.Content == name) ?? workspace.Data.Scripts.FirstOrDefault(s => s.Name.Content == "gml_Script_" + name);
+                var script = workspace.Data.Scripts.FirstOrDefault(s => s?.Name?.Content == name) ?? workspace.Data.Scripts.FirstOrDefault(s => s?.Name?.Content == "gml_Script_" + name);
                 if ((script?.Code?.ParentEntry ?? script?.Code)?.Name.Content is { Length: > 0 } entry)
                 {
                     code = entry;

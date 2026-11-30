@@ -57,7 +57,7 @@ public class ReplaceFrameCommand(string sprite, int frame, byte[] picture) : Edi
 
     protected virtual GameMakerTexturePageItem Item(GameMakerData data)
     {
-        var found = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var found = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
         return found.Textures.ElementAtOrDefault(frame)?.Texture ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
     }
 

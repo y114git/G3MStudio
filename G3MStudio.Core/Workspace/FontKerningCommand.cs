@@ -37,7 +37,7 @@ public sealed class FontKerningCommand(string font, int glyph, string operation,
 
     private GameMakerFont.Glyph.GlyphKerning? Pair(GameMakerData data, out IList<GameMakerFont.Glyph.GlyphKerning> list)
     {
-        var found = data.Fonts.FirstOrDefault(f => f.Name.Content == font) ?? throw new InvalidOperationException($"Font '{font}' does not exist.");
+        var found = data.Fonts.FirstOrDefault(f => f?.Name?.Content == font) ?? throw new InvalidOperationException($"Font '{font}' does not exist.");
         if (glyph < 0 || glyph >= found.Glyphs.Count) throw new InvalidOperationException($"Font '{font}' has no glyph {glyph}.");
         list = found.Glyphs[glyph].Kerning;
         return list.FirstOrDefault(k => k.Character == character);

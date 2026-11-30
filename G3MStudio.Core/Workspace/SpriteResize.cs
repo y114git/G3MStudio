@@ -39,7 +39,7 @@ public static class SpriteResize
     public static EditCommand Build(GameMakerData data, string sprite, int frame, ResizeSpec spec, bool allFrames, string? group)
     {
         if (spec.Width is < 1 or > ResizeSpec.MaxSide || spec.Height is < 1 or > ResizeSpec.MaxSide) throw new InvalidDataException($"A picture side is 1 to {ResizeSpec.MaxSide} pixels.");
-        var target = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
         if (frame < 0 || frame >= target.Textures.Count) throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
         var items = new List<EditCommand>();
         List<int> frames = allFrames ? [.. Enumerable.Range(0, target.Textures.Count)] : [frame];

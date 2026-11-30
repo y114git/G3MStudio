@@ -92,7 +92,7 @@ public static class DataDiff
     /// <summary>The instances that were added, removed or changed (moved, scaled, turned, another object) between two versions of a room.</summary>
     public static IReadOnlyList<InstanceChange> Instances(GameMakerData left, GameMakerData right, string room)
     {
-        Dictionary<uint, GameMakerRoom.GameObject> Of(GameMakerData d) => d.Rooms.FirstOrDefault(r => r.Name.Content == room) is { } found
+        Dictionary<uint, GameMakerRoom.GameObject> Of(GameMakerData d) => d.Rooms.FirstOrDefault(r => r?.Name?.Content == room) is { } found
             ? Fingerprinter.InstancesOf(found).ToDictionary(i => i.InstanceID) : [];
         var (a, b) = (Of(left), Of(right));
         var changes = new List<InstanceChange>();

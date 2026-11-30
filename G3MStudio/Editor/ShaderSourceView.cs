@@ -150,7 +150,7 @@ public sealed class EntryScriptsView : StackPanel
             if (_data.GlobalInitScripts is null && list == EntryScriptsCommand.GlobalInit || _data.GameEndScripts is null && list == EntryScriptsCommand.GameEnd) continue;
             var box = new ListBox { Name = "Scripts_" + list, MaxHeight = 120 };
             box.DoubleTapped += (_, _) => { if (box.SelectedItem is string code) _open(ResourceTypes.KeyOf("code", code)); };
-            var pick = new AutoCompleteBox { Name = "ScriptPick_" + list, Width = 240, FilterMode = AutoCompleteFilterMode.Contains, ItemsSource = _data.Code.Select(c => c.Name.Content ?? "").ToList() };
+            var pick = new AutoCompleteBox { Name = "ScriptPick_" + list, Width = 240, FilterMode = AutoCompleteFilterMode.Contains, ItemsSource = (_data.Code ?? []).Select(c => c?.Name?.Content).OfType<string>().ToList() }; // a YYC game has no code list
             var add = new Button { Name = "ScriptAdd_" + list, Content = Loc.Current["entryScripts.add"] };
             add.Click += (_, _) => Add(list, pick.Text ?? "");
             var remove = new Button { Name = "ScriptRemove_" + list, Content = Loc.Current["timelines.remove"] }.NamedFor("timelines.remove", Loc.Current[title]);
@@ -175,7 +175,7 @@ public sealed class EntryScriptsView : StackPanel
     /// <summary>The same edit as the Add button; false when no code entry has that name or it is already listed.</summary>
     public bool Add(string list, string code)
     {
-        if (!_data.Code.Any(c => c.Name.Content == code) || Codes(list).Contains(code)) return false;
+        if (!(_data.Code ?? []).Any(c => c?.Name?.Content == code) || Codes(list).Contains(code)) return false;
         _workspace.Edit(new EntryScriptsCommand(list, EntryScriptsCommand.Add, code));
         return true;
     }

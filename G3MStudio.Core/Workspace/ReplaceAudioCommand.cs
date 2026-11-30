@@ -82,7 +82,7 @@ public sealed class ReplaceAudioCommand(string sound, byte[] audio, bool changeK
 
     public override void Apply(GameMakerData data)
     {
-        var target = data.Sounds.FirstOrDefault(s => s.Name.Content == sound) ?? throw new InvalidOperationException($"Sound '{sound}' does not exist.");
+        var target = data.Sounds.FirstOrDefault(s => s?.Name?.Content == sound) ?? throw new InvalidOperationException($"Sound '{sound}' does not exist.");
         var file = target.AudioFile;
         // A sound in an audio group file: the new audio is held by the workspace and written by the next save, beside the data file.
         var external = file is null ? ExternalAudio.Of(data) : null;
@@ -110,7 +110,7 @@ public sealed class ReplaceAudioCommand(string sound, byte[] audio, bool changeK
 
     public override void Revert(GameMakerData data)
     {
-        var target = data.Sounds.FirstOrDefault(s => s.Name.Content == sound) ?? throw new InvalidOperationException($"Sound '{sound}' does not exist.");
+        var target = data.Sounds.FirstOrDefault(s => s?.Name?.Content == sound) ?? throw new InvalidOperationException($"Sound '{sound}' does not exist.");
         if (_before is null) throw new InvalidOperationException("The audio was never replaced.");
         if (target.AudioFile is { } file) file.Data = _before;
         else ExternalAudio.Require(data).Unstage(target, _staged ?? throw new InvalidOperationException("The audio was never replaced."), _before);

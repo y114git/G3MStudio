@@ -148,14 +148,14 @@ public sealed class RoomElementCommand : EditCommand
 
     public override void Apply(GameMakerData data)
     {
-        var room = data.Rooms.FirstOrDefault(r => r.Name.Content == _target.Room) ?? throw new InvalidOperationException($"Room '{_target.Room}' does not exist.");
+        var room = data.Rooms.FirstOrDefault(r => r?.Name?.Content == _target.Room) ?? throw new InvalidOperationException($"Room '{_target.Room}' does not exist.");
         var layer = (room.Layers ?? []).FirstOrDefault(l => l.LayerId == _target.Layer) ?? throw new InvalidOperationException($"Room '{_target.Room}' has no layer {_target.Layer}.");
         _list = RoomElements.ListOf(layer, _target.Kind) ?? throw new InvalidOperationException($"Layer {_target.Layer} cannot hold {_target.Kind} elements.");
         if (_operation == Add)
         {
             if (_target.Kind == RoomElements.Particle)
             {
-                var system = data.ParticleSystems.FirstOrDefault(s => s.Name.Content == _sprite) ?? throw new InvalidOperationException($"Particle system '{_sprite}' does not exist.");
+                var system = data.ParticleSystems.FirstOrDefault(s => s?.Name?.Content == _sprite) ?? throw new InvalidOperationException($"Particle system '{_sprite}' does not exist.");
                 _element = new ParticleSystemInstance { Name = data.Strings.MakeString(_target.Name, out _), ParticleSystem = system, X = _x, Y = _y, ScaleX = _look.ScaleX, ScaleY = _look.ScaleY, Color = _look.Color, Rotation = _look.Rotation };
                 _index = _list.Count;
                 _list.Add(_element);
@@ -163,7 +163,7 @@ public sealed class RoomElementCommand : EditCommand
             }
 
             if (_target.Kind != RoomElements.Sprite) throw new InvalidOperationException("Only sprite and particle system elements can be added.");
-            var sprite = data.Sprites.FirstOrDefault(s => s.Name.Content == _sprite) ?? throw new InvalidOperationException($"Sprite '{_sprite}' does not exist.");
+            var sprite = data.Sprites.FirstOrDefault(s => s?.Name?.Content == _sprite) ?? throw new InvalidOperationException($"Sprite '{_sprite}' does not exist.");
             _element = new SpriteInstance { Name = data.Strings.MakeString(_target.Name, out _), Sprite = sprite, X = _x, Y = _y };
             _index = _list.Count;
             _list.Add(_element);

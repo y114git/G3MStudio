@@ -116,7 +116,7 @@ public static partial class ResourceImport
         var commands = batch.Commands;
         var frames = own.HasFlag(ImportParts.Pictures) ? item.Pictures.SelectMany(p => SheetSplit.Read(File.ReadAllBytes(p))).ToList() : null;
         if (frames is { Count: 0 }) frames = null;
-        var current = replace ? data.Sprites.FirstOrDefault(s => s.Name.Content == name) : null;
+        var current = replace ? data.Sprites.FirstOrDefault(s => s?.Name?.Content == name) : null;
         if (!replace)
         {
             if (frames is null) throw new InvalidDataException("A new sprite needs its pictures.");
@@ -192,7 +192,7 @@ public static partial class ResourceImport
 
     private static bool SameFrames(GameMakerData data, string sprite, List<PixelBuffer> frames)
     {
-        var target = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite);
+        var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite);
         if (target is null || target.Textures.Count != frames.Count || frames[0].Width != target.Width || frames[0].Height != target.Height) return false;
         for (var i = 0; i < frames.Count; i++)
         {

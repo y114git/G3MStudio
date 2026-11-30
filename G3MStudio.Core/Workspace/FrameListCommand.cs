@@ -31,7 +31,7 @@ public sealed class FrameListCommand(string sprite, string operation, int frame,
         ["frame"] = frame.ToString(System.Globalization.CultureInfo.InvariantCulture),
     }.Concat(force ? [new KeyValuePair<string, string>("force", "1")] : []).ToDictionary();
 
-    private GameMakerSprite Find(GameMakerData data) => data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+    private GameMakerSprite Find(GameMakerData data) => data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

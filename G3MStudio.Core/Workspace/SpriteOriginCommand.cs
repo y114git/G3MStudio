@@ -28,7 +28,7 @@ public sealed class SpriteOriginCommand(string sprite, int x, int y) : EditComma
 
     public static SpriteOriginCommand FromArgs(IReadOnlyDictionary<string, string> a) => new(a["sprite"], int.Parse(a["x"], CultureInfo.InvariantCulture), int.Parse(a["y"], CultureInfo.InvariantCulture));
 
-    private static GameMakerSprite Find(GameMakerData data, string name) => data.Sprites.FirstOrDefault(s => s.Name.Content == name) ?? throw new InvalidOperationException($"Sprite '{name}' does not exist.");
+    private static GameMakerSprite Find(GameMakerData data, string name) => data.Sprites.FirstOrDefault(s => s?.Name?.Content == name) ?? throw new InvalidOperationException($"Sprite '{name}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

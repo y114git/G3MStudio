@@ -59,7 +59,7 @@ public sealed class FrameTarget(string sprite, int frame) : IPictureTarget
 
     public EditCommand Apply(GameMakerData data, PixelBuffer picture, bool force)
     {
-        var item = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite)?.Textures.ElementAtOrDefault(frame)?.Texture ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
+        var item = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite)?.Textures.ElementAtOrDefault(frame)?.Texture ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
         var png = FramePicture.ToPng(picture);
         return (picture.Width, picture.Height) == (item.SourceWidth, item.SourceHeight) ? new ReplaceFrameCommand(sprite, frame, png) : new TextureFitCommand("sprites", sprite, frame, png);
     }
@@ -98,7 +98,7 @@ public sealed class ItemTarget(string type, string name) : IPictureTarget
         }
 
         if (type != "fonts") return write;
-        FontSheet.Check(data.Fonts.First(f => f.Name.Content == name), picture.Width, picture.Height, shift);
+        FontSheet.Check(data.Fonts.First(f => f?.Name?.Content == name), picture.Width, picture.Height, shift);
         var (dx, dy) = shift ?? (0, 0); // the check refused a null shift
         return (dx, dy) == (0, 0) ? write : new GroupCommand([write, new FontSheetShiftCommand(name, dx, dy)]);
     }
@@ -120,7 +120,7 @@ public sealed class PageTarget(string page) : IPictureTarget
     }
 
     public (int Width, int Height)? Limit(GameMakerData data) =>
-        (data.EmbeddedTextures.FirstOrDefault(t => t.Name.Content == page) ?? throw new InvalidOperationException($"Texture page '{page}' does not exist.")).TextureData?.Image is { } image ? (image.Width, image.Height) : null;
+        (data.EmbeddedTextures.FirstOrDefault(t => t?.Name?.Content == page) ?? throw new InvalidOperationException($"Texture page '{page}' does not exist.")).TextureData?.Image is { } image ? (image.Width, image.Height) : null;
 
     public EditCommand Apply(GameMakerData data, PixelBuffer picture, bool force) => new ReplacePageCommand(page, FramePicture.ToPng(picture), force);
 }
@@ -133,7 +133,7 @@ public sealed class MaskTarget(string sprite, int index) : IPictureTarget
     public string? NoteKey => "image.limitMask";
 
     private GameMakerSprite.MaskEntry Entry(GameMakerData data) =>
-        data.Sprites.FirstOrDefault(s => s.Name.Content == sprite)?.CollisionMasks.ElementAtOrDefault(index) ?? throw new InvalidOperationException($"Sprite '{sprite}' has no mask {index}.");
+        data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite)?.CollisionMasks.ElementAtOrDefault(index) ?? throw new InvalidOperationException($"Sprite '{sprite}' has no mask {index}.");
 
     public PixelBuffer Read(GameMakerData data)
     {
@@ -181,7 +181,7 @@ public sealed class GlyphTarget(string font, int glyph) : IPictureTarget
     public string? NoteKey => "image.limitGlyph";
 
     private GameMakerFont.Glyph Entry(GameMakerData data) =>
-        data.Fonts.FirstOrDefault(f => f.Name.Content == font)?.Glyphs.ElementAtOrDefault(glyph) ?? throw new InvalidOperationException($"Font '{font}' has no glyph {glyph}.");
+        data.Fonts.FirstOrDefault(f => f?.Name?.Content == font)?.Glyphs.ElementAtOrDefault(glyph) ?? throw new InvalidOperationException($"Font '{font}' has no glyph {glyph}.");
 
     private (PixelBuffer Sheet, GameMakerFont.Glyph Glyph) Sheet(GameMakerData data)
     {

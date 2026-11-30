@@ -29,7 +29,7 @@ public sealed class TimelineShiftCommand(string timeline, uint from, int delta) 
     public static TimelineShiftCommand FromArgs(IReadOnlyDictionary<string, string> a) =>
         new(a["timeline"], uint.Parse(a["from"], CultureInfo.InvariantCulture), int.Parse(a["delta"], CultureInfo.InvariantCulture));
 
-    private static GameMakerTimeline Find(GameMakerData data, string name) => data.Timelines.FirstOrDefault(t => t.Name.Content == name) ?? throw new InvalidOperationException($"Timeline '{name}' does not exist.");
+    private static GameMakerTimeline Find(GameMakerData data, string name) => data.Timelines.FirstOrDefault(t => t?.Name?.Content == name) ?? throw new InvalidOperationException($"Timeline '{name}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

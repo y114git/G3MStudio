@@ -44,7 +44,7 @@ public sealed class SequenceKeyframeCommand(string sequence, string track, strin
 
     public override void Apply(GameMakerData data)
     {
-        var owner = data.Sequences?.FirstOrDefault(q => q.Name.Content == sequence) ?? throw new InvalidOperationException($"Sequence '{sequence}' does not exist.");
+        var owner = data.Sequences?.FirstOrDefault(q => q?.Name?.Content == sequence) ?? throw new InvalidOperationException($"Sequence '{sequence}' does not exist.");
         var list = KeyframeReflection.ListOf(owner, track) ?? throw new InvalidOperationException($"Track '{track}' of '{sequence}' has no keyframes.");
         _before = [.. list.Cast<object?>()];
         _lengthBefore = null;
@@ -68,7 +68,7 @@ public sealed class SequenceKeyframeCommand(string sequence, string track, strin
     public override void Revert(GameMakerData data)
     {
         if (_before is null) throw new InvalidOperationException("The edit was never applied.");
-        var owner = data.Sequences?.FirstOrDefault(q => q.Name.Content == sequence) ?? throw new InvalidOperationException($"Sequence '{sequence}' does not exist.");
+        var owner = data.Sequences?.FirstOrDefault(q => q?.Name?.Content == sequence) ?? throw new InvalidOperationException($"Sequence '{sequence}' does not exist.");
         var list = KeyframeReflection.ListOf(owner, track) ?? throw new InvalidOperationException($"Track '{track}' of '{sequence}' has no keyframes.");
         list.Clear();
         foreach (var item in _before) list.Add(item);

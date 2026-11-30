@@ -72,7 +72,7 @@ public static class ImageToTiles
     /// <summary>The edit that adds the tile layer and fills it, as one undo step. The layer goes in front of the others, like Add Layer in the room editor.</summary>
     public static EditCommand Build(GameMakerData data, string room, string tileSet, string layerName, TileMatch match)
     {
-        var target = data.Rooms.FirstOrDefault(r => r.Name.Content == room) ?? throw new InvalidOperationException($"Room '{room}' does not exist.");
+        var target = data.Rooms.FirstOrDefault(r => r?.Name?.Content == room) ?? throw new InvalidOperationException($"Room '{room}' does not exist.");
         var layers = target.Layers ?? throw new InvalidOperationException($"Room '{room}' has no layers.");
         var id = layers.Select(l => l.LayerId).DefaultIfEmpty().Max() + 1;
         var front = Math.Max(-16000, layers.Select(l => l.LayerDepth).DefaultIfEmpty(0).Min() - 100);

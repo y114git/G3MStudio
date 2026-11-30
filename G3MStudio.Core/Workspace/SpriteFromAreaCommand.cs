@@ -63,7 +63,7 @@ public sealed partial class SpriteFromAreaCommand(string page, (int X, int Y, in
                     _created = SpriteTemplate.Create(data, sprite, item);
                     break;
                 case AddFrame:
-                    var target = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+                    var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
                     if (target.Width != width || target.Height != height) throw new InvalidOperationException($"The sprite is {target.Width} by {target.Height}, the area is {width} by {height}.");
                     _entry = new GameMakerSprite.TextureEntry { Texture = item };
                     target.Textures.Add(_entry);
@@ -89,7 +89,7 @@ public sealed partial class SpriteFromAreaCommand(string page, (int X, int Y, in
 
         if (_entry is not null)
         {
-            data.Sprites.FirstOrDefault(s => s.Name.Content == sprite)?.Textures.Remove(_entry);
+            data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite)?.Textures.Remove(_entry);
             _entry = null;
         }
 

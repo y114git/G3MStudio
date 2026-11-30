@@ -115,7 +115,7 @@ public static partial class ResourceImport
     private static void YySpriteSettings(GameMakerData data, ImportItem item, string name, bool compare, List<EditCommand> commands)
     {
         var root = YyFile.Parse(item.Yy ?? throw new ArgumentException("The item has no .yy file.", nameof(item)));
-        var sprite = compare ? data.Sprites.FirstOrDefault(s => s.Name.Content == name) : null;
+        var sprite = compare ? data.Sprites.FirstOrDefault(s => s?.Name?.Content == name) : null;
         void Set(string path, int value, long? current)
         {
             if (current != value) commands.Add(new SetPropertyCommand("sprites", name, path, value.ToString(CultureInfo.InvariantCulture)));

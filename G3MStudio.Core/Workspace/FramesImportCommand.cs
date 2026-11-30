@@ -39,7 +39,7 @@ public sealed class FramesImportCommand(string sprite, IReadOnlyList<byte[]> pic
     public static EditCommand Build(GameMakerData data, string sprite, IReadOnlyList<PixelBuffer> frames, bool replace, long maxPngBytes = FramePicture.MaxPngBytes)
     {
         if (frames.Count == 0) throw new InvalidDataException("There are no frames to import.");
-        var target = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
         var (w, h) = (frames[0].Width, frames[0].Height);
         if (frames.Any(f => (f.Width, f.Height) != (w, h))) throw new InvalidDataException("The frames differ in size.");
         if (!replace && (w, h) != ((int)target.Width, (int)target.Height))
@@ -50,7 +50,7 @@ public sealed class FramesImportCommand(string sprite, IReadOnlyList<byte[]> pic
         return new GroupCommand([import, Set("Width", w), Set("Height", h), Set("MarginLeft", 0), Set("MarginTop", 0), Set("MarginRight", w - 1), Set("MarginBottom", h - 1), new RecalcMaskCommand(sprite)]);
     }
 
-    private GameMakerSprite Find(GameMakerData data) => data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+    private GameMakerSprite Find(GameMakerData data) => data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

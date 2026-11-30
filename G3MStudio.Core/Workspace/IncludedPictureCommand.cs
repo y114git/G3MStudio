@@ -150,7 +150,7 @@ public sealed class ReplaceEmbeddedAudioCommand(string name, byte[] audio) : Edi
 
     public override void Apply(GameMakerData data)
     {
-        var entry = data.EmbeddedAudio.FirstOrDefault(e => e.Name.Content == name) ?? throw new InvalidOperationException($"Embedded audio '{name}' does not exist.");
+        var entry = data.EmbeddedAudio.FirstOrDefault(e => e?.Name?.Content == name) ?? throw new InvalidOperationException($"Embedded audio '{name}' does not exist.");
         if (audio.Length == 0) throw new InvalidOperationException("The audio file is empty.");
         var seconds = SoundAudio.Seconds(audio);
         _before = entry.Data;
@@ -162,7 +162,7 @@ public sealed class ReplaceEmbeddedAudioCommand(string name, byte[] audio) : Edi
 
     public override void Revert(GameMakerData data)
     {
-        var entry = data.EmbeddedAudio.FirstOrDefault(e => e.Name.Content == name) ?? throw new InvalidOperationException($"Embedded audio '{name}' does not exist.");
+        var entry = data.EmbeddedAudio.FirstOrDefault(e => e?.Name?.Content == name) ?? throw new InvalidOperationException($"Embedded audio '{name}' does not exist.");
         entry.Data = _before ?? throw new InvalidOperationException("The audio was never replaced.");
         foreach (var (sound, length) in _lengths) sound.AudioLength = length;
     }

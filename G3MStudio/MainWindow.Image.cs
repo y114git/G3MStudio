@@ -47,7 +47,7 @@ public sealed partial class MainWindow
     private Control ImageTab(TabInfo tab, Workspace workspace, string kind, string sprite)
     {
         if (kind != "sprites") return PictureTab(tab, workspace, kind, sprite);
-        if (workspace.Data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) is not { Textures.Count: > 0 })
+        if (workspace.Data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) is not { Textures.Count: > 0 } found)
             return new TextBlock { Text = Loc.Current["image.noFrames"], Classes = { "muted" } };
 #pragma warning disable CA2000 // the view owns its session and disposes it
         // Default: edits wait in the editor for Apply. The setting "Apply image edits immediately" sends each edit to the workspace history as before.

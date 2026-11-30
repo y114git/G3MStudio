@@ -42,7 +42,7 @@ public sealed class FontGlyphCommand : EditCommand
     public static FontGlyphCommand FromArgs(IReadOnlyDictionary<string, string> a) =>
         new(a["font"], a["operation"], int.Parse(a["index"], CultureInfo.InvariantCulture), ushort.Parse(a["character"], CultureInfo.InvariantCulture));
 
-    private GameMakerFont Find(GameMakerData data) => data.Fonts.FirstOrDefault(f => f.Name.Content == _font) ?? throw new InvalidOperationException($"Font '{_font}' does not exist.");
+    private GameMakerFont Find(GameMakerData data) => data.Fonts.FirstOrDefault(f => f?.Name?.Content == _font) ?? throw new InvalidOperationException($"Font '{_font}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

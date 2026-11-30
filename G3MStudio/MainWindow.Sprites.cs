@@ -64,7 +64,7 @@ public sealed partial class MainWindow
             return null;
         }
 
-        var sprite = workspace.Data.Sprites.FirstOrDefault(s => s.Name.Content == name);
+        var sprite = workspace.Data.Sprites.FirstOrDefault(s => s?.Name?.Content == name);
         if (sprite is null || sprite.CollisionMasks.Count == 0)
         {
             Notify(NotificationLevel.Info, Loc.Current["sprites.noMask"]);
@@ -114,7 +114,7 @@ public sealed partial class MainWindow
         if (!newSprite)
         {
             if (Docking.ActiveTabId is not { } id || !_frameViews.ContainsKey(id) || Docking.Tabs.Get(id)?.Key is not { } key || ResourceTypes.SplitKey(key) is not var (_, name)
-                || workspace.Data.Sprites.FirstOrDefault(s => s.Name.Content == name) is not { } found)
+                || workspace.Data.Sprites.FirstOrDefault(s => s?.Name?.Content == name) is not { } found)
             {
                 Notify(NotificationLevel.Info, Loc.Current["sprites.noSprite"]);
                 return;

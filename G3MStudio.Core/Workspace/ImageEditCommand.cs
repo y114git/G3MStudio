@@ -83,12 +83,12 @@ public sealed class ImageEditCommand : EditCommand
         var store = LayerStore.Of(data);
         if (_inner is null)
         {
-            var found = data.Sprites.FirstOrDefault(s => s.Name.Content == _sprite) ?? throw new InvalidOperationException($"Sprite '{_sprite}' does not exist.");
+            var found = data.Sprites.FirstOrDefault(s => s?.Name?.Content == _sprite) ?? throw new InvalidOperationException($"Sprite '{_sprite}' does not exist.");
             var item = found.Textures.ElementAtOrDefault(_frame)?.Texture ?? throw new InvalidOperationException($"Sprite '{_sprite}' has no frame {_frame}.");
             var result = Build(data, store);
             // The old and new layers, plus the frame's old pixels.
             _pixelBytes = 4L * result.Width * result.Height * (1 + (_before?.Count ?? 0) + (_after?.Count ?? 0));
-            var shared = data.Sprites.SelectMany(s => s.Textures).Count(t => ReferenceEquals(t.Texture, item)) > 1 || TextureFitEdit.Shared(data, item);
+            var shared = data.Sprites.OfType<GameMakerSprite>().SelectMany(s => s.Textures).Count(t => ReferenceEquals(t?.Texture, item)) > 1 || TextureFitEdit.Shared(data, item);
             _result = null; // the live editor keeps drawing on its own picture
             // A lock, a rename or a change of a hidden layer leaves the frame as it looks: the page is not written at all.
             if (IsLayerEdit && _before is not null && LayerSet.SameLook(_before.Flat, result)) _inner = (_ => { }, _ => { });

@@ -33,7 +33,7 @@ public sealed partial class MainWindow
             {
                 if (ResourceTypes.SplitKey(key) is not var (_, sprite)) return;
                 GameMakerSprite? found;
-                using (workspace.Lock.Read()) found = workspace.Data.Sprites.FirstOrDefault(s => s.Name.Content == sprite);
+                using (workspace.Lock.Read()) found = workspace.Data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite);
                 if (found is not null && (found.Width != area.W || found.Height != area.H))
                     Notify(NotificationLevel.Warning, Loc.Current.Format("pages.sizeMismatch", ("sw", found.Width), ("sh", found.Height), ("width", area.W), ("height", area.H)));
                 else Run(sprite);

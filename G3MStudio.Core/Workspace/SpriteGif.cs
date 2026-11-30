@@ -20,7 +20,7 @@ public static class SpriteGif
 
     public static byte[] ToGif(GameMakerData data, string sprite)
     {
-        var item = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var item = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
         return Encode([.. Enumerable.Range(0, item.Textures.Count).Select(i => FramePicture.Read(data, sprite, i))], FramesPerSecond(item));
     }
 

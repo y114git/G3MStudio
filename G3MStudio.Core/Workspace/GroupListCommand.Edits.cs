@@ -39,12 +39,12 @@ public sealed partial class GroupListCommand
         CheckFree(data, newName);
         if (audio)
         {
-            var group = data.AudioGroups?.FirstOrDefault(g => g.Name.Content == name) ?? throw new InvalidOperationException($"Audio group '{name}' does not exist.");
+            var group = data.AudioGroups?.FirstOrDefault(g => g?.Name?.Content == name) ?? throw new InvalidOperationException($"Audio group '{name}' does not exist.");
             (_oldName, group.Name) = (group.Name, data.Strings.MakeString(newName, out _));
         }
         else
         {
-            var group = data.TextureGroupInfo?.FirstOrDefault(g => g.Name.Content == name) ?? throw new InvalidOperationException($"Texture group '{name}' does not exist.");
+            var group = data.TextureGroupInfo?.FirstOrDefault(g => g?.Name?.Content == name) ?? throw new InvalidOperationException($"Texture group '{name}' does not exist.");
             (_oldName, group.Name) = (group.Name, data.Strings.MakeString(newName, out _));
         }
     }
@@ -59,8 +59,8 @@ public sealed partial class GroupListCommand
         }
         else if (_oldName is not null)
         {
-            if (audio && data.AudioGroups?.FirstOrDefault(g => g.Name.Content == newName) is { } a) a.Name = _oldName;
-            else if (!audio && data.TextureGroupInfo?.FirstOrDefault(g => g.Name.Content == newName) is { } t) t.Name = _oldName;
+            if (audio && data.AudioGroups?.FirstOrDefault(g => g?.Name?.Content == newName) is { } a) a.Name = _oldName;
+            else if (!audio && data.TextureGroupInfo?.FirstOrDefault(g => g?.Name?.Content == newName) is { } t) t.Name = _oldName;
         }
     }
 }

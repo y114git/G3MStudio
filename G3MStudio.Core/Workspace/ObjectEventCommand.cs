@@ -41,7 +41,7 @@ public sealed class ObjectEventCommand : EditCommand
 
     public override void Apply(GameMakerData data)
     {
-        var owner = data.GameObjects.FirstOrDefault(o => o.Name.Content == _object) ?? throw new InvalidOperationException($"Object '{_object}' does not exist.");
+        var owner = data.GameObjects.FirstOrDefault(o => o?.Name?.Content == _object) ?? throw new InvalidOperationException($"Object '{_object}' does not exist.");
         if (_type >= owner.Events.Count) throw new InvalidOperationException($"Event type {_type} does not exist.");
         var events = owner.Events[(int)_type];
         var existing = events.FirstOrDefault(e => e.EventSubtype == _subtype);

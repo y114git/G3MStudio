@@ -151,7 +151,7 @@ public sealed class WorkspaceImageSession : ImageSession, IDisposable
         return true;
     }
 
-    public override int FrameCount => _workspace.Data.Sprites.FirstOrDefault(s => s.Name.Content == _sprite)?.Textures.Count ?? 0;
+    public override int FrameCount => _workspace.Data.Sprites.FirstOrDefault(s => s?.Name?.Content == _sprite)?.Textures.Count ?? 0;
 
     public override PixelBuffer Read(int frame)
     {
@@ -187,7 +187,7 @@ public sealed class WorkspaceImageSession : ImageSession, IDisposable
             using (_workspace.Lock.Read())
                 return new ResizeContext(FrameCount, [.. (_workspace.Data.TextureGroupInfo ?? []).Select(g => g.Name.Content ?? "")], SpriteResize.GroupOf(_workspace.Data, _sprite),
                     PagesOf(_workspace.Data), TextureFit.AutomaticMaxSide(_workspace.Data), Box: true,
-                    FrameSizes: [.. _workspace.Data.Sprites.First(s => s.Name.Content == _sprite).Textures.Select(t => (t.Texture?.TargetWidth ?? 0, t.Texture?.TargetHeight ?? 0))]);
+                    FrameSizes: [.. _workspace.Data.Sprites.First(s => s?.Name?.Content == _sprite).Textures.Select(t => (t.Texture?.TargetWidth ?? 0, t.Texture?.TargetHeight ?? 0))]);
         }
     }
 
@@ -196,7 +196,7 @@ public sealed class WorkspaceImageSession : ImageSession, IDisposable
         using (_workspace.Lock.Read())
         {
             var data = _workspace.Data;
-            var sprite = data.Sprites.FirstOrDefault(s => s.Name.Content == _sprite);
+            var sprite = data.Sprites.FirstOrDefault(s => s?.Name?.Content == _sprite);
             if (sprite?.Textures.ElementAtOrDefault(frame)?.Texture is not { } item) return null;
             // the requests the edit makes: every frame together (each shared picture once), or the one frame
             return TextureFit.Plan(data, allFrames && sprite.Textures.Count > 1
@@ -251,7 +251,7 @@ public sealed class WorkspaceImageSession : ImageSession, IDisposable
     {
         EditCommand command;
         if (operation != AddBlankFrame) command = new FrameListCommand(_sprite, operation, frame);
-        else using (_workspace.Lock.Read()) command = FrameListCommand.AddBlank(_workspace.Data.Sprites.First(s => s.Name.Content == _sprite), frame);
+        else using (_workspace.Lock.Read()) command = FrameListCommand.AddBlank(_workspace.Data.Sprites.First(s => s?.Name?.Content == _sprite), frame);
         _mine.Add(command);
         var done = _workspace.Edit(command);
         OnPendingChanged();

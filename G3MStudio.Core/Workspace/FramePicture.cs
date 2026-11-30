@@ -11,7 +11,7 @@ public static class FramePicture
 {
     public static PixelBuffer Read(GameMakerData data, string sprite, int frame)
     {
-        var item = (data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.")).Textures.ElementAtOrDefault(frame)?.Texture
+        var item = (data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.")).Textures.ElementAtOrDefault(frame)?.Texture
             ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
         return ReadItem(item, sprite);
     }
@@ -49,7 +49,7 @@ public static class FramePicture
     /// <summary>The files Export Frames writes for a sprite: name_0.png, name_1.png, in <paramref name="folder"/>, the names Import and Replace Frames from Files read back.</summary>
     public static List<FrameJob> ExportJobs(GameMakerData data, string sprite, string folder)
     {
-        var item = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var item = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
         return [.. item.Textures.Select((t, i) => new FrameJob(t.Texture ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {i}."), CopyPackage.PathInside(folder, $"{sprite}_{i}.png"), false))];
     }
 

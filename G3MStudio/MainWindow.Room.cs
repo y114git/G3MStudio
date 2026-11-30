@@ -13,7 +13,7 @@ public sealed partial class MainWindow
     {
         if (Workspaces.Current is { } workspace && Docking.ActiveTabId is { } id && _roomViews.ContainsKey(id)
             && Docking.Tabs.Get(id)?.Key is { } key && ResourceTypes.SplitKey(key) is var (_, name)
-            && workspace.Data.Rooms.FirstOrDefault(r => r.Name.Content == name) is { } room)
+            && workspace.Data.Rooms.FirstOrDefault(r => r?.Name?.Content == name) is { } room)
             return (workspace, room);
         Notify(NotificationLevel.Info, Loc.Current["rooms.noRoom"]);
         return null;

@@ -42,7 +42,7 @@ public sealed class ParticleEmitterCommand : EditCommand
 
     public static ParticleEmitterCommand FromArgs(IReadOnlyDictionary<string, string> a) => new(a["system"], a["operation"], int.Parse(a["index"], CultureInfo.InvariantCulture));
 
-    private GameMakerParticleSystem Find(GameMakerData data) => data.ParticleSystems?.FirstOrDefault(p => p.Name.Content == _system) ?? throw new InvalidOperationException($"Particle system '{_system}' does not exist.");
+    private GameMakerParticleSystem Find(GameMakerData data) => data.ParticleSystems?.FirstOrDefault(p => p?.Name?.Content == _system) ?? throw new InvalidOperationException($"Particle system '{_system}' does not exist.");
 
     private GameMakerParticleSystemEmitter Source(GameMakerParticleSystem system) =>
         system.Emitters.ElementAtOrDefault(_index)?.Resource ?? throw new InvalidOperationException($"Particle system '{_system}' has no emitter {_index}.");
@@ -66,7 +66,7 @@ public sealed class ParticleEmitterCommand : EditCommand
             var number = table.Count;
             string name;
             do name = "emitter_" + (number++).ToString(CultureInfo.InvariantCulture);
-            while (table.Any(e => e.Name.Content == name));
+            while (table.Any(e => e?.Name?.Content == name));
             _created = new GameMakerParticleSystemEmitter { Name = data.Strings.MakeString(name, out _) };
             if (_operation == Duplicate) CopySettings(Source(system), _created);
             table.Add(_created);

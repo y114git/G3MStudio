@@ -54,7 +54,7 @@ public sealed class CurvePointCommand(string curve, int channel, string operatio
 
     private GameMakerAnimationCurve.Channel Find(GameMakerData data)
     {
-        var owner = data.AnimationCurves?.FirstOrDefault(c => c.Name.Content == curve) ?? throw new InvalidOperationException($"Animation curve '{curve}' does not exist.");
+        var owner = data.AnimationCurves?.FirstOrDefault(c => c?.Name?.Content == curve) ?? throw new InvalidOperationException($"Animation curve '{curve}' does not exist.");
         return owner.Channels.ElementAtOrDefault(channel) ?? throw new InvalidOperationException($"Curve '{curve}' has no channel {channel}.");
     }
 

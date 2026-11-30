@@ -39,7 +39,7 @@ public sealed class TimelineMomentCommand : EditCommand
     public static TimelineMomentCommand FromArgs(IReadOnlyDictionary<string, string> a) =>
         new(a["timeline"], a["operation"], int.Parse(a["index"], CultureInfo.InvariantCulture), uint.Parse(a["step"], CultureInfo.InvariantCulture));
 
-    private GameMakerTimeline Find(GameMakerData data) => data.Timelines.FirstOrDefault(t => t.Name.Content == _timeline) ?? throw new InvalidOperationException($"Timeline '{_timeline}' does not exist.");
+    private GameMakerTimeline Find(GameMakerData data) => data.Timelines.FirstOrDefault(t => t?.Name?.Content == _timeline) ?? throw new InvalidOperationException($"Timeline '{_timeline}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

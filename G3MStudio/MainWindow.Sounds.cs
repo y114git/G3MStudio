@@ -42,7 +42,7 @@ public sealed partial class MainWindow
     private async Task EditAudioAsync()
     {
         if (FrontSound() is not var (workspace, sound)) return;
-        var audio = workspace.Data.Sounds.FirstOrDefault(x => x.Name.Content == sound)?.AudioFile?.Data;
+        var audio = workspace.Data.Sounds.FirstOrDefault(x => x?.Name?.Content == sound)?.AudioFile?.Data;
         if (audio is null or { Length: 0 } || SoundAudio.Format(audio) is not ("wav" or "ogg" or "mp3"))
         {
             Notify(NotificationLevel.Info, Loc.Current["audio.notWav"]);
@@ -62,7 +62,7 @@ public sealed partial class MainWindow
         {
             var decoded = await Task.Run(() => AudioCodec.Decode(audio)); // a long sound does not freeze the window while it is decoded
             // The project can be closed or the sound deleted meanwhile; the window would write into a workspace that is gone.
-            if (Workspaces.Current == workspace && workspace.Data.Sounds.Any(x => x.Name.Content == sound))
+            if (Workspaces.Current == workspace && workspace.Data.Sounds.Any(x => x?.Name?.Content == sound))
                 window = new AudioEditorWindow(Loc.Current.Format("audio.title", ("sound", Shown("sounds", sound))), audio, wav => PutAudioAsync(workspace, sound, wav), () => Workspaces.Settings.Current.Audio, decoded, editor => OpenSynth(editor, (workspace, sound))) { Record = editor => OpenRecorder(editor, (workspace, sound)) };
         }
         catch (OutOfMemoryException)
@@ -140,7 +140,7 @@ public sealed partial class MainWindow
     /// <summary>Puts WAV, OGG or MP3 bytes into a sound as the kind the sound stores (WAV or OGG): another kind is decoded and encoded again. One undoable step; false when nothing changed.</summary>
     internal async Task<bool> ReplaceAudioWithAsync(Workspace workspace, string sound, byte[] file)
     {
-        var target = workspace.Data.Sounds.FirstOrDefault(s => s.Name.Content == sound);
+        var target = workspace.Data.Sounds.FirstOrDefault(s => s?.Name?.Content == sound);
         var held = target?.AudioFile?.Data ?? (target is null ? null : await Task.Run(() => workspace.ExternalAudio.Load(target))); // a sound in an audio group file keeps its kind there
         var stored = held is not null && SoundAudio.Format(held) == "wav" ? "wav" : "ogg";
         var bytes = await Task.Run(() => AudioCodec.Convert(file, stored));
@@ -158,7 +158,7 @@ public sealed partial class MainWindow
     public async Task ExportAudioAsync()
     {
         if (FrontSound() is not var (workspace, sound)) return;
-        var audio = workspace.Data.Sounds.FirstOrDefault(s => s.Name.Content == sound)?.AudioFile?.Data;
+        var audio = workspace.Data.Sounds.FirstOrDefault(s => s?.Name?.Content == sound)?.AudioFile?.Data;
         if (audio is null or { Length: 0 })
         {
             Notify(NotificationLevel.Warning, Loc.Current.Format("sounds.outside", ("file", Shown("sounds", sound))));

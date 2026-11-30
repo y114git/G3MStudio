@@ -277,13 +277,13 @@ public sealed class TextureFitCommand(string type, string name, int frame, byte[
 
     /// <summary>The texture page item of a sprite frame (counted from 0), or of the named resource of any other type.</summary>
     public static GameMakerTexturePageItem ItemOf(GameMakerData data, string type, string name, int frame) => type == "sprites"
-        ? (data.Sprites.FirstOrDefault(s => s.Name.Content == name) ?? throw new InvalidOperationException($"Sprite '{name}' does not exist.")).Textures.ElementAtOrDefault(frame)?.Texture
+        ? (data.Sprites.FirstOrDefault(s => s?.Name?.Content == name) ?? throw new InvalidOperationException($"Sprite '{name}' does not exist.")).Textures.ElementAtOrDefault(frame)?.Texture
           ?? throw new InvalidOperationException($"Sprite '{name}' has no frame {frame}.")
         : ReplaceItemCommand.ItemOf(data, type, name);
 
     /// <summary>The request for a picture of the given size for this item: a frame that shares its item asks for a new one.</summary>
     public static FitRequest RequestFor(GameMakerData data, string type, GameMakerTexturePageItem item, int width, int height) =>
-        type == "sprites" && data.Sprites.SelectMany(s => s.Textures).Count(t => ReferenceEquals(t.Texture, item)) > 1
+        type == "sprites" && data.Sprites.OfType<GameMakerSprite>().SelectMany(s => s.Textures).Count(t => ReferenceEquals(t.Texture, item)) > 1
             ? new FitRequest(null, width, height, item)
             : new FitRequest(item, width, height);
 
@@ -296,11 +296,11 @@ public sealed class TextureFitCommand(string type, string name, int frame, byte[
         return ([_request], [_pixels], null, default);
     }
 
-    protected override bool KeepsBox(GameMakerData data) => type == "sprites" && data.Sprites.First(s => s.Name.Content == name).Textures.Count > 1;
+    protected override bool KeepsBox(GameMakerData data) => type == "sprites" && data.Sprites.First(s => s?.Name?.Content == name).Textures.Count > 1;
 
     protected override void Bind(GameMakerData data, int index, GameMakerTexturePageItem item)
     {
-        if (type == "sprites") data.Sprites.First(s => s.Name.Content == name).Textures[frame].Texture = item;
+        if (type == "sprites") data.Sprites.First(s => s?.Name?.Content == name).Textures[frame].Texture = item;
     }
 }
 
@@ -336,7 +336,7 @@ public sealed class FramesFitCommand(string sprite, IReadOnlyList<int> frames, I
     /// <summary>One request per distinct picture of the frames, and the frames each request is for; the dialog plans with the same requests.</summary>
     public static (List<FitRequest> Requests, List<List<int>> Frames) Requests(GameMakerData data, string sprite, IReadOnlyList<int> frames, int width, int height)
     {
-        var found = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var found = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
         var byItem = new Dictionary<GameMakerTexturePageItem, List<int>>(ReferenceEqualityComparer.Instance);
         var order = new List<GameMakerTexturePageItem>();
         foreach (var f in frames)
@@ -351,7 +351,7 @@ public sealed class FramesFitCommand(string sprite, IReadOnlyList<int> frames, I
             list.Add(f);
         }
 
-        var shown = data.Sprites.SelectMany(s => s.Textures).Select(t => t.Texture).ToList();
+        var shown = data.Sprites.OfType<GameMakerSprite>().SelectMany(s => s.Textures).Select(t => t.Texture).ToList();
         // a picture shown by more than these frames stays for the others, and these frames take a new one
         return ([.. order.Select(i => shown.Count(t => ReferenceEquals(t, i)) > byItem[i].Count ? new FitRequest(null, width, height, i) : new FitRequest(i, width, height))], [.. order.Select(i => byItem[i])]);
     }
@@ -372,11 +372,11 @@ public sealed class FramesFitCommand(string sprite, IReadOnlyList<int> frames, I
         return (requests, pictures, null, default);
     }
 
-    protected override bool KeepsBox(GameMakerData data) => data.Sprites.First(s => s.Name.Content == sprite).Textures.Count > 1;
+    protected override bool KeepsBox(GameMakerData data) => data.Sprites.First(s => s?.Name?.Content == sprite).Textures.Count > 1;
 
     protected override void Bind(GameMakerData data, int index, GameMakerTexturePageItem item)
     {
-        var found = data.Sprites.First(s => s.Name.Content == sprite);
+        var found = data.Sprites.First(s => s?.Name?.Content == sprite);
         foreach (var f in _bound[index]) found.Textures[f].Texture = item;
     }
 }

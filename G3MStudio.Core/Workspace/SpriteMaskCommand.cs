@@ -49,7 +49,7 @@ public sealed class SpriteMaskCommand(string sprite, MaskMode mode, MaskShape sh
 
     public override void Apply(GameMakerData data)
     {
-        var target = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
         _old = (target.BBoxMode, target.SepMasks, BoxOf(target), [.. target.CollisionMasks]);
         int width = (int)target.Width, height = (int)target.Height;
         var solids = SpriteSolids.Of(target, tolerance);
@@ -80,7 +80,7 @@ public sealed class SpriteMaskCommand(string sprite, MaskMode mode, MaskShape sh
 
     public override void Revert(GameMakerData data)
     {
-        var target = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
         if (_old is not { } old) throw new InvalidOperationException("The edit was never applied.");
         target.BBoxMode = old.Mode;
         target.SepMasks = old.Sep;

@@ -39,7 +39,7 @@ public sealed class FrameReorderCommand(string sprite, IReadOnlyList<int> order)
         return [.. before.Concat(moved.Order()).Concat(after)];
     }
 
-    private GameMakerSprite Find(GameMakerData data) => data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+    private GameMakerSprite Find(GameMakerData data) => data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

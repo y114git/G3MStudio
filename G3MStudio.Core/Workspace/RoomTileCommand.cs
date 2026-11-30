@@ -43,7 +43,7 @@ public sealed class RoomTileCommand : EditCommand
 
     public override void Apply(GameMakerData data)
     {
-        var room = data.Rooms.FirstOrDefault(r => r.Name.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.");
+        var room = data.Rooms.FirstOrDefault(r => r?.Name?.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.");
         _index = room.Tiles.ToList().FindIndex(t => t.InstanceID == _id);
         _tile = _index >= 0 ? room.Tiles[_index] : throw new InvalidOperationException($"Room '{_room}' has no tile {_id}.");
         switch (_operation)
@@ -64,6 +64,6 @@ public sealed class RoomTileCommand : EditCommand
     {
         if (_tile is null) return;
         if (_operation == Move) (_tile.X, _tile.Y) = _oldPosition;
-        else if (data.Rooms.FirstOrDefault(r => r.Name.Content == _room) is { } room) room.Tiles.Insert(_index, _tile);
+        else if (data.Rooms.FirstOrDefault(r => r?.Name?.Content == _room) is { } room) room.Tiles.Insert(_index, _tile);
     }
 }

@@ -33,7 +33,7 @@ public sealed class MaskResizeCommand(string sprite, int oldWidth, int oldHeight
     public static MaskResizeCommand FromArgs(IReadOnlyDictionary<string, string> a) => new(a["sprite"], int.Parse(a["oldWidth"], CultureInfo.InvariantCulture), int.Parse(a["oldHeight"], CultureInfo.InvariantCulture),
         a["scale"] == "1", int.Parse(a["anchorX"], CultureInfo.InvariantCulture), int.Parse(a["anchorY"], CultureInfo.InvariantCulture));
 
-    private static GameMakerSprite Find(GameMakerData data, string name) => data.Sprites.FirstOrDefault(s => s.Name.Content == name) ?? throw new InvalidOperationException($"Sprite '{name}' does not exist.");
+    private static GameMakerSprite Find(GameMakerData data, string name) => data.Sprites.FirstOrDefault(s => s?.Name?.Content == name) ?? throw new InvalidOperationException($"Sprite '{name}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

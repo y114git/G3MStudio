@@ -44,7 +44,7 @@ public sealed partial class FontReplaceCommand(string font, byte[] fontFile, boo
     /// <summary>True for the first bytes of a TrueType, OpenType or font collection file.</summary>
     public static bool LooksLikeFont(byte[] b) => b.Length > 12 && (b is [0x00, 0x01, 0x00, 0x00, ..] or [(byte)'O', (byte)'T', (byte)'T', (byte)'O', ..] or [(byte)'t', (byte)'r', (byte)'u', (byte)'e', ..] or [(byte)'t', (byte)'t', (byte)'c', (byte)'f', ..]);
 
-    private GameMakerFont Find(GameMakerData data) => data.Fonts.FirstOrDefault(f => f.Name.Content == font) ?? throw new InvalidOperationException($"Font '{font}' does not exist.");
+    private GameMakerFont Find(GameMakerData data) => data.Fonts.FirstOrDefault(f => f?.Name?.Content == font) ?? throw new InvalidOperationException($"Font '{font}' does not exist.");
 
     // Grown: the atlas is bigger than the font's region. OwnPage is then the font's page made again at the new size, or null when the page holds more than
     // the font's sheet and the atlas goes onto a new page.

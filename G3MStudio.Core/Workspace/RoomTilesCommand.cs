@@ -47,7 +47,7 @@ public sealed class RoomTilesCommand : EditCommand
 
     private uint[][] Rows(GameMakerData data, out Action changed)
     {
-        var room = data.Rooms.FirstOrDefault(r => r.Name.Content == Room) ?? throw new InvalidOperationException($"Room '{Room}' does not exist.");
+        var room = data.Rooms.FirstOrDefault(r => r?.Name?.Content == Room) ?? throw new InvalidOperationException($"Room '{Room}' does not exist.");
         var tiles = room.Layers?.FirstOrDefault(l => l.LayerId == LayerId)?.TilesData ?? throw new InvalidOperationException($"Room '{Room}' has no tile layer {LayerId}.");
         changed = tiles.TileDataUpdated;
         return tiles.TileData;

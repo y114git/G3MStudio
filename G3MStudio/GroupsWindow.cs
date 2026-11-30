@@ -145,7 +145,7 @@ public sealed class GroupsWindow : Window
     private List<string> Members(string group)
     {
         if (_audio) return [.. _workspace.Data.Sounds.Where(s => s.AudioGroup?.Name?.Content == group).Select(s => s.Name.Content ?? "")];
-        var info = _workspace.Data.TextureGroupInfo?.FirstOrDefault(g => g.Name.Content == group);
+        var info = _workspace.Data.TextureGroupInfo?.FirstOrDefault(g => g?.Name?.Content == group);
         return info is null ? [] : [.. (TextureGroupMoveCommand.Members(info, Kind) ?? new List<object>()).Cast<object?>().Select(TextureGroupMoveCommand.NameOf).OfType<string>()];
     }
 

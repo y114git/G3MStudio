@@ -38,7 +38,7 @@ public sealed class ReplacePageCommand(string page, byte[] picture, bool force =
     }
 
     private static G3MLib.DataFile.Models.GameMakerEmbeddedTexture Find(GameMakerData data, string page) =>
-        data.EmbeddedTextures.FirstOrDefault(t => t.Name.Content == page) ?? throw new InvalidOperationException($"Texture page '{page}' does not exist.");
+        data.EmbeddedTextures.FirstOrDefault(t => t?.Name?.Content == page) ?? throw new InvalidOperationException($"Texture page '{page}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

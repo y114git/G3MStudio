@@ -40,7 +40,7 @@ public sealed class EntryScriptsCommand(string list, string operation, string co
         var found = items.FirstOrDefault(i => i.Code?.Name?.Content == code);
         if (operation == Add)
         {
-            var entry = data.Code.FirstOrDefault(c => c.Name.Content == code) ?? throw new InvalidOperationException($"Code '{code}' does not exist.");
+            var entry = data.Code?.FirstOrDefault(c => c?.Name?.Content == code) ?? throw new InvalidOperationException($"Code '{code}' does not exist.");
             if (found is not null) throw new InvalidOperationException($"'{code}' is already in the list.");
             _at = items.Count;
             items.Add(Make(entry)); // the list owns the entry from here on
@@ -64,7 +64,7 @@ public sealed class EntryScriptsCommand(string list, string operation, string co
         }
         else
         {
-            items.Insert(Math.Clamp(_at, 0, items.Count), _removed ?? Make(data.Code.FirstOrDefault(c => c.Name.Content == code) ?? throw new InvalidOperationException($"Code '{code}' does not exist.")));
+            items.Insert(Math.Clamp(_at, 0, items.Count), _removed ?? Make(data.Code?.FirstOrDefault(c => c?.Name?.Content == code) ?? throw new InvalidOperationException($"Code '{code}' does not exist.")));
         }
     }
 

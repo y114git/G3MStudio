@@ -193,7 +193,7 @@ public sealed class TimelineStepsView : StackPanel
             var addAction = new Button { Name = "ActionAdd_" + i, Content = Loc.Current["timelines.addAction"] };
             addAction.Click += (_, _) =>
             {
-                if (newCode.Text is { Length: > 0 } text && _workspace.Data.Code.Any(c => c.Name.Content == text)) _workspace.Edit(new TimelineActionCommand(TimelineName, TimelineActionCommand.Add, index, -1, text));
+                if (newCode.Text is { Length: > 0 } text && _workspace.Data.Code.Any(c => c?.Name?.Content == text)) _workspace.Edit(new TimelineActionCommand(TimelineName, TimelineActionCommand.Add, index, -1, text));
             };
             DockPanel.SetDock(addAction, Avalonia.Controls.Dock.Right);
             Children.Add(new DockPanel { Children = { addAction, newCode } });

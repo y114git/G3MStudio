@@ -41,7 +41,7 @@ public sealed class SequenceTrackCommand : EditCommand
     public static SequenceTrackCommand FromArgs(IReadOnlyDictionary<string, string> a) =>
         new(a["sequence"], a["operation"], int.Parse(a["index"], CultureInfo.InvariantCulture), a["name"]);
 
-    private GameMakerSequence Find(GameMakerData data) => data.Sequences?.FirstOrDefault(q => q.Name.Content == _sequence) ?? throw new InvalidOperationException($"Sequence '{_sequence}' does not exist.");
+    private GameMakerSequence Find(GameMakerData data) => data.Sequences?.FirstOrDefault(q => q?.Name?.Content == _sequence) ?? throw new InvalidOperationException($"Sequence '{_sequence}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

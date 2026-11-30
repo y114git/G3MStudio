@@ -31,7 +31,7 @@ public sealed class FrameOwnPictureCommand(string sprite, int frame, byte[] pict
 
     private GameMakerSprite.TextureEntry Entry(GameMakerData data)
     {
-        var found = data.Sprites.FirstOrDefault(s => s.Name.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var found = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
         return found.Textures.ElementAtOrDefault(frame) ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
     }
 

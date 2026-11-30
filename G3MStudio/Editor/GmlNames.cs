@@ -161,7 +161,7 @@ public static class GmlNames
     private static List<string>? ReadObjectVariables(Workspace workspace, string name)
     {
         using var read = workspace.Lock.Read();
-        if (workspace.Data.GameObjects.FirstOrDefault(o => o.Name.Content == name) is not { } obj) return null;
+        if (workspace.Data.GameObjects.FirstOrDefault(o => o?.Name?.Content == name) is not { } obj) return null;
         var context = workspace.DecompileContext();
         var names = new SortedSet<string>(StringComparer.Ordinal);
         var visited = new HashSet<G3MLib.DataFile.Models.GameMakerGameObject>();

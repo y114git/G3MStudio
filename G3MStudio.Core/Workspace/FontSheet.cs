@@ -88,7 +88,7 @@ public sealed class FontSheetShiftCommand(string font, int dx, int dy) : EditCom
     public static FontSheetShiftCommand FromArgs(IReadOnlyDictionary<string, string> a) =>
         new(a["font"], int.Parse(a["dx"], CultureInfo.InvariantCulture), int.Parse(a["dy"], CultureInfo.InvariantCulture));
 
-    private GameMakerFont Find(GameMakerData data) => data.Fonts.FirstOrDefault(f => f.Name.Content == font) ?? throw new InvalidOperationException($"Font '{font}' does not exist.");
+    private GameMakerFont Find(GameMakerData data) => data.Fonts.FirstOrDefault(f => f?.Name?.Content == font) ?? throw new InvalidOperationException($"Font '{font}' does not exist.");
 
     public override void Apply(GameMakerData data) => Move(Find(data), dx, dy);
 

@@ -47,7 +47,7 @@ public sealed class TimelineActionCommand : EditCommand
 
     private GameMakerPointerList<GameMakerGameObject.EventAction> Actions(GameMakerData data)
     {
-        var timeline = data.Timelines.FirstOrDefault(t => t.Name.Content == _timeline) ?? throw new InvalidOperationException($"Timeline '{_timeline}' does not exist.");
+        var timeline = data.Timelines.FirstOrDefault(t => t?.Name?.Content == _timeline) ?? throw new InvalidOperationException($"Timeline '{_timeline}' does not exist.");
         return _moment >= 0 && _moment < timeline.Moments.Count ? timeline.Moments[_moment].Event : throw new InvalidOperationException($"Timeline '{_timeline}' has no moment {_moment}.");
     }
 
@@ -56,7 +56,7 @@ public sealed class TimelineActionCommand : EditCommand
         var actions = Actions(data);
         if (_operation == Add)
         {
-            var code = data.Code.FirstOrDefault(c => c.Name.Content == _code) ?? throw new InvalidOperationException($"Code entry '{_code}' does not exist.");
+            var code = data.Code.FirstOrDefault(c => c?.Name?.Content == _code) ?? throw new InvalidOperationException($"Code entry '{_code}' does not exist.");
             _action = new GameMakerGameObject.EventAction
             {
                 LibID = 1,

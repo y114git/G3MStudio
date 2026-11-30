@@ -40,7 +40,7 @@ public sealed class TimelineMomentCopyCommand(string from, int index, string to,
     public static TimelineMomentCopyCommand FromArgs(IReadOnlyDictionary<string, string> a) =>
         new(a["from"], int.Parse(a["index"], CultureInfo.InvariantCulture), a["to"], a["cut"] == "true", a.GetValueOrDefault("copyCode") == "true");
 
-    private static GameMakerTimeline Find(GameMakerData data, string name) => data.Timelines.FirstOrDefault(t => t.Name.Content == name) ?? throw new InvalidOperationException($"Timeline '{name}' does not exist.");
+    private static GameMakerTimeline Find(GameMakerData data, string name) => data.Timelines.FirstOrDefault(t => t?.Name?.Content == name) ?? throw new InvalidOperationException($"Timeline '{name}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

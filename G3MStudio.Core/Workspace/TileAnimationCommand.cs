@@ -49,7 +49,7 @@ public sealed class TileAnimationCommand(string set, string operation, int tile 
     /// <summary>A row of exactly <paramref name="items"/> ids made from <paramref name="frames"/>, the last frame repeated to fill it.</summary>
     public static uint[] Pad(IReadOnlyList<int> frames, int items) => [.. Enumerable.Range(0, items).Select(i => (uint)frames[Math.Min(i, frames.Count - 1)])];
 
-    private GameMakerBackground Find(GameMakerData data) => data.Backgrounds.FirstOrDefault(b => b.Name.Content == set) ?? throw new InvalidOperationException($"Tile set '{set}' does not exist.");
+    private GameMakerBackground Find(GameMakerData data) => data.Backgrounds.FirstOrDefault(b => b?.Name?.Content == set) ?? throw new InvalidOperationException($"Tile set '{set}' does not exist.");
 
     public override void Apply(GameMakerData data)
     {

@@ -196,7 +196,7 @@ public static class CopyPlanner
     // Emitters are shared by name, so one that exists in the target under a system of another name would be overwritten.
     private static string? EmitterClash(GameMakerParticleSystem system, GameMakerData target)
     {
-        if (target.ParticleSystems.Any(p => p.Name.Content == system.Name.Content)) return null;
+        if (target.ParticleSystems.Any(p => p?.Name?.Content == system.Name.Content)) return null;
         var taken = target.ParticleSystems.SelectMany(p => p.Emitters ?? []).Select(e => e.Resource?.Name?.Content).OfType<string>().ToHashSet(StringComparer.Ordinal);
         return (system.Emitters ?? []).Select(e => e.Resource?.Name?.Content).OfType<string>().FirstOrDefault(taken.Contains);
     }

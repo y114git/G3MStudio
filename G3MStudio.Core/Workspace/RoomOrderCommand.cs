@@ -45,7 +45,7 @@ public sealed class RoomOrderCommand : EditCommand
         switch (_operation)
         {
             case Add:
-                var room = data.Rooms.FirstOrDefault(r => r.Name.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.");
+                var room = data.Rooms.FirstOrDefault(r => r?.Name?.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.");
                 if (order.Any(r => r.Resource == room)) throw new InvalidOperationException($"'{_room}' is in the room order already.");
                 var added = new GameMakerResourceById<GameMakerRoom, G3MLib.DataFile.GameMakerChunkROOM>(room);
                 order.Add(added);

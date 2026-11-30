@@ -33,7 +33,7 @@ public sealed class RoomCreationOrderCommand : EditCommand
         new(a["room"], uint.Parse(a["id"], CultureInfo.InvariantCulture), int.Parse(a["index"], CultureInfo.InvariantCulture));
 
     private GameMakerPointerList<GameMakerRoom.GameObject> Order(GameMakerData data) =>
-        (data.Rooms.FirstOrDefault(r => r.Name.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.")).GameObjects
+        (data.Rooms.FirstOrDefault(r => r?.Name?.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.")).GameObjects
         ?? throw new InvalidOperationException($"Room '{_room}' has no instance list.");
 
     private static void Place(GameMakerPointerList<GameMakerRoom.GameObject> list, uint id, int from, int to)
