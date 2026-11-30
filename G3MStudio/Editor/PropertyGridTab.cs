@@ -157,7 +157,7 @@ public sealed partial class PropertyGridTab : DockPanel
         {
             shown = _prefix.Length > 0 ? PropertyModel.ReadRaw(root, _prefix) : root;
         }
-        catch (InvalidOperationException)
+        catch (Exception e) when (e is InvalidOperationException or ArgumentOutOfRangeException) // an edit removed the list entry this tab shows
         {
             shown = null;
         }
