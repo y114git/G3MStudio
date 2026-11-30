@@ -132,6 +132,7 @@
       "exportYy": "Exportar como recurso de GameMaker (.yy)...",
       "transfer": "Transferir recursos...",
       "import": "Importar recursos desde una carpeta...",
+      "importFromData": "Importar recursos desde otro archivo de datos...",
       "importFiles": "Importar imágenes, sonidos y código desde archivos...",
       "importSheetNew": "Nuevo sprite desde hoja o tira...",
       "importFontNew": "Nueva fuente desde archivo de fuente...",
@@ -2804,6 +2805,7 @@
     "about": {
       "import": "Una carpeta exportada, una de sus carpetas o una carpeta con imágenes, sonidos y GML sueltos. Muestra qué cambia antes de cambiar nada.",
       "importPackage": "Un ZIP hecho con Exportar como paquete. Muestra qué cambia antes de cambiar nada.",
+      "importFromData": "Recursos de un archivo de datos que no está abierto, con lo que usan. Muestra qué cambia antes de cambiar nada.",
       "importFiles": "Imágenes, sonidos, archivos GML y de fuentes que elijas. Un GIF da un sprite con todos sus fotogramas. Si el archivo de datos ya tiene ese nombre, se reemplaza esa parte.",
       "importSheetNew": "Corta una hoja o tira de imágenes en los fotogramas de un sprite nuevo.",
       "importFontNew": "Crea una fuente nueva desde un archivo TrueType u OpenType (.ttf, .otf, .ttc), con letras, dígitos y signos dibujados a tamaño 12.",
@@ -4215,6 +4217,18 @@
   "empty": {
     "problems": "No hay problemas.",
     "output": "Aún no se ha informado de nada."
+  },
+  "importFrom": {
+    "title": "Importar desde {source}",
+    "hint": "Marca los recursos que quieres traer. El siguiente paso muestra lo que usan y qué pasa con los nombres que este archivo ya tiene.",
+    "allTypes": "Todos los tipos",
+    "filter": "Filtrar por nombre",
+    "selectShown": "Seleccionar todo lo mostrado",
+    "clear": "Quitar selección",
+    "count": "{count} de {total} seleccionados",
+    "next": "Siguiente",
+    "pickSource": "Elige el archivo de datos de origen",
+    "sameFile": "Ese es el archivo al que importas. Elige otro archivo de datos."
   },
   "copyTo": {
     "title": "Copiar a otro archivo de datos",

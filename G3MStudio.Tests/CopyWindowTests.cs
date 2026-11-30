@@ -60,6 +60,43 @@ public sealed class CopyWindowTests
     }
 
     [Fact]
+    public async Task ImportFromAnotherDataFileBringsTheTickedResourcesWithWhatTheyUseAsOneUndo()
+    {
+        using var dir = new TempDir();
+        var other = Write(dir, "other.win", () => CopyResourcesTests.Source());
+        var mine = Write(dir, "mine.win", () => CopyResourcesTests.Target());
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                await window.OpenAsync(mine);
+                var ct = TestContext.Current.CancellationToken;
+                var workspace = window.Workspaces.Current!;
+                window.ImportFromFileChooser = async _ => await window.Workspaces.OpenDetachedAsync(other, null, ct);
+                // The picker lists the other file's resources and answers what the owner ticks: here the one object.
+                window.ImportFromChooser = source =>
+                {
+                    var picker = new ImportFromWindow(source);
+                    Assert.Contains(Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(picker).OfType<ListBox>().Single(l => l.Name == "ImportFromList").Items.Cast<(string Type, string Name)>(), i => i == ("objects", "obj_a"));
+                    return Task.FromResult<IReadOnlyList<(string Type, string Name)>?>([("objects", "obj_a")]);
+                };
+                window.CopyReviewer = async (s, t, items) => await ResourceCopier.PlanAsync(s, t, items, true, CollisionMode.Rename, null, ct);
+                await window.ImportFromDataFileAsync();
+                Assert.Contains(workspace.Data.GameObjects, o => o.Name.Content == "obj_a");
+                Assert.Contains(workspace.Data.Sprites, o => o.Name.Content == "spr_a"); // the sprite the object uses comes along
+                workspace.Undo();
+                Assert.DoesNotContain(workspace.Data.GameObjects, o => o.Name.Content == "obj_a");
+                Assert.DoesNotContain(workspace.Data.Sprites, o => o.Name.Content == "spr_a");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public async Task TheCopyWithoutASelectionOrWithTheSameFileSaysSo()
     {
         using var dir = new TempDir();

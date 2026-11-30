@@ -61,6 +61,7 @@ public static partial class AppCommands
         Add("file.exportYy", null, shell.ExportYy, WorkspaceOpen);
         Add("file.transfer", null, shell.Transfer, WorkspaceOpen);
         Add("file.import", null, shell.ImportResources, WorkspaceOpen);
+        Add("file.importFromData", null, shell.ImportFromDataFile, WorkspaceOpen);
         Add("file.importPackage", null, shell.ImportPackage, WorkspaceOpen);
         Add("file.importFiles", null, shell.ImportFiles, WorkspaceOpen);
         Add("file.importSheetNew", null, shell.NewSpriteFromSheet, WorkspaceOpen);

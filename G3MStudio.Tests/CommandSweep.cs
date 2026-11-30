@@ -81,6 +81,7 @@ internal static class CommandSweep
         window.Confirmer = (_, _) => Task.FromResult(yes);
         window.TransferChooser = () => Task.FromResult<string?>(null);
         window.CopyTargetChooser = _ => Task.FromResult<Workspace?>(null);
+        window.ImportFromFileChooser = _ => Task.FromResult<Workspace?>(null);
         window.DiffRightChooser = _ => Task.FromResult<Workspace?>(null);
         window.PackInfoAsker = (_, _) => Task.FromResult<G3MStudio.Core.ModPack.PackInfo?>(null);
         window.MomentCopyAsker = () => Task.FromResult<(bool, bool)?>(null);

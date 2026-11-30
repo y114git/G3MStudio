@@ -45,7 +45,7 @@ public static partial class AppCommands
     /// <summary>The ways of moving resources that the single Transfer entry offers; they stay commands (palette, Explorer menu, key bindings) but have no menu entry of their own.</summary>
     public static readonly (string TitleKey, string[] Ids)[] TransferGroups =
     [
-        ("transfer.groupIn", ["file.import", "file.importPackage", "file.importFiles", "file.importSheetNew", "file.importFontNew", "file.importCodeFolder", "file.importCodeFiles"]),
+        ("transfer.groupIn", ["file.import", "file.importFromData", "file.importPackage", "file.importFiles", "file.importSheetNew", "file.importFontNew", "file.importCodeFolder", "file.importCodeFiles"]),
         ("transfer.groupOut", ["edit.copyToOtherFile", "organize.exportPackage", "file.exportSelection", "file.exportYy", "file.exportAll"]),
         ("transfer.groupMods", ["mods.exportMod", "mods.exportPack"]),
     ];

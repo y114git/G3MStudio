@@ -132,6 +132,7 @@
       "exportYy": "匯出為 GameMaker 資源 (.yy)...",
       "transfer": "傳輸資源...",
       "import": "從資料夾匯入資源...",
+      "importFromData": "從其他資料檔案匯入資源...",
       "importFiles": "從檔案匯入圖片、聲音和程式碼...",
       "importSheetNew": "從精靈表或條帶新增精靈...",
       "importFontNew": "從字型檔案新增字型...",
@@ -2804,6 +2805,7 @@
     "about": {
       "import": "匯出的資料夾、其中的某個資料夾，或放有圖片、聲音和 GML 檔案的資料夾。變更前先顯示會改變什麼。",
       "importPackage": "用「匯出為套件」產生的 ZIP。變更前先顯示會改變什麼。",
+      "importFromData": "未開啟的資料檔案中的資源，連同它們使用的資源。變更前先顯示會改變什麼。",
       "importFiles": "你選擇的圖片、音效、GML 和字型檔案。GIF 會成為包含其全部影格的精靈。資料檔中已有同名項目時，取代其對應部分。",
       "importSheetNew": "把圖片精靈表或條帶切成新精靈的影格。",
       "importFontNew": "從 TrueType 或 OpenType 檔案（.ttf、.otf、.ttc）新增字型，字母、數字和符號以 12 號繪製。",
@@ -4215,6 +4217,18 @@
   "empty": {
     "problems": "沒有問題。",
     "output": "尚無任何回報。"
+  },
+  "importFrom": {
+    "title": "從 {source} 匯入",
+    "hint": "勾選要匯入的資源。下一步會顯示它們使用的資源，以及此檔案中已有同名時如何處理。",
+    "allTypes": "所有類型",
+    "filter": "依名稱篩選",
+    "selectShown": "全選顯示的項目",
+    "clear": "清除選取",
+    "count": "已選 {count} / {total}",
+    "next": "下一步",
+    "pickSource": "選擇要從中匯入的資料檔案",
+    "sameFile": "這是匯入的目標檔案。請選擇另一個資料檔案。"
   },
   "copyTo": {
     "title": "複製到其他資料檔案",

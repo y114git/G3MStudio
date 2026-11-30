@@ -132,6 +132,7 @@
       "exportYy": "导出为 GameMaker 资源 (.yy)...",
       "transfer": "传输资源...",
       "import": "从文件夹导入资源...",
+      "importFromData": "从其他数据文件导入资源...",
       "importFiles": "从文件导入图片、声音和代码...",
       "importSheetNew": "从精灵表或条带新建精灵...",
       "importFontNew": "从字体文件新建字体...",
@@ -2804,6 +2805,7 @@
     "about": {
       "import": "导出的文件夹、其中的某个文件夹，或放有图片、声音和 GML 文件的文件夹。更改前先显示会改变什么。",
       "importPackage": "用“导出为包”生成的 ZIP。更改前先显示会改变什么。",
+      "importFromData": "未打开的数据文件中的资源，连同它们使用的资源。更改前先显示会改变什么。",
       "importFiles": "你选择的图片、声音、GML 和字体文件。GIF 会成为包含其全部帧的精灵。数据文件中已有同名项时，替换其对应部分。",
       "importSheetNew": "把图片精灵表或条带切成新精灵的帧。",
       "importFontNew": "从 TrueType 或 OpenType 文件（.ttf、.otf、.ttc）新建字体，字母、数字和符号按 12 号绘制。",
@@ -4215,6 +4217,18 @@
   "empty": {
     "problems": "没有问题。",
     "output": "尚无任何报告。"
+  },
+  "importFrom": {
+    "title": "从 {source} 导入",
+    "hint": "勾选要导入的资源。下一步会显示它们使用的资源，以及此文件中已有同名时如何处理。",
+    "allTypes": "所有类型",
+    "filter": "按名称筛选",
+    "selectShown": "全选显示的项",
+    "clear": "清除选择",
+    "count": "已选 {count} / {total}",
+    "next": "下一步",
+    "pickSource": "选择要从中导入的数据文件",
+    "sameFile": "这是导入的目标文件。请选择另一个数据文件。"
   },
   "copyTo": {
     "title": "复制到其他数据文件",

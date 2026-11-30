@@ -71,6 +71,7 @@ internal sealed class FakeShell : IShell
     public void Transfer() { }
     public void ImportResources() { }
 
+    public void ImportFromDataFile() { }
     public void ImportPackage() { }
     public void ImportFiles() { }
     public void RevertToSaved() { }

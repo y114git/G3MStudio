@@ -32,6 +32,7 @@ public sealed partial class MainWindow
             {
                 menu.Items.Add(Plain(Loc.Current.Format("explorer.exportType", ("type", row.Text)), () => ExportTypeAsync(row.Key).Forget()));
                 menu.Items.Add(RegistryItem("file.import"));
+                if (CopyPlanner.Supported.Contains(row.Key)) menu.Items.Add(RegistryItem("file.importFromData"));
             }
 
             if (TypeImports.Contains(row.Key)) menu.Items.Add(RegistryItem("file.importFiles"));

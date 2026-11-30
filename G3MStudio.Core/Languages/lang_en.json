@@ -132,6 +132,7 @@
       "exportYy": "Export as GameMaker Asset (.yy)...",
       "transfer": "Transfer Resources...",
       "import": "Import Resources from a Folder...",
+      "importFromData": "Import Resources from Another Data File...",
       "importFiles": "Import Pictures, Sounds and Code from Files...",
       "importSheetNew": "New Sprite from Sheet or Strip...",
       "importFontNew": "New Font from Font File...",
@@ -2804,6 +2805,7 @@
     "about": {
       "import": "An exported folder, one of its folders, or a folder of loose pictures, sounds and GML. Shows what changes before anything does.",
       "importPackage": "A ZIP made by Export as Package. Shows what changes before anything does.",
+      "importFromData": "Resources of a data file that is not open, with what they use. Shows what changes before anything does.",
       "importFiles": "Pictures, sounds, GML and font files you pick. A GIF gives a sprite with all its frames. A name the data file already has gets that part replaced.",
       "importSheetNew": "Cut a picture sheet or strip into the frames of a new sprite.",
       "importFontNew": "Make a new font from a TrueType or OpenType file (.ttf, .otf, .ttc), with its letters, digits and signs drawn at size 12.",
@@ -4215,6 +4217,18 @@
   "empty": {
     "problems": "No problems.",
     "output": "Nothing has been reported yet."
+  },
+  "importFrom": {
+    "title": "Import from {source}",
+    "hint": "Tick the resources to bring in. The next step shows what they use and what happens to names this file has already.",
+    "allTypes": "All types",
+    "filter": "Filter by name",
+    "selectShown": "Select All Shown",
+    "clear": "Clear Selection",
+    "count": "{count} of {total} selected",
+    "next": "Next",
+    "pickSource": "Pick the data file to import from",
+    "sameFile": "That is the file you import into. Pick another data file."
   },
   "copyTo": {
     "title": "Copy to Other Data File",

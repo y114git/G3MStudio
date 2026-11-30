@@ -83,6 +83,8 @@ public interface IShell : IOrganizeShell
 
     void ImportResources();
 
+    void ImportFromDataFile();
+
     void ImportPackage();
 
     void ImportFiles();
