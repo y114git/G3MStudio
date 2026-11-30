@@ -50,6 +50,7 @@ public sealed class FrameOwnPictureCommand(string sprite, int frame, byte[] pict
     {
         var entry = Entry(data);
         var old = entry.Texture ?? throw new InvalidOperationException($"Frame {frame} of '{sprite}' has no picture.");
+        if (at is var (atX, atY) && (atX is < 0 or > ushort.MaxValue || atY is < 0 or > ushort.MaxValue)) throw new InvalidDataException($"The offset {atX},{atY} is outside the sprite.");
         using var image = ReplaceFrameCommand.ReadPicture(picture);
         var item = SpriteTemplate.AddItem(data, image);
         // The frame keeps its place inside the sprite's box (or takes the one asked for); a larger picture grows the box of the frame.

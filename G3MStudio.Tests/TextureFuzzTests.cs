@@ -305,10 +305,12 @@ public sealed class TextureFuzzTests
 
             world.Log.Add($"{key} {op}{(all ? " all" : "")}");
             command = kind is 0 or 1 ? SpriteResize.Build(data, name, frame, new ResizeSpec(kind == 1, w, h, ax, ay), all, null) : new ImageEditCommand(name, frame, selection, [op]);
+            // a whole-sprite resize of trimmed frames works on each frame as it is drawn on the sprite's canvas
+            var whole = all && kind is 0 or 1 && FramePicture.HasTrimmedFrames(sprite);
             foreach (var f in all ? Enumerable.Range(0, sprite.Textures.Count) : [frame])
             {
                 var k = $"sprites|{name}|{f}";
-                changed[k] = ImageEditCommand.Run(world.Expected[k], f == frame ? selection : null, [op]);
+                changed[k] = ImageEditCommand.Run(whole ? FramePicture.ReadFull(data, name, f) : world.Expected[k], f == frame ? selection : null, [op]);
             }
         }
 

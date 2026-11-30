@@ -43,9 +43,11 @@ public static class SpriteResize
         if (frame < 0 || frame >= target.Textures.Count) throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
         var items = new List<EditCommand>();
         List<int> frames = allFrames ? [.. Enumerable.Range(0, target.Textures.Count)] : [frame];
-        // frames without paint layers are placed together, each page written once; a frame with layers flattens them in its own edit
         var store = LayerStore.Of(data);
-        if (frames.Count > 1 && !frames.Any(f => store.Has(sprite, f))) items.Add(new FramesFitCommand(sprite, frames, spec.Op, spec.Fit));
+        // A whole-sprite resize of trimmed frames works on the frames as they are drawn; from the stored part a frame would be scaled wrong and keep its old offset.
+        var whole = allFrames && FramePicture.HasTrimmedFrames(target);
+        // frames without paint layers are placed together, each page written once; a frame with layers flattens them in its own edit
+        if ((frames.Count > 1 || whole) && !frames.Any(f => store.Has(sprite, f))) items.Add(new FramesFitCommand(sprite, frames, spec.Op, spec.Fit, whole));
         else foreach (var i in frames) items.Add(new ImageEditCommand(sprite, i, null, [spec.Op]) { Fit = spec.Fit });
         if (allFrames) items.AddRange(Box(data, target, spec));
         if (group is not null && group != GroupOf(data, sprite)) items.Add(new TextureGroupMoveCommand("sprites", [sprite], group));

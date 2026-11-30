@@ -21,7 +21,8 @@ public static class SpriteGif
     public static byte[] ToGif(GameMakerData data, string sprite)
     {
         var item = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
-        return Encode([.. Enumerable.Range(0, item.Textures.Count).Select(i => FramePicture.Read(data, sprite, i))], FramesPerSecond(item));
+        // Trimmed frames are drawn at their offsets, so every GIF frame has the same size and the art does not jump.
+        return Encode([.. Enumerable.Range(0, item.Textures.Count).Select(i => FramePicture.ReadFull(data, sprite, i))], FramesPerSecond(item));
     }
 
     public static byte[] Encode(IReadOnlyList<PixelBuffer> frames, double framesPerSecond)

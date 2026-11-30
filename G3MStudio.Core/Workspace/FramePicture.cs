@@ -58,6 +58,36 @@ public static class FramePicture
         return (width, height);
     }
 
+    /// <summary>A frame as it is drawn: its stored part at its offset on the sprite's <see cref="FullCanvas"/>.</summary>
+    public static PixelBuffer ReadFull(GameMakerData data, string sprite, int frame)
+    {
+        var found = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        return OnCanvas(data, sprite, found.Textures.ElementAtOrDefault(frame)?.Texture ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}."));
+    }
+
+    /// <summary>A frame's page item drawn at its offset on the sprite's <see cref="FullCanvas"/>.</summary>
+    public static PixelBuffer OnCanvas(GameMakerData data, string sprite, GameMakerTexturePageItem item)
+    {
+        var found = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var part = ReadItem(item, sprite);
+        var (width, height) = FullCanvas(found);
+        if ((item.TargetX, item.TargetY, part.Width, part.Height) == (0, 0, width, height)) return part;
+        var full = new PixelBuffer(width, height);
+        full.Place(part, item.TargetX, item.TargetY, blend: false);
+        return full;
+    }
+
+    /// <summary>
+    /// True when a whole-sprite resize should work on the frames as they are drawn: some frame is trimmed, and every frame lies inside the sprite's box
+    /// (a frame that reaches past it has no size as drawn that the sprite's scale fits).
+    /// </summary>
+    public static bool HasTrimmedFrames(GameMakerSprite sprite)
+    {
+        var items = sprite.Textures.Select(t => t?.Texture).OfType<GameMakerTexturePageItem>().ToList();
+        return FullCanvas(sprite) == ((int)sprite.Width, (int)sprite.Height)
+            && items.Any(i => (i.TargetX, i.TargetY, i.TargetWidth, i.TargetHeight) != (0, 0, (int)sprite.Width, (int)sprite.Height));
+    }
+
     /// <summary>
     /// The edit that puts a picture file on one frame. A picture of the frame's stored size is that frame read back: it stays at the frame's offset.
     /// Any other size (the whole sprite, or new art) is the whole frame from the top left corner, at its own size: nothing is stretched or moved by the old trim.

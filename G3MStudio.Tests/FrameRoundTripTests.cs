@@ -125,6 +125,57 @@ public sealed class FrameRoundTripTests
     }
 
     [Fact]
+    public void ScalingTheWholeSpriteScalesTrimmedFramesAsTheyAreDrawn()
+    {
+        using var data = Trimmed();
+        var history = new EditHistory(data);
+        history.Execute(SpriteResize.Build(data, "spr_t", 0, new ResizeSpec(true, 32, 32), true, null));
+        var item = data.Sprites.ByName("spr_t")!.Textures[0].Texture!;
+        Assert.Equal((0, 0, 32, 32), (item.TargetX, item.TargetY, item.TargetWidth, item.TargetHeight));
+        var frame = FramePicture.ReadFull(data, "spr_t", 0);
+        Assert.Equal(Red, frame.Get(5, 7)); // the 4x3 part at 2,3 is now 8x6 at 4,6
+        Assert.Equal(Rgba.Clear, frame.Get(3, 5));
+        history.Undo();
+        Assert.Equal((2, 3), (data.Sprites.ByName("spr_t")!.Textures[0].Texture!.TargetX, data.Sprites.ByName("spr_t")!.Textures[0].Texture!.TargetY));
+    }
+
+    [Fact]
+    public void ANewFrameAndTheGifUseTheWholeSpriteNotTheOffsetOfATrimmedFrame()
+    {
+        using var data = Trimmed();
+        new EditHistory(data).Execute(FrameListCommand.AddBlank(data.Sprites.ByName("spr_t")!, 0));
+        var added = data.Sprites.ByName("spr_t")!.Textures[1].Texture!;
+        Assert.Equal((0, 0, 16, 16), (added.TargetX, added.TargetY, added.TargetWidth, added.TargetHeight));
+
+        var gif = SheetSplit.Read(SpriteGif.ToGif(data, "spr_t"));
+        Assert.All(gif, f => Assert.Equal((16, 16), (f.Width, f.Height)));
+        Assert.Equal(Red, gif[0].Get(2, 3));
+    }
+
+    [Fact]
+    public void AFrameOffsetSurvivesTheJournal()
+    {
+        using var data = Trimmed();
+        var command = new FrameOwnPictureCommand("spr_t", 0, FramePicture.ToPng(Solid(2, 2, Red)), (6, 4));
+        var replayed = FrameOwnPictureCommand.FromArgs(command.Args);
+        new EditHistory(data).Execute(replayed);
+        var item = data.Sprites.ByName("spr_t")!.Textures[0].Texture!;
+        Assert.Equal((6, 4), (item.TargetX, item.TargetY));
+    }
+
+    [Fact]
+    public void AQuotedRunnerPathIsFound()
+    {
+        using var dir = new TempDir();
+        var exe = dir.File("runner.exe");
+        File.WriteAllText(exe, "");
+        Assert.Equal(exe, RunLocator.Resolve($"\"{exe}\""));
+        var dataFile = dir.File("data.win");
+        Assert.NotEqual(RunnerCheck.Missing, RunLocator.Check($"\"{exe}\"", dataFile, null));
+        Assert.Equal(RunLocator.Check(exe, dataFile, null), RunLocator.Check($"\"{exe}\"", dataFile, null));
+    }
+
+    [Fact]
     public void AFolderPickedWithASeparatorAtTheEndStillHoldsItsFiles()
     {
         var folder = Path.Combine(Path.GetTempPath(), "spr_x");

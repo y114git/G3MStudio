@@ -17,7 +17,7 @@ public sealed class FrameListCommand(string sprite, string operation, int frame,
     public static EditCommand AddBlank(GameMakerSprite sprite, int after)
     {
         var name = sprite.Name.Content ?? "";
-        return new GroupCommand([new FrameListCommand(name, Duplicate, after), new FrameOwnPictureCommand(name, after + 1, FramePicture.ToPng(new PixelBuffer((int)Math.Max(1, sprite.Width), (int)Math.Max(1, sprite.Height))))]);
+        return new GroupCommand([new FrameListCommand(name, Duplicate, after), new FrameOwnPictureCommand(name, after + 1, FramePicture.ToPng(new PixelBuffer((int)Math.Max(1, sprite.Width), (int)Math.Max(1, sprite.Height))), (0, 0))]);
     }
 
     public override string Kind => Name;

@@ -121,6 +121,8 @@ public abstract class TextureFitEdit : EditCommand
             }
 
             Set(target, PageOf(p), p.Rect, p.Request.Template ?? target, keep.Contains(target), KeepsBox(data));
+            // the picture is the whole frame as drawn: it starts at 0,0 and its box is the picture
+            if (Untrims && !keep.Contains(target)) (target.TargetX, target.TargetY, target.BoundingWidth, target.BoundingHeight) = (0, 0, (ushort)p.Rect.Width, (ushort)p.Rect.Height);
             foreach (var other in p.Items.Where(o => !ReferenceEquals(o, target))) Set(other, PageOf(p), p.Rect, other, true, true);
         }
     }
@@ -148,6 +150,9 @@ public abstract class TextureFitEdit : EditCommand
         return data.TexturePageItems.Any(o => o is not null && !ReferenceEquals(o, item) && ReferenceEquals(o.TexturePage, item.TexturePage) && RectOf(o) is var b
             && b.X < a.X + a.Width && a.X < b.X + b.Width && b.Y < a.Y + a.Height && a.Y < b.Y + b.Height);
     }
+
+    /// <summary>True when each picture is the whole frame as drawn, so the item goes to 0,0 and its box is the picture.</summary>
+    protected virtual bool Untrims => false;
 
     /// <summary>True when the box of the item must not shrink, as for a frame of a sprite with other frames (they keep the sprite's size).</summary>
     protected virtual bool KeepsBox(GameMakerData data) => false;
@@ -307,9 +312,10 @@ public sealed class TextureFitCommand(string type, string name, int frame, byte[
 /// <summary>
 /// One canvas change or scale of several frames of a sprite, placed as one edit: each page is written once instead of once a frame, and frames that share a
 /// picture keep sharing it. A picture other sprites also show gets a new item for these frames. The frames' pixels are worked out from the operation, so the
-/// journal keeps the operation only.
+/// journal keeps the operation only. With <paramref name="whole"/> each frame is first drawn on the sprite's canvas at its offset, so a trimmed frame is scaled or
+/// shifted as it is drawn and ends at 0,0 with the sprite's new size.
 /// </summary>
-public sealed class FramesFitCommand(string sprite, IReadOnlyList<int> frames, ImageOp op, FitOptions? fit = null) : TextureFitEdit
+public sealed class FramesFitCommand(string sprite, IReadOnlyList<int> frames, ImageOp op, FitOptions? fit = null, bool whole = false) : TextureFitEdit
 {
     public const string Name = "framesFit";
 
@@ -317,19 +323,28 @@ public sealed class FramesFitCommand(string sprite, IReadOnlyList<int> frames, I
 
     public override string Editor => "sprites";
 
-    public override IReadOnlyDictionary<string, string> Args { get; } = new Dictionary<string, string>
+    public override IReadOnlyDictionary<string, string> Args { get; } = ArgsOf(sprite, frames, op, fit, whole);
+
+    private static Dictionary<string, string> ArgsOf(string sprite, IReadOnlyList<int> frames, ImageOp op, FitOptions? fit, bool whole)
     {
-        ["sprite"] = sprite,
-        ["frames"] = string.Join(',', frames.Select(f => f.ToString(CultureInfo.InvariantCulture))),
-        ["op"] = op.ToString(),
-    }.With(fit);
+        var args = new Dictionary<string, string>
+        {
+            ["sprite"] = sprite,
+            ["frames"] = string.Join(',', frames.Select(f => f.ToString(CultureInfo.InvariantCulture))),
+            ["op"] = op.ToString(),
+        }.With(fit);
+        if (whole) args["whole"] = "1";
+        return args;
+    }
 
     protected override FitOptions? Fit => fit;
+
+    protected override bool Untrims => whole;
 
     public override IReadOnlyList<ProjectTouch>? Touches => [new("Sprites", sprite), new("EmbeddedTextures", null)];
 
     public static FramesFitCommand FromArgs(IReadOnlyDictionary<string, string> a) =>
-        new(a["sprite"], [.. a["frames"].Split(',').Select(f => int.Parse(f, CultureInfo.InvariantCulture))], ImageOp.Parse(a["op"]), FitOptions.From(a));
+        new(a["sprite"], [.. a["frames"].Split(',').Select(f => int.Parse(f, CultureInfo.InvariantCulture))], ImageOp.Parse(a["op"]), FitOptions.From(a), a.TryGetValue("whole", out var w) && w == "1");
 
     private List<List<int>> _bound = [];
 
@@ -363,7 +378,7 @@ public sealed class FramesFitCommand(string sprite, IReadOnlyList<int> frames, I
         var (all, bound) = Requests(data, sprite, frames, 1, 1);
         foreach (var request in all)
         {
-            var picture = ImageEditCommand.Run(FramePicture.ReadItem(request.Origin, sprite), null, [op]);
+            var picture = ImageEditCommand.Run(whole ? FramePicture.OnCanvas(data, sprite, request.Origin) : FramePicture.ReadItem(request.Origin, sprite), null, [op]);
             pictures.Add(picture);
             requests.Add(request with { Width = picture.Width, Height = picture.Height });
         }
