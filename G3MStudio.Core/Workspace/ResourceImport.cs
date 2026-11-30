@@ -137,6 +137,17 @@ public static partial class ResourceImport
             var path = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
             if (File.Exists(path))
             {
+                // The .json of an exported room, object or other whole resource is that resource: its folder is read as when the folder is picked.
+                // A sprite's or sound's .json stays loose, where it means its settings only.
+                var home = Path.GetDirectoryName(path) ?? "";
+                var layoutName = Path.GetFileName(Path.GetDirectoryName(home) ?? "");
+                if (Path.GetExtension(path).Equals(".json", StringComparison.OrdinalIgnoreCase) && TypeOfFolder.TryGetValue(layoutName, out var type)
+                    && type is not ("sprites" or "sounds"))
+                {
+                    items.Add(ScanItemFolder(data, layoutName, home));
+                    continue;
+                }
+
                 (Path.GetExtension(path).Equals(".yy", StringComparison.OrdinalIgnoreCase) ? yyFiles : loose).Add(path);
                 continue;
             }

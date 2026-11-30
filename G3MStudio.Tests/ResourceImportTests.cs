@@ -245,8 +245,12 @@ public sealed class ResourceImportTests
         new EditHistory(data).Execute(BuildAll(data, scan).Command!);
     }
 
-    [Fact]
-    public async Task AnExportedRoomFolderImportsIntoAnotherDataFile()
+    [Theory]
+    [InlineData("export")]
+    [InlineData("type")]
+    [InlineData("item")]
+    [InlineData("json")]
+    public async Task AnExportedRoomImportsIntoAnotherDataFileFromEveryLevelOfTheExport(string level)
     {
         using var dir = new TempDir();
         using (var source = CopyResourcesTests.Source())
@@ -260,9 +264,17 @@ public sealed class ResourceImportTests
         using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(dir.File("a.win"), cancellationToken: TestContext.Current.CancellationToken);
         await ResourceTransfer.ExportAllAsync(workspace, dir.File("export"), null, TestContext.Current.CancellationToken);
         var roomFolder = Directory.GetDirectories(dir.File("export"), "rm_export", SearchOption.AllDirectories).Single();
+        // The data folder an export writes, its Rooms folder, the room's folder, or the room's settings file alone.
+        var picked = level switch
+        {
+            "export" => dir.File("export"),
+            "type" => Path.GetDirectoryName(roomFolder)!,
+            "item" => roomFolder,
+            _ => Assert.Single(Directory.GetFiles(roomFolder, "*.json")),
+        };
 
         using var target = TestData.Create(1, false);
-        var scan = ResourceImport.Scan(target, [roomFolder]); // the folder of the one room, as Export Selected Resources writes it
+        var scan = ResourceImport.Scan(target, [picked]);
         var room = Assert.Single(scan.Items, i => i.Name == "rm_export");
         Assert.True(ResourceImport.DefaultAction(target, room) == ImportAction.Add, room.Refusal);
         new EditHistory(target).Execute(BuildAll(target, scan).Command!);
