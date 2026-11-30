@@ -2817,7 +2817,7 @@
       "exportMod": "将你的更改保存为模组 ZIP。",
       "exportPack": "将显示的更改保存为模组包。"
     },
-    "exportDone": "已导出到 {folder}。",
+    "exportDone": "已导出到 {folder}。要导入回来，请在资源管理器中右键单击并选择 从文件夹导入资源...（也在 文件 > 传输资源... 中），然后选择此文件夹或其中的文件夹。",
     "yy": {
       "formatTitle": "导出为 GameMaker 资源",
       "formatLabel": "选择这些文件所用的 GameMaker 版本。"

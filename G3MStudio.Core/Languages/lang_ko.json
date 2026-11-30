@@ -2817,7 +2817,7 @@
       "exportMod": "변경 사항을 모드 ZIP으로 저장합니다.",
       "exportPack": "표시된 변경을 모드 팩으로 저장합니다."
     },
-    "exportDone": "{folder}(으)로 내보냈습니다.",
+    "exportDone": "{folder}(으)로 내보냈습니다. 다시 넣으려면 탐색기에서 마우스 오른쪽 버튼을 누르고 폴더에서 리소스 가져오기...를 고른 뒤(파일 > 리소스 전송...에도 있음) 이 폴더나 그 안의 폴더를 고르세요.",
     "yy": {
       "formatTitle": "GameMaker 에셋으로 내보내기",
       "formatLabel": "파일을 사용할 GameMaker 버전을 고르세요."

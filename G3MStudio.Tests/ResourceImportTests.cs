@@ -244,4 +244,28 @@ public sealed class ResourceImportTests
         Assert.Single(scan.Items, i => i.Name == "thing" && i.Refusal is not null);
         new EditHistory(data).Execute(BuildAll(data, scan).Command!);
     }
+
+    [Fact]
+    public async Task AnExportedRoomFolderImportsIntoAnotherDataFile()
+    {
+        using var dir = new TempDir();
+        using (var source = CopyResourcesTests.Source())
+        {
+            var history = new EditHistory(source);
+            history.Execute(ResourceTemplates.New(source, "rooms", "rm_export"));
+            TestData.Write(dir.File("a.win"), source);
+        }
+
+        var userData = new UserData(dir.File("user"));
+        using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(dir.File("a.win"), cancellationToken: TestContext.Current.CancellationToken);
+        await ResourceTransfer.ExportAllAsync(workspace, dir.File("export"), null, TestContext.Current.CancellationToken);
+        var roomFolder = Directory.GetDirectories(dir.File("export"), "rm_export", SearchOption.AllDirectories).Single();
+
+        using var target = TestData.Create(1, false);
+        var scan = ResourceImport.Scan(target, [roomFolder]); // the folder of the one room, as Export Selected Resources writes it
+        var room = Assert.Single(scan.Items, i => i.Name == "rm_export");
+        Assert.True(ResourceImport.DefaultAction(target, room) == ImportAction.Add, room.Refusal);
+        new EditHistory(target).Execute(BuildAll(target, scan).Command!);
+        Assert.NotNull(target.Rooms.ByName("rm_export"));
+    }
 }

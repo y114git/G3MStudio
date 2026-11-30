@@ -2817,7 +2817,7 @@
       "exportMod": "Guardar tus cambios como un ZIP de mod.",
       "exportPack": "Guardar los cambios mostrados como paquete de mod."
     },
-    "exportDone": "Exportado a {folder}.",
+    "exportDone": "Exportado a {folder}. Para volver a meterlo, haz clic derecho en el Explorador y elige Importar recursos desde una carpeta... (también en Archivo > Transferir recursos...); luego elige esta carpeta o una de sus carpetas.",
     "yy": {
       "formatTitle": "Exportar como recurso de GameMaker",
       "formatLabel": "Elige la versión de GameMaker para la que son los archivos."

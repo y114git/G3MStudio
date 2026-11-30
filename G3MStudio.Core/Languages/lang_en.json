@@ -2817,7 +2817,7 @@
       "exportMod": "Save your changes as a mod ZIP.",
       "exportPack": "Save the shown changes as a mod pack."
     },
-    "exportDone": "Exported to {folder}.",
+    "exportDone": "Exported to {folder}. To bring it back in, right-click in the Explorer and choose Import Resources from a Folder... (also in File > Transfer Resources...), then pick this folder or one of its folders.",
     "yy": {
       "formatTitle": "Export as GameMaker Asset",
       "formatLabel": "Pick the GameMaker version the files are for."

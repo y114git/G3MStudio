@@ -28,7 +28,12 @@ public sealed partial class MainWindow
         {
             var keys = model.KeysOfType(row.Key);
             if (keys.Count > 0 && row.Key != "general") menu.Items.Add(Plain(Loc.Current["cmd.organize.selectContents"], () => Explorer.SelectKeys(model.KeysOf(row), row)));
-            if (ResourceTransfer.Supports(row.Key)) menu.Items.Add(Plain(Loc.Current.Format("explorer.exportType", ("type", row.Text)), () => ExportTypeAsync(row.Key).Forget()));
+            if (ResourceTransfer.Supports(row.Key))
+            {
+                menu.Items.Add(Plain(Loc.Current.Format("explorer.exportType", ("type", row.Text)), () => ExportTypeAsync(row.Key).Forget()));
+                menu.Items.Add(RegistryItem("file.import"));
+            }
+
             if (TypeImports.Contains(row.Key)) menu.Items.Add(RegistryItem("file.importFiles"));
             if (row.Key == "sprites") menu.Items.Add(RegistryItem("file.importSheetNew"));
             if (row.Key == "fonts") menu.Items.Add(RegistryItem("file.importFontNew"));
