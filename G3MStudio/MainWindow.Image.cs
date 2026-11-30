@@ -51,8 +51,9 @@ public sealed partial class MainWindow
             return new TextBlock { Text = Loc.Current["image.noFrames"], Classes = { "muted" } };
 #pragma warning disable CA2000 // the view owns its session and disposes it
         // Default: edits wait in the editor for Apply. The setting "Apply image edits immediately" sends each edit to the workspace history as before.
+        // The frame picked last may be gone (another sprite, or frames deleted since), so the editor opens on the last one there is.
         ImageSession session = Workspaces.Settings.Current.Image.ApplyImmediately ? new WorkspaceImageSession(workspace, sprite) : new DeferredImageSession(workspace, sprite);
-        var view = new ImageEditorView(session, _imageFrame, Workspaces.Settings.Current.Image) { Bindings = id => Registry.Find(id)?.Shortcut, AliasBindings = id => Registry.Find(id)?.Aliases ?? [], ConflictAsker = () => new ImageChangesWindow(workspace.Nicknames.Shown(sprite), true).AskAsync(this) };
+        var view = new ImageEditorView(session, Math.Clamp(_imageFrame, 0, found.Textures.Count - 1), Workspaces.Settings.Current.Image) { Bindings = id => Registry.Find(id)?.Shortcut, AliasBindings = id => Registry.Find(id)?.Aliases ?? [], ConflictAsker = () => new ImageChangesWindow(workspace.Nicknames.Shown(sprite), true).AskAsync(this) };
 #pragma warning restore CA2000
         view.Canvas.Edited += _ => Docking.KeepOpen(tab.Id);
         view.SaveAsNewRequested += pictures => SaveAsNewSpriteAsync(workspace, sprite, pictures).Forget();

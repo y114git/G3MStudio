@@ -185,7 +185,13 @@ public sealed class CrashCaptureTests : IDisposable
     {
         using var dir = new TempDir();
         var path = dir.File("Secret Game Name.win");
-        await File.WriteAllBytesAsync(path, new byte[3 * 1048576], TestContext.Current.CancellationToken);
+        var broken = new byte[3 * 1048576];
+        // A data file broken past its header (a first chunk longer than the file); a file that is no data file at all is not sent.
+        "FORM"u8.CopyTo(broken);
+        BitConverter.TryWriteBytes(broken.AsSpan(4), broken.Length - 8);
+        "GEN8"u8.CopyTo(broken.AsSpan(8));
+        BitConverter.TryWriteBytes(broken.AsSpan(12), int.MaxValue);
+        await File.WriteAllBytesAsync(path, broken, TestContext.Current.CancellationToken);
         var users = new UserData(dir.File("user"));
         var service = new WorkspaceService(users, RecentFiles.Load(users));
 

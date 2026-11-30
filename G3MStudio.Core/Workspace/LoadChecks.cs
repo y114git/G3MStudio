@@ -15,7 +15,8 @@ public static class LoadChecks
         // A YYC game keeps its code in the executable: objects exist but no code entry does.
         if ((data.Code is null || data.Code.Count == 0) && data.GameObjects?.Count > 0) found.Add((Yyc, 0));
         if (data.GeneralInfo is { IsDebuggerDisabled: false }) found.Add((Debugger, 0));
-        var unknown = data.EmbeddedTextures?.Count(t => t.TextureData?.Image is { Format: GMImage.ImageFormat.Unknown }) ?? 0;
+        // An external page not read yet is a file next to the game; reading every one here held the UI for seconds, and an unknown one shows when it is opened.
+        var unknown = data.EmbeddedTextures?.Count(t => (!t.TextureExternal || t.TextureLoaded) && t.TextureData?.Image is { Format: GMImage.ImageFormat.Unknown }) ?? 0;
         if (unknown > 0) found.Add((UnknownTextures, unknown));
         // The reader skipped or could not model some of the file (UTMT-FILE-04): saving may not write all of it back.
         if (data.MayLoseDataOnSave) found.Add((MayLoseData, data.LoadWarnings.Count));

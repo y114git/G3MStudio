@@ -45,8 +45,23 @@ public sealed partial class WorkspaceService
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            if (e is not IOException io || !Journal.IsHeld(io)) FailureReport.Report(e, "g3mlib.read", FailureReport.FileTags(path));
+            if ((e is not IOException io || !Journal.IsHeld(io)) && IsFormFile(path)) FailureReport.Report(e, "g3mlib.read", FailureReport.FileTags(path));
             throw;
+        }
+    }
+
+    // A file that does not start with FORM (a JSON or a zip picked by mistake) is no GameMaker data file: the open fails with the usual message and nothing is sent.
+    internal static bool IsFormFile(string path)
+    {
+        try
+        {
+            Span<byte> head = stackalloc byte[4];
+            using var file = File.OpenRead(path);
+            return file.ReadAtLeast(head, 4, throwOnEndOfStream: false) == 4 && head.SequenceEqual("FORM"u8);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return true; // unknown, so the failure is reported as before
         }
     }
 
