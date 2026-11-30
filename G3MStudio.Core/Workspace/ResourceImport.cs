@@ -60,6 +60,12 @@ public sealed record ImportItem(string Type, string Name, ImportParts Parts, boo
     /// <summary>Frame count and size read from the picture headers, or null when the pictures were not read.</summary>
     public (int Count, int Width, int Height)? Frames { get; init; }
 
+    /// <summary>The size of each picture frame, in order (a GIF counts each of its frames).</summary>
+    public IReadOnlyList<(int Width, int Height)> Sizes { get; init; } = [];
+
+    /// <summary>Where trimmed frames go on the sprite's canvas, or null when the pictures are the frames as they are.</summary>
+    public FramePlacement? Placement { get; init; }
+
     public string? Audio { get; init; }
 
     /// <summary>The sound of this name keeps its audio outside the data file: its audio cannot be replaced, but a copy can take it.</summary>
@@ -331,7 +337,7 @@ public static partial class ResourceImport
         return new ImportItem("scripts", name, ImportParts.Code, false) { Code = file, Refusal = taken ? $"'{name}' is already the name of another resource." : null };
     }
 
-    // Frames in order of their number; refuses mixed sizes (frames cropped without padding cannot be placed) and two files for one frame.
+    // Frames in order of their number with the size of each; refuses two files for one frame. Mixed sizes are placed or refused in Settle, which knows the .json and the data file.
     private static ImportItem WithPictures(ImportItem item, List<(string File, int Frame)> frames)
     {
         var ordered = frames.OrderBy(f => f.Frame).ThenBy(f => f.File, StringComparer.Ordinal).ToList();
@@ -352,9 +358,7 @@ public static partial class ResourceImport
                 }
             }
 
-            item = item with { Frames = (sizes.Count, sizes[0].Width, sizes[0].Height) };
-            if (sizes.Exists(size => size != sizes[0]))
-                return item with { Refusal = $"The frames of {item.Name} differ in size ({string.Join(", ", sizes.Distinct().Take(3).Select(s => $"{s.Width}x{s.Height}"))}); export them with padding so each has the sprite's full size." };
+            item = item with { Frames = (sizes.Count, sizes[0].Width, sizes[0].Height), Sizes = sizes };
             if (ordered.Count > 1 && ordered.Any(f => Path.GetExtension(f.File).Equals(".gif", StringComparison.OrdinalIgnoreCase)))
                 return item with { Refusal = $"A GIF of {item.Name} comes with other pictures; import the GIF alone." };
         }
@@ -370,6 +374,14 @@ public static partial class ResourceImport
     private static ImportItem Settle(GameMakerData data, ImportItem item)
     {
         if (item.Refusal is not null) return item;
+        if (item is { Type: "sprites", Sizes.Count: > 0 })
+        {
+            // A GameMaker IDE sprite stores every frame at the sprite's full size; only an export of a data file has trimmed frames.
+            var (placement, refusal) = FramePlacement.For(data, item.Name, item.Yy is null ? item.Json : null, item.Sizes, readBack: item.Yy is null);
+            if (refusal is not null) return item with { Refusal = refusal };
+            if (placement is not null) item = item with { Placement = placement, Frames = (item.Sizes.Count, placement.Width, placement.Height) };
+        }
+
         if (item.Parts == ImportParts.None) return item with { Refusal = "No file this import can read." };
         if (item is { Type: "code", Exists: true } && data.Code.ByName(item.Name) is { ParentEntry: { } parent })
             return item with { Refusal = $"This entry shares the code of {parent.Name?.Content}; import that one instead." };

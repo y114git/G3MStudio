@@ -3080,7 +3080,12 @@
     "framesFailed": "Не удалось изменить кадры {sprite}: {reason}",
     "framesOverwriteTitle": "Заменить файлы?",
     "framesOverwrite": "В {folder} уже есть файлы с такими именами: {count}. Заменить их?",
-    "framesExported": "Кадры {sprite} записаны в {folder}: {count}."
+    "framesExported": "Кадры {sprite} записаны в {folder}: {count}.",
+    "framesSizeTitle": "Экспорт кадров",
+    "framesSizeLabel": "Размер картинки каждого кадра",
+    "framesFullSize": "Полный размер спрайта (кадры совпадают, импорт вернёт их как есть)",
+    "framesTrimmed": "Обрезать до нарисованной части (файлы меньше, смещения хранит .json)",
+    "framesExportFailed": "Не удалось экспортировать кадры {sprite}: {reason}"
   },
   "run": {
     "noRunner": "Игра не найдена рядом с {file}. Положите исполняемый файл игры в ту же папку.",

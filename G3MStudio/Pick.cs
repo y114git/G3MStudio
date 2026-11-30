@@ -30,6 +30,12 @@ internal static class Pick
         return file;
     }
 
+    /// <summary>
+    /// The local path of a picked folder without a separator at the end. Some pickers add one when the folder was opened rather than selected;
+    /// the folder's name then reads as empty and a check that a file lies inside the folder fails.
+    /// </summary>
+    public static string? FolderPath(IStorageFolder folder) => folder.TryGetLocalPath() is { } path ? Path.TrimEndingDirectorySeparator(path) : null;
+
     public static async Task<IReadOnlyList<IStorageFolder>> FoldersAsync(IStorageProvider storage, FolderPickerOpenOptions options)
     {
         options.SuggestedStartLocation ??= await StartAsync(storage);

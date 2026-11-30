@@ -46,6 +46,30 @@ public static class FramePicture
         return image.ToByteArray(MagickFormat.Png);
     }
 
+    /// <summary>
+    /// The canvas every frame of a sprite fits on at its offset: the sprite's size, or more when a frame reaches past it.
+    /// A frame stored trimmed is drawn at its target offset on this canvas.
+    /// </summary>
+    public static (int Width, int Height) FullCanvas(GameMakerSprite sprite)
+    {
+        var (width, height) = ((int)sprite.Width, (int)sprite.Height);
+        foreach (var item in sprite.Textures.Select(t => t?.Texture).OfType<GameMakerTexturePageItem>())
+            (width, height) = (Math.Max(width, item.TargetX + item.TargetWidth), Math.Max(height, item.TargetY + item.TargetHeight));
+        return (width, height);
+    }
+
+    /// <summary>
+    /// The edit that puts a picture file on one frame. A picture of the frame's stored size is that frame read back: it stays at the frame's offset.
+    /// Any other size (the whole sprite, or new art) is the whole frame from the top left corner, at its own size: nothing is stretched or moved by the old trim.
+    /// </summary>
+    public static EditCommand ReplaceFrameWith(GameMakerData data, string sprite, int frame, PixelBuffer picture, byte[] file)
+    {
+        var item = (data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.")).Textures.ElementAtOrDefault(frame)?.Texture
+            ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
+        if ((picture.Width, picture.Height) == (item.TargetWidth, item.TargetHeight)) return new FrameTarget(sprite, frame).Apply(data, picture, false);
+        return new FrameOwnPictureCommand(sprite, frame, file, (0, 0));
+    }
+
     /// <summary>The files Export Frames writes for a sprite: name_0.png, name_1.png, in <paramref name="folder"/>, the names Import and Replace Frames from Files read back.</summary>
     public static List<FrameJob> ExportJobs(GameMakerData data, string sprite, string folder)
     {
@@ -56,11 +80,21 @@ public static class FramePicture
     /// <summary>
     /// Writes the frames through the library, which groups them by texture page and lets go of a page when its frames are done:
     /// a picture per frame would decode the same pages again and again. A frame that cannot be written throws with its reason.
+    /// With a canvas (the sprite's <see cref="FullCanvas"/>) each frame is written at full size, at its offset on a clear canvas; without one only the stored part.
     /// </summary>
-    public static void ExportFrames(IReadOnlyList<FrameJob> jobs, IProgress<BatchProgress>? progress = null, CancellationToken cancellationToken = default)
+    public static void ExportFrames(IReadOnlyList<FrameJob> jobs, (int Width, int Height)? canvas = null, IProgress<BatchProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         var failed = FrameExporter.ExportPng(jobs, MaxPagesInFlight, progress, cancellationToken).FirstOrDefault(r => r.Kind == ResultKind.Failed);
         if (failed is not null) throw new InvalidOperationException($"{Path.GetFileName(failed.Name)}: {failed.Message}");
+        if (canvas is not var (width, height)) return;
+        // The library pads a frame to its bounding box, which is not always the sprite's size: the frame is placed here instead.
+        foreach (var job in jobs)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var full = new PixelBuffer(width, height);
+            full.Place(FromBytes(File.ReadAllBytes(job.Path)), job.Item.TargetX, job.Item.TargetY, blend: false);
+            File.WriteAllBytes(job.Path, ToPng(full));
+        }
     }
 
     private const int MaxPagesInFlight = 2;

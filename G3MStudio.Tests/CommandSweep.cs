@@ -80,6 +80,7 @@ internal static class CommandSweep
         window.FolderPicker = _ => Task.FromResult<string?>(null);
         window.Confirmer = (_, _) => Task.FromResult(yes);
         window.TransferChooser = () => Task.FromResult<string?>(null);
+        window.FrameSizeChooser = () => Task.FromResult<int?>(null);
         window.CopyTargetChooser = _ => Task.FromResult<Workspace?>(null);
         window.ImportFromFileChooser = _ => Task.FromResult<Workspace?>(null);
         window.DiffRightChooser = _ => Task.FromResult<Workspace?>(null);

@@ -58,7 +58,7 @@ public sealed class FrameExportTests
         using var data = Build();
         var jobs = FramePicture.ExportJobs(data, "spr_x", dir.File("out"));
         Directory.CreateDirectory(dir.File("out"));
-        FramePicture.ExportFrames(jobs, null, TestContext.Current.CancellationToken);
+        FramePicture.ExportFrames(jobs, null, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(["spr_x_0.png", "spr_x_1.png", "spr_x_2.png", "spr_x_3.png"], Directory.GetFiles(dir.File("out")).Select(Path.GetFileName).Order());
         for (var i = 0; i < 4; i++)

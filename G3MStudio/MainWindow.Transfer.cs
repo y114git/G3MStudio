@@ -67,7 +67,7 @@ public sealed partial class MainWindow
     {
         if (!StorageProvider.CanPickFolder) return null;
         var folders = await Pick.FoldersAsync(StorageProvider, new FolderPickerOpenOptions { Title = title });
-        return folders is [{ } folder, ..] ? folder.TryGetLocalPath() : null;
+        return folders is [{ } folder, ..] ? Pick.FolderPath(folder) : null;
     }
 
     public void ExportSelection() => ExportSelectionAsync().Forget();

@@ -3080,7 +3080,12 @@
     "framesFailed": "無法變更 {sprite} 的影格：{reason}",
     "framesOverwriteTitle": "取代檔案？",
     "framesOverwrite": "{folder} 中已有 {count} 個同名檔案。要取代嗎？",
-    "framesExported": "已將 {sprite} 的 {count} 個影格寫入 {folder}。"
+    "framesExported": "已將 {sprite} 的 {count} 個影格寫入 {folder}。",
+    "framesSizeTitle": "匯出影格",
+    "framesSizeLabel": "每個影格圖片的尺寸",
+    "framesFullSize": "精靈完整尺寸（影格位置對齊，匯入時原樣還原）",
+    "framesTrimmed": "裁切到繪製部分（檔案較小，偏移保存在 .json 中）",
+    "framesExportFailed": "無法匯出 {sprite} 的影格：{reason}"
   },
   "run": {
     "noRunner": "在 {file} 旁邊找不到遊戲。請把遊戲執行檔案放在同一資料夾中。",

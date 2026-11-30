@@ -1,0 +1,141 @@
+using G3MLib.DataFile;
+using G3MStudio.Core.Workspace;
+
+namespace G3MStudio.Tests;
+
+/// <summary>
+/// Frames stored trimmed (a drawn part at an offset in the sprite's box) keep their place through Export Frames, Import and Replace Frame,
+/// whether they are exported at full size or trimmed.
+/// </summary>
+public sealed class FrameRoundTripTests
+{
+    private static readonly Rgba Red = new(255, 0, 0, 255), Blue = new(0, 0, 255, 255);
+
+    private static PixelBuffer Solid(int width, int height, Rgba colour)
+    {
+        var picture = new PixelBuffer(width, height);
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++) picture.Set(x, y, colour);
+        return picture;
+    }
+
+    // spr_t is 16x16 with two trimmed frames: a 4x3 red part at 2,3 and a 5x2 blue part at 7,9.
+    private static GameMakerData Trimmed()
+    {
+        var data = TestData.Create(0);
+        TestData.AddPage(data);
+        var history = new EditHistory(data);
+        history.Execute(ResourceTemplates.NewSprite(data, "spr_t", [new PixelBuffer(16, 16), new PixelBuffer(16, 16)]));
+        history.Execute(new FrameOwnPictureCommand("spr_t", 0, FramePicture.ToPng(Solid(4, 3, Red)), (2, 3)));
+        history.Execute(new FrameOwnPictureCommand("spr_t", 1, FramePicture.ToPng(Solid(5, 2, Blue)), (7, 9)));
+        return data;
+    }
+
+    // What the game draws for a frame: its stored part at its offset on the sprite's canvas.
+    private static Rgba[] Drawn(GameMakerData data, string sprite, int frame)
+    {
+        var item = data.Sprites.ByName(sprite)!.Textures[frame].Texture!;
+        var canvas = new PixelBuffer(16, 16);
+        canvas.Place(FramePicture.Read(data, sprite, frame), item.TargetX, item.TargetY, blend: false);
+        return [.. Enumerable.Range(0, 256).Select(i => canvas.Get(i % 16, i / 16))];
+    }
+
+    private static List<string> Export(GameMakerData data, string folder, bool fullSize)
+    {
+        Directory.CreateDirectory(folder);
+        var jobs = FramePicture.ExportJobs(data, "spr_t", folder);
+        FramePicture.ExportFrames(jobs, fullSize ? FramePicture.FullCanvas(data.Sprites.ByName("spr_t")) : null, null, TestContext.Current.CancellationToken);
+        return [.. jobs.Select(j => j.Path)];
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FramesExportedAtEitherSizeComeBackToTheirPlace(bool fullSize)
+    {
+        using var dir = new TempDir();
+        using var data = Trimmed();
+        var before = new[] { Drawn(data, "spr_t", 0), Drawn(data, "spr_t", 1) };
+        var files = Export(data, dir.File("out"), fullSize);
+        Assert.Equal(fullSize ? (16, 16) : (4, 3), Size(files[0]));
+
+        // Replace Frames from Files reads them back onto the sprite they came from.
+        var item = ResourceImport.FramesFor(data, "spr_t", files);
+        Assert.Null(item.Refusal);
+        Assert.Equal((2, 16, 16), item.Frames);
+        var build = ResourceImport.Build(data, [(item, ImportAction.Replace)], ImportParts.Pictures);
+        Assert.Null(build.Command); // the same frames, so nothing changes
+        Assert.Equal(1, build.Unchanged);
+        Assert.Equal(before[0], Drawn(data, "spr_t", 0));
+        Assert.Equal(before[1], Drawn(data, "spr_t", 1));
+    }
+
+    [Fact]
+    public async Task ATrimmedFolderExportImportsAsANewSpriteWithEveryFrameInPlace()
+    {
+        using var dir = new TempDir();
+        using (var source = Trimmed()) TestData.Write(dir.File("a.win"), source);
+        var userData = new UserData(dir.File("user"));
+        using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(dir.File("a.win"), cancellationToken: TestContext.Current.CancellationToken);
+        await ResourceTransfer.ExportAllAsync(workspace, dir.File("export"), null, TestContext.Current.CancellationToken);
+        var folder = Path.Combine(dir.File("export"), "Sprites", "spr_t");
+        Assert.Equal((4, 3), Size(Path.Combine(folder, "spr_t_0.png"))); // the library writes the stored part only
+        var before = new[] { Drawn(workspace.Data, "spr_t", 0), Drawn(workspace.Data, "spr_t", 1) };
+
+        using var target = TestData.Create(0);
+        TestData.AddPage(target);
+        var item = Assert.Single(ResourceImport.Scan(target, [folder]).Items);
+        Assert.Null(item.Refusal);
+        new EditHistory(target).Execute(ResourceImport.Build(target, [(item, ImportAction.Add)], ImportParts.All).Command!);
+        var sprite = target.Sprites.ByName("spr_t")!;
+        Assert.Equal((16u, 16u), (sprite.Width, sprite.Height));
+        Assert.Equal(before[0], Drawn(target, "spr_t", 0));
+        Assert.Equal(before[1], Drawn(target, "spr_t", 1));
+    }
+
+    [Fact]
+    public void AFrameThatDoesNotFitTheRecordedSpriteIsRefusedWithTheReason()
+    {
+        using var dir = new TempDir();
+        using var data = TestData.Create(0);
+        var folder = Directory.CreateDirectory(Path.Combine(dir.Path, "Sprites", "spr_n")).FullName;
+        File.WriteAllBytes(Path.Combine(folder, "spr_n_0.png"), FramePicture.ToPng(Solid(4, 3, Red)));
+        File.WriteAllBytes(Path.Combine(folder, "spr_n_1.png"), FramePicture.ToPng(Solid(5, 2, Red)));
+        File.WriteAllText(Path.Combine(folder, "spr_n.json"), """{"name":"spr_n","width":16,"height":16,"textureFrames":[{"targetX":2,"targetY":3},{"targetX":14,"targetY":0}]}""");
+
+        var item = Assert.Single(ResourceImport.Scan(data, [folder]).Items);
+        Assert.Contains("does not fit", item.Refusal, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void APictureOfTheWholeSpriteReplacesATrimmedFrameWithoutStretchingOrMovingIt()
+    {
+        using var data = Trimmed();
+        var history = new EditHistory(data);
+        var whole = Solid(16, 16, Blue);
+        history.Execute(FramePicture.ReplaceFrameWith(data, "spr_t", 0, whole, FramePicture.ToPng(whole)));
+        Assert.All(Drawn(data, "spr_t", 0), p => Assert.Equal(Blue, p));
+
+        // A picture of the stored size is that frame read back: it stays at its offset.
+        var part = Solid(5, 2, Red);
+        history.Execute(FramePicture.ReplaceFrameWith(data, "spr_t", 1, part, FramePicture.ToPng(part)));
+        var item = data.Sprites.ByName("spr_t")!.Textures[1].Texture!;
+        Assert.Equal((7, 9, 5, 2), (item.TargetX, item.TargetY, item.TargetWidth, item.TargetHeight));
+        Assert.Equal(Red, Drawn(data, "spr_t", 1)[9 * 16 + 7]);
+    }
+
+    [Fact]
+    public void AFolderPickedWithASeparatorAtTheEndStillHoldsItsFiles()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "spr_x");
+        Assert.Equal(Path.Combine(folder, "spr_x_0.png"), CopyPackage.PathInside(folder + Path.DirectorySeparatorChar, "spr_x_0.png"));
+        var root = Path.GetPathRoot(Path.GetTempPath())!;
+        Assert.Equal(Path.Combine(root, "a.png"), CopyPackage.PathInside(root, "a.png"));
+    }
+
+    private static (int, int) Size(string png)
+    {
+        var picture = FramePicture.FromBytes(File.ReadAllBytes(png));
+        return (picture.Width, picture.Height);
+    }
+}

@@ -3080,7 +3080,12 @@
     "framesFailed": "无法更改 {sprite} 的帧：{reason}",
     "framesOverwriteTitle": "替换文件？",
     "framesOverwrite": "{folder} 中已有 {count} 个同名文件。要替换吗？",
-    "framesExported": "已将 {sprite} 的 {count} 帧写入 {folder}。"
+    "framesExported": "已将 {sprite} 的 {count} 帧写入 {folder}。",
+    "framesSizeTitle": "导出帧",
+    "framesSizeLabel": "每帧图片的尺寸",
+    "framesFullSize": "精灵完整尺寸（帧位置对齐，导入时原样还原）",
+    "framesTrimmed": "裁剪到绘制部分（文件更小，偏移保存在 .json 中）",
+    "framesExportFailed": "无法导出 {sprite} 的帧：{reason}"
   },
   "run": {
     "noRunner": "在 {file} 旁边找不到游戏。请把游戏可执行文件放在同一文件夹中。",

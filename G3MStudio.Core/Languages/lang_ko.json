@@ -3080,7 +3080,12 @@
     "framesFailed": "{sprite}의 프레임을 바꾸지 못했습니다: {reason}",
     "framesOverwriteTitle": "파일을 바꿀까요?",
     "framesOverwrite": "{folder}에 같은 이름의 파일이 {count}개 있습니다. 바꿀까요?",
-    "framesExported": "{sprite}의 프레임 {count}개를 {folder}에 썼습니다."
+    "framesExported": "{sprite}의 프레임 {count}개를 {folder}에 썼습니다.",
+    "framesSizeTitle": "프레임 내보내기",
+    "framesSizeLabel": "각 프레임 그림의 크기",
+    "framesFullSize": "스프라이트 전체 크기 (프레임 위치가 맞고, 가져오기로 그대로 되돌립니다)",
+    "framesTrimmed": "그려진 부분만 잘라내기 (파일이 작고, 오프셋은 .json에 남습니다)",
+    "framesExportFailed": "{sprite}의 프레임을 내보내지 못했습니다: {reason}"
   },
   "run": {
     "noRunner": "{file} 옆에서 게임을 찾을 수 없습니다. 게임 실행 파일을 같은 폴더에 두세요.",

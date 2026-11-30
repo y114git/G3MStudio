@@ -116,6 +116,8 @@ public static partial class ResourceImport
         var commands = batch.Commands;
         var frames = own.HasFlag(ImportParts.Pictures) ? item.Pictures.SelectMany(p => SheetSplit.Read(File.ReadAllBytes(p))).ToList() : null;
         if (frames is { Count: 0 }) frames = null;
+        // Trimmed frames go back to their place on the sprite's canvas, so every frame has the full size.
+        if (frames is not null && item.Placement is { } placement) frames = placement.Apply(frames);
         var current = replace ? data.Sprites.FirstOrDefault(s => s?.Name?.Content == name) : null;
         if (!replace)
         {
@@ -196,8 +198,16 @@ public static partial class ResourceImport
         if (target is null || target.Textures.Count != frames.Count || frames[0].Width != target.Width || frames[0].Height != target.Height) return false;
         for (var i = 0; i < frames.Count; i++)
         {
-            if (target.Textures[i]?.Texture is null) return false;
+            if (target.Textures[i]?.Texture is not { } item) return false;
             var held = FramePicture.Read(data, sprite, i);
+            if ((held.Width, held.Height) != (frames[i].Width, frames[i].Height))
+            {
+                // A trimmed frame is compared as it is drawn: its stored part at its offset on the full canvas.
+                var full = new PixelBuffer(frames[i].Width, frames[i].Height);
+                full.Place(held, item.TargetX, item.TargetY, blend: false);
+                held = full;
+            }
+
             if (held.Width != frames[i].Width || held.Height != frames[i].Height || !held.Data.AsSpan().SequenceEqual(frames[i].Data)) return false;
         }
 

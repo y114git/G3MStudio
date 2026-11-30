@@ -329,7 +329,7 @@ public sealed partial class SettingsPage
         {
             if (TopLevel.GetTopLevel(this) is not { } top) return;
             var folders = await Pick.FoldersAsync(top.StorageProvider, new FolderPickerOpenOptions());
-            if (folders is [{ } folder, ..] && folder.TryGetLocalPath() is { } picked) location.Text = picked;
+            if (folders is [{ } folder, ..] && Pick.FolderPath(folder) is { } picked) location.Text = picked;
         };
 
         var backups = Number("Backups", 1, AppSettings.MaxBackups, 1, s.BackupCount, (x, n) => x with { BackupCount = n });

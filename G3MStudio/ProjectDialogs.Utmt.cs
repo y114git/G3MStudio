@@ -61,7 +61,7 @@ internal static partial class ProjectDialogs
         var browseFolder = Browse("BrowseFolder", async () =>
         {
             var folders = await Pick.FoldersAsync(window.StorageProvider, new FolderPickerOpenOptions { Title = Loc.Current["project.utmt.pickFolder"] });
-            return folders is [{ } picked, ..] ? picked.TryGetLocalPath() : null;
+            return folders is [{ } picked, ..] ? Pick.FolderPath(picked) : null;
         }, folder);
         var convert = Btn(window, "project.utmt.convert", "Ok", () =>
         {

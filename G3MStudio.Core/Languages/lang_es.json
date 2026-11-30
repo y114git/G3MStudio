@@ -3080,7 +3080,12 @@
     "framesFailed": "No se pudieron cambiar los fotogramas de {sprite}: {reason}",
     "framesOverwriteTitle": "¿Reemplazar archivos?",
     "framesOverwrite": "{count:Ya existe|Ya existen} {count} {count:archivo|archivos} con estos nombres en {folder}. ¿{count:Reemplazarlo|Reemplazarlos}?",
-    "framesExported": "Se {count:escribió|escribieron} {count} {count:fotograma|fotogramas} de {sprite} en {folder}."
+    "framesExported": "Se {count:escribió|escribieron} {count} {count:fotograma|fotogramas} de {sprite} en {folder}.",
+    "framesSizeTitle": "Exportar fotogramas",
+    "framesSizeLabel": "Tamaño de la imagen de cada fotograma",
+    "framesFullSize": "Tamaño completo del sprite (los fotogramas se alinean, Importar los devuelve tal cual)",
+    "framesTrimmed": "Recortado a la parte dibujada (archivos más pequeños, el .json guarda los desplazamientos)",
+    "framesExportFailed": "No se pudieron exportar los fotogramas de {sprite}: {reason}"
   },
   "run": {
     "noRunner": "No se encontró el juego junto a {file}. Pon el ejecutable del juego en la misma carpeta.",

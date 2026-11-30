@@ -3080,7 +3080,12 @@
     "framesFailed": "{sprite} のフレームを変更できませんでした: {reason}",
     "framesOverwriteTitle": "ファイルを置き換えますか?",
     "framesOverwrite": "{folder} には同じ名前のファイルが {count} 個あります。置き換えますか?",
-    "framesExported": "{sprite} の {count} フレームを {folder} に書き出しました。"
+    "framesExported": "{sprite} の {count} フレームを {folder} に書き出しました。",
+    "framesSizeTitle": "フレームの書き出し",
+    "framesSizeLabel": "各フレーム画像のサイズ",
+    "framesFullSize": "スプライトの全サイズ (フレームの位置がそろい、インポートでそのまま戻せます)",
+    "framesTrimmed": "描かれた部分だけに切り詰める (ファイルが小さく、オフセットは .json に残ります)",
+    "framesExportFailed": "{sprite} のフレームを書き出せませんでした: {reason}"
   },
   "run": {
     "noRunner": "{file} の隣にゲームが見つかりません。ゲームの実行ファイルを同じフォルダーに置いてください。",

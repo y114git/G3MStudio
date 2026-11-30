@@ -64,7 +64,7 @@ internal static partial class ProjectDialogs
         var browse = Btn(window, "project.location.browse", "Browse", async () =>
         {
             var folders = await Pick.FoldersAsync(window.StorageProvider, new FolderPickerOpenOptions());
-            if (folders is [{ } folder, ..] && folder.TryGetLocalPath() is { } picked) path.Text = picked;
+            if (folders is [{ } folder, ..] && Pick.FolderPath(folder) is { } picked) path.Text = picked;
         });
         DockPanel.SetDock(browse, Avalonia.Controls.Dock.Right);
         browse.Margin = new Thickness(Mods.ModsUi.Space(2), 0, 0, 0);

@@ -3080,7 +3080,12 @@
     "framesFailed": "Could not change the frames of {sprite}: {reason}",
     "framesOverwriteTitle": "Replace files?",
     "framesOverwrite": "{count} {count:file|files} with these names already {count:exists|exist} in {folder}. Replace {count:it|them}?",
-    "framesExported": "Wrote {count} {count:frame|frames} of {sprite} to {folder}."
+    "framesExported": "Wrote {count} {count:frame|frames} of {sprite} to {folder}.",
+    "framesSizeTitle": "Export frames",
+    "framesSizeLabel": "Size of each frame picture",
+    "framesFullSize": "Full sprite size (frames line up, Import puts them back as they are)",
+    "framesTrimmed": "Trimmed to the drawn part (smaller files, the .json keeps the offsets)",
+    "framesExportFailed": "Could not export the frames of {sprite}: {reason}"
   },
   "run": {
     "noRunner": "The game was not found next to {file}. Put the game executable in the same folder.",

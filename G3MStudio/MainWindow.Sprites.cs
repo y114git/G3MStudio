@@ -196,24 +196,35 @@ public sealed partial class MainWindow
     public async Task ExportFramesAsync()
     {
         if (FrontSprite() is not var (workspace, sprite)) return;
-        if (await PickFolder(Loc.Current["sprites.pickFramesFolder"]) is not { } folder) return;
+        var size = FrameSizeChooser is { } choose ? await choose() : await ProjectDialogs.AskChoiceAsync(this, Loc.Current["sprites.framesSizeTitle"], Loc.Current["sprites.framesSizeLabel"],
+            [Loc.Current["sprites.framesFullSize"], Loc.Current["sprites.framesTrimmed"]], null, 0);
+        if (size is not { } picked || await PickFolder(Loc.Current["sprites.pickFramesFolder"]) is not { } folder) return;
         try
         {
             List<FrameJob> jobs;
-            using (workspace.Lock.Read()) jobs = FramePicture.ExportJobs(workspace.Data, sprite, folder);
+            (int, int)? canvas = null;
+            using (workspace.Lock.Read())
+            {
+                jobs = FramePicture.ExportJobs(workspace.Data, sprite, folder);
+                if (picked == 0) canvas = FramePicture.FullCanvas(workspace.Data.Sprites.First(s => s?.Name?.Content == sprite));
+            }
+
             var existing = jobs.Count(j => File.Exists(j.Path));
             if (existing > 0 && !await Confirm(Loc.Current["sprites.framesOverwriteTitle"], Loc.Current.Format("sprites.framesOverwrite", ("count", existing), ("folder", folder)))) return;
             await Task.Run(() =>
             {
-                using (workspace.Lock.Read()) FramePicture.ExportFrames(jobs);
+                using (workspace.Lock.Read()) FramePicture.ExportFrames(jobs, canvas);
             });
             Notify(NotificationLevel.Info, Loc.Current.Format("sprites.framesExported", ("count", jobs.Count), ("sprite", Shown("sprites", sprite)), ("folder", folder)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or MagickException or InvalidOperationException)
         {
-            Notify(NotificationLevel.Error, Loc.Current.Format("sprites.framesFailed", ("sprite", Shown("sprites", sprite)), ("reason", e.Message)));
+            Notify(NotificationLevel.Error, Loc.Current.Format("sprites.framesExportFailed", ("sprite", Shown("sprites", sprite)), ("reason", e.Message)));
         }
     }
+
+    /// <summary>Tests answer the frame size question of Export Frames: 0 is the full sprite size, 1 the stored part only, null cancels.</summary>
+    public Func<Task<int?>>? FrameSizeChooser { get; set; }
 
     public void ExportGif() => ExportGifAsync().Forget();
 
@@ -309,11 +320,13 @@ public sealed partial class MainWindow
         try
         {
             var bytes = await File.ReadAllBytesAsync(path);
-            using (ReplaceFrameCommand.ReadPicture(bytes)) { } // refuses what cannot be read before it reaches the history
-            workspace.Edit(new ReplaceFrameCommand(sprite, frame, bytes));
+            var picture = FramePicture.FromBytes(bytes); // refuses what cannot be read before it reaches the history
+            EditCommand command;
+            using (workspace.Lock.Read()) command = FramePicture.ReplaceFrameWith(workspace.Data, sprite, frame, picture, bytes);
+            workspace.Edit(command);
             Notify(NotificationLevel.Info, Loc.Current.Format("sprites.replaced", ("frame", frame), ("sprite", Shown("sprites", sprite))));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or MagickException or InvalidDataException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or MagickException or InvalidDataException or InvalidOperationException)
         {
             Notify(NotificationLevel.Error, Loc.Current.Format("sprites.badPicture", ("name", Path.GetFileName(path)), ("reason", e.Message)));
         }

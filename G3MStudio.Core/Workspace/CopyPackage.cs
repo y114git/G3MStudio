@@ -29,9 +29,11 @@ public static partial class CopyPackage
     {
         foreach (var part in parts)
             if (!IsSafeName(part)) throw new InvalidOperationException($"'{part}' cannot be used as a file name.");
-        var root = Path.GetFullPath(directory);
+        // A folder picker can hand back the folder with a separator at the end (and a drive root always has one): it is the same folder.
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
         var full = Path.GetFullPath(Path.Combine([root, .. parts]));
-        if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidOperationException($"'{full}' is outside the copy folder.");
+        var prefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(prefix, StringComparison.Ordinal)) throw new InvalidOperationException($"'{full}' is outside the folder '{root}'.");
         return full;
     }
 

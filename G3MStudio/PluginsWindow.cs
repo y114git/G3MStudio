@@ -159,7 +159,7 @@ public sealed class PluginsWindow : Window
         if (folder)
         {
             var folders = await Pick.FoldersAsync(StorageProvider, new FolderPickerOpenOptions { Title = Loc.Current["plugins.installFolder"], AllowMultiple = false });
-            source = folders is [{ } picked, ..] ? picked.TryGetLocalPath() : null;
+            source = folders is [{ } picked, ..] ? Pick.FolderPath(picked) : null;
         }
         else
         {
