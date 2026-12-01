@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.1.1] - 2026-12-01
+
+### Added
+
+- **Sprite > Export Frames to a Folder...** asks for the size: Full sprite size (the default) writes every frame at the sprite's size, Trimmed writes only the drawn part.
+- Import Resources takes strip pictures: `hero_strip8.png` becomes sprite `hero` with 8 frames, as in **Import Sheet**.
+- The close prompt has **Don't save**: it closes without the edits and empties the journal, so they do not come back at the next open.
+- Settings terms (Onion skin, Density, Mod base, the code checks and more) and every color in **Colors** explain themselves when the pointer rests on them.
+
+### Changed
+
+- Settings and the Transfer window show their group titles larger, with a line between groups.
+- **Keyboard shortcuts** shades every other row and lights up the row under the pointer, so a command name is easy to follow to its keys. The list of included files is shaded the same way.
+- Pictures numbered from 1 (`walk_1.png`, `walk_2.png`) still import as separate sprites, and the import now says to number the frames from 0.
+
+### Fixed
+
+- Frames that a game stores trimmed (only the drawn part, at an offset) import again. They are placed by the `.json` of the export or by the frames of the sprite with that name, and a frame that does not fit is refused with the reason.
+- Replace Frame with a picture of the whole sprite no longer stretches or moves the frame.
+- **Edit Image...** opens a trimmed frame on the whole sprite, so paint outside the old trimmed part stays where you put it, and a new size no longer moves the frame.
+- Resize and Stretch of a whole sprite, Add Frame and GIF export treat trimmed frames as they are drawn in the game. Paint layers come back on undo.
+- A sprite folder whose pictures still carry an old name imports its frames by number instead of being refused.
+- A broken `.json` among loose files refuses only its own resource, not the whole import.
+- A `gml_Object_...` file for a code entry the game does not have is refused instead of becoming a new script.
+- A folder picked with a separator at the end, or a drive root, no longer counts as "outside the copy folder".
+- A runner path in quotes, as Windows **Copy as path** gives it, is found.
+- Dragging in the color picker no longer stalls: the color is applied when you let go.
+- Failed GIF export, frame export and tile export show their own messages.
+- **Revert to Saved** also removes the pictures the journal kept for the dropped edits.
+- Import Resources and UTMT project conversion give their reasons and notes in your language.
+
 ## [1.1.0] - 2026-11-30
 
 ### Added
