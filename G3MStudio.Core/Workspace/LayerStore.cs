@@ -29,17 +29,41 @@ public sealed class LayerStore
         lock (_stacks) return _stacks.ContainsKey(Key(sprite, frame));
     }
 
+    /// <summary>The stack kept for a frame, whether or not it still looks like the frame; null when none is kept.</summary>
+    public LayerSet? Kept(string sprite, int frame)
+    {
+        lock (_stacks) return _stacks.GetValueOrDefault(Key(sprite, frame));
+    }
+
     /// <summary>The layers of a frame: the stored stack while the frame still looks like it, else one layer with the frame's picture.</summary>
     public LayerSet Read(GameMakerData data, string sprite, int frame)
     {
-        var flat = FramePicture.Read(data, sprite, frame);
+        var flat = FramePicture.ReadFull(data, sprite, frame); // the layers cover the frame as it is drawn
         lock (_stacks)
         {
             // A stack that no longer matches stays: an undo of the other edit makes it valid again.
-            if (_stacks.TryGetValue(Key(sprite, frame), out var stack) && LayerSet.SameLook(stack.Flat, flat)) return stack;
+            if (_stacks.TryGetValue(Key(sprite, frame), out var stack))
+            {
+                if (LayerSet.SameLook(stack.Flat, flat)) return stack;
+                if (OnCanvas(data, sprite, frame, stack, flat) is { } moved) return moved;
+            }
         }
 
         return LayerSet.OneLayer(flat);
+    }
+
+    // A stack saved by an older version covers only the stored part of a trimmed frame; it moves onto the sprite's canvas at the frame's offset.
+    private static LayerSet? OnCanvas(GameMakerData data, string sprite, int frame, LayerSet stack, PixelBuffer flat)
+    {
+        if (data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite)?.Textures.ElementAtOrDefault(frame)?.Texture is not { } item) return null;
+        if ((stack.Width, stack.Height) != (item.TargetWidth, item.TargetHeight) || (stack.Width, stack.Height) == (flat.Width, flat.Height)) return null;
+        var moved = new LayerSet([.. stack.Layers.Select(l =>
+        {
+            var pixels = new PixelBuffer(flat.Width, flat.Height);
+            pixels.Place(l.Pixels, item.TargetX, item.TargetY, blend: false);
+            return l with { Pixels = pixels };
+        })]);
+        return LayerSet.SameLook(moved.Flat, flat) ? moved : null;
     }
 
     /// <summary>Keeps the stack of a frame; null, or one plain layer, forgets it.</summary>

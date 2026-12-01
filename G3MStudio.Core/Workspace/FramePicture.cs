@@ -58,7 +58,16 @@ public static class FramePicture
         return (width, height);
     }
 
-    /// <summary>A frame as it is drawn: its stored part at its offset on the sprite's <see cref="FullCanvas"/>.</summary>
+    /// <summary>True when the frame is stored as a part of the picture it draws: at an offset, or smaller than the sprite's canvas.</summary>
+    public static bool Trimmed(GameMakerData data, string sprite, int frame)
+    {
+        var found = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var item = found.Textures.ElementAtOrDefault(frame)?.Texture ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
+        var (width, height) = FullCanvas(found);
+        return (item.TargetX, item.TargetY, item.TargetWidth, item.TargetHeight) != (0, 0, width, height);
+    }
+
+    /// <summary>A frame as it is drawn: its stored part at its offset on the sprite's <see cref="FullCanvas"/>. The image editor works on this picture.</summary>
     public static PixelBuffer ReadFull(GameMakerData data, string sprite, int frame)
     {
         var found = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
@@ -96,7 +105,8 @@ public static class FramePicture
     {
         var item = (data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.")).Textures.ElementAtOrDefault(frame)?.Texture
             ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
-        if ((picture.Width, picture.Height) == (item.TargetWidth, item.TargetHeight)) return new FrameTarget(sprite, frame).Apply(data, picture, false);
+        if ((picture.Width, picture.Height) == (item.TargetWidth, item.TargetHeight))
+            return (picture.Width, picture.Height) == (item.SourceWidth, item.SourceHeight) ? new ReplaceFrameCommand(sprite, frame, ToPng(picture)) : new TextureFitCommand("sprites", sprite, frame, ToPng(picture));
         return new FrameOwnPictureCommand(sprite, frame, file, (0, 0));
     }
 
@@ -118,12 +128,42 @@ public static class FramePicture
         if (failed is not null) throw new InvalidOperationException($"{Path.GetFileName(failed.Name)}: {failed.Message}");
         if (canvas is not var (width, height)) return;
         // The library pads a frame to its bounding box, which is not always the sprite's size: the frame is placed here instead.
-        foreach (var job in jobs)
+        // Every picture is padded into a file of its own before any frame is replaced, so a frame that fails to read leaves no mix of trimmed and full files.
+        var staged = new List<(string Part, string Path)>();
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var full = new PixelBuffer(width, height);
-            full.Place(FromBytes(File.ReadAllBytes(job.Path)), job.Item.TargetX, job.Item.TargetY, blend: false);
-            File.WriteAllBytes(job.Path, ToPng(full));
+            foreach (var job in jobs)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var full = new PixelBuffer(width, height);
+                full.Place(FromBytes(File.ReadAllBytes(job.Path)), job.Item.TargetX, job.Item.TargetY, blend: false);
+                var png = ToPng(full);
+                // a name of its own, made only by this export, so a file of another program is never moved or deleted
+                var part = $"{job.Path}.{Guid.NewGuid():N}.part";
+                using (var stream = new FileStream(part, FileMode.CreateNew, FileAccess.Write))
+                {
+                    staged.Add((part, job.Path));
+                    stream.Write(png);
+                }
+            }
+
+            foreach (var (part, path) in staged) File.Move(part, path, overwrite: true);
+        }
+        finally
+        {
+            foreach (var (part, _) in staged) TryDelete(part);
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // a leftover .part file is harmless; the export itself already reported its own error
         }
     }
 

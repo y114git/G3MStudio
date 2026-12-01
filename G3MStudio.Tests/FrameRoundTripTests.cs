@@ -140,6 +140,75 @@ public sealed class FrameRoundTripTests
     }
 
     [Fact]
+    public void ScalingTrimmedFramesWithPaintLayersKeepsTheLayersForUndo()
+    {
+        using var data = Trimmed();
+        var history = new EditHistory(data);
+        // the layers cover the frame as it is drawn: the trimmed part on the sprite's canvas, and an empty layer above it
+        var stack = new LayerSet([new PaintLayer("Layer 1", FramePicture.ReadFull(data, "spr_t", 0)), new PaintLayer("Layer 2", new PixelBuffer(16, 16))]);
+        var store = LayerStore.Of(data);
+        store.Set("spr_t", 0, stack);
+        Assert.Equal(2, store.Read(data, "spr_t", 0).Layers.Count);
+
+        history.Execute(SpriteResize.Build(data, "spr_t", 0, new ResizeSpec(true, 32, 32), true, null));
+        var item = data.Sprites.ByName("spr_t")!.Textures[0].Texture!;
+        Assert.Equal((0, 0, 32, 32), (item.TargetX, item.TargetY, item.TargetWidth, item.TargetHeight));
+        Assert.Single(store.Read(data, "spr_t", 0).Layers);
+
+        // another edit after the resize flattens nothing more, and undoing both brings the layers back
+        history.Execute(new ImageEditCommand("spr_t", 0, null, [new ImageOp(ImageOps.Stroke, "1", "0", "#00FF00", "1,1 5,1")]));
+        history.Undo();
+        history.Undo();
+        Assert.Equal(2, store.Read(data, "spr_t", 0).Layers.Count);
+    }
+
+    [Fact]
+    public void AnEditImageRecordFromBeforeTheDrawnFramesReplaysOnTheStoredPart()
+    {
+        using var data = Trimmed();
+        // a 1.1.0 journal record has no "drawn" mark: its stroke at 0,0 meant the corner of the stored part at 2,3
+        var args = new ImageEditCommand("spr_t", 0, null, [new ImageOp(ImageOps.Stroke, "1", "0", "#00FF00", "0,0 0,0")]).Args.Where(p => p.Key != "drawn").ToDictionary();
+        new EditHistory(data).Execute(EditCommand.Create(ImageEditCommand.Name, args));
+        var item = data.Sprites.ByName("spr_t")!.Textures[0].Texture!;
+        Assert.Equal((2, 3), (item.TargetX, item.TargetY));
+        Assert.Equal(new Rgba(0, 255, 0, 255), FramePicture.ReadFull(data, "spr_t", 0).Get(2, 3));
+    }
+
+    [Fact]
+    public void PaintLayersKeptForTheStoredPartOfATrimmedFrameMoveOntoTheCanvas()
+    {
+        using var data = Trimmed();
+        // a stack saved by 1.1.0 covers only the stored 4x3 part at 2,3
+        var store = LayerStore.Of(data);
+        store.Set("spr_t", 0, new LayerSet([new PaintLayer("Layer 1", Solid(4, 3, Red)), new PaintLayer("Layer 2", new PixelBuffer(4, 3))]));
+        var read = store.Read(data, "spr_t", 0);
+        Assert.Equal((2, 16, 16), (read.Count, read.Width, read.Height));
+        Assert.Equal(Red, read.Layers[0].Pixels.Get(2, 3));
+        Assert.Equal(default, read.Layers[0].Pixels.Get(0, 0));
+    }
+
+    [Fact]
+    public void EditImageWorksOnATrimmedFrameAsItIsDrawnAndKeepsItInPlace()
+    {
+        using var data = Trimmed();
+        var history = new EditHistory(data);
+        Assert.Equal((16, 16), (new FrameTarget("spr_t", 0).Read(data).Width, new FrameTarget("spr_t", 0).Read(data).Height));
+        var before = Drawn(data, "spr_t", 0);
+
+        // a stroke outside the stored part lands where it was drawn, and the red part stays at 2,3
+        history.Execute(new ImageEditCommand("spr_t", 0, null, [new ImageOp(ImageOps.Stroke, "1", "0", "#00FF00", "12,12 13,12")]));
+        var item = data.Sprites.ByName("spr_t")!.Textures[0].Texture!;
+        Assert.Equal((0, 0, 16, 16), (item.TargetX, item.TargetY, item.TargetWidth, item.TargetHeight));
+        var after = FramePicture.ReadFull(data, "spr_t", 0);
+        Assert.Equal(Red, after.Get(2, 3));
+        Assert.Equal(new Rgba(0, 255, 0, 255), after.Get(12, 12));
+
+        history.Undo();
+        Assert.Equal(before, Drawn(data, "spr_t", 0));
+        Assert.Equal((2, 3), (data.Sprites.ByName("spr_t")!.Textures[0].Texture!.TargetX, data.Sprites.ByName("spr_t")!.Textures[0].Texture!.TargetY));
+    }
+
+    [Fact]
     public void ANewFrameAndTheGifUseTheWholeSpriteNotTheOffsetOfATrimmedFrame()
     {
         using var data = Trimmed();

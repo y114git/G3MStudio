@@ -291,8 +291,9 @@ public sealed class TextureFuzzTests
                     op = new ResizeSpec(kind == 1, w, h, ax, ay).Op;
                     break;
                 case 2:
-                    var (x0, y0) = (random.Next(picture.Width), random.Next(picture.Height));
-                    selection = PixelSelection.Rectangle(picture.Width, picture.Height, x0, y0, random.Next(x0, picture.Width), random.Next(y0, picture.Height));
+                    var drawn = FramePicture.ReadFull(data, name, frame); // Edit Image works on the frame as it is drawn
+                    var (x0, y0) = (random.Next(drawn.Width), random.Next(drawn.Height));
+                    selection = PixelSelection.Rectangle(drawn.Width, drawn.Height, x0, y0, random.Next(x0, drawn.Width), random.Next(y0, drawn.Height));
                     op = new ImageOp(ImageOps.Crop);
                     break;
                 case 3:
@@ -305,8 +306,8 @@ public sealed class TextureFuzzTests
 
             world.Log.Add($"{key} {op}{(all ? " all" : "")}");
             command = kind is 0 or 1 ? SpriteResize.Build(data, name, frame, new ResizeSpec(kind == 1, w, h, ax, ay), all, null) : new ImageEditCommand(name, frame, selection, [op]);
-            // a whole-sprite resize of trimmed frames works on each frame as it is drawn on the sprite's canvas
-            var whole = all && kind is 0 or 1 && FramePicture.HasTrimmedFrames(sprite);
+            // Edit Image (which also resizes a single frame), and a whole-sprite resize of trimmed frames, work on each frame as it is drawn on the sprite's canvas
+            var whole = kind is not (0 or 1) || !all || sprite.Textures.Count == 1 || FramePicture.HasTrimmedFrames(sprite);
             foreach (var f in all ? Enumerable.Range(0, sprite.Textures.Count) : [frame])
             {
                 var k = $"sprites|{name}|{f}";

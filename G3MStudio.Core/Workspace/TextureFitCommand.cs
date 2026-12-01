@@ -248,7 +248,8 @@ public abstract class TextureFitEdit : EditCommand
 /// Puts a picture of any size in place of a sprite frame or of the picture of a font, tile set, background, embedded image or texture page item, with <see cref="TextureFit"/>
 /// finding the room. A frame whose item other frames share gets an item of its own, so they keep their pixels. The picture is kept in the journal.
 /// </summary>
-public sealed class TextureFitCommand(string type, string name, int frame, byte[] picture, FitOptions? fit = null) : TextureFitEdit
+// drawn: the picture is a sprite frame as it is drawn on the sprite's canvas (the image editor's picture), so it is stored from 0,0 and not at the old trimmed offset
+public sealed class TextureFitCommand(string type, string name, int frame, byte[] picture, FitOptions? fit = null, bool drawn = false) : TextureFitEdit
 {
     public const string Name = "textureFit";
 
@@ -262,6 +263,7 @@ public sealed class TextureFitCommand(string type, string name, int frame, byte[
         ["name"] = name,
         ["frame"] = frame.ToString(CultureInfo.InvariantCulture),
         ["picture"] = Convert.ToBase64String(picture),
+        ["drawn"] = drawn ? "1" : "0",
     }.With(fit);
 
     protected override FitOptions? Fit => fit;
@@ -276,9 +278,10 @@ public sealed class TextureFitCommand(string type, string name, int frame, byte[
     }, name), new("EmbeddedTextures", null)];
 
     public static TextureFitCommand FromArgs(IReadOnlyDictionary<string, string> a) =>
-        new(a["type"], a["name"], int.Parse(a["frame"], CultureInfo.InvariantCulture), Convert.FromBase64String(a["picture"]), FitOptions.From(a));
+        new(a["type"], a["name"], int.Parse(a["frame"], CultureInfo.InvariantCulture), Convert.FromBase64String(a["picture"]), FitOptions.From(a), a.GetValueOrDefault("drawn") == "1");
 
     private PixelBuffer? _pixels;
+    protected override bool Untrims => drawn;
 
     /// <summary>The texture page item of a sprite frame (counted from 0), or of the named resource of any other type.</summary>
     public static GameMakerTexturePageItem ItemOf(GameMakerData data, string type, string name, int frame) => type == "sprites"
@@ -340,6 +343,25 @@ public sealed class FramesFitCommand(string sprite, IReadOnlyList<int> frames, I
     protected override FitOptions? Fit => fit;
 
     protected override bool Untrims => whole;
+
+    // The paint layers of the frames, kept for undo: the edit flattens them, as a resize in the image editor does.
+    private List<(int Frame, LayerSet Stack)>? _layers;
+
+    public override long RetainedBytes => base.RetainedBytes + (_layers ?? []).Sum(l => 4L * l.Stack.Flat.Width * l.Stack.Flat.Height * (l.Stack.Count + 1));
+
+    public override void Apply(GameMakerData data)
+    {
+        var store = LayerStore.Of(data);
+        _layers ??= [.. frames.SelectMany(f => store.Kept(sprite, f) is { } stack ? [(f, stack)] : Array.Empty<(int, LayerSet)>())];
+        base.Apply(data);
+        foreach (var (f, _) in _layers) store.Set(sprite, f, null);
+    }
+
+    public override void Revert(GameMakerData data)
+    {
+        base.Revert(data);
+        foreach (var (f, stack) in _layers ?? []) LayerStore.Of(data).Set(sprite, f, stack);
+    }
 
     public override IReadOnlyList<ProjectTouch>? Touches => [new("Sprites", sprite), new("EmbeddedTextures", null)];
 

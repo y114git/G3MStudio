@@ -46,8 +46,9 @@ public static class SpriteResize
         var store = LayerStore.Of(data);
         // A whole-sprite resize of trimmed frames works on the frames as they are drawn; from the stored part a frame would be scaled wrong and keep its old offset.
         var whole = allFrames && FramePicture.HasTrimmedFrames(target);
-        // frames without paint layers are placed together, each page written once; a frame with layers flattens them in its own edit
-        if ((frames.Count > 1 || whole) && !frames.Any(f => store.Has(sprite, f))) items.Add(new FramesFitCommand(sprite, frames, spec.Op, spec.Fit, whole));
+        // frames without paint layers are placed together, each page written once; a frame with layers flattens them in its own edit.
+        // Trimmed frames are always placed together; the edit flattens paint layers and brings them back on undo.
+        if (whole || (frames.Count > 1 && !frames.Any(f => store.Has(sprite, f)))) items.Add(new FramesFitCommand(sprite, frames, spec.Op, spec.Fit, whole));
         else foreach (var i in frames) items.Add(new ImageEditCommand(sprite, i, null, [spec.Op]) { Fit = spec.Fit });
         if (allFrames) items.AddRange(Box(data, target, spec));
         if (group is not null && group != GroupOf(data, sprite)) items.Add(new TextureGroupMoveCommand("sprites", [sprite], group));

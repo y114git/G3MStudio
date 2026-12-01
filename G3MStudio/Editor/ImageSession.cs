@@ -155,7 +155,7 @@ public sealed class WorkspaceImageSession : ImageSession, IDisposable
 
     public override PixelBuffer Read(int frame)
     {
-        using (_workspace.Lock.Read()) return FramePicture.Read(_workspace.Data, _sprite, frame);
+        using (_workspace.Lock.Read()) return FramePicture.ReadFull(_workspace.Data, _sprite, frame);
     }
 
     public override bool SupportsLayers => true;

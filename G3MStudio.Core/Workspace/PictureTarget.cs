@@ -48,12 +48,12 @@ public static class PictureTargets
     };
 }
 
-/// <summary>One frame of a sprite. A picture of another size becomes the frame's own picture, so no rectangle limits it.</summary>
+/// <summary>One frame of a sprite, as it is drawn on the sprite's canvas. A picture of another size becomes the frame's own picture, so no rectangle limits it.</summary>
 public sealed class FrameTarget(string sprite, int frame) : IPictureTarget
 {
     public string Title => sprite;
 
-    public PixelBuffer Read(GameMakerData data) => FramePicture.Read(data, sprite, frame);
+    public PixelBuffer Read(GameMakerData data) => FramePicture.ReadFull(data, sprite, frame);
 
     public (int Width, int Height)? Limit(GameMakerData data) => null;
 
@@ -61,6 +61,8 @@ public sealed class FrameTarget(string sprite, int frame) : IPictureTarget
     {
         var item = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite)?.Textures.ElementAtOrDefault(frame)?.Texture ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
         var png = FramePicture.ToPng(picture);
+        // the picture is the frame as drawn: a trimmed frame is stored from 0,0 at any size, never at its old offset
+        if (FramePicture.Trimmed(data, sprite, frame)) return new TextureFitCommand("sprites", sprite, frame, png, drawn: true);
         return (picture.Width, picture.Height) == (item.SourceWidth, item.SourceHeight) ? new ReplaceFrameCommand(sprite, frame, png) : new TextureFitCommand("sprites", sprite, frame, png);
     }
 }

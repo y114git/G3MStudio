@@ -58,7 +58,7 @@ public sealed class DeferredImageSession : ImageSession, IDisposable
     public override PixelBuffer Read(int frame)
     {
         if (Local(frame) is { } local) return local.Flat.Copy();
-        using (_workspace.Lock.Read()) return FramePicture.Read(_workspace.Data, _sprite, frame);
+        using (_workspace.Lock.Read()) return FramePicture.ReadFull(_workspace.Data, _sprite, frame);
     }
 
     public override LayerSet ReadLayers(int frame)

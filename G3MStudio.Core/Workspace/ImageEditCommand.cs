@@ -33,6 +33,7 @@ public sealed class ImageEditCommand : EditCommand
             ["sprite"] = sprite,
             ["frame"] = frame.ToString(System.Globalization.CultureInfo.InvariantCulture),
             ["ops"] = string.Join('\n', ops),
+            ["drawn"] = "1",
         };
         if (selection is not null) args["selection"] = selection.ToText();
         if (layer >= 0) args["layer"] = layer.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -58,11 +59,26 @@ public sealed class ImageEditCommand : EditCommand
         }
     }
 
+    /// <summary>
+    /// True for a record journaled before 1.1.1: its operations work on the stored part of a trimmed frame, not on the frame as drawn,
+    /// so crash recovery after an update replays them as they were made.
+    /// </summary>
+    public bool OnStoredPart
+    {
+        get;
+        init
+        {
+            field = value;
+            if (value) _args.Remove("drawn");
+        }
+    }
+
     public static ImageEditCommand FromArgs(IReadOnlyDictionary<string, string> a) => new(a["sprite"], int.Parse(a["frame"], System.Globalization.CultureInfo.InvariantCulture),
         a.TryGetValue("selection", out var selection) ? PixelSelection.FromText(selection) : null, [.. a["ops"].Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(ImageOp.Parse)],
         layer: a.TryGetValue("layer", out var layer) ? int.Parse(layer, System.Globalization.CultureInfo.InvariantCulture) : -1)
     {
         Fit = FitOptions.From(a),
+        OnStoredPart = !a.ContainsKey("drawn"),
     };
 
     /// <summary>Runs the operations on a picture; the editor and the replay both call this.</summary>
@@ -85,6 +101,7 @@ public sealed class ImageEditCommand : EditCommand
         {
             var found = data.Sprites.FirstOrDefault(s => s?.Name?.Content == _sprite) ?? throw new InvalidOperationException($"Sprite '{_sprite}' does not exist.");
             var item = found.Textures.ElementAtOrDefault(_frame)?.Texture ?? throw new InvalidOperationException($"Sprite '{_sprite}' has no frame {_frame}.");
+            var drawn = !OnStoredPart && FramePicture.Trimmed(data, _sprite, _frame); // the edit worked on the frame as drawn, so it is stored from 0,0
             var result = Build(data, store);
             // The old and new layers, plus the frame's old pixels.
             _pixelBytes = 4L * result.Width * result.Height * (1 + (_before?.Count ?? 0) + (_after?.Count ?? 0));
@@ -92,7 +109,7 @@ public sealed class ImageEditCommand : EditCommand
             _result = null; // the live editor keeps drawing on its own picture
             // A lock, a rename or a change of a hidden layer leaves the frame as it looks: the page is not written at all.
             if (IsLayerEdit && _before is not null && LayerSet.SameLook(_before.Flat, result)) _inner = (_ => { }, _ => { });
-            else if (!shared && (result.Width, result.Height) == (item.SourceWidth, item.SourceHeight) && PagePixels.Holds(item.TexturePage, item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight))
+            else if (!shared && !drawn && (result.Width, result.Height) == (item.SourceWidth, item.SourceHeight) && PagePixels.Holds(item.TexturePage, item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight))
             {
                 var write = new FramePixels(item, result);
                 _inner = (_ => write.Apply(), _ => write.Revert());
@@ -101,7 +118,7 @@ public sealed class ImageEditCommand : EditCommand
             {
                 var png = FramePicture.ToPng(result);
                 // A new size, or a frame other frames share, finds its room on the texture pages (free space, a packed or grown page, a new page only when nothing else fits).
-                EditCommand command = !shared && (result.Width, result.Height) == (item.SourceWidth, item.SourceHeight) ? new ReplaceFrameCommand(_sprite, _frame, png) : new TextureFitCommand("sprites", _sprite, _frame, png, Fit);
+                EditCommand command = !shared && !drawn && (result.Width, result.Height) == (item.SourceWidth, item.SourceHeight) ? new ReplaceFrameCommand(_sprite, _frame, png) : new TextureFitCommand("sprites", _sprite, _frame, png, Fit, drawn);
                 _inner = (command.Apply, command.Revert);
             }
         }
@@ -113,7 +130,14 @@ public sealed class ImageEditCommand : EditCommand
     /// <summary>Works out the layers after the edit and returns the flat picture to store in the data file. Without layers it is the plain old path.</summary>
     private PixelBuffer Build(GameMakerData data, LayerStore store)
     {
-        if (!IsLayerEdit && !store.Has(_sprite, _frame)) return _result ??= Run(FramePicture.Read(data, _sprite, _frame), _selection, _ops);
+        // an old record's coordinates fit only the stored part, which the layers (kept on the whole canvas) do not: it draws on the flat frame
+        if (OnStoredPart && !IsLayerEdit)
+        {
+            _flattened ??= store.Kept(_sprite, _frame); // undo brings the layers back
+            return _result ??= Run(FramePicture.Read(data, _sprite, _frame), _selection, _ops);
+        }
+
+        if (!IsLayerEdit && !store.Has(_sprite, _frame)) return _result ??= Run(FramePicture.ReadFull(data, _sprite, _frame), _selection, _ops);
         _before = store.Read(data, _sprite, _frame);
         _after = IsLayerEdit ? _ops.Aggregate(_before, (stack, op) => stack.Apply(op)) : Draw(_before);
         return _after.Flat;
@@ -133,8 +157,10 @@ public sealed class ImageEditCommand : EditCommand
     public override void Revert(GameMakerData data)
     {
         (_inner ?? throw new InvalidOperationException("The edit was never applied.")).Revert(data);
-        LayerStore.Of(data).Set(_sprite, _frame, _before);
+        LayerStore.Of(data).Set(_sprite, _frame, _before ?? _flattened);
     }
+
+    private LayerSet? _flattened;
 }
 
 /// <summary>
