@@ -331,3 +331,18 @@ jobs:
           overwrite_files: true
           fail_on_unmatched_files: true
           files: release_assets/G3MStudio-*.zip
+
+      # The updater and the download page follow the latest release, so a stable one is marked latest even when the action leaves the old one.
+      - name: Mark the release as latest
+        if: ${{ steps.release_tag.outputs.prerelease == 'false' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release_tag.outputs.value }}
+        run: |
+          gh release edit "$TAG" --repo "${{ github.repository }}" --latest
+          latest="$(gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name)"
+          if [ "$latest" != "$TAG" ]; then
+            echo "ERROR: the latest release is $latest, not $TAG"
+            exit 1
+          fi

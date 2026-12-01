@@ -69,10 +69,11 @@ jobs:
 
   # A runner that is never acquired (macOS capacity) cancels its job: start the same tests again, twice at most.
   # Only a cancelled run starts again: a failed test stays red with its output, so it gets fixed instead of retried away.
+  # The matrix result is failure when one job is cancelled and the others pass, so the jobs themselves are checked.
   retry:
     name: Start the tests again
     needs: test
-    if: ${{ always() && needs.test.result == 'cancelled' && github.event_name != 'pull_request' && fromJSON(github.event.inputs.attempt || '1') < 3 }}
+    if: ${{ always() && needs.test.result != 'success' && github.event_name != 'pull_request' && fromJSON(github.event.inputs.attempt || '1') < 3 }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -81,7 +82,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ATTEMPT: ${{ github.event.inputs.attempt || '1' }}
-        run: gh workflow run test.yml --repo ${{ github.repository }} --ref ${{ github.ref_name }} -f attempt=$((ATTEMPT + 1)) -f previous=${{ github.run_id }}
+        run: |
+          jobs="$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name != "Start the tests again" and .name != "Remove the run this one replaces")]')"
+          failed="$(jq '[.[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length' <<< "$jobs")"
+          cancelled="$(jq '[.[] | select(.conclusion == "cancelled")] | length' <<< "$jobs")"
+          if [ "$failed" -gt 0 ] || [ "$cancelled" -eq 0 ]; then
+            echo "Not started again: $failed failed, $cancelled cancelled"
+            exit 0
+          fi
+          gh workflow run test.yml --repo ${{ github.repository }} --ref ${{ github.ref_name }} -f attempt=$((ATTEMPT + 1)) -f previous=${{ github.run_id }}
 
   # The run that was started again is removed, so its cancelled jobs do not leave a red mark on the commit.
   replace:
