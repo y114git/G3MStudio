@@ -167,7 +167,10 @@ public sealed partial class SettingsPage
                 };
                 shows.Add(Show);
                 Show();
-                block.Children.Add(new WrapPanel { ItemSpacing = 8, Children = { new TextBlock { Text = label, MinWidth = 200, VerticalAlignment = VerticalAlignment.Center }, open, box, reset } });
+                // Where the color shows, on hover over its name or anywhere on the row, so a theme can be made without trying each color.
+                var row = new WrapPanel { ItemSpacing = 8, Children = { new TextBlock { Text = label, MinWidth = 200, VerticalAlignment = VerticalAlignment.Center }, open, box, reset } };
+                if (Loc.Current.Has("colors.tip." + key)) ToolTip.SetTip(row, Loc.Current["colors.tip." + key]);
+                block.Children.Add(row);
             }
         }
 

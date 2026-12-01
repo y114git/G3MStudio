@@ -1,4 +1,5 @@
 using System.Globalization;
+using G3MStudio.Core.Localization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using G3MLib.DataFile;
@@ -56,6 +57,9 @@ public sealed record ImportItem(string Type, string Name, ImportParts Parts, boo
     public string? Json { get; init; }
 
     public IReadOnlyList<string> Pictures { get; init; } = [];
+
+    /// <summary>The number of frames side by side in the one picture of a sprite named with _stripN (hero_strip8.png); 0 when the picture is not a strip.</summary>
+    public int Strip { get; init; }
 
     /// <summary>Frame count and size read from the picture headers, or null when the pictures were not read.</summary>
     public (int Count, int Width, int Height)? Frames { get; init; }
@@ -160,7 +164,7 @@ public static partial class ResourceImport
 
             if (!Directory.Exists(path))
             {
-                ignored.Add($"{raw}: not found");
+                ignored.Add(Localizer.Current.Format("importText.notFound", ("path", raw)));
                 continue;
             }
 
@@ -211,7 +215,7 @@ public static partial class ResourceImport
         var name = Path.GetFileName(folder);
         loose.AddRange(Directory.GetFiles(folder));
         if (name == "ParticleSystemEmitters") emitters.AddRange(Directory.GetDirectories(folder));
-        else if (!TypeOfFolder.ContainsKey(name)) ignored.Add($"{name}: this folder is not imported; change these settings in their own editor");
+        else if (!TypeOfFolder.ContainsKey(name)) ignored.Add(Localizer.Current.Format("importText.folderNotImported", ("name", name)));
         else items.AddRange(Directory.GetDirectories(folder).Select(d => ScanItemFolder(data, name, d)));
     }
 
@@ -235,16 +239,19 @@ public static partial class ResourceImport
             }
             catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException)
             {
-                item = item with { Refusal = $"{Path.GetFileName(json)} is not valid JSON." };
+                item = item with { Refusal = Localizer.Current.Format("importText.notValidJson", ("file", Path.GetFileName(json))) };
             }
         }
 
-        if (!CopyPackage.IsSafeName(item.Name)) item = item with { Refusal = $"'{item.Name}' cannot be used as a file name." };
+        if (!CopyPackage.IsSafeName(item.Name)) item = item with { Refusal = Localizer.Current.Format("importText.badFileName", ("name", item.Name)) };
         item = item with { Exists = CopyPlanner.Exists(data, type, item.Name) };
         switch (type)
         {
             case "sprites":
-                var frames = Directory.GetFiles(dir, "*.png").Select(f => (File: f, Frame: FrameOf(Path.GetFileNameWithoutExtension(f), stem))).ToList();
+                var pngs = Directory.GetFiles(dir).Where(f => Path.GetExtension(f).Equals(".png", StringComparison.OrdinalIgnoreCase)).ToList();
+                var frames = pngs.Select(f => (File: f, Frame: FrameOf(Path.GetFileNameWithoutExtension(f), stem))).ToList();
+                // A renamed or copied folder keeps the old picture names: the frames go by the number at the end of each name.
+                if (frames.Count > 1 && frames.All(f => f.Frame < 0)) frames = ByTrailingNumber(pngs);
                 if (frames.Count > 0) item = WithPictures(item with { Parts = item.Parts | ImportParts.Pictures }, frames);
                 break;
             case "sounds":
@@ -268,6 +275,7 @@ public static partial class ResourceImport
     {
         var sprites = data.Sprites.Select(s => s.Name?.Content).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var pictures = new Dictionary<string, List<(string File, int Frame)>>(StringComparer.Ordinal);
+        var strips = new Dictionary<string, int>(StringComparer.Ordinal);
         var sounds = new Dictionary<string, string>(StringComparer.Ordinal);
         var jsons = new List<string>();
         var items = new List<ImportItem>();
@@ -279,7 +287,13 @@ public static partial class ResourceImport
             {
                 var name = FileImport.Clean(stem);
                 var frame = -1;
-                if (!sprites.Contains(name) && FrameName().Match(stem) is { Success: true } m && int.TryParse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+                if (!sprites.Contains(name) && SheetSplit.StripCount(file) is > 1 and var strip)
+                {
+                    // hero_strip8.png is sprite hero with 8 frames side by side, as GameMaker exports a strip
+                    name = FileImport.Clean(stem[..stem.LastIndexOf("_strip", StringComparison.OrdinalIgnoreCase)]);
+                    strips[name] = strip;
+                }
+                else if (!sprites.Contains(name) && FrameName().Match(stem) is { Success: true } m && int.TryParse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
                     (name, frame) = (FileImport.Clean(m.Groups[1].Value), number);
                 if (!pictures.TryGetValue(name, out var list)) pictures[name] = list = [];
                 list.Add((file, frame));
@@ -287,17 +301,18 @@ public static partial class ResourceImport
             else if (AudioKinds.Contains(kind))
             {
                 var name = FileImport.Clean(stem);
-                if (!sounds.TryAdd(name, file)) items.Add(new ImportItem("sounds", name, ImportParts.Audio, false) { Refusal = $"More than one audio file is named {name}." });
+                if (!sounds.TryAdd(name, file)) items.Add(new ImportItem("sounds", name, ImportParts.Audio, false) { Refusal = Localizer.Current.Format("importText.duplicateAudio", ("name", name)) });
             }
             else if (CodeKinds.Contains(kind)) items.Add(LooseCode(data, file));
             else if (kind == ".json") jsons.Add(file);
-            else ignored.Add($"{Path.GetFileName(file)}: not a picture, sound, GML or JSON file");
+            else ignored.Add(Localizer.Current.Format("importText.unsupportedFile", ("file", Path.GetFileName(file))));
         }
 
         // Numbered pictures are frames only when the numbers start at 0 (name_0, name_1); a lone hp_2.png is the sprite hp_2.
         foreach (var (group, list) in pictures.Where(p => p.Value.All(f => f.Frame > 0)).ToList())
         {
             pictures.Remove(group);
+            if (list.Count > 1) ignored.Add(Localizer.Current.Format("importText.framesFromOne", ("group", group), ("first", list.Min(f => f.Frame))));
             foreach (var (file, _) in list)
             {
                 var whole = FileImport.Clean(Path.GetFileNameWithoutExtension(file));
@@ -306,21 +321,34 @@ public static partial class ResourceImport
             }
         }
 
-        var named = pictures.Select(p => WithPictures(new ImportItem("sprites", p.Key, ImportParts.Pictures, CopyPlanner.Exists(data, "sprites", p.Key)), p.Value)).ToList();
+        var named = pictures.Select(p => WithPictures(new ImportItem("sprites", p.Key, ImportParts.Pictures, CopyPlanner.Exists(data, "sprites", p.Key)) { Strip = strips.GetValueOrDefault(p.Key) }, p.Value)).ToList();
         named.AddRange(sounds.Select(s => new ImportItem("sounds", s.Key, ImportParts.Audio, CopyPlanner.Exists(data, "sounds", s.Key)) { Audio = s.Value }));
         foreach (var json in jsons)
         {
             var name = FileImport.Clean(Path.GetFileNameWithoutExtension(json));
             var at = named.FindIndex(i => i.Name == name);
-            if (at >= 0 && named[at].Json is { } first) ignored.Add($"{Path.GetFileName(json)}: {Path.GetFileName(first)} is already the settings of {name}");
-            else if (at >= 0) named[at] = named[at] with { Json = json, Parts = named[at].Parts | ImportParts.Properties };
+            if (at >= 0 && named[at].Json is { } first) ignored.Add(Localizer.Current.Format("importText.jsonAlreadySettings", ("file", Path.GetFileName(json)), ("first", Path.GetFileName(first)), ("name", name)));
+            else if (at >= 0) named[at] = named[at] with { Json = json, Parts = named[at].Parts | ImportParts.Properties, Refusal = named[at].Refusal ?? JsonRefusal(json) };
             else if (CopyPlanner.Exists(data, "sprites", name) || CopyPlanner.Exists(data, "sounds", name))
-                named.Add(new ImportItem(CopyPlanner.Exists(data, "sprites", name) ? "sprites" : "sounds", name, ImportParts.Properties, true) { Json = json });
-            else ignored.Add($"{Path.GetFileName(json)}: no sprite or sound of this name, here or in the data file");
+                named.Add(new ImportItem(CopyPlanner.Exists(data, "sprites", name) ? "sprites" : "sounds", name, ImportParts.Properties, true) { Json = json, Refusal = JsonRefusal(json) });
+            else ignored.Add(Localizer.Current.Format("importText.jsonNoOwner", ("file", Path.GetFileName(json))));
         }
 
         items.AddRange(named.Select(i => Settle(data, i)));
         return items;
+    }
+
+    // A loose .json is read when the import is built; a broken one is refused here, so it does not stop the rest of the import.
+    private static string? JsonRefusal(string json)
+    {
+        try
+        {
+            return JsonNode.Parse(File.ReadAllText(json)) is JsonObject ? null : Localizer.Current.Format("importText.notJsonObject", ("file", Path.GetFileName(json)));
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+        {
+            return Localizer.Current.Format("importText.notValidJson", ("file", Path.GetFileName(json)));
+        }
     }
 
     // A .gml or .asm file fills the code entry it is named after, or the script of that name; another .gml file becomes a new script.
@@ -331,10 +359,12 @@ public static partial class ResourceImport
         // GameMaker 2.3 and later keep a script's code in gml_GlobalScript_<name>.
         var entry = new[] { stem, "gml_Script_" + stem, "gml_GlobalScript_" + stem }.FirstOrDefault(e => data.Code.ByName(e) is { ParentEntry: null });
         if (entry is not null) return new ImportItem("code", entry, ImportParts.Code, true) { Code = file };
-        if (assembly) return new ImportItem("code", stem, ImportParts.Code, false) { Code = file, Refusal = "Assembly needs a code entry of the same name." };
+        if (assembly) return new ImportItem("code", stem, ImportParts.Code, false) { Code = file, Refusal = Localizer.Current["importText.asmNeedsEntry"] };
+        // gml_Object_obj_x_Step_0.gml names a code entry, as UndertaleModTool exports it; it is not meant as a new script
+        if (stem.StartsWith("gml_", StringComparison.Ordinal)) return new ImportItem("code", stem, ImportParts.Code, false) { Code = file, Refusal = Localizer.Current.Format("importText.noCodeEntry", ("name", stem)) };
         var name = FileImport.Clean(stem);
         var taken = RenameService.IsNameInUse(data, name);
-        return new ImportItem("scripts", name, ImportParts.Code, false) { Code = file, Refusal = taken ? $"'{name}' is already the name of another resource." : null };
+        return new ImportItem("scripts", name, ImportParts.Code, false) { Code = file, Refusal = taken ? Localizer.Current.Format("importText.nameTaken", ("name", name)) : null };
     }
 
     // Frames in order of their number with the size of each; refuses two files for one frame. Mixed sizes are placed or refused in Settle, which knows the .json and the data file.
@@ -343,8 +373,8 @@ public static partial class ResourceImport
         var ordered = frames.OrderBy(f => f.Frame).ThenBy(f => f.File, StringComparer.Ordinal).ToList();
         item = item with { Pictures = [.. ordered.Select(f => f.File)] };
         if (ordered.GroupBy(f => f.Frame).FirstOrDefault(g => g.Skip(1).Any()) is { } twice)
-            return item with { Refusal = twice.Key < 0 ? $"More than one picture is named {item.Name}." : $"More than one picture is frame {twice.Key} of {item.Name}." };
-        if (ordered.Count > 1 && ordered[0].Frame < 0) return item with { Refusal = $"{Path.GetFileName(ordered[0].File)} has no frame number, but other pictures of {item.Name} do." };
+            return item with { Refusal = twice.Key < 0 ? Localizer.Current.Format("importText.duplicatePicture", ("name", item.Name)) : Localizer.Current.Format("importText.duplicateFrame", ("frame", twice.Key), ("name", item.Name)) };
+        if (ordered.Count > 1 && ordered[0].Frame < 0) return item with { Refusal = Localizer.Current.Format("importText.noFrameNumber", ("file", Path.GetFileName(ordered[0].File)), ("name", item.Name)) };
         try
         {
             var sizes = new List<(int Width, int Height)>();
@@ -358,13 +388,22 @@ public static partial class ResourceImport
                 }
             }
 
+            if (item.Strip > 1)
+            {
+                if (item.Strip > SheetSplit.MaxFrames) return item with { Refusal = Localizer.Current.Format("importText.stripTooMany", ("max", SheetSplit.MaxFrames)) };
+                if (sizes.Count != 1) return item with { Refusal = Localizer.Current.Format("importText.stripOnePicture", ("name", item.Name)) };
+                if (sizes[0].Width % item.Strip != 0)
+                    return item with { Refusal = Localizer.Current.Format("importText.stripNotSplit", ("file", Path.GetFileName(ordered[0].File)), ("count", item.Strip), ("width", sizes[0].Width)) };
+                sizes = [.. Enumerable.Repeat((sizes[0].Width / item.Strip, sizes[0].Height), item.Strip)];
+            }
+
             item = item with { Frames = (sizes.Count, sizes[0].Width, sizes[0].Height), Sizes = sizes };
             if (ordered.Count > 1 && ordered.Any(f => Path.GetExtension(f.File).Equals(".gif", StringComparison.OrdinalIgnoreCase)))
-                return item with { Refusal = $"A GIF of {item.Name} comes with other pictures; import the GIF alone." };
+                return item with { Refusal = Localizer.Current.Format("importText.gifWithOthers", ("name", item.Name)) };
         }
         catch (Exception e) when (e is MagickException or IOException or UnauthorizedAccessException)
         {
-            return item with { Refusal = $"A picture of {item.Name} cannot be read: {e.Message}" };
+            return item with { Refusal = Localizer.Current.Format("importText.pictureUnreadable", ("name", item.Name), ("reason", e.Message)) };
         }
 
         return item;
@@ -382,18 +421,17 @@ public static partial class ResourceImport
             if (placement is not null) item = item with { Placement = placement, Frames = (item.Sizes.Count, placement.Width, placement.Height) };
         }
 
-        if (item.Parts == ImportParts.None) return item with { Refusal = "No file this import can read." };
+        if (item.Parts == ImportParts.None) return item with { Refusal = Localizer.Current["importText.nothingReadable"] };
         if (item is { Type: "code", Exists: true } && data.Code.ByName(item.Name) is { ParentEntry: { } parent })
-            return item with { Refusal = $"This entry shares the code of {parent.Name?.Content}; import that one instead." };
+            return item with { Refusal = Localizer.Current.Format("importText.sharedCode", ("parent", parent.Name?.Content ?? "")) };
         if (!item.Exists && item.Type != "code" && RenameService.IsNameInUse(data, item.Name) && !item.CanCopy)
-            return item with { Refusal = $"'{item.Name}' is already the name of another resource." };
+            return item with { Refusal = Localizer.Current.Format("importText.nameTaken", ("name", item.Name)) };
         if (item.Yy is not null && item.Type != "sprites") return item;
-        if (!item.Exists && item.Type == "sprites" && !item.Parts.HasFlag(ImportParts.Pictures)) return item with { Refusal = "A new sprite needs its pictures." };
-        if (!item.Exists && item.Type == "sounds" && !item.Parts.HasFlag(ImportParts.Audio)) return item with { Refusal = "A new sound needs its audio file." };
+        if (!item.Exists && item.Type == "sprites" && !item.Parts.HasFlag(ImportParts.Pictures)) return item with { Refusal = Localizer.Current["importText.newSpriteNeedsPictures"] };
+        if (!item.Exists && item.Type == "sounds" && !item.Parts.HasFlag(ImportParts.Audio)) return item with { Refusal = Localizer.Current["importText.newSoundNeedsAudio"] };
         if (item.Exists && item.Type == "sounds" && item.Parts.HasFlag(ImportParts.Audio) && data.Sounds.ByName(item.Name)?.AudioFile is null)
         {
-            const string outside = "This sound keeps its audio outside the data file (an audio group or a streamed file), so its audio cannot be replaced here.";
-            return item with { AudioOutside = true, Note = outside };
+            return item with { AudioOutside = true, Note = Localizer.Current["importText.audioOutside"] };
         }
 
         return item;
@@ -404,7 +442,7 @@ public static partial class ResourceImport
     {
         // Resource names are shared by every type, so two new resources of different types cannot both take one name.
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        return [.. items.Select(i => i.Refusal is null && !seen.Add(i.Exists || i.Type == "code" ? i.Key : "new:" + i.Name) ? i with { Refusal = $"{i.Name} was found twice; only the first is imported." } : i)];
+        return [.. items.Select(i => i.Refusal is null && !seen.Add(i.Exists || i.Type == "code" ? i.Key : "new:" + i.Name) ? i with { Refusal = Localizer.Current.Format("importText.foundTwice", ("name", i.Name)) } : i)];
     }
 
     private static int FrameOf(string fileStem, string name) =>
@@ -414,12 +452,13 @@ public static partial class ResourceImport
     /// The pictures picked for an existing sprite, as its new frames: in the order of the number at the end of each name (walk2 before walk10), the rest by name.
     /// Building it with <see cref="ImportAction.Replace"/> replaces every frame.
     /// </summary>
-    public static ImportItem FramesFor(GameMakerData data, string sprite, IReadOnlyList<string> files)
-    {
-        var ordered = files.OrderBy(f => TrailingNumber().Match(Path.GetFileNameWithoutExtension(f)) is { Success: true } m && long.TryParse(m.Value, CultureInfo.InvariantCulture, out var n) ? n : long.MaxValue)
-            .ThenBy(f => f, StringComparer.OrdinalIgnoreCase).Select((f, i) => (f, i)).ToList();
-        return Settle(data, WithPictures(new ImportItem("sprites", sprite, ImportParts.Pictures, CopyPlanner.Exists(data, "sprites", sprite)), ordered));
-    }
+    public static ImportItem FramesFor(GameMakerData data, string sprite, IReadOnlyList<string> files) =>
+        Settle(data, WithPictures(new ImportItem("sprites", sprite, ImportParts.Pictures, CopyPlanner.Exists(data, "sprites", sprite)), ByTrailingNumber(files)));
+
+    // Pictures in the order of the number at the end of each name (walk2 before walk10), the rest by name, numbered from 0.
+    private static List<(string File, int Frame)> ByTrailingNumber(IEnumerable<string> files) =>
+        [.. files.OrderBy(f => TrailingNumber().Match(Path.GetFileNameWithoutExtension(f)) is { Success: true } m && long.TryParse(m.Value, CultureInfo.InvariantCulture, out var n) ? n : long.MaxValue)
+            .ThenBy(f => f, StringComparer.OrdinalIgnoreCase).Select((f, i) => (f, i))];
 
     /// <summary>
     /// The parts of an item the import takes with the ticked kinds, or None when it is left out: a new sprite without its pictures and a new sound without its audio

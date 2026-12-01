@@ -199,6 +199,8 @@ public sealed class CommandSweepTests(ITestOutputHelper output)
     [InlineData("file.close", "Save", 2)]
     [InlineData("file.close", "Later", 2)]
     [InlineData("file.close", "Cancel", 2)]
+    [InlineData("file.close", "Discard", 1)]
+    [InlineData("file.exit", "Discard", 2)]
     [InlineData("window", "Later", 2)]
     [InlineData("window", "Save", 2)]
     [InlineData("window", "Cancel", 2)]
@@ -231,6 +233,13 @@ public sealed class CommandSweepTests(ITestOutputHelper output)
                 if (window.IsVisible) await CommandSweep.CloseDialogs(window, probe);
                 SweepProbe.Flush();
                 if (kept) Assert.True(window.IsVisible && window.Workspaces.Current is { IsDirty: true });
+                if (answer == "Discard" && window.IsVisible)
+                {
+                    // nothing comes back from the journal: the file opens as it is on disk
+                    await window.OpenAsync(path);
+                    Assert.False(window.Workspaces.Current!.IsDirty);
+                    Assert.DoesNotContain(window.Workspaces.Current.Data.GameObjects, o => o?.Name?.Content == "obj_dirty");
+                }
             }
             finally
             {

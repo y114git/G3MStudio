@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 using G3MStudio.Core.Commands;
 using G3MStudio.Core.Projects;
@@ -76,6 +77,22 @@ public sealed partial class SettingsPage : UserControl
     private static TextBlock Heading(string key) => new TextBlock { Text = Loc.Current[key], Margin = new Thickness(0, ModsUi.Space(3), 0, 0), Classes = { "accent" } }.TextSize("FontSize.Title");
 
     /// <summary>A group inside a section: semibold text with a line above it, so it does not read as one more note. Not "accent": that class marks the sections.</summary>
+    /// <summary>
+    /// A setting named with a term shows what the term means when the pointer rests on its name (settings.define.* in the language file),
+    /// wherever its category puts the name: the label of a row or the text of a check box. A control with a tip of its own keeps it.
+    /// </summary>
+    private static void Define(IEnumerable<Control> controls)
+    {
+        const string prefix = "settings.define.";
+        var meanings = new Dictionary<string, string>();
+        foreach (var key in Loc.Current.KeysUnder(prefix)) meanings.TryAdd(Loc.Current["settings." + key[prefix.Length..]], Loc.Current[key]);
+        foreach (var control in controls.SelectMany(c => c.GetLogicalDescendants().OfType<Control>().Prepend(c)))
+        {
+            var name = control switch { CheckBox { Content: string text } => text, TextBlock { Text: { } text } => text, _ => null };
+            if (name is not null && ToolTip.GetTip(control) is null && meanings.TryGetValue(name, out var meaning)) ToolTip.SetTip(control, meaning);
+        }
+    }
+
     private static Border SubHeading(string key)
     {
         var rule = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, ModsUi.Space(2), 0, 0), Margin = new Thickness(0, 8, 0, 0), Child = new TextBlock { Text = Loc.Current[key], FontWeight = Avalonia.Media.FontWeight.SemiBold } };
@@ -255,7 +272,12 @@ public sealed partial class SettingsPage : UserControl
             // Setting the first values of the controls must not count as a change of a setting.
             var was = _building;
             _building = true;
-            try { page.Children.InsertRange(at, builders[builder].Build()); }
+            try
+            {
+                var controls = builders[builder].Build();
+                Define(controls);
+                page.Children.InsertRange(at, controls);
+            }
             finally { _building = was; }
         }
 

@@ -56,7 +56,7 @@ public sealed partial class GlossaryTests
     }
 
     // Irregular forms the stem rule cannot reach: Spanish abierto (the participle of abrir).
-    private static readonly HashSet<string> Allowed = ["es:cmd.tabs.keepOpen", "es:editor.empty", "es:settings.projectsNote", "es:transfer.confirmImport", "es:transfer.cancelledImport", "es:settings.hideEditorTabs", "es:panel.openeditors", "es:openEditors.hideTabsTip", "es:openEditors.empty", "es:transfer.about.importFromData"];
+    private static readonly HashSet<string> Allowed = ["es:cmd.tabs.keepOpen", "es:editor.empty", "es:settings.projectsNote", "es:transfer.confirmImport", "es:transfer.cancelledImport", "es:settings.hideEditorTabs", "es:panel.openeditors", "es:openEditors.hideTabsTip", "es:openEditors.empty", "es:transfer.about.importFromData", "es:settings.define.warnTempRun", "es:colors.tip.Syntax.Keyword"];
 
     [GeneratedRegex(@"\{\w+(:[^{}]*)?\}")]
     private static partial Regex Placeholder();

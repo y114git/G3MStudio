@@ -14,7 +14,7 @@ public sealed class ShortcutsEditor : UserControl
     private readonly CommandRegistry _registry;
     private readonly SettingsStore _store;
     private readonly TextBox _filter = new() { Name = "ShortcutFilter", PlaceholderText = Loc.Current["settings.shortcutFilter"] };
-    private readonly StackPanel _rows = new() { Spacing = 2 };
+    private readonly StackPanel _rows = new() { Spacing = 0 }; // the rows are shaded in turn, so they sit edge to edge
     private readonly TextBlock _note = new() { Name = "ShortcutNote", Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private string? _capturing;
     private string _outer = ""; // what the search box of the Settings page asks for (see Narrow)
@@ -94,7 +94,7 @@ public sealed class ShortcutsEditor : UserControl
             // The title takes the width the keys leave, cut with an ellipsis and complete in its tooltip.
             var label = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = title, VerticalAlignment = VerticalAlignment.Center, Margin = new Avalonia.Thickness(0, 0, 8, 0) };
             ToolTip.SetTip(label, title);
-            _rows.Children.Add(new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { label, buttons } });
+            _rows.Children.Add(new Border { Classes = { "row" }, Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { label, buttons } } });
         }
 
         // The rows were rebuilt, so the key press must reach the new button.

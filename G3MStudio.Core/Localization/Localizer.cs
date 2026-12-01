@@ -41,6 +41,9 @@ public sealed partial class Localizer : INotifyPropertyChanged
     /// <summary>Whether the current language or English has this key; the indexer returns the key itself when it has not.</summary>
     public bool Has(string key) => _current.ContainsKey(key) || _strings[FallbackLanguage].ContainsKey(key);
 
+    /// <summary>The keys that start with <paramref name="prefix"/>, from the English file, which holds every key.</summary>
+    public IEnumerable<string> KeysUnder(string prefix) => _strings[FallbackLanguage].Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal));
+
     /// <summary>Fills {name} placeholders. A token {name:one|other} (three forms for Russian) picks the form for the number given as that argument.</summary>
     public string Format(string key, params (string Name, object Value)[] args)
     {
@@ -85,6 +88,9 @@ public sealed partial class Localizer : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs("Item"));
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Language)));
     }
+
+    /// <summary>The texts of the app in the chosen language; the window and the core messages (import refusals, project conversion) share it.</summary>
+    public static Localizer Current { get; } = LoadEmbedded();
 
     public static Localizer LoadEmbedded()
     {

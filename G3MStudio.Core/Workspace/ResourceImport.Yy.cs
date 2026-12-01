@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using G3MStudio.Core.Localization;
 using G3MLib.DataFile;
 using G3MLib.DataFile.Interop;
 
@@ -53,7 +54,7 @@ public static partial class ResourceImport
             }
             catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
             {
-                ignored.Add($"{Path.GetFileName(file)}: not a readable .yy file ({e.Message.Split('\n')[0].Trim()})");
+                ignored.Add(Localizer.Current.Format("importText.yyUnreadable", ("file", Path.GetFileName(file)), ("reason", e.Message.Split('\n')[0].Trim())));
                 continue;
             }
 
@@ -63,14 +64,14 @@ public static partial class ResourceImport
                 // Folders and project options are no assets; everything else is a resource type the library cannot read.
                 if (kind.StartsWith("GM", StringComparison.Ordinal) && kind is not "GMFolder" && !kind.Contains("Options", StringComparison.Ordinal))
                     others[kind[2..]] = others.GetValueOrDefault(kind[2..]) + 1;
-                else if (kind.Length == 0) ignored.Add($"{Path.GetFileName(file)}: not a GameMaker asset");
+                else if (kind.Length == 0) ignored.Add(Localizer.Current.Format("importText.yyNotAsset", ("file", Path.GetFileName(file))));
                 continue;
             }
 
             items.Add(YyItem(data, file, root, type));
         }
 
-        foreach (var (kind, count) in others) ignored.Add($"{count} {kind} {(count == 1 ? "asset" : "assets")}: not imported from .yy files");
+        foreach (var (kind, count) in others) ignored.Add(Localizer.Current.Format("importText.yyOthers", ("count", count), ("kind", kind)));
     }
 
     private static ImportItem YyItem(GameMakerData data, string file, JsonElement root, string type)
@@ -78,27 +79,27 @@ public static partial class ResourceImport
         var name = Text(root, "name") ?? "";
         var folder = Path.GetDirectoryName(file) ?? throw new ArgumentException("The .yy file has no folder.", nameof(file));
         var item = new ImportItem(type, name, ImportParts.Properties, CopyPlanner.Exists(data, type, name)) { Yy = file };
-        if (!CopyPackage.IsSafeName(name)) return item with { Refusal = $"'{name}' cannot be used as a file name." };
+        if (!CopyPackage.IsSafeName(name)) return item with { Refusal = Localizer.Current.Format("importText.badFileName", ("name", name)) };
         switch (type)
         {
             case "sprites":
                 var frames = root.TryGetProperty("frames", out var list) && list.ValueKind == JsonValueKind.Array ? list.EnumerateArray().Select(f => Text(f, "name") ?? "").ToList() : [];
-                if (frames.Count == 0) return item with { Refusal = $"The sprite {name} has no frames." };
+                if (frames.Count == 0) return item with { Refusal = Localizer.Current.Format("importText.yyNoFrames", ("name", name)) };
                 var pictures = frames.Select(f => Path.Combine(folder, f + ".png")).ToList();
-                if (pictures.FirstOrDefault(p => !File.Exists(p)) is { } missing) return item with { Refusal = $"{Path.GetFileName(missing)} is missing next to {Path.GetFileName(file)}." };
+                if (pictures.FirstOrDefault(p => !File.Exists(p)) is { } missing) return item with { Refusal = Localizer.Current.Format("importText.yyPictureMissing", ("file", Path.GetFileName(missing)), ("yy", Path.GetFileName(file))) };
                 item = WithPictures(item with { Parts = ImportParts.Properties | ImportParts.Pictures }, [.. pictures.Select((p, i) => (p, i))]);
                 break;
             case "sounds":
                 var audio = Text(root, "soundFile") is { Length: > 0 } sound ? Path.Combine(folder, sound) : null;
-                if (audio is null || !File.Exists(audio)) return item with { Refusal = $"The audio file of {name} is missing next to {Path.GetFileName(file)}." };
+                if (audio is null || !File.Exists(audio)) return item with { Refusal = Localizer.Current.Format("importText.yyAudioMissing", ("name", name), ("yy", Path.GetFileName(file))) };
                 item = item with { Audio = audio, Parts = ImportParts.Properties | ImportParts.Audio };
                 break;
             case "scripts":
-                item = !File.Exists(Path.Combine(folder, name + ".gml")) ? item with { Refusal = $"{name}.gml is missing next to {Path.GetFileName(file)}." } : item with { Parts = ImportParts.Code };
+                item = !File.Exists(Path.Combine(folder, name + ".gml")) ? item with { Refusal = Localizer.Current.Format("importText.yyGmlMissing", ("name", name), ("yy", Path.GetFileName(file))) } : item with { Parts = ImportParts.Code };
                 break;
             case "rooms":
                 var layers = root.TryGetProperty("layers", out var all) && all.ValueKind == JsonValueKind.Array ? all.EnumerateArray().Where(l => !YyRoomLayers.Contains(Text(l, "resourceType") ?? "")).Select(l => Text(l, "name") ?? "?").ToList() : [];
-                if (layers.Count > 0) item = item with { Note = $"These layers are left out, the library cannot read their kind: {string.Join(", ", layers.Take(5))}{(layers.Count > 5 ? $" ... +{layers.Count - 5}" : "")}." };
+                if (layers.Count > 0) item = item with { Note = Localizer.Current.Format("importText.yyLayersLeftOut", ("layers", string.Join(", ", layers.Take(5)) + (layers.Count > 5 ? $" ... +{layers.Count - 5}" : ""))) };
                 break;
         }
 

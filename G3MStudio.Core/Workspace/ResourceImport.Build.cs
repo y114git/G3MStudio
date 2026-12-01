@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using G3MStudio.Core.Localization;
 using G3MLib.DataFile;
 using G3MLib.DataFile.References;
 using ImageMagick;
@@ -59,8 +60,8 @@ public static partial class ResourceImport
                             commands.Add(CodeFileImport.BuildOne(new CodeFileMatch(item.Code, item.Name, assembly)));
                             break;
                         default:
-                            if (action == ImportAction.AddCopy) throw new InvalidOperationException("Only sprites and sounds can be added under a second name.");
-                            if (item is not { Folder: { } folder, LayoutFolder: { } layout }) throw new InvalidDataException("The resource was not found in an exported folder.");
+                            if (action == ImportAction.AddCopy) throw new InvalidOperationException(Localizer.Current["importText.copyOnlySpritesSounds"]);
+                            if (item is not { Folder: { } folder, LayoutFolder: { } layout }) throw new InvalidDataException(Localizer.Current["importText.notInExport"]);
                             CopyFolder(folder, Path.Combine(action == ImportAction.Replace ? replaceDir : addDir, layout, Path.GetFileName(folder)));
                             steps.Add(new CopyStep(item.Type, item.Name, action == ImportAction.Replace));
                             break;
@@ -116,12 +117,18 @@ public static partial class ResourceImport
         var commands = batch.Commands;
         var frames = own.HasFlag(ImportParts.Pictures) ? item.Pictures.SelectMany(p => SheetSplit.Read(File.ReadAllBytes(p))).ToList() : null;
         if (frames is { Count: 0 }) frames = null;
+        if (frames is not null && item.Strip > 1)
+        {
+            // the file may have changed since the scan: it must still be one picture whose width splits evenly, or pixels would be dropped
+            if (frames is not [var strip] || strip.Width % item.Strip != 0) throw new InvalidDataException(Localizer.Current.Format("importText.stripChanged", ("name", item.Name), ("count", item.Strip)));
+            frames = SheetSplit.Cut(strip, new FrameGrid(strip.Width / item.Strip, strip.Height, 0, 0, 0, 0), item.Strip);
+        }
         // Trimmed frames go back to their place on the sprite's canvas, so every frame has the full size.
         if (frames is not null && item.Placement is { } placement) frames = placement.Apply(frames);
         var current = replace ? data.Sprites.FirstOrDefault(s => s?.Name?.Content == name) : null;
         if (!replace)
         {
-            if (frames is null) throw new InvalidDataException("A new sprite needs its pictures.");
+            if (frames is null) throw new InvalidDataException(Localizer.Current["importText.newSpriteNeedsPictures"]);
             commands.Add(ResourceTemplates.NewSprite(data, name, frames));
         }
 
@@ -141,7 +148,7 @@ public static partial class ResourceImport
         }
 
         if (!own.HasFlag(ImportParts.Properties) || item.Json is null) return;
-        var json = JsonNode.Parse(File.ReadAllText(item.Json))?.AsObject() ?? throw new InvalidDataException($"{Path.GetFileName(item.Json)} is empty.");
+        var json = JsonNode.Parse(File.ReadAllText(item.Json))?.AsObject() ?? throw new InvalidDataException(Localizer.Current.Format("importText.jsonEmpty", ("file", Path.GetFileName(item.Json))));
         // The settings never touch the frames, and the size settings and masks count only for frames of the recorded size and number.
         var recordedFrames = json["textureFrames"] is JsonArray list ? list.Count : -1;
         json.Remove("textureFrames");
@@ -164,14 +171,14 @@ public static partial class ResourceImport
         var audio = own.HasFlag(ImportParts.Audio) && item.Audio is not null && !(held is not null && File.ReadAllBytes(item.Audio).AsSpan().SequenceEqual(held)) ? ReadAudio(item.Audio) : null;
         if (!replace)
         {
-            if (audio is null) throw new InvalidDataException("A new sound needs its audio file.");
+            if (audio is null) throw new InvalidDataException(Localizer.Current["importText.newSoundNeedsAudio"]);
             commands.Add(new GroupCommand([ResourceTemplates.New(data, "sounds", name), new ReplaceAudioCommand(name, audio, changeKind: true)]));
         }
         else if (audio is not null && !(held is not null && held.AsSpan().SequenceEqual(audio)))
             commands.Add(new ReplaceAudioCommand(name, audio, changeKind: true));
 
         if (!own.HasFlag(ImportParts.Properties) || item.Json is null) return;
-        var json = JsonNode.Parse(File.ReadAllText(item.Json))?.AsObject() ?? throw new InvalidDataException($"{Path.GetFileName(item.Json)} is empty.");
+        var json = JsonNode.Parse(File.ReadAllText(item.Json))?.AsObject() ?? throw new InvalidDataException(Localizer.Current.Format("importText.jsonEmpty", ("file", Path.GetFileName(item.Json))));
         foreach (var key in AudioKeys) json.Remove(key);
         json["name"] = name;
         if (replace && SameSettings(data, batch, "Sounds", name, json)) return;
@@ -188,7 +195,7 @@ public static partial class ResourceImport
             "mp3" => AudioCodec.Convert(audio, "ogg"),
             "wav" => WavEdit.To16Bit(audio),
             "ogg" => audio,
-            _ => throw new InvalidDataException($"'{Path.GetFileName(path)}' is not a WAV, OGG or MP3 file."),
+            _ => throw new InvalidDataException(Localizer.Current.Format("importText.notAudioFormat", ("file", Path.GetFileName(path)))),
         };
     }
 

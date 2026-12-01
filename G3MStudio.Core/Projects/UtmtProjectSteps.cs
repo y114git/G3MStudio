@@ -1,3 +1,4 @@
+using G3MStudio.Core.Localization;
 using G3MStudio.Core.Workspace;
 
 namespace G3MStudio.Core.Projects;
@@ -21,12 +22,12 @@ public sealed partial class UtmtProjectImporter
     // The destination may be new or empty, or hold only the files of a repository the user prepared.
     private static HashSet<string> CheckDestination(UtmtProjectInfo info, string baseFile, string destination)
     {
-        if (Inside(destination, info.Folder) || Inside(info.Folder, destination)) throw new UtmtImportException("The new project folder and the UTMT project folder must be different folders that do not contain each other. The UTMT project is never changed.");
-        if (File.Exists(destination)) throw new UtmtImportException($"\"{destination}\" is a file. Choose a folder.");
+        if (Inside(destination, info.Folder) || Inside(info.Folder, destination)) throw new UtmtImportException(Localizer.Current["utmtText.overlap"]);
+        if (File.Exists(destination)) throw new UtmtImportException(Localizer.Current.Format("utmtText.destIsFile", ("path", destination)));
         string[] allowed = [".git", ".gitignore", ".gitattributes"];
         var existing = Directory.Exists(destination) ? Directory.EnumerateFileSystemEntries(destination).Select(Path.GetFileName).OfType<string>().ToHashSet(PathRules.Comparer) : [];
-        if (existing.Any(e => !allowed.Contains(e, PathRules.Comparer))) throw new UtmtImportException($"\"{destination}\" is not empty. Choose a new or empty folder.");
-        if (Inside(baseFile, destination)) throw new UtmtImportException("The data file is inside the new project folder. Choose another folder.");
+        if (existing.Any(e => !allowed.Contains(e, PathRules.Comparer))) throw new UtmtImportException(Localizer.Current.Format("utmtText.destNotEmpty", ("path", destination)));
+        if (Inside(baseFile, destination)) throw new UtmtImportException(Localizer.Current["utmtText.dataInside"]);
         return existing;
     }
 
@@ -43,7 +44,7 @@ public sealed partial class UtmtProjectImporter
         try { free = freeSpace?.Invoke(folder) ?? new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder)) ?? "").AvailableFreeSpace; }
         catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { return; } // a path without a drive (a share): no check
         var needed = new FileInfo(baseFile).Length * (git ? 4 : 3);
-        if (free < needed) throw new UtmtImportException($"Not enough free space on the drive of \"{destination}\": about {needed / (1024 * 1024)} MB are needed, {free / (1024 * 1024)} MB are free. Free some space or choose another folder.");
+        if (free < needed) throw new UtmtImportException(Localizer.Current.Format("utmtText.noSpace", ("path", destination), ("needed", needed / (1024 * 1024)), ("free", free / (1024 * 1024))));
     }
 
     private static bool Inside(string path, string folder)

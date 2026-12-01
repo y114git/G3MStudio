@@ -5,12 +5,12 @@ public enum CloseChoice { Save, DoItLater, Cancel, Discard }
 /// <summary>What the close prompt is about. Save means Sync changes when <see cref="ProjectMode"/> is set. Journaled is false when the edits are not in the journal, so only Save, Discard and Cancel are offered.</summary>
 public sealed record ClosePrompt(string Name, int Changes, bool ProjectMode, bool Journaled = true);
 
-/// <summary>Before the window closes or the app restarts, unsaved changes get Save, Do it later or Cancel.</summary>
+/// <summary>Before the window closes or the app restarts, unsaved changes get Save, Don't save, Do it later or Cancel.</summary>
 public static class CloseGuard
 {
     /// <summary>
     /// True when closing may go on. Save runs <paramref name="save"/> and goes on only if it worked, otherwise the app stays open.
-    /// Do it later leaves the edits in the journal. Cancel changes nothing. Edits that are not journaled (after a script, patch or import, or a failed journal write)
+    /// Do it later leaves the edits in the journal. Discard empties the journal too, and stays open when that fails. Cancel changes nothing. Edits that are not journaled (after a script, patch or import, or a failed journal write)
     /// are never promised to it: the prompt then offers Save, Discard and Cancel, and is asked even when <paramref name="ask"/> is off.
     /// </summary>
     public static async Task<bool> ConfirmAsync(Workspace? workspace, Func<ClosePrompt, Task<CloseChoice>> askUser, Func<Workspace, Task<bool>> save, bool ask = true)
@@ -36,7 +36,7 @@ public static class CloseGuard
         {
             CloseChoice.Save => await save(workspace),
             CloseChoice.DoItLater => journaled,
-            CloseChoice.Discard => true,
+            CloseChoice.Discard => workspace.DiscardJournal() || !journaled, // a lost journal may still hold the edits before it stopped
             _ => false,
         };
     }

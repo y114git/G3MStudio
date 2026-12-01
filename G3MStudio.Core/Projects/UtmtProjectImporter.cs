@@ -1,6 +1,7 @@
 using G3MLib.DataFile;
 using G3MLib.DataFile.Project;
 using G3MLib.Modding.Resources;
+using G3MStudio.Core.Localization;
 using G3MStudio.Core.Workspace;
 
 namespace G3MStudio.Core.Projects;
@@ -19,8 +20,8 @@ public sealed partial class UtmtProjectImporter(ProjectService projects, IReadOn
     {
         var info = Inspect(request.ProjectPath);
         var baseFile = Path.GetFullPath(request.BaseDataFile);
-        if (!File.Exists(baseFile)) throw new UtmtImportException($"The data file \"{baseFile}\" does not exist.");
-        if (info.Scripts.Count > 0 && !request.RunScripts) throw new UtmtImportException($"The project runs scripts ({string.Join(", ", info.Scripts)}). Allow the scripts to convert it, or remove them from the project options.");
+        if (!File.Exists(baseFile)) throw new UtmtImportException(Localizer.Current.Format("utmtText.dataFileMissing", ("file", baseFile)));
+        if (info.Scripts.Count > 0 && !request.RunScripts) throw new UtmtImportException(Localizer.Current.Format("utmtText.runsScripts", ("scripts", string.Join(", ", info.Scripts))));
         var destination = Path.GetFullPath(request.Destination);
         var before = CheckDestination(info, baseFile, destination);
         RequireRoom(baseFile, destination, request.InitGit, FreeSpace);

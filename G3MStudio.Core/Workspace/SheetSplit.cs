@@ -9,7 +9,7 @@ public readonly record struct FrameGrid(int FrameWidth, int FrameHeight, int Off
 /// <summary>Cuts a sheet or strip picture into sprite frames: by frame size or by frame count, row by row from the top left. Also reads the frames of an animated GIF.</summary>
 public static partial class SheetSplit
 {
-    private const int MaxFrames = 1024;
+    public const int MaxFrames = 1024;
     private const uint MaxSide = 8192;
 
     /// <summary>The frame count a file name asks for with the _stripN convention ("hero_strip8.png" is 8 frames in one row), or null.</summary>

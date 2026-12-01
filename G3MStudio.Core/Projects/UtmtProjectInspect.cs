@@ -1,4 +1,5 @@
 using System.Text.Json;
+using G3MStudio.Core.Localization;
 using G3MStudio.Core.Workspace;
 
 namespace G3MStudio.Core.Projects;
@@ -44,7 +45,7 @@ public sealed partial class UtmtProjectImporter
     /// <summary>Reads and checks the project. Throws <see cref="UtmtImportException"/> when it is not a UTMT project or holds nothing to convert.</summary>
     public static UtmtProjectInfo Inspect(string path)
     {
-        var main = Detect(path) ?? throw new UtmtImportException($"\"{path}\" is not a UTMT project: there is no project.json with a project name and options.");
+        var main = Detect(path) ?? throw new UtmtImportException(Localizer.Current.Format("utmtText.notUtmt", ("path", path)));
         JsonElement root;
         try
         {
@@ -52,7 +53,7 @@ public sealed partial class UtmtProjectImporter
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            throw new UtmtImportException($"The project file \"{main}\" cannot be read: {e.Message}", e);
+            throw new UtmtImportException(Localizer.Current.Format("utmtText.unreadable", ("file", main), ("reason", e.Message)), e);
         }
 
         var folder = Path.GetDirectoryName(main) ?? "";
@@ -68,7 +69,13 @@ public sealed partial class UtmtProjectImporter
         }
 
         var hasGeneral = File.Exists(Path.Combine(folder, "general-info-options.json"));
-        if (resources.Count == 0 && !hasGeneral) throw new UtmtImportException($"The project \"{main}\" holds no resources: none of the resource folders has a file.");
+        if (resources.Count == 0 && !hasGeneral)
+        {
+            var subProjects = Strings(root, "SubProjects").Where(s => s.Length > 0).ToList();
+            throw new UtmtImportException(subProjects.Count > 0
+                ? Localizer.Current.Format("utmtText.subProjects", ("file", main), ("list", string.Join(", ", subProjects)))
+                : Localizer.Current.Format("utmtText.noResources", ("file", main)));
+        }
 
         List<string> options = [];
         foreach (var key in new[] { "Patches", "ExternalFiles", "FileCopies", "FileDeletes", "SubProjects", "ExcludeDirectories" })

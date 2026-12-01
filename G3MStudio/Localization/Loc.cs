@@ -8,7 +8,7 @@ namespace G3MStudio.Localization;
 
 public static class Loc
 {
-    public static Localizer Current { get; } = Localizer.LoadEmbedded();
+    public static Localizer Current => Localizer.Current;
 }
 
 /// <summary>XAML: <c>Text="{loc:Tr app.welcome}"</c>. Rebinds when the language changes.</summary>

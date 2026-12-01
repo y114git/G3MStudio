@@ -70,9 +70,9 @@ public sealed partial class Workspace
                 _journal?.Append(op == "do" ? new JournalRecord(op, command.Kind, command.Args.ToDictionary()) : new JournalRecord(op));
                 _dataWriteFailed = false;
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException)
             {
-                // The edit is applied and stays in memory; only crash recovery misses it.
+                // The edit is applied and stays in memory; only crash recovery misses it (also when a failed reset could not open the journal again).
                 ReportDataWriteFailure(e);
             }
         };
@@ -116,6 +116,28 @@ public sealed partial class Workspace
         catch (Exception e) when (e is InvalidOperationException or ArgumentException or NullReferenceException or IndexOutOfRangeException)
         {
             // a model that cannot be read right now keeps the last set; the next change reads it again
+        }
+    }
+
+    /// <summary>
+    /// Drops the unsaved edits from the journal, with the pictures it keeps for them, so the next open starts from the file on disk.
+    /// For closing without saving: edits made while or after it runs are not journaled, so none of the dropped work comes back.
+    /// False when the journal could not be rewritten: it still holds the edits, and <see cref="DataWriteFailed"/> says why.
+    /// </summary>
+    public bool DiscardJournal()
+    {
+        var suspended = JournalSuspended; // a bulk change keeps the journal off until the next save
+        JournalSuspended = true;
+        try
+        {
+            _journal?.Reset(Identity, []); // no journal: it could not be opened (another window holds it), so none of these edits are in it
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException)
+        {
+            JournalSuspended = suspended;
+            ReportDataWriteFailure(e);
+            return false;
         }
     }
 

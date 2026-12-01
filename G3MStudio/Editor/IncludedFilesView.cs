@@ -21,7 +21,7 @@ public sealed class IncludedFilesView : Grid
     private readonly Action<NotificationLevel, string> _notify;
     private readonly TextBlock _summary = new() { Name = "IncludedSummary", Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail };
     private readonly TextBox _filter = new() { Name = "IncludedFilter", PlaceholderText = Loc.Current["included.filter"], MinWidth = 200 };
-    private readonly ListBox _list = new() { Name = "IncludedList", };
+    private readonly ListBox _list = new() { Name = "IncludedList", Classes = { "striped" } };
     private IncludedScan _scan = new([], false);
 
     public IncludedFilesView(Workspace workspace, UserData home, Func<RiskyRefusalException, string, Task<bool>> askRisky, Action<NotificationLevel, string> notify, Action<string>? editImage = null, Func<string, bool>? edit = null)

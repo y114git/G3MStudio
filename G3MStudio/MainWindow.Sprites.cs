@@ -217,7 +217,7 @@ public sealed partial class MainWindow
             });
             Notify(NotificationLevel.Info, Loc.Current.Format("sprites.framesExported", ("count", jobs.Count), ("sprite", Shown("sprites", sprite)), ("folder", folder)));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or MagickException or InvalidOperationException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or MagickException or InvalidDataException or InvalidOperationException)
         {
             Notify(NotificationLevel.Error, Loc.Current.Format("sprites.framesExportFailed", ("sprite", Shown("sprites", sprite)), ("reason", e.Message)));
         }
@@ -244,9 +244,9 @@ public sealed partial class MainWindow
             await File.WriteAllBytesAsync(path, bytes);
             Notify(NotificationLevel.Info, Loc.Current.Format("sprites.gifExported", ("sprite", Shown("sprites", sprite)), ("path", path)));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or MagickException or InvalidOperationException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or MagickException or InvalidDataException or InvalidOperationException)
         {
-            Notify(NotificationLevel.Error, Loc.Current.Format("sprites.badPicture", ("name", Path.GetFileName(path)), ("reason", e.Message)));
+            Notify(NotificationLevel.Error, Loc.Current.Format("sprites.gifExportFailed", ("sprite", Shown("sprites", sprite)), ("reason", e.Message)));
         }
     }
 

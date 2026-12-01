@@ -202,9 +202,10 @@ public sealed class ResourceImportTests
         Assert.Null(settingsOnly.Command);
         Assert.Equal(ImportParts.None, ResourceImport.PartsTaken(scan.Items[0], ImportAction.Add, ImportParts.Properties));
 
+        // A .json broken before the scan refuses its sprite; one broken after the scan stops the build with nothing changed.
         File.WriteAllText(dir.File("spr_new.json"), "{\"originX\": ");
-        var broken = ResourceImport.Scan(data, [dir.Path]);
-        Assert.Throws<InvalidDataException>(() => BuildAll(data, broken));
+        Assert.Contains("not valid JSON", Assert.Single(ResourceImport.Scan(data, [dir.Path]).Items).Refusal, StringComparison.Ordinal);
+        Assert.Throws<InvalidDataException>(() => BuildAll(data, scan));
         Assert.Null(data.Sprites.ByName("spr_new"));
     }
 

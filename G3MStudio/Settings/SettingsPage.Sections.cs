@@ -186,7 +186,8 @@ public sealed partial class SettingsPage
         {
             var code = rule;
             var box = new CheckBox { Name = "CodeLint_" + code, Tag = Loc.Current["settings.lintRule." + code], Content = Loc.Current["settings.lintRule." + code], IsChecked = !s.CodeLintOff.Contains(code) };
-            Avalonia.Controls.ToolTip.SetTip(box, code);
+            var meaning = "settings.define.lintRule." + code;
+            Avalonia.Controls.ToolTip.SetTip(box, Loc.Current.Has(meaning) ? $"{Loc.Current[meaning]} ({code})" : code);
             box.IsCheckedChanged += (_, _) =>
             {
                 if (_building) return;

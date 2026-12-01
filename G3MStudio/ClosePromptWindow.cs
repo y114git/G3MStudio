@@ -5,7 +5,7 @@ using G3MStudio.Theme;
 
 namespace G3MStudio;
 
-/// <summary>The close and restart prompt: Save (Sync changes in Project mode), Do it later, Cancel.</summary>
+/// <summary>The close and restart prompt: Save (Sync changes in Project mode), Don't save (not in Project mode, whose files already hold the edits), Do it later, Cancel.</summary>
 public sealed class ClosePromptWindow : Window
 {
     public ClosePromptWindow(ClosePrompt prompt)
@@ -25,7 +25,12 @@ public sealed class ClosePromptWindow : Window
 
         dontAsk.IsVisible = prompt.Journaled;
         DialogFrame.Show(this, new StackPanel { Spacing = 16, Children = { new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap }, dontAsk } },
-            [Choice(prompt.ProjectMode ? "prompt.sync" : "prompt.save", CloseChoice.Save, "Save"), prompt.Journaled ? Choice("prompt.later", CloseChoice.DoItLater, "Later") : Choice("common.discard", CloseChoice.Discard, "Discard"), Choice("common.cancel", CloseChoice.Cancel, "Cancel")],
+            [
+                Choice(prompt.ProjectMode ? "prompt.sync" : "prompt.save", CloseChoice.Save, "Save"),
+                .. !prompt.Journaled || !prompt.ProjectMode ? [Choice("prompt.dontSave", CloseChoice.Discard, "Discard")] : Array.Empty<Button>(),
+                .. prompt.Journaled ? [Choice("prompt.later", CloseChoice.DoItLater, "Later")] : Array.Empty<Button>(),
+                Choice("common.cancel", CloseChoice.Cancel, "Cancel"),
+            ],
             scroll: DialogScroll.Vertical);
     }
 

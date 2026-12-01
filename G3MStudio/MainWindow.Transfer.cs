@@ -403,8 +403,9 @@ public sealed partial class MainWindow
 
         if (!await Confirm(Prompts.RevertToSaved, Loc.Current["transfer.revertTitle"], Loc.Current.Format("transfer.confirmRevert", ("name", Path.GetFileName(workspace.Path)), ("count", workspace.History.UnsavedCount)))) return;
         var path = workspace.Path;
+        if (!workspace.DiscardJournal()) return; // the file stays open with its edits; the workspace reports why
+
         Workspaces.Close();
-        File.Delete(Journal.FileFor(Workspaces.UserData, path));
         await OpenAsync(path);
     }
 

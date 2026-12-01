@@ -124,10 +124,10 @@ public sealed class Journal : IDisposable
 
     public void Append(JournalRecord record)
     {
-        var line = Externalize(record);
+        // The side files are written under the lock too, so a reset never removes a picture a new record still needs.
         lock (_gate)
         {
-            WriteLine(_stream, line);
+            WriteLine(_stream, Externalize(record));
             _stream.Flush();
             if (_dirty) return;
             _dirty = true;
@@ -170,25 +170,49 @@ public sealed class Journal : IDisposable
     /// <summary>Starts over from a new data file state (after a save) or from the records that could be replayed.</summary>
     public void Reset(DataFileIdentity identity, IEnumerable<JournalRecord> records)
     {
-        // The open stream blocks the replace, so it is closed first; when anything below fails the old file is opened again and later edits keep being journaled.
-        lock (_gate) { _stream.Dispose(); _dirty = false; }
-        var temp = _file + ".new";
-        try
+        // Appends wait for the whole reset: none lands in the closed stream or loses its side file to the cleanup.
+        lock (_gate)
         {
-            var kept = records.Select(Externalize).ToList();
-            using (var stream = Create(temp, identity, kept, FileMode.Create)) stream.Flush(true);
-            File.Move(temp, _file, overwrite: true);
-            DropUnusedBlobs(kept);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            try { File.Delete(temp); }
-            catch (Exception d) when (d is IOException or UnauthorizedAccessException) { }
-            _stream = Create(_file, identity, []);
-            throw;
-        }
+            // The open stream blocks the replace, so it is closed first; when anything below fails the old file is opened again and later edits keep being journaled.
+            _stream.Dispose();
+            _dirty = false;
+            var temp = _file + ".new";
+            List<JournalRecord> kept;
+            try
+            {
+                kept = [.. records.Select(Externalize)];
+                using (var stream = Create(temp, identity, kept, FileMode.Create)) stream.Flush(true);
+                File.Move(temp, _file, overwrite: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                try { File.Delete(temp); }
+                catch (Exception d) when (d is IOException or UnauthorizedAccessException) { }
+                try { _stream = Create(_file, identity, []); }
+                catch (Exception d) when (d is IOException or UnauthorizedAccessException) { } // appends then fail and are reported, the edits stay in memory
+                throw;
+            }
 
-        _stream = Create(_file, identity, []);
+            // The new journal is in place and holds what it should, so the reset counts as done even when the file cannot be opened again:
+            // the next appends then fail and are reported, the edits stay in memory.
+            try
+            {
+                _stream = Create(_file, identity, []);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            // The new journal is in place: pictures that no record uses are only clutter, so a failure to remove them does not undo the reset.
+            try
+            {
+                DropUnusedBlobs(kept);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // the next reset tries again
+            }
+        }
     }
 
     private void DropUnusedBlobs(List<JournalRecord> kept)
