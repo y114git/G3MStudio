@@ -14,6 +14,18 @@ public sealed partial class LocalizationTests
 {
     private static readonly string[] SourceFolders = ["G3MStudio", "G3MStudio.Core"];
 
+    [Fact]
+    public void SettingTheLanguageInUseWakesNoBinding()
+    {
+        var loc = Localizer.LoadEmbedded();
+        var raised = 0;
+        loc.PropertyChanged += (_, _) => raised++;
+        loc.SetLanguage(loc.Language);
+        Assert.Equal(0, raised);
+        loc.SetLanguage("ru");
+        Assert.NotEqual(0, raised);
+    }
+
     private static readonly string LanguagesDir = Path.Combine(RepoRoot(), "G3MStudio.Core", "Languages");
 
     private static string RepoRoot()

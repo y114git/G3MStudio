@@ -81,6 +81,7 @@ public sealed partial class Localizer : INotifyPropertyChanged
     public void SetLanguage(string code)
     {
         if (!_strings.TryGetValue(code, out var strings)) throw new ArgumentException($"Unknown language '{code}'.", nameof(code));
+        if (code == Language) return; // nothing to read again, so no binding is woken
         Language = code;
         _current = strings;
         // "Item[]" and "Item" tell indexer bindings to read every key again.

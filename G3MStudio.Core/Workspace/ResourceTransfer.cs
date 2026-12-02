@@ -58,7 +58,9 @@ public static class ResourceTransfer
         var types = Folders.Keys.ToList();
         for (var i = 0; i < types.Count; i++)
         {
-            var step = new Progress<BatchProgress>(p => progress?.Report(new BatchProgress(i, types.Count, $"{types[i]}: {p.Item}")));
+            // Progress posts its reports, so they can run after the loop moved on: each step keeps its own index and type.
+            var (index, type) = (i, types[i]);
+            var step = new Progress<BatchProgress>(p => progress?.Report(new BatchProgress(index, types.Count, $"{type}: {p.Item}")));
             results.AddRange(await ExportAsync(workspace, directory, types[i], null, step, cancellationToken));
         }
 
