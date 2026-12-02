@@ -1,4 +1,5 @@
 using Avalonia;
+using G3MStudio.Commands;
 using Avalonia.Input;
 using Avalonia.Media;
 using G3MStudio.Core.Workspace;
@@ -51,18 +52,64 @@ public sealed partial class RoomView
         yield return (Handle.Rotate, new Point(b.CenterX, b.Top - RotateReach / _zoom));
     }
 
-    private Handle HandleAt(Point room)
+    // turnBeside: a press beside a corner turns; off for Shift and Ctrl, which add to the selection there
+    private Handle HandleAt(Point room, bool turnBeside = true)
     {
         if (Tool != RoomTool.None || SelectionBox() is not { } box) return Handle.None;
         var reach = HandleSize / _zoom;
         var near = HandlePoints(box).Where(h => Math.Abs(room.X - h.At.X) <= reach && Math.Abs(room.Y - h.At.Y) <= reach)
             .OrderBy(h => (room.X - h.At.X) * (room.X - h.At.X) + (room.Y - h.At.Y) * (room.Y - h.At.Y)).ToList();
-        return near.Count > 0 ? near[0].Handle : Handle.None;
+        if (near.Count > 0) return near[0].Handle;
+        // just outside a corner turns the selection, so a turn does not need the small round handle; an element there still takes the click
+        var outside = room.X < box.Left || room.X > box.Right || room.Y < box.Top || room.Y > box.Bottom;
+        var turnReach = 3 * reach;
+        var nearCorner = new[] { (box.Left, box.Top), (box.Right, box.Top), (box.Right, box.Bottom), (box.Left, box.Bottom) }
+            .Any(c => Math.Abs(room.X - c.Item1) <= turnReach && Math.Abs(room.Y - c.Item2) <= turnReach);
+        return turnBeside && outside && nearCorner && HitTest(room) is null ? Handle.Rotate : Handle.None;
     }
 
-    private bool BeginTransform(Point room)
+    // made on first use: a cursor needs the windowing platform, and the static drawing helpers of this class run without one
+    private static Dictionary<Handle, Cursor> HandleCursors => field ??= new()
     {
-        var handle = HandleAt(room);
+        [Handle.TopLeft] = new Cursor(StandardCursorType.TopLeftCorner),
+        [Handle.BottomRight] = new Cursor(StandardCursorType.BottomRightCorner),
+        [Handle.TopRight] = new Cursor(StandardCursorType.TopRightCorner),
+        [Handle.BottomLeft] = new Cursor(StandardCursorType.BottomLeftCorner),
+        [Handle.Top] = new Cursor(StandardCursorType.SizeNorthSouth),
+        [Handle.Bottom] = new Cursor(StandardCursorType.SizeNorthSouth),
+        [Handle.Left] = new Cursor(StandardCursorType.SizeWestEast),
+        [Handle.Right] = new Cursor(StandardCursorType.SizeWestEast),
+        [Handle.Rotate] = new Cursor(StandardCursorType.Hand),
+        [Handle.None] = new Cursor(StandardCursorType.SizeAll),
+    };
+
+    /// <summary>The pointer shows what a press does here: resize on a side or corner, turn outside a corner, move on a selected item.</summary>
+    private void ShowCursorAt(Point room, object? hit, KeyModifiers modifiers)
+    {
+        var handle = HandleAt(room, (modifiers & (KeyModifiers.Shift | KeyModifiers.Control | Shortcuts.Command)) == 0);
+        Cursor = handle != Handle.None || (Tool == RoomTool.None && hit is not null && _selection.Contains(hit)) ? HandleCursors[handle] : null;
+    }
+
+    /// <summary>Esc during a drag puts everything back where the drag started; true when there was a drag to cancel.</summary>
+    private bool CancelDrag()
+    {
+        if (_handle == Handle.None && !_moving) return false;
+        DropGestures();
+        return true;
+    }
+
+    private void DropGestures()
+    {
+        (_handle, _transform, _scaling, _turn) = (Handle.None, null, null, 0);
+        (_moving, _moveDelta, _marquee, _panFrom, _collapseTo) = (false, default, null, null, null);
+        (_stroke, _paintSource, _paintPoints) = (null, null, []);
+        IgnoreLocks = false;
+        InvalidateVisual();
+    }
+
+    private bool BeginTransform(Point room, KeyModifiers modifiers)
+    {
+        var handle = HandleAt(room, (modifiers & (KeyModifiers.Shift | KeyModifiers.Control | Shortcuts.Command)) == 0);
         if (handle == Handle.None || SelectionBox() is not { } box) return false;
         (_handle, _boxStart) = (handle, box);
         _starts = [.. _selection.OfType<GameObject>().Select(i => (i, new Placement(i.X, i.Y, i.ScaleX, i.ScaleY, i.Rotation)))];
@@ -96,11 +143,7 @@ public sealed partial class RoomView
         base.OnPointerCaptureLost(e);
         CancelCameraDrag();
         // Alt-tab or a dialog ends the drag without a release; dropping every gesture keeps a later click from committing it or from being swallowed by it.
-        (_handle, _transform, _scaling, _turn) = (Handle.None, null, null, 0);
-        (_moving, _moveDelta, _marquee, _panFrom, _collapseTo) = (false, default, null, null, null);
-        (_stroke, _paintSource, _paintPoints) = (null, null, []);
-        IgnoreLocks = false;
-        InvalidateVisual();
+        DropGestures();
     }
 
     private void EndTransform()
@@ -119,15 +162,31 @@ public sealed partial class RoomView
         InvalidateVisual();
     }
 
+    // the angle, scale or move of a drag, beside the pointer at screen size on a dark plate so it reads over any room
+    private void DrawReadout(DrawingContext context, string text)
+    {
+        var caption = RoomMarker.MakeCaption(text);
+        var at = ToRoom(_pointer + new Vector(16, 16));
+        using var screen = context.PushTransform(Matrix.CreateScale(1 / _zoom, 1 / _zoom) * Matrix.CreateTranslation(at.X, at.Y));
+        context.FillRectangle(new SolidColorBrush(Colors.Black, 0.7), new Rect(-4, -2, caption.Width + 8, caption.Height + 4), 3);
+        context.DrawText(caption, default);
+    }
+
     private void DrawHandles(DrawingContext context)
     {
+        if (_moving && _selection.Count > 0)
+        {
+            var (dx, dy) = SnappedDelta(_selection.First(), _moveDelta);
+            DrawReadout(context, $"{dx:+0;-0;0}, {dy:+0;-0;0}");
+        }
+
         if (_moving || SelectionBox() is not { } box) return;
         var pen = new Pen(G3MStudio.Theme.CanvasTheme.Line, 2 / _zoom);
         var size = HandleSize / _zoom;
         if (_transform is { } matrix)
         {
-            using var preview = context.PushTransform(matrix);
-            context.DrawRectangle(null, pen, new Rect(box.Left, box.Top, box.Width, box.Height));
+            using (context.PushTransform(matrix)) context.DrawRectangle(null, pen, new Rect(box.Left, box.Top, box.Width, box.Height));
+            DrawReadout(context, _scaling is { } f ? $"{f.Fx * 100:0.#}% \u00d7 {f.Fy * 100:0.#}%" : $"{_turn:0.#}\u00b0");
             return;
         }
 

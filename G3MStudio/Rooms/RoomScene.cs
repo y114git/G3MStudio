@@ -30,6 +30,9 @@ public readonly record struct RoomItem(Bitmap Page, Rect Source, Rect Dest, obje
     public Matrix TurnTo(Rect dest) =>
         Matrix.CreateTranslation(-Pivot.X, -Pivot.Y) * Matrix.CreateRotation(-Rotation * Math.PI / 180) * Matrix.CreateTranslation(Pivot.X + dest.X - Dest.X, Pivot.Y + dest.Y - Dest.Y);
 
+    /// <summary>The turn for a copy already drawn at <paramref name="dest"/> (a dragged item): about the pivot moved with it, so the drag itself is not turned.</summary>
+    public Matrix TurnDrawnAt(Rect dest) => Matrix.CreateTranslation(Dest.X - dest.X, Dest.Y - dest.Y) * TurnTo(dest);
+
     /// <summary>The room rectangle the item is drawn in at <paramref name="dest"/>: its rectangle turned about the pivot.</summary>
     public Rect Seen(Rect dest) => Rotation == 0 ? ExtentAt(dest) : Extent.TransformToAABB(TurnTo(dest));
 

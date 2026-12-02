@@ -38,7 +38,7 @@ public sealed partial class RoomView
     /// <summary>Draws the item at <paramref name="dest"/>; a repeated picture draws only the copies that meet <paramref name="view"/> (all of them without one), under one opacity layer. The outline turns with the item.</summary>
     internal static void DrawItem(DrawingContext context, RoomItem item, Rect dest, Rect? view = null, Pen? outline = null)
     {
-        using var turn = item.Rotation != 0 ? context.PushTransform(item.TurnTo(dest)) : default;
+        using var turn = item.Rotation != 0 ? context.PushTransform(item.TurnDrawnAt(dest)) : default;
         using (item.Alpha < 1 ? context.PushOpacity(Math.Clamp(item.Alpha, 0, 1)) : default)
         {
             if (item.Grid is not { } grid) DrawCopy(context, item, dest);

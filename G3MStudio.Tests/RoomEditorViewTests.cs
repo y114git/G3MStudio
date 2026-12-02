@@ -23,6 +23,24 @@ public sealed class RoomEditorViewTests(ITestOutputHelper output)
     };
 
     [Fact]
+    public void ADraggedTurnedInstanceIsDrawnWhereTheDropPutsIt()
+    {
+        // a quarter turn about the instance position (10, 10); dragging 30 right must move the drawn picture 30 right, not along the turned axis
+        var item = new RoomItem(null!, new Rect(0, 0, 2, 2), new Rect(10, 10, 20, 8), Look: new ItemLook(90, new Point(10, 10), 1));
+        var dragged = item.Dest.Translate(new Vector(30, 0));
+        var at = item.TurnDrawnAt(dragged);
+        foreach (var corner in new[] { dragged.TopLeft, dragged.TopRight, dragged.BottomRight })
+        {
+            var expected = item.TurnTo(item.Dest).Transform(corner - new Vector(30, 0)) + new Vector(30, 0);
+            var drawn = at.Transform(corner);
+            Assert.Equal(expected.X, drawn.X, 6);
+            Assert.Equal(expected.Y, drawn.Y, 6);
+        }
+
+        Assert.Equal(item.Seen(dragged), dragged.TransformToAABB(at)); // culling and the drawn picture agree
+    }
+
+    [Fact]
     public async Task SelectAllTakesUndrawnInstancesAndSkipsLockedOnes()
     {
         await HeadlessApp.Run(() =>
@@ -81,6 +99,40 @@ public sealed class RoomEditorViewTests(ITestOutputHelper output)
             window.MouseMove(new Point(140, 110), RawInputModifiers.Shift);
             window.MouseUp(new Point(140, 110), MouseButton.Left, RawInputModifiers.Shift);
             Assert.Equal(270, Assert.Single(seen!).To.Rotation, 6);
+        });
+    }
+
+    [Fact]
+    public async Task DraggingJustOutsideACornerTurnsAndEscapeCancelsTheDrag()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            using var page = Page();
+            var instance = new GameMakerRoom.GameObject { X = 100, Y = 100 };
+            var view = new RoomView { Scene = SceneOf(page, (instance, new Rect(100, 100, 20, 20))) };
+            var window = new Window { Content = view, Width = 600, Height = 400 };
+            window.Show();
+            view.Select([instance]);
+            IReadOnlyList<(GameMakerRoom.GameObject Instance, Placement To)>? seen = null;
+            view.Transformed += changes => seen = changes;
+
+            window.MouseMove(new Point(160, 160));
+            Assert.Null(view.Cursor);
+            window.MouseMove(new Point(130, 130)); // off the box, beside its bottom right corner
+            Assert.NotNull(view.Cursor);
+            window.MouseDown(new Point(130, 130), MouseButton.Left);
+            window.MouseMove(new Point(90, 130));
+            window.MouseUp(new Point(90, 130), MouseButton.Left);
+            Assert.Equal(270, Assert.Single(seen!).To.Rotation, 6);
+
+            seen = null;
+            view.Focus();
+            window.MouseDown(new Point(130, 130), MouseButton.Left);
+            window.MouseMove(new Point(90, 130));
+            window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
+            window.MouseUp(new Point(90, 130), MouseButton.Left);
+            Assert.Null(seen);
+            Assert.Same(instance, Assert.Single(view.Selection));
         });
     }
 

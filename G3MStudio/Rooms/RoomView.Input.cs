@@ -36,7 +36,7 @@ public sealed partial class RoomView
             return;
         }
 
-        if (point.IsLeftButtonPressed && !_space && BeginTransform(ToRoom(at)))
+        if (point.IsLeftButtonPressed && !_space && BeginTransform(ToRoom(at), e.KeyModifiers))
         {
             e.Pointer.Capture(this);
             return;
@@ -106,7 +106,8 @@ public sealed partial class RoomView
         var at = e.GetPosition(this);
         _pointer = at;
         var here = ToRoom(at);
-        Hovered?.Invoke(here, PaintPoint(here), HitTest(here));
+        var hit = HitTest(here);
+        Hovered?.Invoke(here, PaintPoint(here), hit);
         if (Floating is not null && CellAt(here) is { } over)
         {
             _floatAt = over;
@@ -161,6 +162,7 @@ public sealed partial class RoomView
             _marquee = new Rect(marquee.TopLeft, ToRoom(at)).Normalize();
             InvalidateVisual();
         }
+        else ShowCursorAt(here, hit, e.KeyModifiers);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -260,6 +262,12 @@ public sealed partial class RoomView
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && CancelDrag())
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.P && e.KeyModifiers == KeyModifiers.None && TileLayer is null) IgnoreLocks = true;
         if (TileKeyOperation(e))
         {
