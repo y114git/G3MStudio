@@ -501,7 +501,10 @@ public sealed class CommandSweepTests(ITestOutputHelper output)
                         switch (control)
                         {
                             case ComboBox combo:
+                                var before = combo.SelectedIndex;
                                 foreach (var i in new[] { 0, combo.ItemCount - 1 }.Distinct().Where(i => i >= 0)) CommandSweep.Step(probe, "select " + i, () => combo.SelectedIndex = i);
+                                // the last choice can be the largest size or a font the system must look up for every page after it; the next page is shown with the settings as they were
+                                CommandSweep.Step(probe, "select back", () => combo.SelectedIndex = before);
                                 break;
                             case CheckBox box when box.IsEnabled:
                                 CommandSweep.Step(probe, "toggle", () => box.IsChecked = box.IsChecked != true);
