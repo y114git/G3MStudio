@@ -60,7 +60,7 @@ public sealed class ImageEditCommand : EditCommand
     }
 
     /// <summary>
-    /// True for a record journaled before 1.1.1: its operations work on the stored part of a trimmed frame, not on the frame as drawn,
+    /// True for a record journaled before 1.2.0: its operations work on the stored part of a trimmed frame, not on the frame as drawn,
     /// so crash recovery after an update replays them as they were made.
     /// </summary>
     public bool OnStoredPart
