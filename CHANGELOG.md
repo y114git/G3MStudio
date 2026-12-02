@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.1.1] - 2026-12-01
+## [1.1.1] - 2026-12-02
 
 ### Added
 
@@ -8,15 +8,18 @@
 - Import Resources takes strip pictures: `hero_strip8.png` becomes sprite `hero` with 8 frames, as in **Import Sheet**.
 - The close prompt has **Don't save**: it closes without the edits and empties the journal, so they do not come back at the next open.
 - Settings terms (Onion skin, Density, Mod base, the code checks and more) and every color in **Colors** explain themselves when the pointer rests on them.
+- **Free Transform** (`Shift+T`) in the image editor: drag the handles to resize the selection or the layer, drag outside the box to turn it, drag inside to move it. Shift keeps the shape or turns in 15° steps, Alt resizes from the center. You see the result while dragging; Enter applies, Escape cancels.
 
 ### Changed
 
 - Settings and the Transfer window show their group titles larger, with a line between groups.
 - **Keyboard shortcuts** shades every other row and lights up the row under the pointer, so a command name is easy to follow to its keys. The list of included files is shaded the same way.
 - Pictures numbered from 1 (`walk_1.png`, `walk_2.png`) still import as separate sprites, and the import now says to number the frames from 0.
+- Room editor: the pointer shows what a drag does over the handles and the selection, a drag just outside a corner turns the selection, the angle, size or move shows next to the pointer while dragging, and Escape cancels a drag.
 
 ### Fixed
 
+- Room editor: moving a rotated instance shows it where it will land, instead of somewhere off to the side.
 - Frames that a game stores trimmed (only the drawn part, at an offset) import again. They are placed by the `.json` of the export or by the frames of the sprite with that name, and a frame that does not fit is refused with the reason.
 - Replace Frame with a picture of the whole sprite no longer stretches or moves the frame.
 - **Edit Image...** opens a trimmed frame on the whole sprite, so paint outside the old trimmed part stays where you put it, and a new size no longer moves the frame.
