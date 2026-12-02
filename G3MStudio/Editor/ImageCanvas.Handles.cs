@@ -16,7 +16,7 @@ public sealed partial class ImageCanvas
 
     private CanvasHandles CreateHandles()
     {
-        var handles = new CanvasHandles(this, () => PictureRect, () => Zoom, () => (Picture.Width, Picture.Height)) { HandleSize = () => HandleSize, Blocked = () => Locked || _drawing || Collecting };
+        var handles = new CanvasHandles(this, () => PictureRect, () => Zoom, () => (Picture.Width, Picture.Height)) { HandleSize = () => HandleSize, Blocked = () => Locked || _drawing || Collecting || _free is not null };
         handles.DragChanged += spec => ResizeDragging?.Invoke(spec);
         handles.Hovered += over => HandleHovered?.Invoke(over);
         handles.SideChanged += UpdateCursor;

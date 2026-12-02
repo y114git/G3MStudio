@@ -56,6 +56,7 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
         Canvas.ResizeDropped += CommitCanvasSize;
         // The drag hint fades in over the tool hint in the same cell; only opacity changes, never the layout.
         Canvas.HandleHovered += over => (_hint.Opacity, _dragHint.Opacity) = over ? (0, 1) : (1, 0);
+        Canvas.TransformingChanged += on => _hint.Text = Loc.Current[on ? "image.hint.freeTransform" : "image.hint." + Tool];
         _allFrames.Content = Loc.Current["image.allFramesToggle"];
         ToolTip.SetTip(_allFrames, Loc.Current["image.allFramesToggleTip"]);
         _allFrames.IsCheckedChanged += (_, _) => Canvas.AllFrames = _allFrames.IsChecked == true;
@@ -108,7 +109,7 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
     public event Action<IReadOnlyList<PixelBuffer>>? SaveAsNewRequested;
 
     /// <summary>True while edits made here are not applied yet.</summary>
-    public bool HasPending => _session.Pending;
+    public bool HasPending => _session.Pending || Canvas.Transforming;
 
     /// <summary>Raised when <see cref="HasPending"/> may have changed.</summary>
     public event Action PendingChanged
@@ -123,6 +124,7 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
     /// <summary>Keeps the edits: a target (page item, tile set) writes its picture through the window, a deferred sprite writes its local edits to the workspace; an immediate sprite already holds them, so they only stop counting as pending.</summary>
     public void ApplyChanges()
     {
+        Canvas.ApplyFreeTransform(); // a box that is on is part of what the user sees, so it is kept too
         if (_session is DeferredImageSession) ApplyChangesAsync().Forget();
         else if (_session is TargetImageSession) ApplyRequested?.Invoke();
         else _session.Accept();
@@ -131,6 +133,7 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
     /// <summary>Like <see cref="ApplyChanges"/> and tells whether the edits are applied (or dropped by the user's choice) when it returns; false keeps them pending.</summary>
     public async Task<bool> ApplyChangesAsync()
     {
+        Canvas.ApplyFreeTransform();
         if (_session is not DeferredImageSession deferred)
         {
             ApplyChanges();
@@ -229,6 +232,7 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
     {
         if (frame == Frame || frame < 0 || frame >= _session.FrameCount) return;
         _endRename?.Invoke(); // a layer name being typed goes to the frame it was typed on
+        Canvas.ApplyFreeTransform();
         Frame = frame;
         Canvas.SetSelection(null);
         Reload();
@@ -243,12 +247,14 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
 
     public void Undo()
     {
+        if (Canvas.CancelFreeTransform()) return; // undo during a free transform takes back the box, not the edit before it
         _session.Undo();
         Reload();
     }
 
     public void Redo()
     {
+        Canvas.CancelFreeTransform(); // the previewed pixels are not an edit: the redo applies to the picture as it was
         _session.Redo();
         Reload();
     }
@@ -256,6 +262,7 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
     public void SetTool(ImageTool tool)
     {
         Tool = tool;
+        Canvas.ApplyFreeTransform(); // another tool ends the box the way Enter does
         Canvas.CancelPoints();
         Canvas.Tool = tool;
         foreach (var (other, button) in _toolButtons) button.IsChecked = other == tool;
@@ -325,6 +332,7 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
     public bool HandleKey(KeyEventArgs e)
     {
         if (e.Source is TextBox or NumericUpDown) return false;
+        if (Canvas.FreeKey(e)) return true; // Enter, Escape and the arrows belong to a free transform while it is on (Escape would otherwise clear the selection)
         foreach (var (id, _) in AppCommands.ImageCommands)
         {
             if (!new[] { Bindings(id) }.Concat(AliasBindings(id)).Any(g => Shortcuts.Parse(g) is { } gesture && gesture.Matches(e))) continue;
@@ -336,6 +344,7 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
         if (Is("edit.undo")) Undo();
         else if (Is("edit.redo")) Redo();
         else if (Is("edit.selectAll")) Run("img.selectAll");
+        else if (Is("file.save") && Canvas.Transforming) ApplyChanges();
         else if (Is("file.save") && _session is TargetImageSession { Dirty: true }) ApplyRequested?.Invoke();
         else if (Is("file.save") && _session is DeferredImageSession { Pending: true }) ApplyChanges();
         else if (Is("edit.rename") && _session.SupportsLayers) BeginRename(ActiveLayer); // the rename key renames the active layer here, not the sprite

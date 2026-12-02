@@ -391,6 +391,7 @@
       "rotateCw": "Rotate 90 Degrees Clockwise",
       "rotateCcw": "Rotate 90 Degrees Anticlockwise",
       "rotate": "Rotate by Angle...",
+      "freeTransform": "Free Transform",
       "scale": "Resize Image...",
       "skew": "Skew...",
       "adjust": "Hue, Saturation, Brightness, Contrast...",
@@ -3808,6 +3809,7 @@
       "Lasso": "Drag around the pixels to select.",
       "Wand": "Click to select similar pixels. Tolerance and Contiguous are in the options bar.",
       "Move": "Drag to move the selection (or the whole picture). Arrow keys nudge by 1, Shift by 8.",
+      "freeTransform": "Drag a handle to resize (Shift keeps the shape, Alt from the centre). Drag outside to turn (Shift: 15° steps), inside or with the arrows to move. Enter or a double click applies, Escape cancels.",
       "Hand": "Drag to move the view; the picture does not change. Space or the middle button moves the view with any tool, Ctrl+wheel zooms and the wheel scrolls.",
       "Text": "Type the text in the options bar, then click to place it in the primary colour."
     },
@@ -3870,6 +3872,7 @@
     "rotateCw": "Rotate 90 degrees clockwise",
     "rotateCcw": "Rotate 90 degrees anticlockwise",
     "rotate": "Rotate by angle...",
+    "freeTransform": "Free transform",
     "scale": "Resize image...",
     "skew": "Skew...",
     "adjust": "Hue, saturation, brightness, contrast...",

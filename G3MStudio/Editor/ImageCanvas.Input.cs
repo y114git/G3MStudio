@@ -34,6 +34,7 @@ public sealed partial class ImageCanvas
             return;
         }
 
+        if (PressFree(e)) return;
         if (!properties.IsLeftButtonPressed && !properties.IsRightButtonPressed) return;
         if (ResizeOn || _drawing) return; // another button during a canvas drag or a stroke neither draws nor ends it
         if (properties.IsLeftButtonPressed && BeginResize(e, e.GetPosition(this))) return;
@@ -126,7 +127,7 @@ public sealed partial class ImageCanvas
             return;
         }
 
-        if (MoveResize(at, e.KeyModifiers)) return;
+        if (MoveFree(at, e.KeyModifiers) || MoveResize(at, e.KeyModifiers)) return;
         _hoverCell = Cell(at);
         _modifiers = e.KeyModifiers;
         Hovered?.Invoke(_hoverCell);
@@ -148,6 +149,7 @@ public sealed partial class ImageCanvas
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        if (ReleaseFree(e)) return;
         if (ResizeOn)
         {
             // Only the left button that started the drag ends it; the capture goes after, so losing it does not cancel the drag first.
@@ -272,6 +274,7 @@ public sealed partial class ImageCanvas
     public void Run(params ImageOp[] ops)
     {
         if (Refuse()) return;
+        ApplyFreeTransform(); // an edit made during a free transform goes on its result, which then is an edit of its own
         var selection = State.Selection?.Copy();
         _before = selection; // Emit falls back to it, and a stale one from the last pointer press would journal a selection that is gone
         foreach (var op in ops) ImageOps.Run(State, op);
@@ -300,6 +303,7 @@ public sealed partial class ImageCanvas
     {
         base.OnPointerCaptureLost(e);
         CancelResize();
+        _free?.Drag = null;
         // Another window took the pointer mid-gesture: no button is down any more, so the stroke ends (a pencil stroke is kept) and the view stops following the mouse.
         _panFrom = null;
         if (_drawing) CancelPoints();
@@ -317,6 +321,7 @@ public sealed partial class ImageCanvas
 
         _modifiers = e.KeyModifiers;
         Handles.Modifiers(e.KeyModifiers);
+        if (FreeKey(e)) return;
         if (e.Key == Key.Escape && CancelResize())
         {
             e.Handled = true;

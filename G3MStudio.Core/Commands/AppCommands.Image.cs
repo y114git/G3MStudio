@@ -50,7 +50,7 @@ public static partial class AppCommands
         ("img.previousFrame", "D1"), ("img.nextFrame", "D2"), ("img.duplicateFrame", "Ctrl+D"), ("img.removeFrame", null), ("img.play", null),
         ("img.selectAll", "Ctrl+Shift+A"), ("img.selectNone", "Escape"), ("img.invertSelection", "Ctrl+I"), ("img.expandSelection", null), ("img.copy", "Ctrl+C"), ("img.cut", "Ctrl+X"),
         ("img.paste", "Ctrl+V"), ("img.clear", "Delete"), ("img.fillSelection", null), ("img.strokeSelection", null),
-        ("img.flipH", null), ("img.flipV", null), ("img.rotateCw", null), ("img.rotateCcw", null), ("img.rotate", null), ("img.scale", null), ("img.skew", null),
+        ("img.flipH", null), ("img.flipV", null), ("img.rotateCw", null), ("img.rotateCcw", null), ("img.rotate", null), ("img.freeTransform", "Shift+T"), ("img.scale", null), ("img.skew", null),
         ("img.adjust", null), ("img.invertColours", null), ("img.posterize", null), ("img.greyscale", null), ("img.dither", null), ("img.outline", null), ("img.blur", null),
         ("img.resize", null), ("img.crop", null), ("img.trim", null),
         ("img.layerAdd", "Ctrl+Shift+N"), ("img.layerDelete", null), ("img.layerDuplicate", null), ("img.layerUp", null), ("img.layerDown", null),

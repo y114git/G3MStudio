@@ -28,6 +28,7 @@ public sealed partial class ImageCanvas
         DrawSelection(context);
         DrawPreview(context);
         DrawHandles(context);
+        DrawFreeBox(context);
     }
 
     private void DrawTiles(DrawingContext context, Rect area)

@@ -9,8 +9,13 @@ public sealed partial class ImageEditorView
     private static readonly Dictionary<string, ImageTool> ToolCommands = ImageTools.All.ToDictionary(ImageTools.CommandOf);
 
     /// <summary>Runs one command of <see cref="Core.Commands.AppCommands.ImageCommands"/>; false for an id the editor does not know.</summary>
+    // Commands that change only the view: they leave a free transform on. Any other command applies it first, so it acts on what the user sees.
+    private static readonly HashSet<string> ViewCommands = ["img.freeTransform", "img.zoomIn", "img.zoomOut", "img.zoomFit", "img.zoomActual", "img.grid", "img.tiles", "img.onion",
+        "img.symmetryH", "img.symmetryV", "img.smooth", "img.brushBigger", "img.brushSmaller", "img.swapColours", "img.play"];
+
     public bool Run(string id)
     {
+        if (!ViewCommands.Contains(id)) Canvas.ApplyFreeTransform();
         if (ToolCommands.TryGetValue(id, out var tool)) ChooseTool(tool, false);
         else if (id.EndsWith("Filled", StringComparison.Ordinal) && ToolCommands.TryGetValue(id[..^"Filled".Length], out var shape)) ChooseTool(shape, true);
         else if (RunAction(id) || RunSelection(id) || RunTransform(id) || RunLayer(id))
@@ -89,6 +94,7 @@ public sealed partial class ImageEditorView
             case "img.flipV": Canvas.Run(new ImageOp(ImageOps.Flip, "v")); break;
             case "img.rotateCw": Canvas.Run(new ImageOp(ImageOps.Rotate90, "cw")); break;
             case "img.rotateCcw": Canvas.Run(new ImageOp(ImageOps.Rotate90, "ccw")); break;
+            case "img.freeTransform": Canvas.FreeTransform(); break;
             case "img.rotate": _ = Ask("image.rotate", [("image.p.angle", 45, -360, 360)], v => Canvas.Run(new ImageOp(ImageOps.Rotate, ImageOp.Format(v[0])))); break;
             case "img.scale": _ = AskResizeOr(true, () => Ask("image.scale", [("image.p.width", Canvas.Picture.Width, 1, 4096), ("image.p.height", Canvas.Picture.Height, 1, 4096)], v => Canvas.Run(new ImageOp(ImageOps.Scale, ImageOp.Format((int)v[0]), ImageOp.Format((int)v[1]))))); break;
             case "img.skew": _ = Ask("image.skew", [("image.p.angle", 20, -80, 80)], v => RunChecked(new ImageOp(ImageOps.Skew, ImageOp.Format(v[0])))); break;

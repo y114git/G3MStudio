@@ -391,6 +391,7 @@
       "rotateCw": "Girar 90 grados a la derecha",
       "rotateCcw": "Girar 90 grados a la izquierda",
       "rotate": "Girar por ángulo...",
+      "freeTransform": "Transformación libre",
       "scale": "Cambiar tamaño de la imagen...",
       "skew": "Sesgar...",
       "adjust": "Tono, saturación, brillo, contraste...",
@@ -3808,6 +3809,7 @@
       "Lasso": "Arrastra alrededor de los píxeles para seleccionarlos.",
       "Wand": "Haz clic para seleccionar píxeles parecidos. Tolerancia y Contiguo están en la barra de opciones.",
       "Move": "Arrastra para mover la selección (o toda la imagen). Las flechas mueven 1, Mayús 8.",
+      "freeTransform": "Arrastra un tirador para cambiar el tamaño (Mayús mantiene la proporción, Alt desde el centro). Arrastra fuera para girar (Mayús: pasos de 15°), dentro o con las flechas para mover. Intro o doble clic aplica, Escape cancela.",
       "Hand": "Arrastra para mover la vista; la imagen no cambia. Espacio o el botón central mueven la vista con cualquier herramienta, Ctrl+rueda cambia el zoom y la rueda desplaza.",
       "Text": "Escribe el texto en la barra de opciones y haz clic para colocarlo con el color principal."
     },
@@ -3870,6 +3872,7 @@
     "rotateCw": "Girar 90 grados a la derecha",
     "rotateCcw": "Girar 90 grados a la izquierda",
     "rotate": "Girar por ángulo...",
+    "freeTransform": "Transformación libre",
     "scale": "Cambiar tamaño de la imagen...",
     "skew": "Sesgar...",
     "adjust": "Tono, saturación, brillo, contraste...",

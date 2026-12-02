@@ -89,6 +89,7 @@ public sealed partial class ImageEditorView
     /// <summary>Commits one layer operation on a layer as an undoable edit and then shows the layer <paramref name="show"/> (the same one by default).</summary>
     private void LayerOp(string verb, string? extra, int layer, int? show = null)
     {
+        Canvas.ApplyFreeTransform(); // a box that is on lands on the layer it was made on first
         if (RefuseStale() || !_session.CommitLayers(Frame, LayerSet.Op(verb, layer, extra))) return;
         ActiveLayer = show ?? layer;
         Reload();
@@ -97,6 +98,7 @@ public sealed partial class ImageEditorView
     private void SelectLayer(int layer)
     {
         if (layer == ActiveLayer) return;
+        Canvas.ApplyFreeTransform();
         ActiveLayer = layer;
         Reload();
     }

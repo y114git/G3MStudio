@@ -45,7 +45,7 @@ public static class ImageOps
     public const string Stroke = "stroke", Rect = "rect", Ellipse = "ellipse", Polygon = "polygon", Curve = "curve", Fill = "fill", Replace = "replace", Remove = "remove",
         FillSelection = "fillsel", StrokeSelection = "strokesel", Clear = "clear", Paste = "paste", Move = "move", Flip = "flip", Rotate90 = "rot90", Rotate = "rotate", Scale = "scale",
         Skew = "skew", Resize = "resize", Crop = "crop", Trim = "trim", Invert = "invert", Posterize = "posterize", Adjust = "adjust", Greyscale = "greyscale", Dither = "dither",
-        Outline = "outline", Blur = "blur", Smooth = "smooth", Stamp = "stamp", Layer = "layer";
+        Outline = "outline", Blur = "blur", Smooth = "smooth", Stamp = "stamp", Layer = "layer", FreeTransform = "xform";
 
     public static void Run(ImageState state, ImageOp op)
     {
@@ -116,6 +116,7 @@ public static class ImageOps
             case Stamp: StampPixels(state.Picture, op); break;
             case Move: MoveSelected(state, op.Points(0)[0].X, op.Points(0)[0].Y); break;
             case Flip: Transform(state, p => op.Parts[0] == "h" ? p.FlippedHorizontally() : p.FlippedVertically()); break;
+            case FreeTransform: Transform(state, p => FreeTransformed(p, op), op.Int(3), op.Int(4)); break;
             case Rotate or Rotate90 or Scale or Skew or Resize or Crop or Trim: WholeOrSelected(state, op); break;
             default: return false;
         }
@@ -160,6 +161,23 @@ public static class ImageOps
         state.Picture.Clip = null;
         state.Picture.Place(pixels, x, y);
         state.Selection = PixelSelection.Rectangle(state.Picture.Width, state.Picture.Height, x, y, x + w - 1, y + h - 1);
+    }
+
+    /// <summary>
+    /// A free transform: the lifted pixels get the size (part 0 and 1) and then turn clockwise by part 2 degrees about their centre; that centre moves by part 3 and 4.
+    /// "smooth" as part 5 blends the neighbours when the size changes.
+    /// </summary>
+    public static ImageOp FreeTransformOf(int width, int height, double degrees, int dx, int dy, bool smooth)
+    {
+        string[] parts = [ImageOp.Format(width), ImageOp.Format(height), ImageOp.Format(degrees), ImageOp.Format(dx), ImageOp.Format(dy)];
+        return new(FreeTransform, smooth ? [.. parts, "smooth"] : parts);
+    }
+
+    private static PixelBuffer FreeTransformed(PixelBuffer pixels, ImageOp op)
+    {
+        var (width, height, degrees) = (Math.Max(1, op.Int(0)), Math.Max(1, op.Int(1)), op.Number(2));
+        var sized = (width, height) == (pixels.Width, pixels.Height) ? pixels : pixels.Scaled(width, height, op.Parts.Length > 5 && op.Parts[5] == "smooth");
+        return degrees % 360 == 0 ? sized : sized.Rotated(degrees);
     }
 
     // The optional third part of a scale: "smooth" blends the neighbours, anything else (or nothing) keeps hard edges.

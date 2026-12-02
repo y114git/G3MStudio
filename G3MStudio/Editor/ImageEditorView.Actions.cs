@@ -50,7 +50,7 @@ public sealed partial class ImageEditorView
             Item("image.clear", "img.clear"), Item("image.fillSelection", "img.fillSelection"), Item("image.strokeSelection", "img.strokeSelection")),
         Group("image.menu.transform",
             Item("image.flipH", "img.flipH"), Item("image.flipV", "img.flipV"), Item("image.rotateCw", "img.rotateCw"), Item("image.rotateCcw", "img.rotateCcw"),
-            Item("image.rotate", "img.rotate"), Item("image.scale", "img.scale"), Item("image.skew", "img.skew")),
+            Item("image.rotate", "img.rotate"), Item("image.freeTransform", "img.freeTransform"), Item("image.scale", "img.scale"), Item("image.skew", "img.skew")),
         Group("image.menu.adjust",
             Item("image.adjust", "img.adjust"), Item("image.invertColours", "img.invertColours"), Item("image.posterize", "img.posterize"), Item("image.greyscale", "img.greyscale"),
             Item("image.dither", "img.dither"), Item("image.outline", "img.outline"), Item("image.blur", "img.blur")),

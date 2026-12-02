@@ -155,6 +155,7 @@ public sealed partial class ImageCanvas : Control, IDisposable
         _points.Clear();
         ReleaseShapePreview();
         CancelResize();
+        DropFreeTransform();
         Layers = layers;
         ActiveLayer = Math.Clamp(active, 0, layers.Count - 1);
         (Locked, Hidden) = (layers.Layers[ActiveLayer].Locked, !layers.Layers[ActiveLayer].Visible);
