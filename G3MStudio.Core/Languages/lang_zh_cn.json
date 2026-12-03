@@ -22,7 +22,9 @@
     "openFailed": "无法打开“{name}”：{reason}",
     "inUse": "“{name}”正被另一个 G3MStudio 窗口使用。请先在那里完成。",
     "dropNotLocal": "只能打开本机上的文件。请从文件夹中拖入数据文件。",
-    "recovered": "已恢复 {count} 项未保存的编辑"
+    "recovered": "已恢复 {count} 项未保存的编辑",
+    "recoveryPartial": "部分未保存的编辑无法恢复，已被跳过: {reason}。已保留原始日志的副本。",
+    "recoveryPartialNoCopy": "部分未保存的编辑无法恢复，已被跳过: {reason}。"
   },
   "menu": {
     "code": "代码",

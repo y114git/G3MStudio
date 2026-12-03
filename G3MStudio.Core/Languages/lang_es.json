@@ -22,7 +22,9 @@
     "openFailed": "No se pudo abrir «{name}»: {reason}",
     "inUse": "«{name}» está en uso en otra ventana de G3MStudio. Termina allí primero.",
     "dropNotLocal": "Solo se pueden abrir archivos de este equipo. Suelta un archivo de datos desde una carpeta.",
-    "recovered": "Ediciones sin guardar recuperadas: {count}"
+    "recovered": "Ediciones sin guardar recuperadas: {count}",
+    "recoveryPartial": "No se pudieron restaurar algunas ediciones sin guardar y se omitieron: {reason}. Se conservó una copia del diario original.",
+    "recoveryPartialNoCopy": "No se pudieron restaurar algunas ediciones sin guardar y se omitieron: {reason}."
   },
   "menu": {
     "code": "Código",

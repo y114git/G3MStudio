@@ -40,8 +40,20 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         await WhenRead(read, identity, full);
         var data = await read;
 
-        // Closed first: the same file reopened would find its own journal still held.
+        // Closed first: the same file reopened would find its own journal still held. Any other file must have a free journal before the current one closes.
+        var previous = Current;
+        var reopen = previous is not null && string.Equals(previous.Path, full, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+        if (!reopen)
+        {
+            try { Journal.EnsureFree(UserData, full); }
+            catch
+            {
+                data.Dispose();
+                throw;
+            }
+        }
         Close();
+        if (reopen && previous is not null) await previous.Released.WaitAsync(cancellationToken); // a background job of the closed file keeps its journal until the job ends
         var workspace = new Workspace(full, await identity, data, warnings);
         workspace.RememberStamp(stamp);
         _ = workspace.ExternalAudio; // made now: an audio group edit replayed from the journal finds it through the model

@@ -122,6 +122,43 @@ public sealed class DataSafetyTests
     }
 
     [Fact]
+    public void AFailedResetToANewFileStateStaysUnreplayableUntilAResetWorks()
+    {
+        using var dir = new TempDir();
+        var userData = new UserData(dir.File("user"));
+        var (journal, _) = Journal.Open(userData, Identity);
+        var file = Journal.FileFor(userData, Identity.Path);
+        Directory.CreateDirectory(file + ".new");
+        var saved = Identity with { Size = 11 };
+
+        Assert.ThrowsAny<Exception>(() => journal.Reset(saved, []));
+        journal.Append(new JournalRecord("undo")); // a later append works, but the old header still names the pre-save file
+        Assert.True(journal.Unreplayable);
+
+        Directory.Delete(file + ".new");
+        journal.Reset(saved, []);
+        Assert.False(journal.Unreplayable);
+        journal.Dispose();
+    }
+
+    [Fact]
+    public void AKeptCopyOfAJournalKeepsItsPicturesThroughAReset()
+    {
+        using var dir = new TempDir();
+        var userData = new UserData(dir.File("user"));
+        var (journal, _) = Journal.Open(userData, Identity);
+        var record = new JournalRecord("do", "k", new() { ["a"] = new string('x', Journal.BlobThreshold + 1) });
+        journal.Append(record);
+
+        Assert.True(journal.KeepCopy([record]));
+        journal.Reset(Identity, []);
+        journal.Dispose();
+
+        var file = Journal.FileFor(userData, Identity.Path);
+        Assert.Single(Directory.GetFiles(file + ".blobs"));
+        Assert.True(File.Exists(file + ".kept"));
+    }
+    [Fact]
     public void ARestoreWithAMissingObjectLeavesTheResourceInPlace()
     {
         using var dir = new TempDir();

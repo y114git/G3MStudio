@@ -24,7 +24,7 @@ public sealed partial class WorkspaceService
         _ = workspace.ExternalAudio; // made now: an audio group edit replayed from the journal finds it through the model
         try
         {
-            workspace.StartJournal(UserData);
+            workspace.StartJournal(UserData, replay: false); // read-only uses see the file as on disk, the copy target gets only the copied resources
         }
         catch
         {

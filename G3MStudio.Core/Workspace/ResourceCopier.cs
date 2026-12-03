@@ -11,6 +11,7 @@ public static class ResourceCopier
     {
         if (ReferenceEquals(source, target)) return "The target is the source file; use Duplicate to copy inside one data file.";
         if (target.History.Frozen) return $"{target.Name} is being saved; try again when it is done.";
+        if (target.HasDeferredEdits) return $"{target.Name} has unsaved edits from an earlier session; open it, then save or revert them first.";
         try
         {
             if (File.GetAttributes(target.Path).HasFlag(FileAttributes.ReadOnly)) return $"{target.Name} is read only; the copy could not be saved.";

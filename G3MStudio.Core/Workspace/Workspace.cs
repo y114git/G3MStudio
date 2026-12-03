@@ -91,14 +91,27 @@ public sealed partial class Workspace(string path, DataFileIdentity identity, Ga
         Release();
     }
 
+    private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes once the model and the journal are released, which a running job can delay past <see cref="Dispose"/>.</summary>
+    internal Task Released => _released.Task;
+
     private void Release()
     {
-        _externalAudio?.Dispose();
-        _journal?.Dispose();
-        Lock.Dispose();
-        _applying.Dispose();
-        Data.Dispose();
-        _closing.Dispose();
-        PagePixels.ForgetDecoded();
+        try
+        {
+            _externalAudio?.Dispose();
+            _journal?.Dispose();
+            _heldJournal?.Dispose();
+            Lock.Dispose();
+            _applying.Dispose();
+            Data.Dispose();
+            _closing.Dispose();
+            PagePixels.ForgetDecoded();
+        }
+        finally
+        {
+            _released.TrySetResult();
+        }
     }
 }

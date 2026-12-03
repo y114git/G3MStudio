@@ -22,7 +22,9 @@
     "openFailed": "無法開啟「{name}」：{reason}",
     "inUse": "「{name}」正被另一個 G3MStudio 視窗使用。請先在那裡完成。",
     "dropNotLocal": "只能開啟本機上的檔案。請從資料夾拖入資料檔。",
-    "recovered": "已復原 {count} 項未儲存的編輯"
+    "recovered": "已復原 {count} 項未儲存的編輯",
+    "recoveryPartial": "部分未儲存的編輯無法復原，已被略過: {reason}。已保留原始日誌的副本。",
+    "recoveryPartialNoCopy": "部分未儲存的編輯無法復原，已被略過: {reason}。"
   },
   "menu": {
     "code": "程式碼",

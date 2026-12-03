@@ -27,10 +27,12 @@ public sealed class Journal : IDisposable
     private readonly Timer _timer;
     private FileStream _stream;
     private bool _dirty;
+    private DataFileIdentity _header;
 
     private Journal(string file, DataFileIdentity identity)
     {
         _file = file;
+        _header = identity;
         _stream = Create(file, identity, []);
         _timer = new Timer(_ => SyncQuietly());
     }
@@ -68,11 +70,51 @@ public sealed class Journal : IDisposable
         OperatingSystem.IsWindows() ? (e.HResult & 0xFFFF) is 32 or 33 : e.GetType() == typeof(IOException) && e.HResult == (OperatingSystem.IsMacOS() ? 35 : 11);
 
     /// <summary>The older journal of a file is kept: a second one is set aside under a numbered name instead of replacing the first. After nine, the first is replaced.</summary>
-    private static string FreeStaleName(string file)
+    private static string FreeStaleName(string file, string suffix = ".stale")
     {
-        var name = file + ".stale";
-        for (var n = 2; File.Exists(name) && n <= 9; n++) name = $"{file}.stale{n}";
-        return File.Exists(name) ? file + ".stale" : name;
+        var name = file + suffix;
+        for (var n = 2; File.Exists(name) && n <= 9; n++) name = $"{file}{suffix}{n}";
+        return File.Exists(name) ? file + suffix : name;
+    }
+
+    /// <summary>
+    /// True after a failed <see cref="Reset"/> to a new data file state, until a reset works: the journal on disk still starts from the old state, so nothing appended to it can replay.
+    /// </summary>
+    public bool Unreplayable { get; private set; }
+
+    /// <summary>Checks that no other running G3MStudio holds the journal of a data file, without changing it.</summary>
+    /// <exception cref="DataFileInUseException">Another window holds it.</exception>
+    internal static void EnsureFree(UserData userData, string dataFile)
+    {
+        var file = FileFor(userData, dataFile);
+        if (!File.Exists(file)) return;
+        try
+        {
+            using var probe = new FileStream(file, FileMode.Open, FileAccess.Write, OperatingSystem.IsWindows() ? FileShare.Read : FileShare.None);
+        }
+        catch (IOException e) when (IsHeld(e))
+        {
+            throw new DataFileInUseException(dataFile, e);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // a problem of the data folder: opening the journal reports it
+        }
+    }
+
+    /// <summary>Writes <paramref name="records"/> aside as <c>.kept</c>, with the side files they name kept by later resets. False when it could not be written.</summary>
+    public bool KeepCopy(IEnumerable<JournalRecord> records)
+    {
+        // Written from the records: on other systems the journal's own exclusive lock refuses a second open of the file.
+        try
+        {
+            lock (_gate) Create(FreeStaleName(_file, ".kept"), _header, [.. records.Select(Externalize)], FileMode.Create).Dispose();
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static string BlobFolder(string file) => file + ".blobs";
@@ -190,8 +232,12 @@ public sealed class Journal : IDisposable
                 catch (Exception d) when (d is IOException or UnauthorizedAccessException) { }
                 try { _stream = Create(_file, identity, []); }
                 catch (Exception d) when (d is IOException or UnauthorizedAccessException) { } // appends then fail and are reported, the edits stay in memory
+                if (identity != _header) Unreplayable = true;
                 throw;
             }
+
+            _header = identity;
+            Unreplayable = false;
 
             // The new journal is in place and holds what it should, so the reset counts as done even when the file cannot be opened again:
             // the next appends then fail and are reported, the edits stay in memory.
@@ -219,6 +265,20 @@ public sealed class Journal : IDisposable
     {
         if (!Directory.Exists(BlobFolder(_file))) return;
         var used = kept.SelectMany(r => r.Blobs?.Values ?? Enumerable.Empty<string>()).ToHashSet();
+        // A kept copy still needs its pictures to be of any use.
+        foreach (var copy in Directory.EnumerateFiles(Path.GetDirectoryName(_file) ?? ".", Path.GetFileName(_file) + ".kept*"))
+            foreach (var line in File.ReadLines(copy).Skip(1))
+            {
+                try
+                {
+                    if (JsonSerializer.Deserialize<JournalRecord>(line)?.Blobs is { } blobs) used.UnionWith(blobs.Values);
+                }
+                catch (JsonException)
+                {
+                    // a torn last line names no pictures
+                }
+            }
+
         foreach (var blob in Directory.EnumerateFiles(BlobFolder(_file)))
             if (!used.Contains(Path.GetFileName(blob))) FileCleanup.TryDeleteFile(blob);
     }

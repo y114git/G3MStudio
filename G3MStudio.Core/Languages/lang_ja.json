@@ -22,7 +22,9 @@
     "openFailed": "「{name}」を開けませんでした: {reason}",
     "inUse": "「{name}」は別の G3MStudio ウィンドウで使用中です。先にそちらでの作業を終えてください。",
     "dropNotLocal": "このコンピューター上のファイルのみ開けます。フォルダーからデータファイルをドロップしてください。",
-    "recovered": "未保存の編集を {count} 件復元しました"
+    "recovered": "未保存の編集を {count} 件復元しました",
+    "recoveryPartial": "一部の未保存の編集を復元できず、除外されました: {reason}。元のジャーナルのコピーは保持されています。",
+    "recoveryPartialNoCopy": "一部の未保存の編集を復元できず、除外されました: {reason}。"
   },
   "menu": {
     "code": "コード",

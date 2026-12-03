@@ -22,7 +22,9 @@
     "openFailed": "Could not open '{name}': {reason}",
     "inUse": "'{name}' is in use by another G3MStudio window. Finish there first.",
     "dropNotLocal": "Only files from this computer can be opened. Drop a data file from a folder.",
-    "recovered": "Unsaved edits recovered: {count}"
+    "recovered": "Unsaved edits recovered: {count}",
+    "recoveryPartial": "Some unsaved edits could not be restored and were left out: {reason}. A copy of the original journal was kept.",
+    "recoveryPartialNoCopy": "Some unsaved edits could not be restored and were left out: {reason}."
   },
   "menu": {
     "code": "Code",

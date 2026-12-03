@@ -265,6 +265,67 @@ public sealed class EditingTests
     }
 
     [Fact]
+    public async Task APartialReplayKeepsACopyOfTheOriginalJournalAndTheWindowIsTold()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir);
+        var session = new Session(dir);
+        var first = await session.Open(path);
+        first.History.Execute(Rename("obj_0", "obj_a"));
+        session.Service.Close();
+        var file = Journal.FileFor(session.UserData, path);
+        await File.AppendAllTextAsync(file, /*lang=json,strict*/ "{\"Op\":\"do\",\"Kind\":\"rename\",\"Args\":{\"type\":\"objects\",\"old\":\"gone\",\"new\":\"x\"}}\n{\"Op\":\"undo\"}\n", TestContext.Current.CancellationToken);
+
+        var second = await session.Open(path);
+
+        Assert.NotNull(second.RecoveryProblem);
+        Assert.True(second.RecoveryCopyKept);
+        Assert.Equal(4, (await File.ReadAllLinesAsync(file + ".kept", TestContext.Current.CancellationToken)).Length); // the header and all three records
+        session.Service.Close();
+    }
+
+    [Fact]
+    public async Task ADetachedWorkspaceDoesNotReplayTheJournalAndLeavesItForTheNextOpen()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir);
+        var session = new Session(dir);
+        var first = await session.Open(path);
+        first.History.Execute(Rename("obj_0", "obj_a"));
+        session.Service.Close();
+
+        using (var detached = await new WorkspaceService(session.UserData, RecentFiles.Load(session.UserData)).OpenDetachedAsync(path, null, TestContext.Current.CancellationToken))
+        {
+            Assert.Equal(0, detached.RecoveredEdits);
+            Assert.Equal("obj_0", detached.Data.GameObjects[0].Name.Content);
+            Assert.True(detached.HasDeferredEdits);
+            using var source = await new WorkspaceService(session.UserData, RecentFiles.Load(session.UserData)).OpenDetachedAsync(TestData.WriteSample(dir, name: "source.win"), null, TestContext.Current.CancellationToken);
+            Assert.Contains("unsaved", ResourceCopier.TargetRefusal(source, detached), StringComparison.Ordinal);
+            await Assert.ThrowsAsync<DataFileInUseException>(() => session.Open(path)); // still held while the detached copy is open
+        }
+
+        var again = await session.Open(path);
+        Assert.Equal(1, again.RecoveredEdits);
+        session.Service.Close();
+    }
+
+    [Fact]
+    public async Task OpeningAFileWhoseJournalAnotherWindowHoldsKeepsTheCurrentFileOpen()
+    {
+        using var dir = new TempDir();
+        var current = TestData.WriteSample(dir, name: "current.win");
+        var busy = TestData.WriteSample(dir, name: "busy.win");
+        var session = new Session(dir);
+        var open = await session.Open(current);
+        var (held, _) = Journal.Open(session.UserData, await DataFileIdentity.ComputeAsync(busy, TestContext.Current.CancellationToken));
+
+        await Assert.ThrowsAsync<DataFileInUseException>(() => session.Service.OpenAsync(busy, cancellationToken: TestContext.Current.CancellationToken));
+
+        Assert.Same(open, session.Service.Current);
+        held.Dispose();
+        session.Service.Close();
+    }
+    [Fact]
     public void AHistoryWithoutItsOwnLimitFollowsTheUndoLimitOfTheSettings()
     {
         using var data = TestData.Create(1);

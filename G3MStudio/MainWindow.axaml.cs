@@ -405,6 +405,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
             SetStatus(() => Loc.Current["app.ready"]);
             ShowProject(workspace);
             if (workspace.RecoveredEdits > 0) Notify(NotificationLevel.Info, Loc.Current.Format("app.recovered", ("count", workspace.RecoveredEdits)));
+            if (workspace.RecoveryProblem is { } problem) Notify(NotificationLevel.Warning, Loc.Current.Format(workspace.RecoveryCopyKept ? "app.recoveryPartial" : "app.recoveryPartialNoCopy", ("reason", problem)));
         }
         else
         {

@@ -9,9 +9,16 @@ public sealed partial class Workspace
     public string? RecoveryProblem { get; private set; }
 
     private Journal? _journal;
+    private Journal? _heldJournal;
+
+    /// <summary>A detached open found unsaved edits in the file's journal and left them there: saving this workspace would lose them.</summary>
+    public bool HasDeferredEdits { get; private set; }
+
+    /// <summary>After a partial recovery: true when the original journal was written aside as a <c>.kept</c> copy.</summary>
+    public bool RecoveryCopyKept { get; private set; }
 
     /// <summary>Opens the journal and replays what an earlier session left in it, then journals every later edit.</summary>
-    internal void StartJournal(UserData userData)
+    internal void StartJournal(UserData userData, bool replay = true)
     {
         Journal journal;
         IReadOnlyList<JournalRecord> records;
@@ -23,6 +30,15 @@ public sealed partial class Workspace
         {
             // The file opens without a journal (a full disk, a read-only data folder); the window is told once it shows the file.
             JournalOpenFailure = e;
+            HookJournal();
+            return;
+        }
+
+        if (!replay && records.Count > 0)
+        {
+            // Held so no other window opens the file, but never written: its edits stay for the file's next normal open.
+            _heldJournal = journal;
+            HasDeferredEdits = true;
             HookJournal();
             return;
         }
@@ -47,6 +63,7 @@ public sealed partial class Workspace
         catch (Exception e)
         {
             RecoveryProblem = e.Message;
+            RecoveryCopyKept = journal.KeepCopy(records);
             journal.Reset(Identity, applied);
         }
 
@@ -145,7 +162,7 @@ public sealed partial class Workspace
     public bool JournalSuspended { get; private set; }
 
     /// <summary>True when unsaved edits are not safe in the journal: a bulk change suspended it, or a write to it failed.</summary>
-    public bool JournalLost => JournalSuspended || _dataWriteFailed || JournalOpenFailure is not null;
+    public bool JournalLost => JournalSuspended || _dataWriteFailed || JournalOpenFailure is not null || _journal is { Unreplayable: true };
 
     /// <summary>After a sync or a move of the data file: the same workspace at another path, with a journal of its own.</summary>
     internal async Task RelocateAsync(string newPath, UserData userData)

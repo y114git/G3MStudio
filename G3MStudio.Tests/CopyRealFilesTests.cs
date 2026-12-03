@@ -261,7 +261,7 @@ public sealed partial class CopyRealFilesTests(ITestOutputHelper output)
         // A crash: the target is dropped with its edits unsaved and opened again; the journal rebuilds them from their arguments.
         target.Dispose();
         var reopenWatch = Stopwatch.StartNew();
-        using (var again = await service.OpenDetachedAsync(targetPath, null, token))
+        using (var again = await service.OpenAsync(targetPath, null, token))
         {
             Say($"  journal replay on reopen {reopenWatch.Elapsed.TotalMilliseconds:F0} ms (with the open): {again.RecoveredEdits} edits recovered, {applied} expected");
             if (again.RecoveredEdits != applied) Fail($"the journal recovered {again.RecoveredEdits} edits, expected {applied}");
