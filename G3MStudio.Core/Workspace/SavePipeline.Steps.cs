@@ -260,12 +260,21 @@ public sealed partial class SavePipeline
     private static readonly SemaphoreSlim OneSave = new(1, 1);
 
     /// <summary>Writes the data file and, in the same save, the <paramref name="sidecars"/> (audio group files): all are replaced, or all stay as they were.</summary>
-    public async Task<SaveResult> SaveAsync(GameMakerData data, string target, IProgress<GameMakerProgress>? progress = null, IReadOnlyList<SidecarWrite>? sidecars = null, CancellationToken cancellationToken = default)
+    public async Task<SaveResult> SaveAsync(GameMakerData data, string target, IProgress<GameMakerProgress>? progress = null, IReadOnlyList<SidecarWrite>? sidecars = null, Func<Task<Action?>>? changeModel = null, CancellationToken cancellationToken = default)
     {
         await OneSave.WaitAsync(cancellationToken);
         try
         {
-            return await SaveCoreAsync(data, target, progress, sidecars ?? [], cancellationToken);
+            // A temporary model change for a copy is made and undone inside this section, so no other save can write it to a real file.
+            var undo = changeModel is null ? null : await changeModel();
+            try
+            {
+                return await SaveCoreAsync(data, target, progress, sidecars ?? [], cancellationToken);
+            }
+            finally
+            {
+                undo?.Invoke();
+            }
         }
         finally
         {

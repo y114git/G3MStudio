@@ -142,7 +142,7 @@ public sealed partial class Workspace
                     external.BeginWrite();
                 }
 
-                result = await pipeline.SaveAsync(Data, Path, progress, sidecars, linked.Token);
+                result = await pipeline.SaveAsync(Data, Path, progress, sidecars, cancellationToken: linked.Token);
                 saved = result.Saved;
             }
             finally
@@ -192,11 +192,15 @@ public sealed partial class Workspace
     /// with it: into another folder under their names, or for a <paramref name="runCopy"/> beside it under throwaway names. Into the folder of the open file that cannot be done without changing the files the open file
     /// uses, so it is refused with <see cref="SaveFailure.GroupAudioPending"/> (nothing is written and nothing is deleted).
     /// </summary>
-    public async Task<SaveResult> SaveCopyAsync(SavePipeline pipeline, string target, bool runCopy = false, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default)
+    public async Task<SaveResult> SaveCopyAsync(SavePipeline pipeline, string target, bool runCopy = false, IProgress<GameMakerProgress>? progress = null, Func<Action?>? changeModel = null, CancellationToken cancellationToken = default)
     {
         // The open file itself is a normal save: identity, journal and the saved mark follow it.
         if (string.Equals(System.IO.Path.GetFullPath(target), Path, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase))
+        {
+            // A change meant for a copy only would end up in the real file.
+            if (changeModel is not null) throw new ArgumentException("A model change for a copy cannot be saved into the open file.", nameof(changeModel));
             return await SaveAsync(pipeline, progress, cancellationToken);
+        }
         using var linked = BeginSave(cancellationToken);
         Freeze();
         try
@@ -211,23 +215,43 @@ public sealed partial class Workspace
                 if (problem is not null) return new SaveResult(false, SaveFailure.ValidationFailed, problem);
             }
 
-            var original = new Dictionary<int, string?>();
-            using (Lock.Write())
-                foreach (var (group, name) in renamed)
+            return await pipeline.SaveAsync(Data, target, progress, sidecars, async () =>
+            {
+                await TemporaryChange.WaitAsync(linked.Token); // a cancel or a close does not wait for a project export
+                Action? callerUndo = null;
+                var original = new Dictionary<int, string?>();
+                void Undo()
                 {
-                    original[group] = Data.AudioGroups[group].Path.Content;
-                    Data.AudioGroups[group].Path.Content = name; // the same string object: a new one would not be in the string table
+                    try
+                    {
+                        using (Lock.Write())
+                            foreach (var (group, path) in original) Data.AudioGroups[group].Path.Content = path;
+                    }
+                    finally
+                    {
+                        try { callerUndo?.Invoke(); }
+                        finally { TemporaryChange.Release(); }
+                    }
                 }
 
-            try
-            {
-                return await pipeline.SaveAsync(Data, target, progress, sidecars, linked.Token);
-            }
-            finally
-            {
-                using (Lock.Write())
-                    foreach (var (group, path) in original) Data.AudioGroups[group].Path.Content = path;
-            }
+                try
+                {
+                    callerUndo = changeModel?.Invoke();
+                    using (Lock.Write())
+                        foreach (var (group, name) in renamed)
+                        {
+                            original[group] = Data.AudioGroups[group].Path.Content;
+                            Data.AudioGroups[group].Path.Content = name; // the same string object: a new one would not be in the string table
+                        }
+                }
+                catch
+                {
+                    Undo();
+                    throw;
+                }
+
+                return Undo;
+            }, linked.Token);
         }
         finally
         {

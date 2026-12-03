@@ -38,6 +38,65 @@ public sealed class BackgroundEditTests
     }
 
     [Fact]
+    public async Task ACopyChangesTheModelOnlyWhileNoProjectExportReadsIt()
+    {
+        using var dir = new TempDir();
+        using var workspace = await Open(dir);
+        var pipeline = new SavePipeline(new UserData(dir.File("user2")));
+        var changed = false;
+        var undone = false;
+
+        await workspace.TemporaryChange.WaitAsync(TestContext.Current.CancellationToken); // as a project export holds it
+        var copy = workspace.SaveCopyAsync(pipeline, dir.File("copy.win"), changeModel: () =>
+        {
+            changed = true;
+            return () => undone = true;
+        }, cancellationToken: TestContext.Current.CancellationToken);
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.False(changed);
+        workspace.TemporaryChange.Release();
+
+        Assert.True((await copy.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Saved);
+        Assert.True(changed);
+        Assert.True(undone);
+        Assert.Equal(1, workspace.TemporaryChange.CurrentCount);
+    }
+
+    [Fact]
+    public async Task ReopeningTheFileDuringABackgroundEditWaitsForItInsteadOfFailing()
+    {
+        using var dir = new TempDir();
+        var userData = new UserData(dir.File("user"));
+        var service = new WorkspaceService(userData, RecentFiles.Load(userData));
+        var path = TestData.WriteSample(dir, objects: 1);
+        var workspace = await service.OpenAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        using var gate = new ManualResetEventSlim();
+        var running = workspace.EditInBackground(new Probe(apply: () => gate.Wait(TimeSpan.FromSeconds(10))));
+
+        var reopen = service.OpenAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        await Task.Delay(300, TestContext.Current.CancellationToken);
+        Assert.False(reopen.IsCompleted);
+        gate.Set();
+
+        await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        using var again = await reopen.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        Assert.Same(again, service.Current);
+    }
+
+    [Fact]
+    public async Task ClosingTheFileDuringABackgroundEditLetsItFinishBeforeTheModelIsReleased()
+    {
+        using var dir = new TempDir();
+        var workspace = await Open(dir);
+        using var gate = new ManualResetEventSlim();
+        var running = workspace.EditInBackground(new Probe(apply: () => gate.Wait(TimeSpan.FromSeconds(10))));
+        workspace.Dispose();
+        gate.Set();
+        await running.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.True(workspace.IsClosed);
+    }
+
+    [Fact]
     public async Task ProbingReportsAnyExceptionAsAFailureAndStaysUsable()
     {
         using var dir = new TempDir();

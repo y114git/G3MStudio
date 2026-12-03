@@ -66,6 +66,18 @@ public sealed class CodeSearchTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task ACodeEditQueuedWhileEditsAreHeldDropsTheDecompileContextWhenItRuns()
+    {
+        using var dir = new TempDir();
+        using var workspace = await Open(dir);
+        var first = workspace.DecompileContext();
+        workspace.HoldEdits();
+        Assert.False(workspace.Edit(new EditCodeCommand("gml_Script_probe", "return 3;")));
+        workspace.ReleaseEdits();
+        Assert.NotSame(first, workspace.DecompileContext());
+    }
+
+    [Fact]
     public async Task TheDecompileContextIsSharedUntilTheNextEdit()
     {
         using var dir = new TempDir();

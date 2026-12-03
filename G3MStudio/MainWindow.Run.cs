@@ -256,16 +256,8 @@ public sealed partial class MainWindow
         var key = $"{workspace.History.Version}|{room}";
         if (key == _runCopyKey && File.Exists(temp)) return spec;
         _runCopyKey = null;
-        var restore = room is null ? null : MoveRoomFirst(workspace, room);
-        SaveResult written;
-        try
-        {
-            written = await workspace.SaveCopyAsync(Pipeline, temp, runCopy: true); // edits wait while the copy is written; replaced group audio goes beside it under throwaway names
-        }
-        finally
-        {
-            restore?.Invoke();
-        }
+        // Edits wait while the copy is written; replaced group audio goes beside it under throwaway names; the room moves only inside the single-save section.
+        var written = await workspace.SaveCopyAsync(Pipeline, temp, runCopy: true, changeModel: room is null ? null : () => MoveRoomFirst(workspace, room));
 
         if (!written.Saved)
         {

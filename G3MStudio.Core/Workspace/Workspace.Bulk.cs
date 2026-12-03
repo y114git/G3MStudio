@@ -41,6 +41,7 @@ public sealed partial class Workspace
         History.Locks?.CheckBulk();
         if (History.IsDirty && !allowUnsaved) throw new InvalidOperationException("Save or revert the unsaved changes first.");
         while (History.Frozen) await Task.Delay(50);
+        Enter();
         Freeze();
         await _applying.WaitAsync(CancellationToken.None);
         try
@@ -64,11 +65,24 @@ public sealed partial class Workspace
         finally
         {
             _applying.Release();
-            History.Barrier();
-            JournalSuspended = true;
-            BulkApplied?.Invoke();
-            // Edits and saves asked while it ran were held; they follow it.
-            if (Thaw()) ApplyQueued();
+            try
+            {
+                History.Barrier();
+                JournalSuspended = true;
+                BulkApplied?.Invoke();
+            }
+            finally
+            {
+                try
+                {
+                    // Edits and saves asked while it ran were held; they follow it.
+                    if (Thaw()) ApplyQueued();
+                }
+                finally
+                {
+                    Leave();
+                }
+            }
         }
     }
 

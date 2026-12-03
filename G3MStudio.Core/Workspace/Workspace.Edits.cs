@@ -9,6 +9,8 @@ public sealed partial class Workspace
     private int _freezes;
     // Held while a background edit or probe changes the model, so a save never serializes a half applied edit.
     private readonly SemaphoreSlim _applying = new(1, 1);
+    // Held while a copy save has the model changed for the copy only, so a project export never reads that state.
+    internal SemaphoreSlim TemporaryChange { get; } = new(1, 1);
 
     /// <summary>One freeze per save, export, background edit or probe: the history thaws only when the last holder is done.</summary>
     private void Freeze()
@@ -61,7 +63,11 @@ public sealed partial class Workspace
         {
             try
             {
-                using (Lock.Write()) History.Execute(command);
+                using (Lock.Write())
+                {
+                    if (!command.KeepsDecompileContext) _decompileContext = null;
+                    History.Execute(command);
+                }
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -99,26 +105,40 @@ public sealed partial class Workspace
     {
         History.Locks?.Check(command);
         while (History.Frozen) await Task.Delay(50);
+        Enter(); // closing the file waits for this job; throws before anything is frozen when the file is already closing
         Freeze();
-        await _applying.WaitAsync(CancellationToken.None);
         try
         {
-            await Task.Run(() =>
+            await _applying.WaitAsync(CancellationToken.None);
+            try
             {
-                using (Lock.Write())
+                await Task.Run(() =>
                 {
-                    _decompileContext = null;
-                    command.Apply(Data);
-                }
-            }, CancellationToken.None);
+                    using (Lock.Write())
+                    {
+                        _decompileContext = null;
+                        command.Apply(Data);
+                    }
+                }, CancellationToken.None);
 
-            using (Lock.Write()) History.Commit(command);
+                using (Lock.Write()) History.Commit(command);
+            }
+            finally
+            {
+                _applying.Release();
+            }
         }
         finally
         {
-            _applying.Release();
-            // Edits made while this one ran were queued; they follow it in the history.
-            if (Thaw()) ApplyQueued();
+            try
+            {
+                // Edits made while this one ran were queued; they follow it in the history.
+                if (Thaw()) ApplyQueued();
+            }
+            finally
+            {
+                Leave();
+            }
         }
     }
 
@@ -129,6 +149,7 @@ public sealed partial class Workspace
     public async Task<IReadOnlyList<(EditCommand Command, InvalidOperationException Error)>> ProbeInBackground(IReadOnlyList<EditCommand> commands)
     {
         while (History.Frozen) await Task.Delay(50);
+        Enter();
         Freeze();
         await _applying.WaitAsync(CancellationToken.None);
         try
@@ -171,7 +192,14 @@ public sealed partial class Workspace
         finally
         {
             _applying.Release();
-            if (Thaw()) ApplyQueued();
+            try
+            {
+                if (Thaw()) ApplyQueued();
+            }
+            finally
+            {
+                Leave();
+            }
         }
     }
 

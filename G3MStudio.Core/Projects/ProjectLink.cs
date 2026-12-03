@@ -330,10 +330,18 @@ public sealed partial class ProjectLink
         Changed?.Invoke();
         try
         {
-            return await Task.Run(() =>
+            await _workspace.TemporaryChange.WaitAsync(cancellationToken);
+            try
             {
-                using (_workspace.Lock.Read()) return work();
-            }, cancellationToken);
+                return await Task.Run(() =>
+                {
+                    using (_workspace.Lock.Read()) return work();
+                }, cancellationToken);
+            }
+            finally
+            {
+                _workspace.TemporaryChange.Release();
+            }
         }
         finally
         {
