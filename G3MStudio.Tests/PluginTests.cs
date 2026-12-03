@@ -342,4 +342,77 @@ public sealed class PluginTests
         Assert.Empty(host.CollectHints("e", "x"));
         Assert.Empty(host.CodeActions);
     }
+
+    [Fact]
+    public void GlobalSwitchStopsPluginsWithoutForgettingWhichOnesWereEnabled()
+    {
+        using var dir = new TempDir();
+        var (host, registry, _) = NewHost(dir);
+        host.CreateTemplate("Alpha");
+        host.CreateTemplate("Beta");
+        host.Load();
+        Assert.All(host.Plugins, p => Assert.Equal(PluginState.Active, p.State));
+
+        host.Enabled = false;
+        host.Load();
+        Assert.All(host.Plugins, p => Assert.Equal(PluginState.Disabled, p.State));
+        Assert.Empty(registry.All);
+
+        var alpha = host.Plugins.Single(p => p.Manifest.Id == "alpha");
+        var beta = host.Plugins.Single(p => p.Manifest.Id == "beta");
+        host.Disable(alpha);
+        Assert.True(host.IsDisabled(alpha));
+        Assert.False(host.IsDisabled(beta));
+
+        // Enabling while the global switch is off records the choice without starting the plugin.
+        host.Enable(alpha);
+        Assert.Equal(PluginState.Disabled, alpha.State);
+        Assert.Empty(registry.All);
+        Assert.False(host.IsDisabled(alpha));
+
+        host.Disable(alpha);
+        var (restarted, _, _) = NewHost(dir);
+        restarted.Load();
+        Assert.Equal(PluginState.Disabled, restarted.Plugins.Single(p => p.Manifest.Id == "alpha").State);
+        Assert.Equal(PluginState.Active, restarted.Plugins.Single(p => p.Manifest.Id == "beta").State);
+    }
+
+    [Fact]
+    public void UpdatingAPluginWithALibraryDllReplacesItWhileLoaded()
+    {
+        using var dir = new TempDir();
+        static string PackWithLib(TempDir dir, string label)
+        {
+            var stage = dir.File("stage-" + label);
+            Directory.CreateDirectory(Path.Combine(stage, "src"));
+            Directory.CreateDirectory(Path.Combine(stage, "lib"));
+            File.WriteAllText(Path.Combine(stage, PluginHost.ManifestName), $$"""{"id":"withlib","name":"WithLib","version":"{{label}}"}""");
+            File.WriteAllText(Path.Combine(stage, "src", "Main.cs"), """
+                using G3MStudio.Core.Plugins;
+                public sealed class Main : IStudioPlugin
+                {
+                    public void Activate(IStudioContext context) => context.AddCommand("hi", HelperLib.Greeter.Text(), () => { });
+                    public void Deactivate() { }
+                }
+                """);
+            var refs = ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+                .Select(p => Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(p));
+            var tree = Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText($$"""namespace HelperLib { public static class Greeter { public static string Text() => "{{label}}"; } }""");
+            var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create("Helper", [tree], refs,
+                new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(Microsoft.CodeAnalysis.OutputKind.DynamicallyLinkedLibrary));
+            using (var dll = File.Create(Path.Combine(stage, "lib", "Helper.dll"))) Assert.True(compilation.Emit(dll).Success);
+            var zip = dir.File("withlib-" + label + ".zip");
+            System.IO.Compression.ZipFile.CreateFromDirectory(stage, zip);
+            return zip;
+        }
+
+        var (host, registry, _) = NewHost(dir);
+        var v1 = host.Install(PackWithLib(dir, "1.0.0"));
+        Assert.True(v1.State == PluginState.Active, v1.Error);
+        Assert.Equal("1.0.0", registry.Get(Assert.Single(v1.CommandIds)).Title);
+
+        var v2 = host.Install(PackWithLib(dir, "2.0.0"));
+        Assert.True(v2.State == PluginState.Active, v2.Error);
+        Assert.Equal("2.0.0", registry.Get(Assert.Single(v2.CommandIds)).Title);
+    }
 }

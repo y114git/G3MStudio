@@ -248,7 +248,7 @@ public sealed class PluginsWindow : Window
         var selected = Selected?.Folder;
         _list.ItemsSource = _host.Plugins.Select(plugin =>
         {
-            var enabled = new CheckBox { Content = Loc.Current["plugins.enabled"], IsChecked = plugin.State == PluginState.Active, Tag = plugin };
+            var enabled = new CheckBox { Content = Loc.Current["plugins.enabled"], IsChecked = !_host.IsDisabled(plugin) && plugin.State != PluginState.Failed, Tag = plugin };
             Avalonia.Automation.AutomationProperties.SetName(enabled, Loc.Current.Format("plugins.enabledFor", ("name", plugin.Manifest.Name)));
             enabled.IsCheckedChanged += (_, _) =>
             {

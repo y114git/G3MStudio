@@ -202,6 +202,12 @@ public sealed class PluginHost
     /// <summary>A plugin panel was opened from its command: the window should show the content.</summary>
     public event Action<string, Func<object>>? PanelRequested;
 
+    private HashSet<string>? _disabled;
+
+    private HashSet<string> DisabledSet() => _disabled ??= LoadDisabled();
+
+    public bool IsDisabled(PluginInfo plugin) => DisabledSet().Contains(plugin.Manifest.Id);
+
     private string StateFile => _userData.Combine("plugins.json");
 
     private HashSet<string> LoadDisabled()
@@ -216,12 +222,13 @@ public sealed class PluginHost
         }
     }
 
-    private void SaveDisabled() => UserData.WriteAllTextAtomic(StateFile, JsonSerializer.Serialize(_plugins.Where(p => p.State == PluginState.Disabled).Select(p => p.Manifest.Id).ToHashSet()));
+    // Only plugins that are installed: a deleted plugin installed again starts as the user sets it then.
+    private void SaveDisabled() => UserData.WriteAllTextAtomic(StateFile, JsonSerializer.Serialize(DisabledSet().Where(id => _plugins.Any(p => p.Manifest.Id == id)).ToHashSet()));
 
     /// <summary>Reads every plugin folder and starts the ones that are not turned off. Plugins already known are stopped and read again.</summary>
     public void Load()
     {
-        var disabled = LoadDisabled();
+        var disabled = _disabled = LoadDisabled();
         foreach (var plugin in _plugins.ToList()) Stop(plugin);
         _plugins.Clear();
         Directory.CreateDirectory(Folder);
@@ -256,14 +263,16 @@ public sealed class PluginHost
 
     public void Enable(PluginInfo plugin)
     {
-        if (plugin.State == PluginState.Active) return;
-        Start(plugin);
+        var removed = DisabledSet().Remove(plugin.Manifest.Id);
+        if (plugin.State == PluginState.Active && !removed) return;
+        if (Enabled && plugin.State != PluginState.Active) Start(plugin);
         SaveDisabled();
         Changed?.Invoke();
     }
 
     public void Disable(PluginInfo plugin)
     {
+        DisabledSet().Add(plugin.Manifest.Id);
         Stop(plugin);
         plugin.State = PluginState.Disabled;
         plugin.Error = null;
@@ -279,7 +288,7 @@ public sealed class PluginHost
         plugin.Manifest = fresh.Manifest;
         plugin.State = fresh.State;
         plugin.Error = fresh.Error;
-        if (fresh.State != PluginState.Failed) Start(plugin);
+        if (fresh.State != PluginState.Failed && Enabled && !IsDisabled(plugin)) Start(plugin);
         Changed?.Invoke();
     }
 
@@ -314,7 +323,7 @@ public sealed class PluginHost
         plugin.Manifest = fresh.Manifest;
         plugin.State = fresh.State;
         plugin.Error = fresh.Error;
-        if (fresh.State != PluginState.Failed) Start(plugin, bytes, error);
+        if (fresh.State != PluginState.Failed && Enabled && !IsDisabled(plugin)) Start(plugin, bytes, error);
         Changed?.Invoke();
     }
 
@@ -328,7 +337,14 @@ public sealed class PluginHost
             var context = new AssemblyLoadContext(plugin.Manifest.Id, isCollectible: true);
             plugin.Context = context;
             var libs = Path.Combine(plugin.Folder, "lib");
-            context.Resolving += (_, name) => File.Exists(Path.Combine(libs, name.Name + ".dll")) ? context.LoadFromAssemblyPath(Path.Combine(libs, name.Name + ".dll")) : null;
+            // Read into memory so the DLL is not held open on Windows when an update moves the plugin folder.
+            context.Resolving += (_, name) =>
+            {
+                var dll = name.Name is null ? null : Path.Combine(libs, name.Name + ".dll");
+                if (dll is null || !File.Exists(dll)) return null;
+                using var lib = new MemoryStream(File.ReadAllBytes(dll));
+                return context.LoadFromStream(lib);
+            };
             using var stream = new MemoryStream(bytes);
             plugin.Settings = OpenSettings(plugin);
             var assembly = context.LoadFromStream(stream);
@@ -384,7 +400,7 @@ public sealed class PluginHost
         // The usings every .NET project gets, so a plugin does not need a block of using lines to use List, Task or File.
         var trees = sources.Select(f => CSharpSyntaxTree.ParseText(File.ReadAllText(f), path: f, encoding: Encoding.UTF8))
             .Append(CSharpSyntaxTree.ParseText("global using System; global using System.Collections.Generic; global using System.IO; global using System.Linq; global using System.Threading; global using System.Threading.Tasks;"));
-        var references = HostReferences.Value.Concat(libs.Select(l => MetadataReference.CreateFromFile(l)));
+        var references = HostReferences.Value.Concat(libs.Select(l => MetadataReference.CreateFromImage(File.ReadAllBytes(l))));
         var compilation = CSharpCompilation.Create("Plugin_" + new string([.. plugin.Manifest.Id.Where(char.IsLetterOrDigit)]), trees, references,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release, nullableContextOptions: NullableContextOptions.Enable));
         using var output = new MemoryStream();
