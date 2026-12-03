@@ -161,24 +161,21 @@ public sealed partial class ProjectLink
     /// </summary>
     public async Task<SaveResult?> BringInFolderAsync(SavePipeline pipeline, CancellationToken cancellationToken = default)
     {
-        List<(string Type, string Name, string Path)> outside = [];
+        if (DataFileChanged) return await OverwriteDataFileAsync(pipeline, cancellationToken);
         var started = DateTime.UtcNow;
-        if (!DataFileChanged)
+        // shortcut: a write of everything (_full) cannot spare single resources, so it still overwrites the pasted folder; upgrade when such edits show up in practice.
+        var outside = await FoldersChangedOutsideAsync(cancellationToken);
+        if (outside.Count == 0 && NotSynced == 0 && !HasPendingWrite && !await HasNewFoldersAsync(cancellationToken))
         {
-            // shortcut: a write of everything (_full) cannot spare single resources, so it still overwrites the pasted folder; upgrade when such edits show up in practice.
-            outside = await FoldersChangedOutsideAsync(cancellationToken);
-            if (outside.Count == 0 && NotSynced == 0 && !HasPendingWrite && !await HasNewFoldersAsync(cancellationToken))
-            {
-                // Nothing changed in the folder or the data file: the quick check starts from here next time.
-                Know(started);
-                return null;
-            }
-            _touched.RemoveWhere(t => t.Name is not null && outside.Any(o => o.Type == t.Type && o.Name == t.Name));
-            if (NotSynced > 0 || HasPendingWrite)
-            {
-                var synced = await SyncAsync(pipeline, null, cancellationToken);
-                if (!synced.Saved) return synced;
-            }
+            // Nothing changed in the folder or the data file: the quick check starts from here next time.
+            Know(started);
+            return null;
+        }
+        _touched.RemoveWhere(t => t.Name is not null && outside.Any(o => o.Type == t.Type && o.Name == t.Name));
+        if (NotSynced > 0 || HasPendingWrite)
+        {
+            var synced = await SyncAsync(pipeline, null, cancellationToken);
+            if (!synced.Saved) return synced;
         }
 
         return await OverwriteDataFileAsync(pipeline, outside, cancellationToken);

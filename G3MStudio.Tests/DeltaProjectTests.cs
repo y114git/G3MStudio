@@ -145,6 +145,39 @@ public sealed class DeltaProjectTests
     }
 
     [Fact]
+    public async Task BringInFolderRebasesADeltaProjectOntoAnUpdatedGameFile()
+    {
+        using var dir = new TempDir();
+        var ct = TestContext.Current.CancellationToken;
+        var session = new ProjectMergeTests.Session(dir);
+        var path = TestData.WriteSample(dir, objects: 3, withCode: true);
+        var workspace = await session.Open(path);
+        var link = await session.Service.Projects.EnableDeltaAsync(workspace, null, dir.File("projects"), cancellationToken: ct);
+        workspace.Edit(new EditCodeCommand("gml_Script_probe", "return 2;"));
+        Assert.True((await link.SyncAsync(session.Pipeline, cancellationToken: ct)).Saved);
+        session.Service.Close();
+
+        using (var update = TestData.Create(4, true)) TestData.Write(path, update);
+        var updated = await DataFileIdentity.ComputeAsync(path, ct);
+        var again = await session.Open(path);
+        Assert.True(again.Project!.DataFileChanged);
+
+        Assert.True((await again.Project.BringInFolderAsync(session.Pipeline, ct))!.Saved);
+        var ported = await session.Open(path);
+        Assert.False(ported.Project!.DataFileChanged);
+        Assert.NotNull(ported.Data.GameObjects.ByName("obj_3"));
+        Assert.Contains("return 2", Code(ported.Data), StringComparison.Ordinal);
+
+        // A later full comparison compares against the updated game file, so obj_3 stays out of the mod.
+        var index = ported.Data.Strings.ToList().FindIndex(s => s?.Content == "obj_1");
+        ported.Edit(new EditStringCommand(index, "obj_renamed"));
+        Assert.True((await ported.Project.SyncAsync(session.Pipeline, cancellationToken: ct)).Saved);
+        var project = await Project(ported.Project);
+        Assert.Equal(updated.Md5, project.BaseFile.Md5, ignoreCase: true);
+        Assert.DoesNotContain(project.Resources, r => r.Name == "obj_3");
+    }
+
+    [Fact]
     public async Task AUtmtProjectConvertsToADeltaProject()
     {
         using var f = new UtmtImportTests.Fixture();
