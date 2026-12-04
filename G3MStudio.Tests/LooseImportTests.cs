@@ -59,6 +59,7 @@ public sealed class LooseImportTests
         var item = ResourceImport.FramesFor(data, "bg_strip4", [dir.File("bg_strip4.png")]);
         Assert.Null(item.Refusal);
         Assert.Equal((1, 32, 6), item.Frames);
+        Assert.Equal(4, ResourceImport.FramesFor(data, "hero", [dir.File("bg_strip4.png")]).Frames?.Count); // another sprite's picture still splits
     }
 
     [Fact]
