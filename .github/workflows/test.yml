@@ -19,24 +19,26 @@ permissions:
 
 jobs:
   test:
-    name: ${{ matrix.name }}
+    name: ${{ matrix.name }} (${{ matrix.part }}/${{ matrix.parts }})
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
+      # Each system runs its suite as parts on separate runners. At most five macOS jobs run at once on a free plan, so macOS has five parts in all.
       matrix:
         include:
-          - name: Windows x64
-            runner: windows-latest
-          - name: Windows arm64
-            runner: windows-11-arm
-          - name: Linux x64
-            runner: ubuntu-latest
-          - name: Linux arm64
-            runner: ubuntu-24.04-arm
-          - name: macOS x64
-            runner: macos-26-intel
-          - name: macOS arm64
-            runner: macos-26
+          - { name: Windows x64, runner: windows-latest, parts: 2, part: 1 }
+          - { name: Windows x64, runner: windows-latest, parts: 2, part: 2 }
+          - { name: Windows arm64, runner: windows-11-arm, parts: 2, part: 1 }
+          - { name: Windows arm64, runner: windows-11-arm, parts: 2, part: 2 }
+          - { name: Linux x64, runner: ubuntu-latest, parts: 2, part: 1 }
+          - { name: Linux x64, runner: ubuntu-latest, parts: 2, part: 2 }
+          - { name: Linux arm64, runner: ubuntu-24.04-arm, parts: 2, part: 1 }
+          - { name: Linux arm64, runner: ubuntu-24.04-arm, parts: 2, part: 2 }
+          - { name: macOS x64, runner: macos-26-intel, parts: 2, part: 1 }
+          - { name: macOS x64, runner: macos-26-intel, parts: 2, part: 2 }
+          - { name: macOS arm64, runner: macos-26, parts: 3, part: 1 }
+          - { name: macOS arm64, runner: macos-26, parts: 3, part: 2 }
+          - { name: macOS arm64, runner: macos-26, parts: 3, part: 3 }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -55,6 +57,8 @@ jobs:
         shell: bash
         env:
           TEST_CONFIGURATION: Release
+          TEST_PARTS: ${{ matrix.parts }}
+          TEST_PART: ${{ matrix.part }}
         run: |
           cpus="$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
           bash tools/test-parallel.sh $(( cpus > 2 ? cpus - 1 : 2 ))
@@ -62,7 +66,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: test-output-${{ matrix.name }}
+          name: test-output-${{ matrix.name }}-${{ matrix.part }}
           path: .test-shards/*.txt
           include-hidden-files: true
           retention-days: 14

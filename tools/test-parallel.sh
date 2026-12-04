@@ -4,6 +4,7 @@
 # Usage: tools/test-parallel.sh [shards] [previous.trx]   (shards can also come from TEST_SHARDS, the output folder from TEST_OUT; default shards = min(cpu/3, 6): more processes only fight over the cores; the trx, by default the last run, only balances the split)
 # A test that only missed a time budget in a shard runs once more on its own: budgets measured while the other shards draw use more than they would alone.
 # It counts as passed only when that run passes, and the summary names it. Any other failure fails the run. TEST_CONFIGURATION picks the build configuration (Debug by default).
+# TEST_PARTS and TEST_PART (1-based) run one part of the classes, so several CI jobs share the suite; tools/test-weights.tsv (class, seconds) balances the parts.
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -26,23 +27,36 @@ dotnet test G3MStudio.Tests --no-build --nologo -c "$config" --list-tests 2>/dev
   | sed -En 's/^ *(G3MStudio\.Tests\.[A-Za-z0-9_]*)\.[A-Za-z0-9_]*(\(.*\))?$/\1/p' | sort | uniq -c | sort -rn > "$out/classes.txt"
 [ -s "$out/classes.txt" ] || { echo "no tests found"; exit 1; }
 
-"$py" - "$out" "$shards" "$trx" <<'PY'
-import sys, re, collections
-out, n, trx = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+"$py" - "$out" "$shards" "$trx" "${TEST_PARTS:-1}" "${TEST_PART:-1}" "$root/tools/test-weights.tsv" <<'PY'
+import sys, re, os, collections
+out, n, trx, parts, part, saved = sys.argv[1], int(sys.argv[2]), sys.argv[3], int(sys.argv[4]), int(sys.argv[5]), sys.argv[6]
 weight = collections.defaultdict(float)
 if trx:
     for name, dur in re.findall(r'<UnitTestResult [^>]*?testName="([^"]*)"[^>]*?duration="([^"]*)"', open(trx, encoding='utf-8').read()):
         h, m, s = dur.split(':')
         weight[name.split('(')[0].rsplit('.', 1)[0]] += int(h) * 3600 + int(m) * 60 + float(s)
+elif os.path.exists(saved):
+    # Seconds per class from an earlier full run: every CI job of a split computes the same parts from it.
+    for line in open(saved, encoding='utf-8'):
+        name, seconds = line.split('	')
+        weight[name] = float(seconds)
 classes = []
 for line in open(out + '/classes.txt'):
     count, name = line.split()
     classes.append((weight.get(name, int(count) * 0.2), name))
 classes.sort(reverse=True)
-loads, groups = [0.0] * n, [[] for _ in range(n)]
-for w, name in classes:
-    i = loads.index(min(loads))
-    loads[i] += w; groups[i].append(name)
+
+def split(items, k):
+    loads, groups = [0.0] * k, [[] for _ in range(k)]
+    for w, name in items:
+        i = loads.index(min(loads))
+        loads[i] += w; groups[i].append((w, name))
+    return groups
+
+if parts > 1:
+    classes = split(classes, parts)[part - 1]
+# An empty filter would run every test, so a part with fewer classes than shards uses fewer processes.
+groups = [[name for _, name in g] for g in split(classes, n) if g]
 for i, g in enumerate(groups):
     open(f'{out}/shard{i}.filter', 'w').write('|'.join('FullyQualifiedName~' + c + '.' for c in g))
 PY
