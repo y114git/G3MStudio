@@ -454,7 +454,7 @@ public static partial class ResourceImport
     /// </summary>
     public static ImportItem FramesFor(GameMakerData data, string sprite, IReadOnlyList<string> files)
     {
-        var item = Settle(data, WithPictures(new ImportItem("sprites", sprite, ImportParts.Pictures, CopyPlanner.Exists(data, "sprites", sprite)), ByTrailingNumber(files)));
+        var item = Settle(data, WithPictures(new ImportItem("sprites", sprite, ImportParts.Pictures, CopyPlanner.Exists(data, "sprites", sprite)) { Strip = files is [var one] ? SheetSplit.StripCount(one) ?? 0 : 0 }, ByTrailingNumber(files)));
         // Trimmed frames can be matched to new pictures one by one only; with another count nothing says where the pictures go and the sprite would come out broken.
         if (item.Refusal is null && item.Placement is null && data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) is { } held && held.Textures.Count != item.Sizes.Count
             && FramePicture.HasTrimmedFrames(held) && item.Sizes.Any(size => size != ((int)held.Width, (int)held.Height)))

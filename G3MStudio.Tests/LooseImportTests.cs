@@ -33,6 +33,19 @@ public sealed class LooseImportTests
     }
 
     [Fact]
+    public void ReplaceFramesTakesAStripPictureAsItsFrames()
+    {
+        using var dir = new TempDir();
+        using var data = TestData.Create(0);
+        TestData.AddPage(data);
+        Picture(dir.File("hero_strip4.png"), 32, 6);
+
+        var item = ResourceImport.FramesFor(data, "hero", [dir.File("hero_strip4.png")]);
+        Assert.Null(item.Refusal);
+        Assert.Equal((4, 8, 6), item.Frames);
+    }
+
+    [Fact]
     public void AStripThatDoesNotSplitEvenlyIsRefused()
     {
         using var dir = new TempDir();
