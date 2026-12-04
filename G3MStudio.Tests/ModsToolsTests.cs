@@ -101,6 +101,37 @@ public sealed class ModsToolsTests
     }
 
     [Fact]
+    public async Task ApplyXDeltaRunsTheConfiguredProgramAndWritesTheOutputOnSuccess()
+    {
+        using var dir = new TempDir();
+        var data = TestData.WriteSample(dir, "data.win", 2, true);
+        var patch = dir.File("p.xdelta");
+        await File.WriteAllTextAsync(patch, "patch", TestContext.Current.CancellationToken);
+        var output = dir.File("out.win");
+        // A stand-in for xdelta3 that writes a marker to its last argument, the output file.
+        var tool = dir.File(OperatingSystem.IsWindows() ? "fake-xdelta3.cmd" : "fake-xdelta3");
+        await File.WriteAllTextAsync(tool, OperatingSystem.IsWindows()
+            ? "@echo off\r\n:next\r\nif \"%~2\"==\"\" goto done\r\nshift\r\ngoto next\r\n:done\r\necho patched>\"%~1\"\r\nexit /b 0\r\n"
+            : "#!/bin/sh\nfor last; do :; done\necho patched > \"$last\"\n", TestContext.Current.CancellationToken);
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(tool, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                window.Workspaces.Settings.Update(x => x with { Mods = x.Mods with { XDeltaPath = tool } });
+                var answers = new Queue<string>([data, patch, output]);
+                window.FilePicker = (_, _) => Task.FromResult<string?>(answers.Dequeue());
+                await window.ApplyXDeltaAsync();
+                Assert.Contains(window.Notifications.Active, n => n.Text.Contains(output, StringComparison.Ordinal));
+                Assert.Equal("patched", (await File.ReadAllTextAsync(output, TestContext.Current.CancellationToken)).Trim());
+                Assert.Empty(Directory.GetFiles(dir.Path, "*.tmp-*"));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public void XDeltaToolFindsTheConfiguredFileOrOneOnThePath()
     {
         using var dir = new TempDir();
