@@ -210,7 +210,6 @@ public sealed partial class MainWindow
         if (Workspaces.Current is not { } workspace) return true;
         // Save commits the text typed in code editors first (design/shell.md 14.2 item 1); one that does not compile stops it.
         if (!ApplyCodeEditors()) return false;
-        if (Workspaces.Settings.Current.CheckBeforeSave && !await CheckBeforeSaveAsync(workspace)) return false;
         // Writing and checking a large file takes seconds: the progress overlay with its Cancel button shows unless an export already owns it.
         using var source = new CancellationTokenSource();
         var overlay = _exporting is null;
@@ -223,6 +222,9 @@ public sealed partial class MainWindow
 
         try
         {
+            // A save that writes only the project leaves the data file as it is, so there is nothing to check
+            var writesData = workspace.Project is not { } project || (sync ?? project.Settings.AutoSync == G3MStudio.Core.Projects.Trigger.OnSave);
+            if (writesData && Workspaces.Settings.Current.CheckBeforeSave && !await CheckBeforeSaveAsync(workspace)) return false;
             return await SaveOrSyncAsync(workspace, async () => workspace.Project is { } link ? await link.SaveAsync(Pipeline, sync, null, source.Token) : await workspace.SaveAsync(Pipeline, null, source.Token));
         }
         finally

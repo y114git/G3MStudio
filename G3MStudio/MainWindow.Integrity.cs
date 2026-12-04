@@ -1,4 +1,5 @@
 using G3MLib.Modding.Integrity;
+using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Localization;
 
@@ -50,13 +51,43 @@ public sealed partial class MainWindow
         });
     }
 
-    /// <summary>Settings > Files: the problems found before a save go to the Problems panel, and the save goes on only when the user says so.</summary>
+    /// <summary>
+    /// Settings > Files: the problems found before Save or Save As go to the Problems panel, and the save goes on only when the user says so.
+    /// A check that fails itself does not stop the save: the save reads the written file back anyway.
+    /// </summary>
     private async Task<bool> CheckBeforeSaveAsync(Workspace workspace)
     {
-        var issues = await Task.Run(() =>
+        // A second Save while the check or its question is open does not start another one
+        if (_checkingBeforeSave) return false;
+        _checkingBeforeSave = true;
+        try
         {
-            using (workspace.Lock.Read()) return DataIntegrityService.ValidateOnly(workspace.Data).Issues;
-        });
+            return await CheckBeforeSaveCoreAsync(workspace);
+        }
+        finally
+        {
+            _checkingBeforeSave = false;
+        }
+    }
+
+    private bool _checkingBeforeSave;
+
+    private async Task<bool> CheckBeforeSaveCoreAsync(Workspace workspace)
+    {
+        IReadOnlyList<IntegrityIssue> issues;
+        try
+        {
+            issues = await Task.Run(() =>
+            {
+                using (workspace.Lock.Read()) return DataIntegrityService.ValidateOnly(workspace.Data).Issues;
+            });
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            FailureReport.Report(e, "save-check", FailureReport.FileTags(workspace.Path, workspace.Data));
+            return true;
+        }
+
         var found = ShowIntegrity(workspace, IntegrityProblems.From(issues));
         return found == 0 || await Confirm(Loc.Current["integrity.beforeSaveTitle"], Loc.Current.Format("integrity.beforeSave", ("count", found)));
     }

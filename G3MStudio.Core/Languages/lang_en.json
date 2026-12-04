@@ -1276,7 +1276,7 @@
     "files": "Files",
     "backups": "Backups of the data file (1 to 100)",
     "backupsTip": "Each backup is a full copy of the data file, so 100 backups of a 500 MB file take 50 GB on disk, and every save renames each backup once.",
-    "checkBeforeSave": "Check the data file for broken links before saving",
+    "checkBeforeSave": "Check the data file for broken links before Save and Save As",
     "askOnClose": "Ask before closing with unsaved changes",
     "askRisky": "Ask before risky actions and offer to do them anyway",
     "unsafeSilently": "Allow risky actions without asking",

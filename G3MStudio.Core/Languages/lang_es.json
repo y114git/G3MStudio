@@ -1276,7 +1276,7 @@
     "files": "Archivos",
     "backups": "Copias de seguridad del archivo de datos (1 a 100)",
     "backupsTip": "Cada copia de seguridad es una copia completa del archivo de datos: 100 copias de un archivo de 500 MB ocupan 50 GB en disco, y cada guardado renombra cada copia una vez.",
-    "checkBeforeSave": "Buscar enlaces rotos en el archivo de datos antes de guardar",
+    "checkBeforeSave": "Buscar enlaces rotos en el archivo de datos antes de Guardar y Guardar como",
     "askOnClose": "Preguntar antes de cerrar con cambios sin guardar",
     "askRisky": "Preguntar antes de acciones arriesgadas y permitir hacerlas igualmente",
     "unsafeSilently": "Permitir acciones arriesgadas sin preguntar",

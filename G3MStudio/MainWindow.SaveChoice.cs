@@ -5,7 +5,10 @@ using G3MStudio.Core.Workspace;
 
 namespace G3MStudio;
 
-/// <summary>The Save command (menu, Ctrl+S, toolbar): the first-save question and the remembered answer. Close, Run and autosave call <see cref="SaveAsync"/> and never ask.</summary>
+/// <summary>
+/// The Save command (menu, Ctrl+S, toolbar): the first-save question and the remembered answer. Close, Run and autosave call <see cref="SaveAsync"/> without
+/// that question; with Settings > Files > check before saving on, a file with problems still asks whether to save.
+/// </summary>
 public sealed partial class MainWindow
 {
     /// <summary>Replaces the Save question; the argument is whether the file has a project. Returns the answer, or null for cancel. Tests set it.</summary>
