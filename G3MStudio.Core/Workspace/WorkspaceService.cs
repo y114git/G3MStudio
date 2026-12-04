@@ -53,7 +53,22 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
             }
         }
         Close();
-        if (reopen && previous is not null) await previous.Released.WaitAsync(cancellationToken); // a background job of the closed file keeps its journal until the job ends
+        if (reopen && previous is not null)
+        {
+            try { await previous.Released.WaitAsync(cancellationToken); } // a background job of the closed file keeps its journal until the job ends
+            catch
+            {
+                data.Dispose();
+                throw;
+            }
+
+            // A save of the closed file finished during the wait: what was read is the file before it, so read the saved one
+            if (FileStamp.Of(full) != stamp)
+            {
+                data.Dispose();
+                return await OpenAsync(path, progress, cancellationToken);
+            }
+        }
         var workspace = new Workspace(full, await identity, data, warnings);
         workspace.RememberStamp(stamp);
         _ = workspace.ExternalAudio; // made now: an audio group edit replayed from the journal finds it through the model

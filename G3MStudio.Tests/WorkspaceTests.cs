@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using G3MLib.DataFile;
+using G3MLib.DataFile.Models;
 using G3MStudio.Core.Workspace;
 
 namespace G3MStudio.Tests;
@@ -22,6 +23,64 @@ public sealed class WorkspaceTests
     {
         var userData = new UserData(dir.File("user"));
         return new WorkspaceService(userData, RecentFiles.Load(userData));
+    }
+
+    [Fact]
+    public async Task ClosingTheFileDuringABackgroundReadReleasesTheModelAfterTheRead()
+    {
+        var (workspace, dir) = await EditorButtonTests.OpenAsync();
+        using (dir)
+        {
+            using var started = new ManualResetEventSlim();
+            using var go = new ManualResetEventSlim();
+            var read = workspace.ReadInBackground(data =>
+            {
+                started.Set();
+                go.Wait(TestContext.Current.CancellationToken);
+                return data.Sprites.Count;
+            }, TestContext.Current.CancellationToken);
+            started.Wait(TestContext.Current.CancellationToken);
+
+            workspace.Dispose(); // as a close during the check before saving
+            Assert.False(workspace.Released.IsCompleted);
+            go.Set();
+
+            Assert.True(await read > 0);
+            await workspace.Released.WaitAsync(TestContext.Current.CancellationToken);
+            await Assert.ThrowsAsync<OperationCanceledException>(() => workspace.ReadInBackground(data => 0, TestContext.Current.CancellationToken));
+        }
+    }
+
+    [Fact]
+    public async Task AReopenWaitingForAJobOfTheClosedFileReadsTheFileThatJobSaved()
+    {
+        using var dir = new TempDir();
+        string file;
+        using (var data = TestData.Create(0)) file = TestData.Write(dir.File("data.win"), data);
+        var userData = new UserData(dir.File("user"));
+        var service = new WorkspaceService(userData, RecentFiles.Load(userData));
+        var first = await service.OpenAsync(file, cancellationToken: TestContext.Current.CancellationToken);
+        using var go = new ManualResetEventSlim();
+        var job = first.ReadInBackground(_ =>
+        {
+            go.Wait(TestContext.Current.CancellationToken);
+            return 0;
+        }, TestContext.Current.CancellationToken);
+
+        var reopen = service.OpenAsync(file, cancellationToken: TestContext.Current.CancellationToken);
+        while (!first.IsClosed) await Task.Delay(10, TestContext.Current.CancellationToken); // read, closed, now waiting for the job
+        using (var saved = TestData.Create(0))
+        {
+#pragma warning disable CA2000 // the model owns the sprite
+            saved.Sprites.Add(new GameMakerSprite { Name = saved.Strings.MakeString("spr_saved") });
+#pragma warning restore CA2000
+            TestData.Write(file, saved); // what a save of the closed file would leave
+        }
+
+        go.Set();
+        await job;
+        using var second = await reopen;
+        Assert.NotNull(second.Data.Sprites.ByName("spr_saved"));
     }
 
     [Fact]

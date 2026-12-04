@@ -1,3 +1,4 @@
+using G3MLib.DataFile;
 using G3MLib.DataFile.Decompiler;
 
 namespace G3MStudio.Core.Workspace;
@@ -95,6 +96,25 @@ public sealed partial class Workspace
         }
 
         return true;
+    }
+
+    /// <summary>Reads the model off the UI thread under the read lock; closing the file waits for the read instead of releasing the model under it.</summary>
+    /// <exception cref="OperationCanceledException">Cancelled, or the file is already closing.</exception>
+    public async Task<T> ReadInBackground<T>(Func<GameMakerData, T> read, CancellationToken cancellationToken)
+    {
+        try { Enter(); }
+        catch (ObjectDisposedException e) { throw new OperationCanceledException("The file is closing.", e); }
+        try
+        {
+            return await Task.Run(() =>
+            {
+                using (Lock.Read()) return read(Data);
+            }, cancellationToken);
+        }
+        finally
+        {
+            Leave();
+        }
     }
 
     /// <summary>

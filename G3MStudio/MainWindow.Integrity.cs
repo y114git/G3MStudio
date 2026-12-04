@@ -19,10 +19,7 @@ public sealed partial class MainWindow
         if (Workspaces.Current is not { } workspace || !ApplyCodeEditors()) return;
         await RunPatchAsync("integrity.checking", async token =>
         {
-            var issues = await Task.Run(() =>
-            {
-                using (workspace.Lock.Read()) return DataIntegrityService.ValidateOnly(workspace.Data).Issues;
-            }, token);
+            var issues = await workspace.ReadInBackground(data => DataIntegrityService.ValidateOnly(data).Issues, token);
             var found = ShowIntegrity(workspace, IntegrityProblems.From(issues));
             return (true, found == 0 ? Loc.Current["integrity.clean"] : Loc.Current.Format("integrity.found", ("count", found)));
         });
@@ -80,13 +77,15 @@ public sealed partial class MainWindow
         IReadOnlyList<IntegrityIssue> issues;
         try
         {
-            issues = await Task.Run(() =>
-            {
-                using (workspace.Lock.Read()) return DataIntegrityService.ValidateOnly(workspace.Data).Issues;
-            }, cancellationToken);
+            issues = await MemoryLimit.RetryOnOutOfMemoryAsync(() => workspace.ReadInBackground(data => DataIntegrityService.ValidateOnly(data).Issues, cancellationToken), Memory.Relieve);
         }
         catch (OperationCanceledException)
         {
+            return false; // cancelled, or the file closed meanwhile
+        }
+        catch (OutOfMemoryException)
+        {
+            NotifyOutOfMemory("memory.opSave");
             return false;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -102,6 +101,8 @@ public sealed partial class MainWindow
         if (found == 0) return true;
         // The question is about the rows in the Problems panel, so the save overlay steps aside while it is open
         var overlay = Progress.IsVisible;
+        _progressTimer?.Dispose(); // a pending delay must not bring the overlay back over the question
+        _progressTimer = null;
         Progress.IsVisible = false;
         try
         {
@@ -110,6 +111,7 @@ public sealed partial class MainWindow
         finally
         {
             Progress.IsVisible = overlay;
+            if (!overlay) ShowProgress();
         }
     }
 
