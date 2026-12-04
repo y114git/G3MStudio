@@ -21,9 +21,11 @@ public sealed class DockDefaultTests
                 window.Height = height;
                 window.Workspaces.Settings.Update(x => x with { UiScale = uiScale });
                 await window.OpenAsync(path);
-                Assert.Equal(folded, window.Docking.IsFolded("bottom"));
+                var bottom = window.Docking.Find<Dock.Model.Controls.IToolDock>("BottomDock");
+                Assert.True(folded == window.Docking.IsFolded("bottom"),
+                    $"height {window.Height}, bounds {window.Bounds.Height}, scale {window.Workspaces.Settings.Current.UiScale}, bottom share {bottom?.Proportion}");
                 Assert.False(window.Docking.IsFolded("left"));
-                if (!folded) Assert.True(window.Docking.Find<Dock.Model.Controls.IToolDock>("BottomDock")!.Proportion <= 0.2, "the bottom dock takes at most a fifth");
+                if (!folded) Assert.True(bottom!.Proportion <= 0.2, "the bottom dock takes at most a fifth");
             }
             finally { window.Close(); }
         });
