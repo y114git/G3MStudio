@@ -149,12 +149,31 @@ public sealed class SequenceCanvas : Control
     /// <summary>What is drawn now; a test reads it.</summary>
     public IReadOnlyList<SequenceSprite> Sprites => SequenceEvaluator.At(_sequence, Frame);
 
-    private async Task LoadAsync(GameMakerSprite sprite, int image)
+    // One batch for the frames a render found missing, so sprites that share a texture page decode it once
+    private async Task LoadAsync(List<(GameMakerSprite Sprite, int Image)> keys)
     {
-        _pictures[(sprite, image)] = null;
-        if (sprite.Textures is not { Count: > 0 } || sprite.Textures[image % sprite.Textures.Count].Texture is not { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } item || await _textures.GetPieceAsync(item) is not { } bitmap) return;
-        _pictures[(sprite, image)] = bitmap; // a piece the texture cache owns
-        InvalidateVisual();
+        var items = new Dictionary<(GameMakerSprite, int), GameMakerTexturePageItem>();
+        foreach (var (sprite, image) in keys)
+        {
+            _pictures[(sprite, image)] = null;
+            if (sprite.Textures is { Count: > 0 } && sprite.Textures[image % sprite.Textures.Count].Texture is { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } item)
+                items[(sprite, image)] = item;
+        }
+
+        if (items.Count == 0) return;
+        try
+        {
+            // One batch per page: a page that cannot be decoded leaves only its own frames empty
+            await Task.WhenAll(items.GroupBy(p => p.Value.TexturePage).Select(async page =>
+            {
+                var pieces = await _textures.GetPiecesAsync(page.Select(p => p.Value).Distinct());
+                foreach (var (key, item) in page) _pictures[key] = pieces[item]; // pieces the texture cache owns
+            }));
+        }
+        finally
+        {
+            InvalidateVisual();
+        }
     }
 
     /// <summary>
@@ -195,11 +214,12 @@ public sealed class SequenceCanvas : Control
         context.DrawLine(guide, shift - new Vector(0, 8), shift + new Vector(0, 8));
         if (_sequence.Width > 0 && _sequence.Height > 0 && float.IsFinite(_sequence.Width) && float.IsFinite(_sequence.Height))
             context.DrawRectangle(null, guide, new Rect(shift + (new Vector(-_sequence.OriginX, -_sequence.OriginY) * zoom), new Size(_sequence.Width * zoom, _sequence.Height * zoom)));
+        List<(GameMakerSprite, int)>? missing = null;
         foreach (var shown in Sprites)
         {
             if (!_pictures.TryGetValue((shown.Sprite, shown.Image), out var picture))
             {
-                LoadAsync(shown.Sprite, shown.Image).Forget();
+                if (!(missing ??= []).Contains((shown.Sprite, shown.Image))) missing.Add((shown.Sprite, shown.Image));
                 continue;
             }
 
@@ -209,5 +229,7 @@ public sealed class SequenceCanvas : Control
             using (context.PushTransform(matrix))
                 context.DrawImage(picture, new Rect(picture.Size));
         }
+
+        if (missing is not null) LoadAsync(missing).Forget();
     }
 }
