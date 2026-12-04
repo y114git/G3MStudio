@@ -36,6 +36,7 @@ public sealed class ResourceListCommand : EditCommand
     private List<GameMakerCode>? _code;
     private List<GameMakerCodeLocals>? _locals;
     private List<GameMakerEmbeddedAudio>? _audio;
+    private bool _audioRemoved;
     private GameMakerSprite? _newSprite;
     private GameMakerTexturePageItem? _newFontSheet;
     private object? _item;
@@ -230,9 +231,26 @@ public sealed class ResourceListCommand : EditCommand
                 foreach (var entry in live.Where(g => ReferenceEquals(g.Code, own)).ToList()) live.Remove(entry);
             Drop(data, own);
         }
+        else if (_item is GameMakerSound { AudioFile: { } audio } sound && !data.Sounds.Any(s => s is not null && !ReferenceEquals(s, sound) && ReferenceEquals(s.AudioFile, audio)))
+        {
+            // The embedded audio only this sound plays goes with it, so a deleted sound leaves no dead bytes in the file; undo puts the whole audio list back
+            data.EmbeddedAudio.Remove(audio);
+            _audioRemoved = true;
+            RenumberAudio(data);
+        }
 
         list.RemoveAt(_at);
         Sync(data, list);
+    }
+
+    // Sounds of the main audio group keep the number of their entry next to the entry itself, and the library reads that number: it follows the list.
+    private static void RenumberAudio(GameMakerData data)
+    {
+        Dictionary<GameMakerEmbeddedAudio, int> at = new(ReferenceEqualityComparer.Instance);
+        foreach (var (i, entry) in data.EmbeddedAudio.Index())
+            if (entry is not null) at.TryAdd(entry, i);
+        foreach (var sound in data.Sounds)
+            if (sound?.AudioFile is { } audio && at.TryGetValue(audio, out var index)) sound.AudioID = index;
     }
 
     // The group drops the cached index after each step that can change references, so it is current here and one build serves every entry of a delete group.
@@ -305,6 +323,8 @@ public sealed class ResourceListCommand : EditCommand
         Sync(data, list);
         Refill(data.Code, _code);
         if (_audio is not null) Refill(data.EmbeddedAudio, _audio);
+        if (_audioRemoved) RenumberAudio(data);
+        _audioRemoved = false;
         if (_locals is not null && data.CodeLocals is { } locals) Refill(locals, _locals);
     }
 

@@ -176,4 +176,37 @@ public sealed class ResourceListTests
         Assert.Equal(audio, data.EmbeddedAudio.Count);
         Assert.DoesNotContain(data.Rooms, r => r.Name.Content == "rm_zz_new");
     }
+
+    [Fact]
+    public async Task DeletingASoundTakesTheAudioOnlyItPlaysAndUndoPutsItBack()
+    {
+        using var data = TestData.Create(0);
+        var history = new EditHistory(data);
+        foreach (var name in new[] { "snd_a", "snd_b", "snd_c" }) history.Execute(new ResourceListCommand("sounds", ResourceListCommand.New, name));
+        var (a, b, c) = (data.Sounds.ByName("snd_a")!, data.Sounds.ByName("snd_b")!, data.Sounds.ByName("snd_c")!);
+        c.AudioFile = b.AudioFile; // snd_b and snd_c share one entry
+        c.AudioID = b.AudioID;
+        var entries = data.EmbeddedAudio.ToList();
+
+        history.Execute(new ResourceListCommand("sounds", ResourceListCommand.Delete, "snd_a"));
+        Assert.DoesNotContain(a.AudioFile, data.EmbeddedAudio);
+        Assert.Equal(data.EmbeddedAudio.IndexOf(b.AudioFile!), b.AudioID);
+        history.Execute(new ResourceListCommand("sounds", ResourceListCommand.Delete, "snd_b"));
+        Assert.Contains(c.AudioFile, data.EmbeddedAudio); // still played by snd_c
+
+        using (var stream = new MemoryStream())
+        {
+            await GameMakerIO.WriteAsync(stream, data, cancellationToken: TestContext.Current.CancellationToken);
+            stream.Position = 0;
+            using var again = await GameMakerIO.ReadAsync(stream, cancellationToken: TestContext.Current.CancellationToken);
+            var read = again.Sounds.ByName("snd_c")!;
+            Assert.Equal(c.AudioFile!.Data, read.AudioFile!.Data);
+            Assert.Equal(again.EmbeddedAudio.IndexOf(read.AudioFile), read.AudioID);
+        }
+
+        history.Undo();
+        history.Undo();
+        Assert.Equal(entries, data.EmbeddedAudio);
+        Assert.Equal((entries.IndexOf(a.AudioFile!), entries.IndexOf(b.AudioFile!)), (a.AudioID, b.AudioID));
+    }
 }
