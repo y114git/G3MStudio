@@ -92,6 +92,8 @@ public sealed class SearchFocusTests
         using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(path, null, TestContext.Current.CancellationToken);
         await HeadlessApp.Run(async () =>
         {
+            // The delay is process-wide and other tests change it through the settings: start from the default.
+            EditorOptions.SetHoverDelay(new G3MStudio.Core.Settings.AppSettings().CodeHoverDelayMs);
             var tab = new CodeEditorTab(workspace, "gml_Script_probe");
             var window = new Window { Content = tab, Width = 900, Height = 600 };
             window.Show();
