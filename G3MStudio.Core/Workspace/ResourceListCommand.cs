@@ -66,17 +66,33 @@ public sealed class ResourceListCommand : EditCommand
         }
     }
 
-    public override IReadOnlyList<ProjectTouch>? Touches => [new(_type, _name), new("CodeEntries", null), new("Strings", null)];
+    public override IReadOnlyList<ProjectTouch>? Touches => _touches;
+
+    private IReadOnlyList<ProjectTouch>? _touches;
 
     public static ResourceListCommand FromArgs(IReadOnlyDictionary<string, string> a) => new(a["type"], a["operation"], a["name"], a.ContainsKey("force"), a.ContainsKey("global"));
 
     public override void Apply(GameMakerData data)
     {
         var (codeBefore, localsBefore, audioBefore) = (new List<GameMakerCode>(data.Code), data.CodeLocals is { } l ? new List<GameMakerCodeLocals>(l) : null, new List<GameMakerEmbeddedAudio>(data.EmbeddedAudio));
+        var texturesBefore = data.EmbeddedTextures.Count;
         if (_operation == New) Create(data);
         else if (_operation == Delete) Remove(data);
         else throw new InvalidDataException($"Unknown resource operation '{_operation}'.");
         (_code, _locals, _audio) = (codeBefore, localsBefore, audioBefore);
+        _touches = ProjectTouches(data, codeBefore, texturesBefore);
+    }
+
+    // The project files are keyed by project type ("Sounds", not the list key "sounds") and name. Lists numbered by position (embedded audio
+    // and textures), the start and end script lists and the collision events of other objects have no name to write by: then all of it is written.
+    private List<ProjectTouch>? ProjectTouches(GameMakerData data, List<GameMakerCode> codeBefore, int texturesBefore)
+    {
+        if (_item is null || RenameResourceCommand.ProjectTypes(_item) is not { } types || _audio?.Count != data.EmbeddedAudio.Count || texturesBefore != data.EmbeddedTextures.Count
+            || _shifted is { Count: > 0 } || _collisionLists is { Count: > 0 } || (_inits ?? []).Any(p => p.Live.Count != p.Before.Count))
+            return null;
+        var code = codeBefore.Except(data.Code).Concat(data.Code.Except(codeBefore)).Select(c => c.Name?.Content).OfType<string>();
+        return [.. types.Select(t => new ProjectTouch(t, RenameResourceCommand.WholeFile.Contains(t) ? null : _name)), .. code.Select(n => new ProjectTouch("CodeEntries", n)),
+            new("CodeEntries", null), new("Strings", null), new("Functions", null), new("Variables", null)]; // the unnamed code touch tells the editor caches to start over
     }
 
     /// <summary>
@@ -210,6 +226,7 @@ public sealed class ResourceListCommand : EditCommand
         _at = list.FindIndex(i => ResourceTypes.NameOf(i) == _name);
         if (_at < 0) throw new InvalidOperationException($"'{_name}' was not found in {_type}.");
         _item = list[_at];
+        _audioRemoved = false;
         if (_item is GameMakerVariable or GameMakerFunction && FreshUsages(data, _item) > 0)
             throw new InvalidOperationException($"'{_name}' is still used by code, so its table entry stays.");
         if (_item is GameMakerGameObject owner)
@@ -231,9 +248,11 @@ public sealed class ResourceListCommand : EditCommand
                 foreach (var entry in live.Where(g => ReferenceEquals(g.Code, own)).ToList()) live.Remove(entry);
             Drop(data, own);
         }
-        else if (_item is GameMakerSound { AudioFile: { } audio } sound && !data.Sounds.Any(s => s is not null && !ReferenceEquals(s, sound) && ReferenceEquals(s.AudioFile, audio)))
+        else if (_item is GameMakerSound { AudioFile: { } audio } sound
+            && !data.Sounds.Any(s => s is not null && !ReferenceEquals(s, sound) && (ReferenceEquals(s.AudioFile, audio) || s is { AudioFile: null, GroupID: 0, AudioID: >= 0 })))
         {
-            // The embedded audio only this sound plays goes with it, so a deleted sound leaves no dead bytes in the file; undo puts the whole audio list back
+            // The embedded audio only this sound plays goes with it, so a deleted sound leaves no dead bytes in the file; undo puts the whole audio list back.
+            // A main group sound that names its entry by number only (a broken link the repair fixes) would point at the wrong audio afterwards, so then nothing moves.
             data.EmbeddedAudio.Remove(audio);
             _audioRemoved = true;
             RenumberAudio(data);
@@ -324,7 +343,6 @@ public sealed class ResourceListCommand : EditCommand
         Refill(data.Code, _code);
         if (_audio is not null) Refill(data.EmbeddedAudio, _audio);
         if (_audioRemoved) RenumberAudio(data);
-        _audioRemoved = false;
         if (_locals is not null && data.CodeLocals is { } locals) Refill(locals, _locals);
     }
 

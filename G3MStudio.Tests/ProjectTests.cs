@@ -133,6 +133,29 @@ public sealed class ProjectTests
     }
 
     [Fact]
+    public async Task NewAndDeletedResourcesReachTheProjectWithTheAudioNumbersOfTheOtherSounds()
+    {
+        using var dir = new TempDir();
+        var session = new Session(dir);
+        var (workspace, link) = await session.Enabled(TestData.WriteSample(dir, objects: 1, withCode: true));
+        foreach (var name in new[] { "snd_a", "snd_b", "snd_c" }) workspace.Edit(new ResourceListCommand("sounds", ResourceListCommand.New, name));
+        await link.SaveToProjectAsync(TestContext.Current.CancellationToken);
+        Assert.Contains((await OpenProject(link)).OfType("Sounds"), r => r.Name.StartsWith("snd_c", StringComparison.Ordinal));
+
+        workspace.Edit(new ResourceListCommand("sounds", ResourceListCommand.Delete, "snd_a"));
+        await link.SaveToProjectAsync(TestContext.Current.CancellationToken);
+        workspace.Edit(new ResourceListCommand("scripts", ResourceListCommand.New, "scr_listed")); // written by name: the script and its code entry
+        await link.SaveToProjectAsync(TestContext.Current.CancellationToken);
+
+        // The project equals a fresh export: snd_a is gone, and snd_b and snd_c carry their new audio numbers
+        var after = await OpenProject(link);
+        using var fresh = new TempDir();
+        var reference = await G3MProjectService.OpenAsync(G3MProjectService.Export(workspace.Data, fresh.File("p"), null, new G3MProjectOptions { Name = link.Record.Name }, cancellationToken: TestContext.Current.CancellationToken).Path, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(reference.Resources.Count, after.Resources.Count);
+        Assert.All(reference.Resources, r => Assert.Equal(r.Hash, after.Find(r.Path)?.Hash));
+    }
+
+    [Fact]
     public async Task ARenameRefreshesTheProjectAndRemovesTheOldResourceFolders()
     {
         using var dir = new TempDir();
