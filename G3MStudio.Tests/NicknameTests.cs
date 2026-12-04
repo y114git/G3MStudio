@@ -74,7 +74,7 @@ public sealed class NicknameTests
         var changed = entries.Count(e => nicknames.CodeLabel(e) != e);
         watch.Stop();
         Assert.Equal(37_500, changed);
-        Assert.True(watch.ElapsedMilliseconds < 500, $"{watch.ElapsedMilliseconds} ms");
+        Budget.AssertUnder(watch.Elapsed.TotalMilliseconds, 500, "code labels of 50,000 entries");
     }
 
     [Fact]
