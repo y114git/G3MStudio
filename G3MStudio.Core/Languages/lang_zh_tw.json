@@ -2004,6 +2004,7 @@
       "CreationCode": "建立程式碼",
       "CreationCodeId": "建立程式碼 ID",
       "Data": "資料",
+      "DataLength": "資料長度",
       "DebuggerPort": "偵錯器連接埠",
       "DefaultWindowHeight": "預設視窗高度",
       "DefaultWindowWidth": "預設視窗寬度",

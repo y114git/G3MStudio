@@ -2004,6 +2004,7 @@
       "CreationCode": "생성 코드",
       "CreationCodeId": "생성 코드 ID",
       "Data": "데이터",
+      "DataLength": "데이터 길이",
       "DebuggerPort": "디버거 포트",
       "DefaultWindowHeight": "기본 창 높이",
       "DefaultWindowWidth": "기본 창 너비",

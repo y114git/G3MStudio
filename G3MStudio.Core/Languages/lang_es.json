@@ -2004,6 +2004,7 @@
       "CreationCode": "Código de creación",
       "CreationCodeId": "ID del código de creación",
       "Data": "Datos",
+      "DataLength": "Longitud de datos",
       "DebuggerPort": "Puerto del depurador",
       "DefaultWindowHeight": "Alto predeterminado de la ventana",
       "DefaultWindowWidth": "Ancho predeterminado de la ventana",

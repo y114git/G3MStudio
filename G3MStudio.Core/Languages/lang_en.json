@@ -2004,6 +2004,7 @@
       "CreationCode": "Creation Code",
       "CreationCodeId": "Creation Code ID",
       "Data": "Data",
+      "DataLength": "Data Length",
       "DebuggerPort": "Debugger Port",
       "DefaultWindowHeight": "Default Window Height",
       "DefaultWindowWidth": "Default Window Width",

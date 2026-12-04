@@ -2004,6 +2004,7 @@
       "CreationCode": "Код создания",
       "CreationCodeId": "ID кода создания",
       "Data": "Данные",
+      "DataLength": "Длина данных",
       "DebuggerPort": "Порт отладчика",
       "DefaultWindowHeight": "Высота окна по умолчанию",
       "DefaultWindowWidth": "Ширина окна по умолчанию",

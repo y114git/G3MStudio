@@ -2004,6 +2004,7 @@
       "CreationCode": "创建代码",
       "CreationCodeId": "创建代码 ID",
       "Data": "数据",
+      "DataLength": "数据长度",
       "DebuggerPort": "调试器端口",
       "DefaultWindowHeight": "默认窗口高度",
       "DefaultWindowWidth": "默认窗口宽度",

@@ -2004,6 +2004,7 @@
       "CreationCode": "作成コード",
       "CreationCodeId": "作成コードID",
       "Data": "データ",
+      "DataLength": "データ長",
       "DebuggerPort": "デバッガーのポート",
       "DefaultWindowHeight": "既定のウィンドウの高さ",
       "DefaultWindowWidth": "既定のウィンドウの幅",
