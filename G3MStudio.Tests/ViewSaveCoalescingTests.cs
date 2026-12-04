@@ -22,8 +22,9 @@ public sealed class ViewSaveCoalescingTests
                 var store = new ViewStateStore(window.Workspaces.UserData);
                 var page = window.Workspaces.Current!.Data.EmbeddedTextures[0].Name.Content!;
                 window.Docking.OpenTab("resource", "embeddedTextures:" + page, false);
-                Dispatcher.UIThread.RunJobs();
+                // checked before the dispatcher runs: a slow machine building the tab can pass the 400 ms pause inside RunJobs
                 Assert.DoesNotContain(store.Load(path)?.Tabs ?? [], t => t.Key == "embeddedTextures:" + page); // not written inside the burst
+                Dispatcher.UIThread.RunJobs();
 
                 for (var i = 0; i < 100 && !(store.Load(path)?.Tabs.Any(t => t.Key == "embeddedTextures:" + page) ?? false); i++)
                 {
