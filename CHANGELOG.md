@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.2.1] - 2026-12-04
+
+### Added
+
+- **Settings > Files > Check the data file for broken links before Save and Save As** (off by default). Problems found go to the Problems panel, and the save asks before it goes on.
+- Sound properties show the **Data Length** of the embedded audio.
+
+### Changed
+
+- An open file takes much less memory: embedded audio waits in a temporary file until it is played or exported, code takes less room, and sprite, font, tile set and sequence tabs keep only their own frames instead of whole texture pages. DELTARUNE chapter 5 uses about 355 MB after opening instead of 509 MB.
+- Editing code or a property updates Find Usages and the other reference lists for the changed resources instead of building them again.
+- Updated to G3MLib 1.1.9 and Avalonia 12.2.1.
+
+### Fixed
+
+- In a project, resources created or deleted from the list are written to the project files. Before, they were left out until the next full write.
+- Deleting a sound also deletes the embedded audio only that sound plays, and the other sounds keep playing their own audio.
+- Replace Frames from files: a `_stripN` picture is split into frames unless it is named like the sprite being replaced, a picture named like another sprite stays one frame, and a different number of pictures is refused for trimmed frames.
+- Closing or reopening a file waits for checks and other background work instead of pulling the file out from under them. Reopening a file that was being saved opens the saved file.
+- The journal keeps a copy and warns when replaying it drops edits.
+- Delta projects follow the new game file when it is overwritten.
+- Plugin choices are kept while plugins are switched off.
+
 ## [1.2.0] - 2026-12-02
 
 ### Added

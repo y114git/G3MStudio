@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsNotAsErrors>NU1900;NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
-    <Version>1.2.0</Version>
+    <Version>1.2.1</Version>
     <AnalysisLevel>latest-all</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- needed for IDE0005 (unused usings) to run in the build; the public API is documented where it helps, not everywhere -->
@@ -15,6 +15,6 @@
     <Authors>y114git</Authors>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <!-- One place for the G3MLib package version. -->
-    <G3MLibVersion Condition="'$(G3MLibVersion)' == ''">1.1.8</G3MLibVersion>
+    <G3MLibVersion Condition="'$(G3MLibVersion)' == ''">1.1.9</G3MLibVersion>
   </PropertyGroup>
 </Project>
