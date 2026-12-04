@@ -4864,6 +4864,7 @@
     "foundTwice": "{name} が2回見つかりました。最初のものだけがインポートされます。",
     "copyOnlySpritesSounds": "2つ目の名前で追加できるのはスプライトとサウンドだけです。",
     "notInExport": "エクスポートされたフォルダーにリソースが見つかりませんでした。",
+    "framesCountTrimmed": "{name} は {held} フレームで、一部は切り詰めて保存されていますが、選択された画像は {count} 枚です。スプライトのフレーム数と同じ枚数の画像を選ぶか、画像をスプライトと同じサイズにしてください。",
     "stripChanged": "{name} はもう {count} フレームに分割できません。ファイルをもう一度スキャンしてください。",
     "jsonEmpty": "{file} は空です。",
     "notAudioFormat": "'{file}' はWAV、OGG、MP3ファイルではありません。",

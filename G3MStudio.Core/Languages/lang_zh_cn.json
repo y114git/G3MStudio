@@ -4864,6 +4864,7 @@
     "foundTwice": "{name} 出现了两次；只导入第一个。",
     "copyOnlySpritesSounds": "只有精灵和声音可以用第二个名称添加。",
     "notInExport": "在导出的文件夹中未找到该资源。",
+    "framesCountTrimmed": "{name} 有 {held} 帧，其中一些以裁剪形式存储，但选择了 {count} 张图片。请选择与精灵帧数相同的图片，或将图片调整为精灵的大小。",
     "stripChanged": "{name} 不再能分成 {count} 帧；请重新扫描文件。",
     "jsonEmpty": "{file} 为空。",
     "notAudioFormat": "'{file}' 不是 WAV、OGG 或 MP3 文件。",

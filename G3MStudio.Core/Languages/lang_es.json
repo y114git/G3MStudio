@@ -4864,6 +4864,7 @@
     "foundTwice": "{name} apareció dos veces; solo se importa el primero.",
     "copyOnlySpritesSounds": "Solo los sprites y los sonidos se pueden añadir con un segundo nombre.",
     "notInExport": "El recurso no se encontró en una carpeta exportada.",
+    "framesCountTrimmed": "{name} tiene {held} fotogramas y algunos están guardados recortados, pero se eligieron {count} imágenes. Elige tantas imágenes como fotogramas tiene el sprite, o dales el tamaño del sprite.",
     "stripChanged": "{name} ya no se divide en {count} fotogramas; vuelve a analizar los archivos.",
     "jsonEmpty": "{file} está vacío.",
     "notAudioFormat": "'{file}' no es un archivo WAV, OGG ni MP3.",

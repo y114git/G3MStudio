@@ -4864,6 +4864,7 @@
     "foundTwice": "{name} 出現了兩次；只匯入第一個。",
     "copyOnlySpritesSounds": "只有精靈和聲音可以用第二個名稱新增。",
     "notInExport": "在匯出的資料夾中找不到該資源。",
+    "framesCountTrimmed": "{name} 有 {held} 個影格，其中一些以裁切方式儲存，但選了 {count} 張圖片。請選擇與精靈影格數相同的圖片，或將圖片調整為精靈的大小。",
     "stripChanged": "{name} 不再能分成 {count} 個影格；請重新掃描檔案。",
     "jsonEmpty": "{file} 為空。",
     "notAudioFormat": "'{file}' 不是 WAV、OGG 或 MP3 檔案。",

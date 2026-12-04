@@ -94,6 +94,21 @@ public sealed class FrameRoundTripTests
     }
 
     [Fact]
+    public void ReplaceFramesWithAnotherCountOfTrimmedPicturesIsRefused()
+    {
+        using var dir = new TempDir();
+        using var data = Trimmed();
+        var files = Enumerable.Range(0, 3).Select(i => dir.File($"spr_t_{i}.png")).ToList();
+        foreach (var file in files) File.WriteAllBytes(file, FramePicture.ToPng(Solid(4, 3, Red)));
+
+        Assert.Contains("3 pictures", ResourceImport.FramesFor(data, "spr_t", files).Refusal, StringComparison.Ordinal);
+        // The same count is matched frame by frame, and pictures of the whole sprite fit any count.
+        Assert.Null(ResourceImport.FramesFor(data, "spr_t", files[..2]).Refusal);
+        foreach (var file in files) File.WriteAllBytes(file, FramePicture.ToPng(Solid(16, 16, Blue)));
+        Assert.Null(ResourceImport.FramesFor(data, "spr_t", files).Refusal);
+    }
+
+    [Fact]
     public void AFrameThatDoesNotFitTheRecordedSpriteIsRefusedWithTheReason()
     {
         using var dir = new TempDir();

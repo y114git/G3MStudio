@@ -4864,6 +4864,7 @@
     "foundTwice": "{name} was found twice; only the first is imported.",
     "copyOnlySpritesSounds": "Only sprites and sounds can be added under a second name.",
     "notInExport": "The resource was not found in an exported folder.",
+    "framesCountTrimmed": "{name} has {held} frames and some are stored trimmed, but {count} pictures were picked. Pick as many pictures as the sprite has frames, or make them the size of the sprite.",
     "stripChanged": "{name} no longer splits into {count} frames; scan the files again.",
     "jsonEmpty": "{file} is empty.",
     "notAudioFormat": "'{file}' is not a WAV, OGG or MP3 file.",

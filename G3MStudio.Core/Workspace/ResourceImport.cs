@@ -452,8 +452,15 @@ public static partial class ResourceImport
     /// The pictures picked for an existing sprite, as its new frames: in the order of the number at the end of each name (walk2 before walk10), the rest by name.
     /// Building it with <see cref="ImportAction.Replace"/> replaces every frame.
     /// </summary>
-    public static ImportItem FramesFor(GameMakerData data, string sprite, IReadOnlyList<string> files) =>
-        Settle(data, WithPictures(new ImportItem("sprites", sprite, ImportParts.Pictures, CopyPlanner.Exists(data, "sprites", sprite)), ByTrailingNumber(files)));
+    public static ImportItem FramesFor(GameMakerData data, string sprite, IReadOnlyList<string> files)
+    {
+        var item = Settle(data, WithPictures(new ImportItem("sprites", sprite, ImportParts.Pictures, CopyPlanner.Exists(data, "sprites", sprite)), ByTrailingNumber(files)));
+        // Trimmed frames can be matched to new pictures one by one only; with another count nothing says where the pictures go and the sprite would come out broken.
+        if (item.Refusal is null && item.Placement is null && data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) is { } held && held.Textures.Count != item.Sizes.Count
+            && FramePicture.HasTrimmedFrames(held) && item.Sizes.Any(size => size != ((int)held.Width, (int)held.Height)))
+            return item with { Refusal = Localizer.Current.Format("importText.framesCountTrimmed", ("name", sprite), ("held", held.Textures.Count), ("count", item.Sizes.Count)) };
+        return item;
+    }
 
     // Pictures in the order of the number at the end of each name (walk2 before walk10), the rest by name, numbered from 0.
     private static List<(string File, int Frame)> ByTrailingNumber(IEnumerable<string> files) =>
