@@ -50,6 +50,17 @@ public sealed partial class MainWindow
         });
     }
 
+    /// <summary>Settings > Files: the problems found before a save go to the Problems panel, and the save goes on only when the user says so.</summary>
+    private async Task<bool> CheckBeforeSaveAsync(Workspace workspace)
+    {
+        var issues = await Task.Run(() =>
+        {
+            using (workspace.Lock.Read()) return DataIntegrityService.ValidateOnly(workspace.Data).Issues;
+        });
+        var found = ShowIntegrity(workspace, IntegrityProblems.From(issues));
+        return found == 0 || await Confirm(Loc.Current["integrity.beforeSaveTitle"], Loc.Current.Format("integrity.beforeSave", ("count", found)));
+    }
+
     private int ShowIntegrity(Workspace workspace, IReadOnlyList<Problem> rows)
     {
         workspace.Problems.SetRaw(IntegrityProblems.Key, rows);

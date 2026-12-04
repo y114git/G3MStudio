@@ -335,11 +335,14 @@ public sealed partial class SettingsPage
 
         var backups = Number("Backups", 1, AppSettings.MaxBackups, 1, s.BackupCount, (x, n) => x with { BackupCount = n });
         ToolTip.SetTip(backups, Loc.Current["settings.backupsTip"]);
+        var checkBeforeSave = new CheckBox { Name = "CheckBeforeSave", Tag = Loc.Current["settings.checkBeforeSave"], Content = Loc.Current["settings.checkBeforeSave"], IsChecked = s.CheckBeforeSave };
+        checkBeforeSave.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CheckBeforeSave = checkBeforeSave.IsChecked == true }); };
 
         return
         [
             Heading("settings.files"),
             Row("settings.backups", backups),
+            checkBeforeSave,
             ask,
             rememberWindow,
             prereleases,

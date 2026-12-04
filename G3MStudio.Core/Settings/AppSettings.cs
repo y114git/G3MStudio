@@ -20,6 +20,9 @@ public sealed record AppSettings
     // each backup is a full copy of the data file, and every save renames each one
     public const int MaxBackups = 100;
 
+    /// <summary>Check the links inside the data file before each save and ask when problems are found (<c>files.checkBeforeSave</c>).</summary>
+    public bool CheckBeforeSave { get; init; }
+
     /// <summary>Open the window where it was closed (<c>ui.rememberWindow</c>); UTMT-SET-06.</summary>
     public bool RememberWindow { get; init; } = true;
 

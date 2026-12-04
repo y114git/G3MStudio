@@ -60,4 +60,38 @@ public sealed class IntegrityTests
         history.Undo();
         Assert.Equal((999u, 999u, 999u), (data.VarCount1, data.VarCount2, data.MaxLocalVarCount));
     }
+
+    [Fact]
+    public async Task WithTheCheckOnASaveOfABrokenFileAsksAndANoKeepsTheFileAsItWas()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir, objects: 1, withCode: true);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                await window.OpenAsync(path);
+                var workspace = window.Workspaces.Current!;
+                window.Workspaces.Settings.Update(x => x with { CheckBeforeSave = true });
+                var copy = dir.File("copy.win");
+                var asked = 0;
+                window.Confirmer = (_, _) => { asked++; return Task.FromResult(false); };
+                Assert.True(await window.SaveToAsync(copy, move: false)); // a healthy file saves without a question
+                Assert.Equal(0, asked);
+
+                using (workspace.Lock.Write())
+                {
+                    var parent = workspace.Data.Code.First(c => c.ParentEntry is null);
+                    workspace.Data.Code.Add(new GameMakerCode { Name = workspace.Data.Strings.MakeString("gml_Script_probe_child"), ParentEntry = parent });
+                }
+                File.Delete(copy);
+                Assert.False(await window.SaveToAsync(copy, move: false));
+                Assert.Equal(1, asked);
+                Assert.False(File.Exists(copy));
+                Assert.Contains(workspace.Problems.All, p => p.Code == "CODE.ParentLacksChild");
+            }
+            finally { window.Close(); }
+        });
+    }
 }

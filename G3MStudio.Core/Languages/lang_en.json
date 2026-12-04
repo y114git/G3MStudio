@@ -1276,6 +1276,7 @@
     "files": "Files",
     "backups": "Backups of the data file (1 to 100)",
     "backupsTip": "Each backup is a full copy of the data file, so 100 backups of a 500 MB file take 50 GB on disk, and every save renames each backup once.",
+    "checkBeforeSave": "Check the data file for broken links before saving",
     "askOnClose": "Ask before closing with unsaved changes",
     "askRisky": "Ask before risky actions and offer to do them anyway",
     "unsafeSilently": "Allow risky actions without asking",
@@ -3630,7 +3631,9 @@
     "repairing": "Repairing the data file",
     "nothing": "Nothing to repair.",
     "done": "Repaired the data file: {count} fixes. Undo puts everything back.",
-    "doneLeft": "Repaired the data file: {count} fixes. {left} problems remain, see the Problems panel."
+    "doneLeft": "Repaired the data file: {count} fixes. {left} problems remain, see the Problems panel.",
+    "beforeSaveTitle": "Save with problems?",
+    "beforeSave": "The check before saving found {count} problems. They are listed in the Problems panel. Save anyway?"
   },
   "textures": {
     "title": "Repack texture pages",

@@ -1276,6 +1276,7 @@
     "files": "Archivos",
     "backups": "Copias de seguridad del archivo de datos (1 a 100)",
     "backupsTip": "Cada copia de seguridad es una copia completa del archivo de datos: 100 copias de un archivo de 500 MB ocupan 50 GB en disco, y cada guardado renombra cada copia una vez.",
+    "checkBeforeSave": "Buscar enlaces rotos en el archivo de datos antes de guardar",
     "askOnClose": "Preguntar antes de cerrar con cambios sin guardar",
     "askRisky": "Preguntar antes de acciones arriesgadas y permitir hacerlas igualmente",
     "unsafeSilently": "Permitir acciones arriesgadas sin preguntar",
@@ -3630,7 +3631,9 @@
     "repairing": "Reparando el archivo de datos",
     "nothing": "No hay nada que reparar.",
     "done": "Archivo de datos reparado: {count} correcciones. Deshacer lo devuelve todo.",
-    "doneLeft": "Archivo de datos reparado: {count} correcciones. Quedan {left} problemas, consulta el panel Problemas."
+    "doneLeft": "Archivo de datos reparado: {count} correcciones. Quedan {left} problemas, consulta el panel Problemas.",
+    "beforeSaveTitle": "¿Guardar con problemas?",
+    "beforeSave": "La comprobación antes de guardar encontró {count} problemas. Aparecen en el panel Problemas. ¿Guardar de todos modos?"
   },
   "textures": {
     "title": "Reempaquetar páginas de texturas",

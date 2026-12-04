@@ -51,6 +51,7 @@ public sealed partial class MainWindow
         }
 
         if (!ApplyCodeEditors()) return false;
+        if (Workspaces.Settings.Current.CheckBeforeSave && !await CheckBeforeSaveAsync(workspace)) return false;
         var saved = await SaveOrSyncAsync(workspace, async () => await workspace.SaveCopyAsync(Pipeline, target), Path.GetFileName(target));
         if (!saved || !move) return saved;
         var old = workspace.Path;

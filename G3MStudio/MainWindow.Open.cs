@@ -210,6 +210,7 @@ public sealed partial class MainWindow
         if (Workspaces.Current is not { } workspace) return true;
         // Save commits the text typed in code editors first (design/shell.md 14.2 item 1); one that does not compile stops it.
         if (!ApplyCodeEditors()) return false;
+        if (Workspaces.Settings.Current.CheckBeforeSave && !await CheckBeforeSaveAsync(workspace)) return false;
         // Writing and checking a large file takes seconds: the progress overlay with its Cancel button shows unless an export already owns it.
         using var source = new CancellationTokenSource();
         var overlay = _exporting is null;
