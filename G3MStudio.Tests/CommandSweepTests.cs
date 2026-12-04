@@ -511,7 +511,9 @@ public sealed class CommandSweepTests(ITestOutputHelper output)
                                 CommandSweep.Step(probe, "toggle back", () => box.IsChecked = box.IsChecked != true);
                                 break;
                             case TextBox text when !text.IsReadOnly:
+                                var typedBefore = text.Text;
                                 foreach (var value in TextTries) CommandSweep.Step(probe, "type " + value, () => text.Text = value);
+                                CommandSweep.Step(probe, "type back", () => text.Text = typedBefore);
                                 break;
                             case Button button when button.Name != "SettingsClose":
                                 CommandSweep.Step(probe, "click", () => button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)));
@@ -529,6 +531,8 @@ public sealed class CommandSweepTests(ITestOutputHelper output)
             }
             finally
             {
+                // the options, fonts and scale the sweep changed live in statics the next test would read: put the defaults back through the same listeners
+                window.Workspaces.Settings.Update(_ => new G3MStudio.Core.Settings.AppSettings());
                 window.Close();
                 Loc.Current.SetLanguage("en");
             }
