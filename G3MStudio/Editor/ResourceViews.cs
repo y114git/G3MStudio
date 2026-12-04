@@ -298,7 +298,7 @@ public sealed class TextureItemView : DockPanel
 
     private async Task ShowAsync(GameMakerTexturePageItem? item, TextureBitmaps textures)
     {
-        if (item is not { TexturePage: { } page, SourceWidth: > 0, SourceHeight: > 0 } || await textures.GetAsync(page) is not { } bitmap)
+        if (item is not { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } || await textures.GetPieceAsync(item) is not { } bitmap)
         {
             // No picture (a tile set or font without a texture): the zoom bar, the export button and the empty frame would only take room.
             _caption.Text = "-";
@@ -307,7 +307,7 @@ public sealed class TextureItemView : DockPanel
         }
 
         _frame = FrameOf(item);
-        _image.Source = new CroppedBitmap(bitmap, new PixelRect(item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight));
+        _image.Source = bitmap;
         if (DisplayAs is not null && _image.Source is { } plain) _image.Source = DisplayAs(plain);
         _caption.Text = $"{item.SourceWidth} x {item.SourceHeight}";
         // Start at the largest whole scale that still fits the view, so a small sheet is readable without touching the slider. A view in other columns keeps the zoom.

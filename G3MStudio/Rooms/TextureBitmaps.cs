@@ -105,6 +105,9 @@ public sealed partial class TextureBitmaps(ModelLock? gate = null, long budget =
         }
     }
 
+    /// <summary>The picture of one item as its own bitmap (see <see cref="GetPiecesAsync"/>), so a view keeps its piece alive and not the whole decoded page.</summary>
+    public async Task<Bitmap?> GetPieceAsync(GameMakerTexturePageItem item) => (await GetPiecesAsync([item]))[item];
+
     private async Task<Dictionary<GameMakerTexturePageItem, Bitmap?>> CutAllAsync(
         IEnumerable<GameMakerTexturePageItem> items,
         Dictionary<GameMakerTexturePageItem, Task<Bitmap?>> cuts,

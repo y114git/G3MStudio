@@ -76,8 +76,7 @@ public sealed class TilePalette : ScrollViewer
 
     private async Task ShowAsync(TextureBitmaps textures)
     {
-        if (_set.Texture is not { TexturePage: { } page, SourceWidth: > 0, SourceHeight: > 0 } item || await textures.GetAsync(page) is not { } bitmap) return;
-        var picture = new CroppedBitmap(bitmap, new PixelRect(item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight));
+        if (_set.Texture is not { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } item || await textures.GetPieceAsync(item) is not { } picture) return;
         var image = new Image { Source = picture, Width = item.SourceWidth, Height = item.SourceHeight, Stretch = Stretch.None };
         RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.None);
         // The page may hold the sheet without its empty margin: the picture goes back to its place in the full sheet, where the cells and the marker are measured.

@@ -106,6 +106,42 @@ public sealed class EditorButtonTests
     }
 
     [Fact]
+    public async Task TheFrameStripHoldsEachFrameAsItsOwnPieceNotTheWholePage()
+    {
+        var (workspace, dir) = await OpenAsync();
+        using (dir)
+        using (workspace)
+        {
+            await HeadlessApp.Run(async () =>
+            {
+                var sprite = workspace.Data.Sprites.First(s => s.Name.Content == "spr_btn");
+                using var textures = new TextureBitmaps();
+                var view = new SpriteFramesView(sprite, textures, workspace.History, workspace);
+                var window = new Window { Content = view, Width = 900, Height = 400 };
+                window.Show();
+                try
+                {
+                    List<Avalonia.Media.Imaging.Bitmap> shown = [];
+                    for (var i = 0; i < 100 && shown.Count == 0; i++)
+                    {
+                        await Task.Delay(20);
+                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                        shown = [.. view.GetVisualDescendants().OfType<Image>().Select(image => image.Source).OfType<Avalonia.Media.Imaging.Bitmap>()];
+                    }
+
+                    // a cropped page is not a Bitmap, so only pieces count here
+                    var item = sprite.Textures[0].Texture!;
+                    Assert.Contains(shown, b => b.PixelSize == new Avalonia.PixelSize(item.SourceWidth, item.SourceHeight));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            });
+        }
+    }
+
+    [Fact]
     public async Task ADisabledControlShowsWhyAsItsTooltipAndKeepsItsOwnTipWhenEnabled()
     {
         await HeadlessApp.Run(() =>

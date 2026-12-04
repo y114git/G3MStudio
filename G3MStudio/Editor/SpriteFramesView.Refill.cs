@@ -65,18 +65,20 @@ public sealed partial class SpriteFramesView
 
     private async Task FillAsync(GameMakerSprite sprite, TextureBitmaps textures, int run)
     {
+        // Each frame as its own piece, every page decoded once: the strip keeps the frames alive, not the whole pages
+        var pieces = await textures.GetPiecesAsync(sprite.Textures.Select(t => t.Texture).OfType<GameMakerTexturePageItem>().Where(t => t is { SourceWidth: > 0, SourceHeight: > 0 }));
+        if (run != _fillRun) return;
         for (var i = 0; i < sprite.Textures.Count; i++)
         {
             var item = sprite.Textures[i].Texture;
-            var bitmap = item is { TexturePage: { } page, SourceWidth: > 0, SourceHeight: > 0 } ? await textures.GetAsync(page) : null;
-            if (run != _fillRun) return;
+            var bitmap = item is not null && pieces.TryGetValue(item, out var piece) ? piece : null;
             if (item is null || bitmap is null)
             {
                 Blank(i); // no picture now: drop the old one the strip still shows
                 continue;
             }
 
-            var picture = new CroppedBitmap(bitmap, new PixelRect(item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight));
+            var picture = bitmap;
             // A small picture grows by whole steps; one larger than the cell shrinks to fit it instead of spilling out of it.
             var longest = (double)Math.Max(item.SourceWidth, item.SourceHeight);
             var scale = longest > MaxSide ? MaxSide / longest : Math.Max(1, Math.Floor(MaxSide / longest));

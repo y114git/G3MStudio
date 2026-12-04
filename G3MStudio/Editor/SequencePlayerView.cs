@@ -116,7 +116,7 @@ public sealed class SequenceCanvas : Control
 {
     private readonly GameMakerSequence _sequence;
     private readonly TextureBitmaps _textures;
-    private readonly Dictionary<(GameMakerSprite Sprite, int Image), CroppedBitmap?> _pictures = [];
+    private readonly Dictionary<(GameMakerSprite Sprite, int Image), Bitmap?> _pictures = [];
     private Rect? _box;
 
     public SequenceCanvas(GameMakerSequence sequence, TextureBitmaps textures)
@@ -152,8 +152,8 @@ public sealed class SequenceCanvas : Control
     private async Task LoadAsync(GameMakerSprite sprite, int image)
     {
         _pictures[(sprite, image)] = null;
-        if (sprite.Textures is not { Count: > 0 } || sprite.Textures[image % sprite.Textures.Count].Texture is not { TexturePage: { } page, SourceWidth: > 0, SourceHeight: > 0 } item || await _textures.GetAsync(page) is not { } bitmap) return;
-        _pictures[(sprite, image)] = new CroppedBitmap(bitmap, new PixelRect(item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight)); // shares the page bitmap, which the texture cache owns
+        if (sprite.Textures is not { Count: > 0 } || sprite.Textures[image % sprite.Textures.Count].Texture is not { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } item || await _textures.GetPieceAsync(item) is not { } bitmap) return;
+        _pictures[(sprite, image)] = bitmap; // a piece the texture cache owns
         InvalidateVisual();
     }
 

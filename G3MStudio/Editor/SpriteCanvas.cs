@@ -183,8 +183,8 @@ public sealed class SpriteCanvas : Control
 
     private async Task<(IImage Picture, Rect Target)?> CutAsync(int frame)
     {
-        if (_sprite.Textures.ElementAtOrDefault(frame)?.Texture is not { TexturePage: { } page, SourceWidth: > 0, SourceHeight: > 0 } item || await _textures.GetAsync(page) is not { } bitmap) return null;
-        return (new CroppedBitmap(bitmap, new PixelRect(item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight)), new Rect(item.TargetX, item.TargetY, item.SourceWidth, item.SourceHeight));
+        if (_sprite.Textures.ElementAtOrDefault(frame)?.Texture is not { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } item || await _textures.GetPieceAsync(item) is not { } bitmap) return null;
+        return (bitmap, new Rect(item.TargetX, item.TargetY, item.SourceWidth, item.SourceHeight));
     }
 
     public Task ShowFrameAsync(int frame) => Ready = LoadAsync(frame);
