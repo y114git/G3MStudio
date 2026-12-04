@@ -26,6 +26,12 @@ public abstract class EditCommand
     /// <summary>True when applying or reverting this edit leaves the reverse reference index valid, so the history keeps the cached one (a rename changes only the text of strings).</summary>
     public virtual bool KeepsReferences => false;
 
+    /// <summary>
+    /// The owners (resources of a data file list, or sections) this edit changed in place, read after <see cref="Apply"/> and after <see cref="Revert"/>,
+    /// so the reference index scans only those. Null means unknown: the index is built again.
+    /// </summary>
+    public virtual IReadOnlyList<object>? ChangedOwners => null;
+
     /// <summary>False when this edit cannot add, remove, move or rename an entry of the Explorer, so the Explorer need not read every name again.</summary>
     public virtual bool ChangesNames => true;
 
@@ -201,6 +207,7 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
 
     private Snapshot? _before;
     private (IReadOnlyDictionary<string, string>? Macros, bool Set) _macros;
+    private List<object>? _owners;
 
     public override string Kind => Name;
 
@@ -211,9 +218,12 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
     public override IReadOnlyList<ProjectTouch>? Touches { get; } =
         [new("CodeEntries", entry), new("Strings", null), new("Variables", null), new("Functions", null)];
 
+    public override IReadOnlyList<object>? ChangedOwners => _owners;
+
     public override void Apply(GameMakerData data)
     {
         var code = data.Code.ByName(entry) ?? throw new InvalidOperationException($"Code entry '{entry}' was not found.");
+        var owners = OwnersOf(data, code);
         var before = new Snapshot(data, code);
         var group = new CodeImportGroup(data);
         group.QueueReplace(code, text);
@@ -233,6 +243,22 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
 
         _before = before;
         _macros = (registry.Set(entry, own), true);
+        owners.AddRange(OwnersOf(data, code));
+        _owners = owners;
+    }
+
+    // What a compile changes in place: the entry and its child entries, their locals, and the scripts and global init entries that point at them.
+    // Entries, scripts and functions it adds or removes are found by the index itself.
+    private static List<object> OwnersOf(GameMakerData data, GameMakerCode code)
+    {
+        HashSet<GameMakerCode> codes = [code, .. code.ChildEntries];
+        List<object> owners = [.. codes];
+        if (data.CodeLocals is { } locals)
+            foreach (var c in codes)
+                if (locals.For(c) is { } own) owners.Add(own);
+        owners.AddRange(data.Scripts.Where(s => s?.Code is { } c && codes.Contains(c)));
+        owners.AddRange(data.GlobalInitScripts.Where(g => g?.Code is { } c && codes.Contains(c)));
+        return owners;
     }
 
     public override void Revert(GameMakerData data)
@@ -292,6 +318,7 @@ public sealed class SetPropertyCommand(string type, string name, string path, st
     private object? _before;
     private bool _addedStrings;
     private IReadOnlyList<ProjectTouch>? _touches;
+    private object[]? _owners;
 
     public override string Kind => Name;
 
@@ -300,6 +327,8 @@ public sealed class SetPropertyCommand(string type, string name, string path, st
     public override IReadOnlyDictionary<string, string> Args { get; } = new Dictionary<string, string> { ["type"] = type, ["name"] = name, ["path"] = path, ["text"] = text };
 
     public override IReadOnlyList<ProjectTouch>? Touches => _touches;
+
+    public override IReadOnlyList<object>? ChangedOwners => _owners;
 
     public override bool ChangesNames => _addedStrings || type == "strings" || path.Contains("Name", StringComparison.Ordinal); // a string entry is listed under its text
 
@@ -320,6 +349,8 @@ public sealed class SetPropertyCommand(string type, string name, string path, st
             throw new InvalidOperationException($"'{text}' does not fit {path}.", e);
         }
 
+        // The root is a resource of a list or a section, and nothing outside it changes: a string the value needed is added to the list, which the index finds
+        _owners = [root];
         var types = RenameResourceCommand.ProjectTypes(root);
         _touches = types is null ? null : [.. types.Select(t => new ProjectTouch(t, RenameResourceCommand.WholeFile.Contains(t) ? null : name)), new ProjectTouch("Strings", null)];
     }

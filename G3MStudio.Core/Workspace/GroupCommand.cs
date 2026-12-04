@@ -41,7 +41,7 @@ public sealed class GroupCommand : EditCommand
                 item.Apply(data);
                 done++;
                 // A later step reads the index (is the entry still used?), so it must not describe the model from before this one.
-                if (!item.KeepsReferences) ReferenceCache.Of(data).Invalidate();
+                ReferenceCache.Of(data).Follow(item);
             }
         }
         catch

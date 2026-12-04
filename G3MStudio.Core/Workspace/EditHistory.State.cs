@@ -78,7 +78,7 @@ public sealed partial class EditHistory
         Recorded?.Invoke(op, command);
         Version++;
         Last = command;
-        if (!command.KeepsReferences) ReferenceCache.Of(data).Invalidate();
+        ReferenceCache.Of(data).Follow(command);
         Changed?.Invoke();
     }
 }
