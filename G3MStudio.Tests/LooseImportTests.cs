@@ -46,6 +46,22 @@ public sealed class LooseImportTests
     }
 
     [Fact]
+    public void ReplaceFramesKeepsAPictureNamedLikeAnExistingSpriteAsOneFrame()
+    {
+        using var dir = new TempDir();
+        using var data = TestData.Create(0);
+        TestData.AddPage(data);
+#pragma warning disable CA2000 // the data model owns what is added to it
+        data.Sprites.Add(new G3MLib.DataFile.Models.GameMakerSprite { Name = data.Strings.MakeString("bg_strip4"), Width = 32, Height = 6 });
+#pragma warning restore CA2000
+        Picture(dir.File("bg_strip4.png"), 32, 6);
+
+        var item = ResourceImport.FramesFor(data, "bg_strip4", [dir.File("bg_strip4.png")]);
+        Assert.Null(item.Refusal);
+        Assert.Equal((1, 32, 6), item.Frames);
+    }
+
+    [Fact]
     public void AStripThatDoesNotSplitEvenlyIsRefused()
     {
         using var dir = new TempDir();

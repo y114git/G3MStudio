@@ -454,13 +454,17 @@ public static partial class ResourceImport
     /// </summary>
     public static ImportItem FramesFor(GameMakerData data, string sprite, IReadOnlyList<string> files)
     {
-        var item = Settle(data, WithPictures(new ImportItem("sprites", sprite, ImportParts.Pictures, CopyPlanner.Exists(data, "sprites", sprite)) { Strip = files is [var one] ? SheetSplit.StripCount(one) ?? 0 : 0 }, ByTrailingNumber(files)));
+        var item = Settle(data, WithPictures(new ImportItem("sprites", sprite, ImportParts.Pictures, CopyPlanner.Exists(data, "sprites", sprite)) { Strip = files is [var one] && !IsSpriteName(data, one) ? SheetSplit.StripCount(one) ?? 0 : 0 }, ByTrailingNumber(files)));
         // Trimmed frames can be matched to new pictures one by one only; with another count nothing says where the pictures go and the sprite would come out broken.
         if (item.Refusal is null && item.Placement is null && data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) is { } held && held.Textures.Count != item.Sizes.Count
             && FramePicture.HasTrimmedFrames(held) && item.Sizes.Any(size => size != ((int)held.Width, (int)held.Height)))
             return item with { Refusal = Localizer.Current.Format("importText.framesCountTrimmed", ("name", sprite), ("held", held.Textures.Count), ("count", item.Sizes.Count)) };
         return item;
     }
+
+    // A picture named like an existing sprite (bg_strip4.png for sprite bg_strip4) is one frame, as in the folder import
+    private static bool IsSpriteName(GameMakerData data, string file) =>
+        data.Sprites.Any(s => s?.Name?.Content == FileImport.Clean(Path.GetFileNameWithoutExtension(file)));
 
     // Pictures in the order of the number at the end of each name (walk2 before walk10), the rest by name, numbered from 0.
     private static List<(string File, int Frame)> ByTrailingNumber(IEnumerable<string> files) =>
