@@ -23,6 +23,7 @@ internal sealed class SweepProbe : IDisposable
             Errors.Add($"{Where}: unhandled UI exception: {e.Exception}");
             e.Handled = true;
         };
+        Flush(); // faults of tasks that earlier tests left behind belong to them, not to this sweep
         TaskScheduler.UnobservedTaskException += _task;
         Dispatcher.UIThread.UnhandledException += _ui;
     }
