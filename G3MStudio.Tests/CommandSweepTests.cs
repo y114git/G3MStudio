@@ -532,7 +532,7 @@ public sealed class CommandSweepTests(ITestOutputHelper output)
             finally
             {
                 // the options, fonts and scale the sweep changed live in statics the next test would read: put the defaults back through the same listeners
-                window.Workspaces.Settings.Update(_ => new G3MStudio.Core.Settings.AppSettings());
+                window.Workspaces.Settings.Update(x => new G3MStudio.Core.Settings.AppSettings() with { ModBaseEnabled = x.ModBaseEnabled, NewProjectKind = x.NewProjectKind });
                 window.Close();
                 Loc.Current.SetLanguage("en");
             }
