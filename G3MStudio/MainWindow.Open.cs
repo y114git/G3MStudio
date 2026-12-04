@@ -224,7 +224,7 @@ public sealed partial class MainWindow
         {
             // A save that writes only the project leaves the data file as it is, so there is nothing to check
             var writesData = workspace.Project is not { } project || (sync ?? project.Settings.AutoSync == G3MStudio.Core.Projects.Trigger.OnSave);
-            if (writesData && Workspaces.Settings.Current.CheckBeforeSave && !await CheckBeforeSaveAsync(workspace)) return false;
+            if (writesData && Workspaces.Settings.Current.CheckBeforeSave && !await CheckBeforeSaveAsync(workspace, source.Token)) return false;
             return await SaveOrSyncAsync(workspace, async () => workspace.Project is { } link ? await link.SaveAsync(Pipeline, sync, null, source.Token) : await workspace.SaveAsync(Pipeline, null, source.Token));
         }
         finally

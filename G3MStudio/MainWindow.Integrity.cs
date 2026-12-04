@@ -1,4 +1,5 @@
 using G3MLib.Modding.Integrity;
+using G3MStudio.Core.Notifications;
 using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Localization;
@@ -55,24 +56,26 @@ public sealed partial class MainWindow
     /// Settings > Files: the problems found before Save or Save As go to the Problems panel, and the save goes on only when the user says so.
     /// A check that fails itself does not stop the save: the save reads the written file back anyway.
     /// </summary>
-    private async Task<bool> CheckBeforeSaveAsync(Workspace workspace)
+    private async Task<bool> CheckBeforeSaveAsync(Workspace workspace, CancellationToken cancellationToken = default)
     {
-        // A second Save while the check or its question is open does not start another one
-        if (_checkingBeforeSave) return false;
-        _checkingBeforeSave = true;
+        // A second Save of the same file while the check or its question is open (Run, closing) waits for that answer instead of asking again
+        if (_checkAnswer is { } running && _checkedWorkspace == workspace) return await running;
+        var answer = CheckBeforeSaveCoreAsync(workspace, cancellationToken);
+        (_checkedWorkspace, _checkAnswer) = (workspace, answer);
         try
         {
-            return await CheckBeforeSaveCoreAsync(workspace);
+            return await answer;
         }
         finally
         {
-            _checkingBeforeSave = false;
+            if (ReferenceEquals(_checkAnswer, answer)) (_checkedWorkspace, _checkAnswer) = (null, null);
         }
     }
 
-    private bool _checkingBeforeSave;
+    private Workspace? _checkedWorkspace;
+    private Task<bool>? _checkAnswer;
 
-    private async Task<bool> CheckBeforeSaveCoreAsync(Workspace workspace)
+    private async Task<bool> CheckBeforeSaveCoreAsync(Workspace workspace, CancellationToken cancellationToken)
     {
         IReadOnlyList<IntegrityIssue> issues;
         try
@@ -80,16 +83,34 @@ public sealed partial class MainWindow
             issues = await Task.Run(() =>
             {
                 using (workspace.Lock.Read()) return DataIntegrityService.ValidateOnly(workspace.Data).Issues;
-            });
+            }, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             FailureReport.Report(e, "save-check", FailureReport.FileTags(workspace.Path, workspace.Data));
+            Notify(NotificationLevel.Warning, Loc.Current["integrity.beforeSaveFailed"]);
             return true;
         }
 
+        // Cancel on the save overlay during the check stops the save here
+        if (cancellationToken.IsCancellationRequested) return false;
         var found = ShowIntegrity(workspace, IntegrityProblems.From(issues));
-        return found == 0 || await Confirm(Loc.Current["integrity.beforeSaveTitle"], Loc.Current.Format("integrity.beforeSave", ("count", found)));
+        if (found == 0) return true;
+        // The question is about the rows in the Problems panel, so the save overlay steps aside while it is open
+        var overlay = Progress.IsVisible;
+        Progress.IsVisible = false;
+        try
+        {
+            return await Confirm(Loc.Current["integrity.beforeSaveTitle"], Loc.Current.Format("integrity.beforeSave", ("count", found)));
+        }
+        finally
+        {
+            Progress.IsVisible = overlay;
+        }
     }
 
     private int ShowIntegrity(Workspace workspace, IReadOnlyList<Problem> rows)

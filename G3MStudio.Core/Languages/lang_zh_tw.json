@@ -3633,7 +3633,8 @@
     "done": "已修復資料檔案：共 {count} 項修復。復原可以全部還原。",
     "doneLeft": "已修復資料檔案：共 {count} 項修復。仍有 {left} 個問題，請查看「問題」面板。",
     "beforeSaveTitle": "仍要儲存嗎？",
-    "beforeSave": "儲存前檢查發現 {count} 個問題，已列在「問題」面板中。仍要儲存嗎？"
+    "beforeSave": "儲存前檢查發現 {count} 個問題，已列在「問題」面板中。仍要儲存嗎？",
+    "beforeSaveFailed": "儲存前檢查無法執行，因此將不經檢查儲存檔案。"
   },
   "textures": {
     "title": "重新打包紋理頁",

@@ -3633,7 +3633,8 @@
     "done": "已修复数据文件：共 {count} 项修复。撤销可以全部还原。",
     "doneLeft": "已修复数据文件：共 {count} 项修复。仍有 {left} 个问题，请查看“问题”面板。",
     "beforeSaveTitle": "仍要保存吗？",
-    "beforeSave": "保存前检查发现 {count} 个问题，已列在“问题”面板中。仍要保存吗？"
+    "beforeSave": "保存前检查发现 {count} 个问题，已列在“问题”面板中。仍要保存吗？",
+    "beforeSaveFailed": "保存前检查无法运行，因此将不经检查保存文件。"
   },
   "textures": {
     "title": "重新打包纹理页",

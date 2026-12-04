@@ -3633,7 +3633,8 @@
     "done": "Repaired the data file: {count} fixes. Undo puts everything back.",
     "doneLeft": "Repaired the data file: {count} fixes. {left} problems remain, see the Problems panel.",
     "beforeSaveTitle": "Save with problems?",
-    "beforeSave": "The check before saving found {count} problems. They are listed in the Problems panel. Save anyway?"
+    "beforeSave": "The check before saving found {count} problems. They are listed in the Problems panel. Save anyway?",
+    "beforeSaveFailed": "The check before saving could not run, so the file is saved without it."
   },
   "textures": {
     "title": "Repack texture pages",

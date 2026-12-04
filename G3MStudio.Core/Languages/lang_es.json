@@ -3633,7 +3633,8 @@
     "done": "Archivo de datos reparado: {count} correcciones. Deshacer lo devuelve todo.",
     "doneLeft": "Archivo de datos reparado: {count} correcciones. Quedan {left} problemas, consulta el panel Problemas.",
     "beforeSaveTitle": "¿Guardar con problemas?",
-    "beforeSave": "La comprobación antes de guardar encontró {count} problemas. Aparecen en el panel Problemas. ¿Guardar de todos modos?"
+    "beforeSave": "La comprobación antes de guardar encontró {count} problemas. Aparecen en el panel Problemas. ¿Guardar de todos modos?",
+    "beforeSaveFailed": "La comprobación antes de guardar no pudo ejecutarse, así que el archivo se guarda sin ella."
   },
   "textures": {
     "title": "Reempaquetar páginas de texturas",
