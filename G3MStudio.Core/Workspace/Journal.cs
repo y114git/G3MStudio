@@ -232,7 +232,7 @@ public sealed class Journal : IDisposable
                 catch (Exception d) when (d is IOException or UnauthorizedAccessException) { }
                 try { _stream = Create(_file, identity, []); }
                 catch (Exception d) when (d is IOException or UnauthorizedAccessException) { } // appends then fail and are reported, the edits stay in memory
-                if (identity != _header) Unreplayable = true;
+                if (identity != _header || identity.Md5.Length == 0) Unreplayable = true; // an unknown hash matches any file of that size
                 throw;
             }
 

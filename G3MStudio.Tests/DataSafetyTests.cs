@@ -142,6 +142,20 @@ public sealed class DataSafetyTests
     }
 
     [Fact]
+    public void AFailedResetToAFileStateWithAnUnknownHashIsUnreplayable()
+    {
+        using var dir = new TempDir();
+        var userData = new UserData(dir.File("user"));
+        var unknown = Identity with { Md5 = "" }; // a save whose hash could not be read
+        var (journal, _) = Journal.Open(userData, unknown);
+        Directory.CreateDirectory(Journal.FileFor(userData, Identity.Path) + ".new");
+
+        Assert.ThrowsAny<Exception>(() => journal.Reset(unknown, []));
+        Assert.True(journal.Unreplayable); // the same unknown header would match any file of that size
+        journal.Dispose();
+    }
+
+    [Fact]
     public void AKeptCopyOfAJournalKeepsItsPicturesThroughAReset()
     {
         using var dir = new TempDir();
