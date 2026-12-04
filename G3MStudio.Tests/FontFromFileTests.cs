@@ -129,8 +129,10 @@ public sealed class FontFromFileTests
                 var workspace = window.Workspaces.Current!;
                 using (workspace.Lock.Write()) TestData.AddPage(workspace.Data);
                 window.Confirmer = (_, _) => Task.FromResult(true);
+                var before = workspace.History.Version;
                 window.ImportFilePaths([fontFile]);
-                await CommandSweep.Until(() => workspace.Data.Fonts.Any(f => f.Name.Content == "Pixel_Font"));
+                // The background import adds the font before it has all its glyphs: wait until the edit is in the history.
+                await CommandSweep.Until(() => workspace.History.Version != before);
                 var font = workspace.Data.Fonts.Single(f => f.Name.Content == "Pixel_Font");
                 Assert.Equal(FontCoverage.Characters(await File.ReadAllBytesAsync(fontFile)).Count, font.Glyphs.Count);
                 var steps = workspace.History.Version;
