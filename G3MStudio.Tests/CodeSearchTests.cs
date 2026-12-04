@@ -117,6 +117,8 @@ public sealed class CodeSearchTests(ITestOutputHelper output)
                 window.UpdateLayout();
                 var panel = window.GetVisualDescendants().OfType<SearchPanel>().Single();
                 window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "SearchQuery").Text = "return";
+                // TextChanged comes in a posted job: let it start its pause now, so the run below stops it instead of being replaced by it on a slow machine
+                Dispatcher.UIThread.RunJobs();
                 await panel.RunAsync();
                 Assert.Contains(panel.Hits, h => h.Entry == "gml_Script_probe");
                 Assert.Contains("in 1 entry", panel.Status, StringComparison.Ordinal);

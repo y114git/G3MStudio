@@ -313,6 +313,7 @@ public sealed class SearchHardeningTests
                 Dispatcher.UIThread.RunJobs();
                 var panel = window.GetVisualDescendants().OfType<SearchPanel>().Single();
                 window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "SearchQuery").Text = "return";
+                Dispatcher.UIThread.RunJobs(); // the posted TextChanged starts its pause before the run stops it
                 await panel.RunAsync();
                 Assert.NotEmpty(panel.Hits);
                 Assert.Equal(rows, window.Explorer.Model.Rows.Count);
