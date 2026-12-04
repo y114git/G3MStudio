@@ -301,7 +301,8 @@ public sealed class ShellWorkspaceTests(ITestOutputHelper output)
                     foreach (var visual in window.GetVisualDescendants())
                     {
                         var thickness = visual switch { Border b => b.BorderThickness, TemplatedControl t => t.BorderThickness, _ => default(Thickness?) };
-                        if (thickness is not { } th) continue;
+                        // The pinned heading of the Explorer joins the tree only while the list is scrolled under it, which layout timing decides; its 1 px line is the one separator the pixel tests of the pinned heading rely on.
+                        if (thickness is not { } th || visual is Border { Name: "Sticky" }) continue;
                         foreach (var side in new[] { th.Left, th.Top, th.Right, th.Bottom })
                             if (side is not (0 or 2)) bad.Add($"{visual.GetType().Name} {th} in {string.Join(" < ", visual.GetVisualAncestors().Take(6).Select(v => v is StyledElement { Name: { Length: > 0 } n } ? $"{v.GetType().Name}#{n}" : v.GetType().Name))}");
                     }
