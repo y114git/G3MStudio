@@ -209,4 +209,20 @@ public sealed class ResourceListTests
         Assert.Equal(entries, data.EmbeddedAudio);
         Assert.Equal((entries.IndexOf(a.AudioFile!), entries.IndexOf(b.AudioFile!)), (a.AudioID, b.AudioID));
     }
+
+    [Fact]
+    public void DeletingASoundKeepsItsAudioWhenAnOldGameSoundNamesAnEntryByNumberOnly()
+    {
+        using var data = TestData.Create(0);
+        var history = new EditHistory(data);
+        foreach (var name in new[] { "snd_a", "snd_b" }) history.Execute(new ResourceListCommand("sounds", ResourceListCommand.New, name));
+        (data.GeneralInfo.Major, data.GeneralInfo.Minor, data.GeneralInfo.Release, data.GeneralInfo.Build) = (1, 0, 0, 1200); // the main group is 1 before build 1250
+        var (a, b) = (data.Sounds.ByName("snd_a")!, data.Sounds.ByName("snd_b")!);
+        (b.AudioFile, b.GroupID) = (null, data.GetBuiltinSoundGroupID());
+
+        history.Execute(new ResourceListCommand("sounds", ResourceListCommand.Delete, "snd_a"));
+
+        Assert.Equal(1, b.GroupID);
+        Assert.Contains(a.AudioFile, data.EmbeddedAudio); // removing it would move the entry snd_b names by number
+    }
 }

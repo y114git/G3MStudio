@@ -249,7 +249,7 @@ public sealed class ResourceListCommand : EditCommand
             Drop(data, own);
         }
         else if (_item is GameMakerSound { AudioFile: { } audio } sound
-            && !data.Sounds.Any(s => s is not null && !ReferenceEquals(s, sound) && (ReferenceEquals(s.AudioFile, audio) || s is { AudioFile: null, GroupID: 0, AudioID: >= 0 })))
+            && !data.Sounds.Any(s => s is not null && !ReferenceEquals(s, sound) && (ReferenceEquals(s.AudioFile, audio) || (s.AudioFile is null && s.AudioID >= 0 && s.GroupID == data.GetBuiltinSoundGroupID()))))
         {
             // The embedded audio only this sound plays goes with it, so a deleted sound leaves no dead bytes in the file; undo puts the whole audio list back.
             // A main group sound that names its entry by number only (a broken link the repair fixes) would point at the wrong audio afterwards, so then nothing moves.
