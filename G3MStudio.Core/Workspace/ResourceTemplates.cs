@@ -9,7 +9,7 @@ public static class ResourceTemplates
     public static EditCommand New(GameMakerData data, string type, string name, bool force = false, bool global = false)
     {
         var create = new ResourceListCommand(type, ResourceListCommand.New, name, force, global);
-        if (type != "rooms" || !data.Rooms.Any(r => r.Layers?.Count > 0)) return create;
+        if (type != "rooms" || !data.Rooms.Any(r => r?.Layers?.Count > 0)) return create;
         return new GroupCommand([create, new RoomLayerCommand(name, RoomLayerCommand.AddInstances, 0, "Instances")]);
     }
 

@@ -28,6 +28,7 @@
 - The sprite preview builds its frames off the UI thread, so opening a big file no longer freezes Studio for seconds.
 - A code tab no longer crashes its live check when the file closes during the check (Save As reopens it).
 - A cut-off data file (an unfinished download or copy) fails to open with the usual message and is not sent as a crash report.
+- More edits work on a data file whose resource lists have empty slots: UI layers, texture page fitting, sprites from an area, extension functions, new sprites and code entries.
 
 ## [1.2.0] - 2026-12-02
 

@@ -41,7 +41,7 @@ public sealed partial class SpriteFromAreaCommand(string page, (int X, int Y, in
 
     public override void Apply(GameMakerData data)
     {
-        var texture = data.EmbeddedTextures.FirstOrDefault(t => t.Name?.Content == page) ?? throw new InvalidOperationException($"Texture page '{page}' does not exist.");
+        var texture = data.EmbeddedTextures.FirstOrDefault(t => t?.Name?.Content == page) ?? throw new InvalidOperationException($"Texture page '{page}' does not exist.");
         if (Problem(texture, x, y, width, height) is { } problem) throw new InvalidOperationException(problem);
         var item = Existing(data, texture, x, y, width, height);
         _added = null;

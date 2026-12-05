@@ -100,7 +100,7 @@ public static class SpriteTemplate
             OriginY = 0,
             IsSpecialType = true,
             SSpriteType = GameMakerSprite.SpriteType.Normal,
-            SVersion = data.Sprites.Where(s => s.IsSpecialType).Select(s => s.SVersion).DefaultIfEmpty(data.IsVersionAtLeast(2023, 2) ? 3u : 2u).Max(),
+            SVersion = data.Sprites.Where(s => s is { IsSpecialType: true }).Select(s => s.SVersion).DefaultIfEmpty(data.IsVersionAtLeast(2023, 2) ? 3u : 2u).Max(),
             GMS2PlaybackSpeed = 30,
         };
         sprite.Textures.Add(new GameMakerSprite.TextureEntry { Texture = item });

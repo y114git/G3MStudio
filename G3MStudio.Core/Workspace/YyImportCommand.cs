@@ -153,7 +153,7 @@ public sealed class YyImportCommand : EditCommand
                 "rooms" => [$"gml_Room_{step.Name}_", $"gml_RoomCC_{step.Name}_"],
                 _ => [],
             };
-            foreach (var entry in data.Code.Where(c => c.Name?.Content is { } n && prefixes.Any(p => n.StartsWith(p, StringComparison.Ordinal))))
+            foreach (var entry in data.Code.Where(c => c?.Name?.Content is { } n && prefixes.Any(p => n.StartsWith(p, StringComparison.Ordinal))))
             {
                 memento.Capture(entry, 2);
                 // The compiler rewrites an existing entry in place, with the function entries under it; the code edit's snapshot keeps all of that.

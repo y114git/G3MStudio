@@ -302,7 +302,7 @@ public sealed class ResourceListCommand : EditCommand
     private static void Drop(GameMakerData data, GameMakerCode code)
     {
         data.Code.Remove(code);
-        if (data.CodeLocals is { } locals && locals.FirstOrDefault(x => x.Name == code.Name) is { } entry) locals.Remove(entry);
+        if (data.CodeLocals is { } locals && locals.FirstOrDefault(x => x?.Name == code.Name) is { } entry) locals.Remove(entry);
     }
 
     // A new font holds the printable ASCII characters and a blank sheet of its own, so replacing it from a font file draws them at once. 256 by 128

@@ -58,7 +58,7 @@ public sealed class ObjectEventCommand : EditCommand
             foreach (var code in existing.Actions.Select(a => a.CodeId).OfType<GameMakerCode>().Where(c => !CodeHolders.HeldOutside(data, c, new HashSet<GameMakerGameObject.Event> { existing })).ToList())
             {
                 data.Code.Remove(code);
-                if (data.CodeLocals is { } locals && locals.FirstOrDefault(x => x.Name == code.Name) is { } entry) locals.Remove(entry);
+                if (data.CodeLocals is { } locals && locals.FirstOrDefault(x => x?.Name == code.Name) is { } entry) locals.Remove(entry);
             }
 
             events.Remove(existing);

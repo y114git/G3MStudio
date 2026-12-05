@@ -92,7 +92,7 @@ public sealed class CopyGraph
     private void AddCollisionPartners(GameMakerData data)
     {
         const int collision = (int)EventType.Collision;
-        foreach (var obj in data.GameObjects.Where(o => o.Events.Count > collision))
+        foreach (var obj in data.GameObjects.Where(o => o?.Events.Count > collision))
             foreach (var evt in obj.Events[collision].Where(e => e.EventSubtype < data.GameObjects.Count))
                 AddUse(("objects", ResourceTypes.NameOf(obj)), ("objects", ResourceTypes.NameOf(data.GameObjects[(int)evt.EventSubtype])));
     }

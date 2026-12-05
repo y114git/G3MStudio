@@ -45,7 +45,7 @@ public sealed partial class ExtensionListCommand
 
     private static bool UsedInCode(GameMakerData data, string name)
     {
-        var function = data.Functions?.FirstOrDefault(f => f.Name?.Content == name);
+        var function = data.Functions?.FirstOrDefault(f => f?.Name?.Content == name);
         return function is not null && ReferenceCache.Of(data).Get(data).FindUsages(function).Any(u => u.InstructionOffset >= 0);
     }
 

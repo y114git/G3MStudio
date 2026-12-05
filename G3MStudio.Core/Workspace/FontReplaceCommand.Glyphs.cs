@@ -106,7 +106,7 @@ public sealed partial class FontReplaceCommand
 
     // The font's sheet is all its page holds (a page made for it, such as the sheet of a new font), so a bigger sheet can take the page's place.
     private static bool OwnsPage(GameMakerData data, GameMakerTexturePageItem item) =>
-        item is { SourceX: 0, SourceY: 0, TexturePage: { TextureExternal: false } page } && data.TexturePageItems.Count(i => i.TexturePage == page) == 1;
+        item is { SourceX: 0, SourceY: 0, TexturePage: { TextureExternal: false } page } && data.TexturePageItems.Count(i => i?.TexturePage == page) == 1;
 
     // The page at the atlas size rounded up to powers of two, in the page's own picture format.
     private static GMImage PageFor(MagickImage atlas, GameMakerEmbeddedTexture page)

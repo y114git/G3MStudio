@@ -113,7 +113,7 @@ public static class TextureFit
     /// <summary>The largest side a page grows to without options: the largest page of the file, at least 2048, at most <see cref="MaxPageSide"/>.</summary>
     public static int AutomaticMaxSide(GameMakerData data)
     {
-        var largest = data.EmbeddedTextures.Where(t => t.TextureData?.Image is not null).Select(t => Math.Max(t.TextureData.Image.Width, t.TextureData.Image.Height)).DefaultIfEmpty(0).Max();
+        var largest = data.EmbeddedTextures.Where(t => t?.TextureData?.Image is not null).Select(t => Math.Max(t.TextureData.Image.Width, t.TextureData.Image.Height)).DefaultIfEmpty(0).Max();
         return Math.Min(MaxPageSide, Math.Max(2048, (int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)Math.Max(1, largest))));
     }
 
@@ -226,7 +226,7 @@ public static class TextureFit
         if (side > limit) throw new InvalidDataException($"A picture of {w}x{h} is larger than a texture page can be ({limit}x{limit}).");
         // a page edit is journaled by page name, so the new page takes a name no page has
         var number = data.EmbeddedTextures.Count + layout.Spaces.Count(s => s.Created);
-        while (data.EmbeddedTextures.Any(t => t.Name?.Content == $"Texture {number}") || layout.Spaces.Any(s => s.Name == $"Texture {number}")) number++;
+        while (data.EmbeddedTextures.Any(t => t?.Name?.Content == $"Texture {number}") || layout.Spaces.Any(s => s.Name == $"Texture {number}")) number++;
         var page = new Space(null, side, side, home.Group, $"Texture {number}");
         layout.Spaces.Add(page);
         return Done(FitKind.NewPage, page, new Box(0, 0, w, h));

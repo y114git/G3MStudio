@@ -73,4 +73,15 @@ public sealed class FieldFailureTests
         // ticking it on a blob without bytes saved a file the writer refused
         Assert.All(PropertyModel.Describe(shader).Where(r => r.Name == "IsNull"), r => Assert.True(r.ReadOnly));
     }
+    [Fact]
+    public void AnEmptySlotInTheSpriteListDoesNotStopANewSprite()
+    {
+        using var data = TestData.Create(1);
+        TestData.AddPage(data);
+        data.Sprites.Add(null!); // a slot whose pointer is 0 in the file
+#pragma warning disable CA2000 // the sprite belongs to the data file
+        SpriteTemplate.Create(data, "spr_a");
+#pragma warning restore CA2000
+        Assert.Contains(data.Sprites, s => s?.Name?.Content == "spr_a");
+    }
 }

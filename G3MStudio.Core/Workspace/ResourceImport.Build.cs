@@ -242,7 +242,7 @@ public static partial class ResourceImport
         var rooms = Path.Combine(replaceDir, "Rooms");
         if (!Directory.Exists(rooms)) return;
         var replaced = steps.Where(s => s is { Type: "rooms", Replace: true }).Select(s => s.Name).ToHashSet(StringComparer.Ordinal);
-        var inUse = data.Rooms.Where(r => r.Name?.Content is not { } n || !replaced.Contains(n)).SelectMany(r => RoomInstanceCommand.Lists(r).SelectMany(l => l)).Select(i => (long)i.InstanceID).ToHashSet();
+        var inUse = data.Rooms.Where(r => r is not null && (r.Name?.Content is not { } n || !replaced.Contains(n))).SelectMany(r => RoomInstanceCommand.Lists(r).SelectMany(l => l)).Select(i => (long)i.InstanceID).ToHashSet();
         foreach (var room in Directory.GetDirectories(rooms).Order(StringComparer.Ordinal))
         {
             var ids = Directory.GetFiles(room, "*.json").SelectMany(f => InstanceIds(JsonNode.Parse(File.ReadAllText(f)))).ToList();

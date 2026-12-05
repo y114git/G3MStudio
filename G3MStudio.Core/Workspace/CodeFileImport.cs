@@ -37,7 +37,7 @@ public static class CodeFileImport
     /// <summary>Sorts the files into matches and misses by entry name. Hold the model read lock when called off the UI thread.</summary>
     public static CodeFilePlan Plan(GameMakerData data, IEnumerable<string> files, bool createMissing = false)
     {
-        var top = data.Code.Where(c => c.ParentEntry is null).Select(c => c.Name?.Content).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var top = data.Code.Where(c => c is { ParentEntry: null }).Select(c => c.Name?.Content).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var matches = new List<CodeFileMatch>();
         var misses = new List<string>();
         foreach (var file in files)

@@ -33,7 +33,7 @@ public static class SpriteResize
 {
     /// <summary>The name of the texture group that lists the sprite, or null (older games have no groups).</summary>
     public static string? GroupOf(GameMakerData data, string sprite) =>
-        data.TextureGroupInfo?.FirstOrDefault(g => g.Sprites.Any(s => TextureGroupMoveCommand.NameOf(s) == sprite))?.Name.Content;
+        data.TextureGroupInfo?.FirstOrDefault(g => g is not null && g.Sprites.Any(s => TextureGroupMoveCommand.NameOf(s) == sprite))?.Name.Content;
 
     /// <summary>The edit for a resize: frame <paramref name="frame"/> or every frame, and a move to texture group <paramref name="group"/> (null or the current group: no move).</summary>
     public static EditCommand Build(GameMakerData data, string sprite, int frame, ResizeSpec spec, bool allFrames, string? group)

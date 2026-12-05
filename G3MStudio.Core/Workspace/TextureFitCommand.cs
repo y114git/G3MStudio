@@ -199,7 +199,7 @@ public abstract class TextureFitEdit : EditCommand
         public static State Of(GameMakerData data, IEnumerable<GameMakerTexturePageItem> items)
         {
             var state = new State();
-            foreach (var page in data.EmbeddedTextures.Where(p => p.TextureData?.Image is not null)) state._pages.Add((page, page.TextureData.Image, page.TextureWidth, page.TextureHeight));
+            foreach (var page in data.EmbeddedTextures.Where(p => p?.TextureData?.Image is not null)) state._pages.Add((page, page.TextureData.Image, page.TextureWidth, page.TextureHeight));
             foreach (var item in items.Distinct())
                 state._items.Add((item, item.TexturePage, [item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight, item.TargetX, item.TargetY, item.TargetWidth, item.TargetHeight, item.BoundingWidth, item.BoundingHeight]));
             return state;
@@ -445,7 +445,7 @@ public sealed class PageResizeCommand(string page, int width, int height, FitOpt
         new(a["page"], int.Parse(a["width"], CultureInfo.InvariantCulture), int.Parse(a["height"], CultureInfo.InvariantCulture), FitOptions.From(a));
 
     public static GameMakerEmbeddedTexture Find(GameMakerData data, string page) =>
-        data.EmbeddedTextures.FirstOrDefault(t => t.Name?.Content == page) ?? throw new InvalidOperationException($"Texture page '{page}' does not exist.");
+        data.EmbeddedTextures.FirstOrDefault(t => t?.Name?.Content == page) ?? throw new InvalidOperationException($"Texture page '{page}' does not exist.");
 
     protected override (IReadOnlyList<FitRequest> Requests, IReadOnlyList<PixelBuffer?> Pictures, GameMakerEmbeddedTexture? Page, (int Width, int Height) Size) Prepare(GameMakerData data)
     {

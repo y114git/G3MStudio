@@ -45,7 +45,7 @@ public sealed class RoomCreationCodeCommand(string room, uint instanceId) : Edit
         var name = CodeName(room, instanceId);
         var existing = data.Code.FirstOrDefault(c => c?.Name?.Content == name);
         _created = existing is null ? GameMakerCode.CreateEmptyEntry(data, name) : null;
-        _createdLocals = _created is null ? null : data.CodeLocals?.FirstOrDefault(l => l.Name == _created.Name);
+        _createdLocals = _created is null ? null : data.CodeLocals?.FirstOrDefault(l => l?.Name == _created.Name);
         var code = existing ?? _created;
         if (instance is null)
         {

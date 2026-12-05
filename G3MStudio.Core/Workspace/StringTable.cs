@@ -26,7 +26,7 @@ public sealed class StringAddCommand(string text) : EditCommand
     public override void Apply(GameMakerData data)
     {
         // The table holds each text once; MakeString would give back the entry that has it.
-        if (data.Strings.Any(s => s.Content == text)) throw new InvalidOperationException("The string table has this text already.");
+        if (data.Strings.Any(s => s?.Content == text)) throw new InvalidOperationException("The string table has this text already.");
         _added = data.Strings.MakeString(text, out _);
     }
 

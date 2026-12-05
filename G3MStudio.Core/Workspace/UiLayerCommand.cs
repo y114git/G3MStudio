@@ -136,7 +136,7 @@ public sealed class UiLayerCommand : EditCommand
                 ScaleX = 1,
                 ScaleY = 1,
                 Color = 0xFFFFFFFF,
-                Sprite = data.Sprites.FirstOrDefault(s => s.Name?.Content == _ref) ?? throw new InvalidOperationException($"There is no sprite named '{_ref}'."),
+                Sprite = data.Sprites.FirstOrDefault(s => s?.Name?.Content == _ref) ?? throw new InvalidOperationException($"There is no sprite named '{_ref}'."),
             },
             AddObject => new GameMakerUIGameObject
             {
@@ -144,7 +144,7 @@ public sealed class UiLayerCommand : EditCommand
                 ScaleX = 1,
                 ScaleY = 1,
                 Color = 0xFFFFFFFF,
-                ObjectDefinition = data.GameObjects.FirstOrDefault(o => o.Name?.Content == _ref) ?? throw new InvalidOperationException($"There is no object named '{_ref}'."),
+                ObjectDefinition = data.GameObjects.FirstOrDefault(o => o?.Name?.Content == _ref) ?? throw new InvalidOperationException($"There is no object named '{_ref}'."),
             },
             AddSequence => new GameMakerUISequenceInstance
             {
@@ -153,7 +153,7 @@ public sealed class UiLayerCommand : EditCommand
                 ScaleX = 1,
                 ScaleY = 1,
                 Color = 0xFFFFFFFF,
-                Sequence = data.Sequences.FirstOrDefault(s => s.Name?.Content == _ref) ?? throw new InvalidOperationException($"There is no sequence named '{_ref}'."),
+                Sequence = data.Sequences.FirstOrDefault(s => s?.Name?.Content == _ref) ?? throw new InvalidOperationException($"There is no sequence named '{_ref}'."),
             },
             _ => throw new InvalidDataException($"Unknown UI layer operation '{_operation}'."),
         };
