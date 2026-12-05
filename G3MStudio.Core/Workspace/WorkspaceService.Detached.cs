@@ -50,14 +50,16 @@ public sealed partial class WorkspaceService
         }
     }
 
-    // A file that does not start with FORM (a JSON or a zip picked by mistake) is no GameMaker data file: the open fails with the usual message and nothing is sent.
+    // A file that does not start with FORM (a JSON or a zip picked by mistake) is no GameMaker data file, and one shorter than its FORM header says was cut off
+    // (a download or copy that did not finish): the open fails with the usual message and nothing is sent.
     internal static bool IsFormFile(string path)
     {
         try
         {
-            Span<byte> head = stackalloc byte[4];
+            Span<byte> head = stackalloc byte[8];
             using var file = File.OpenRead(path);
-            return file.ReadAtLeast(head, 4, throwOnEndOfStream: false) == 4 && head.SequenceEqual("FORM"u8);
+            return file.ReadAtLeast(head, 8, throwOnEndOfStream: false) == 8 && head[..4].SequenceEqual("FORM"u8)
+                && 8 + (long)System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(head[4..]) <= file.Length;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

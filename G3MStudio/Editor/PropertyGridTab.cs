@@ -118,7 +118,7 @@ public sealed partial class PropertyGridTab : DockPanel
         _applying = true;
         try
         {
-            _workspace.Edit(new SetPropertyCommand(_type, _name, path, text));
+            _workspace.Edit(SetPropertyCommand.ForGrid(_type, _name, path, text));
             _message.Text = "";
             return true;
         }

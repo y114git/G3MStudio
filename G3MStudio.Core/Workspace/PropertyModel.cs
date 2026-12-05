@@ -81,7 +81,8 @@ public static class PropertyModel
             // a rename must also update what refers to the name; the chunk that decided the version or the LTS branch is evidence, not a setting;
             // a sprite's type and format name the data it holds, and a SWF or Spine type without that data writes a file that cannot be read back
             var settable = property.SetMethod is { IsPublic: true } && !(property.Name == "Name" && owner is GameMakerNamedResource) && !(property.Name is "VersionSource" or "BranchSource" && owner is GameMakerGeneralInfo)
-                && !(property.Name is "SSpriteType" or "SWFVersion" or "SpineVersion" && owner is GameMakerSprite);
+                && !(property.Name is "SSpriteType" or "SWFVersion" or "SpineVersion" && owner is GameMakerSprite)
+                && !(property.Name == "IsNull" && owner is GameMakerShader.GameMakerRawShaderData { Data: null }); // a blob marked present without bytes cannot be written
             var type = property.PropertyType;
             if (NamedValues(owner, property) is { } names)
             {

@@ -9,7 +9,10 @@ namespace G3MStudio.Core.Workspace;
 /// Rebuilds the collision masks of a sprite from the pictures of its frames: a pixel is solid when its alpha is above the tolerance.
 /// A sprite keeps as many masks as it had (one per frame, or one shared mask built from the first frame); the old bytes come back on undo.
 /// </summary>
-public sealed class RecalcMaskCommand(string sprite, int tolerance = 0) : EditCommand
+/// <param name="sprite">The name of the sprite.</param>
+/// <param name="tolerance">The alpha a pixel must be above to be solid.</param>
+/// <param name="onlyMisfits">Rebuild only the masks whose size no longer fits the sprite (after a size or margin edit), so an imported mask that still fits is kept.</param>
+public sealed class RecalcMaskCommand(string sprite, int tolerance = 0, bool onlyMisfits = false) : EditCommand
 {
     public const string Name = "recalcMask";
 
@@ -19,31 +22,30 @@ public sealed class RecalcMaskCommand(string sprite, int tolerance = 0) : EditCo
 
     public override string Editor => "sprites";
 
-    public override IReadOnlyDictionary<string, string> Args { get; } = new Dictionary<string, string>
-    {
-        ["sprite"] = sprite,
-        ["tolerance"] = tolerance.ToString(CultureInfo.InvariantCulture),
-    };
+    public override IReadOnlyDictionary<string, string> Args { get; } = onlyMisfits
+        ? new Dictionary<string, string> { ["sprite"] = sprite, ["tolerance"] = tolerance.ToString(CultureInfo.InvariantCulture), ["misfits"] = "true" }
+        : new Dictionary<string, string> { ["sprite"] = sprite, ["tolerance"] = tolerance.ToString(CultureInfo.InvariantCulture) };
 
     public override IReadOnlyList<ProjectTouch>? Touches { get; } = [new("Sprites", sprite)];
 
-    public static RecalcMaskCommand FromArgs(IReadOnlyDictionary<string, string> a) => new(a["sprite"], int.Parse(a["tolerance"], CultureInfo.InvariantCulture));
+    public static RecalcMaskCommand FromArgs(IReadOnlyDictionary<string, string> a) => new(a["sprite"], int.Parse(a["tolerance"], CultureInfo.InvariantCulture), a.ContainsKey("misfits"));
 
-    /// <summary>The mask bytes for one frame: rows of (width + 7) / 8 bytes, the leftmost pixel in the top bit.</summary>
-    public static byte[] BuildMask(GameMakerTexturePageItem? frame, GMImage? page, int width, int height, int tolerance)
+    /// <summary>The mask bytes for one frame: rows of (width + 7) / 8 bytes, the leftmost pixel in the top bit. The mask starts at <paramref name="corner"/> of the sprite.</summary>
+    public static byte[] BuildMask(GameMakerTexturePageItem? frame, GMImage? page, int width, int height, int tolerance, (int X, int Y) corner = default)
     {
+        var (left, top) = corner;
         var stride = (width + 7) / 8;
         var mask = new byte[stride * height];
         if (frame is null || page is null) return mask;
         var pixels = page.GetData();
         for (var y = 0; y < height; y++)
         {
-            var py = y - frame.TargetY + frame.SourceY;
-            if (y < frame.TargetY || y >= frame.TargetY + frame.SourceHeight) continue;
+            var py = y + top - frame.TargetY + frame.SourceY;
+            if (y + top < frame.TargetY || y + top >= frame.TargetY + frame.SourceHeight) continue;
             for (var x = 0; x < width; x++)
             {
-                if (x < frame.TargetX || x >= frame.TargetX + frame.SourceWidth) continue;
-                var px = x - frame.TargetX + frame.SourceX;
+                if (x + left < frame.TargetX || x + left >= frame.TargetX + frame.SourceWidth) continue;
+                var px = x + left - frame.TargetX + frame.SourceX;
                 if (pixels[((py * page.Width) + px) * 4 + 3] > tolerance) mask[(y * stride) + (x / 8)] |= (byte)(0x80 >> (x % 8));
             }
         }
@@ -59,13 +61,16 @@ public sealed class RecalcMaskCommand(string sprite, int tolerance = 0) : EditCo
         for (var i = 0; i < target.CollisionMasks.Count; i++)
         {
             var entry = target.CollisionMasks[i];
+            using var shape = target.NewMaskEntry(data);
+            if (onlyMisfits && entry.Width == shape.Width && entry.Height == shape.Height && entry.Data?.Length == (shape.Width + 7) / 8 * shape.Height) continue;
             var frame = target.Textures.ElementAtOrDefault(Math.Min(i, Math.Max(0, target.Textures.Count - 1)))?.Texture;
             GMImage? page = null;
             if (frame?.TexturePage is { } texture && !raw.TryGetValue(texture, out page))
                 raw[texture] = page = texture.TextureData?.Image is { Width: > 1 } image ? PagePixels.Decode(image) : null;
-            using var shape = target.NewMaskEntry(data);
             (entry.Width, entry.Height) = (shape.Width, shape.Height);
-            entry.Data = BuildMask(frame, page, shape.Width, shape.Height, tolerance);
+            // From 2024.6 the mask covers only the box; before that it covers the whole picture
+            var (left, top) = data.IsVersionAtLeast(2024, 6) ? (target.MarginLeft, target.MarginTop) : (0, 0);
+            entry.Data = BuildMask(frame, page, shape.Width, shape.Height, tolerance, (left, top));
         }
     }
 

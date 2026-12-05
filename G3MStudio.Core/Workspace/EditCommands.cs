@@ -313,6 +313,15 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
 /// <summary>Sets one property of a resource (or of the general info or options) from text. Undo puts back the old value, the old string table entry included.</summary>
 public sealed class SetPropertyCommand(string type, string name, string path, string text) : EditCommand
 {
+    /// <summary>
+    /// The edit of one property grid row. A sprite size or margin also changes the size its collision masks must have,
+    /// so the masks that no longer fit are rebuilt in the same step; otherwise the file could not be saved.
+    /// </summary>
+    public static EditCommand ForGrid(string type, string name, string path, string text) =>
+        type == "sprites" && path is "Width" or "Height" or "MarginLeft" or "MarginRight" or "MarginTop" or "MarginBottom"
+            ? new GroupCommand([new SetPropertyCommand(type, name, path, text), new RecalcMaskCommand(name, onlyMisfits: true)])
+            : new SetPropertyCommand(type, name, path, text);
+
     public const string Name = "property";
 
     private object? _before;

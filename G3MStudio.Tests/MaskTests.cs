@@ -20,6 +20,18 @@ public sealed class MaskTests
     }
 
     [Fact]
+    public void AMaskOfABoxIsSampledFromTheBoxCorner()
+    {
+        // A 4 x 1 picture whose second pixel is solid: a 2024.6+ mask covers only the box, so a box starting at x = 1 has that pixel in its first column
+        using var picture = new ImageMagick.MagickImage(ImageMagick.MagickColors.Transparent, 4, 1);
+        picture.GetPixels().SetPixel(1, 0, [255, 0, 0, 255]);
+        var page = G3MLib.DataFile.Util.GMImage.FromMagickImage(picture);
+        using var frame = new G3MLib.DataFile.Models.GameMakerTexturePageItem { SourceWidth = 4, SourceHeight = 1, TargetWidth = 4, TargetHeight = 1 };
+        Assert.Equal([0x80], RecalcMaskCommand.BuildMask(frame, page, 2, 1, 0, (1, 0)));
+        Assert.Equal([0x40], RecalcMaskCommand.BuildMask(frame, page, 2, 1, 0));
+    }
+
+    [Fact]
     public async Task ImportingAMaskUndoesAndRoundTripsThroughTheJournal()
     {
         var folder = Corpus.Folder;

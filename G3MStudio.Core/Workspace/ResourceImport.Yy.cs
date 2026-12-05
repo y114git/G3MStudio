@@ -126,6 +126,7 @@ public static partial class ResourceImport
         Set("MarginRight", Number(root, "bbox_right"), sprite?.MarginRight);
         Set("MarginTop", Number(root, "bbox_top"), sprite?.MarginTop);
         Set("MarginBottom", Number(root, "bbox_bottom"), sprite?.MarginBottom);
+        commands.Add(new RecalcMaskCommand(name, onlyMisfits: true)); // the masks were built for the old box, which sizes them in 2024.6+ files
         Set("BBoxMode", Number(root, "bboxMode"), sprite?.BBoxMode);
         var sequence = root.TryGetProperty("sequence", out var s) ? s : default;
         Set("OriginX", Number(sequence, "xorigin"), sprite?.OriginX);

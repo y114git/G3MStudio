@@ -1,3 +1,4 @@
+using G3MLib.DataFile;
 using G3MLib.DataFile.Models;
 using G3MStudio.Core.Workspace;
 
@@ -43,5 +44,33 @@ public sealed class FieldFailureTests
         File.WriteAllBytes(form, "FORM\0\0\0\0"u8.ToArray());
         Assert.False(WorkspaceService.IsFormFile(json));
         Assert.True(WorkspaceService.IsFormFile(form));
+        File.WriteAllBytes(form, "FORM\x10\0\0\0abcd"u8.ToArray()); // says 16 bytes follow, holds 4: cut off
+        Assert.False(WorkspaceService.IsFormFile(form));
+    }
+    [Fact]
+    public void AMarginEditInThePropertyGridRebuildsTheMaskSoTheFileStillSaves()
+    {
+        using var data = TestData.Create(1);
+        TestData.AddPage(data);
+#pragma warning disable CA2000 // the sprite belongs to the data file
+        SpriteTemplate.Create(data, "spr_a");
+#pragma warning restore CA2000
+        var history = new EditHistory(data);
+        // A 2024.6+ file sizes the mask by the margins: a mask left at the old size failed the writer's check on save
+        history.Execute(SetPropertyCommand.ForGrid("sprites", "spr_a", "MarginRight", "15"));
+        var sprite = data.Sprites.First(s => s.Name.Content == "spr_a");
+        Assert.All(sprite.CollisionMasks, m => Assert.Equal((m.Width + 7) / 8 * m.Height, m.Data.Length));
+        using (var stream = new MemoryStream()) GameMakerIO.Write(stream, data);
+        history.Undo();
+        Assert.Equal(SpriteTemplate.Size - 1, sprite.MarginRight);
+        using (var stream = new MemoryStream()) GameMakerIO.Write(stream, data);
+    }
+
+    [Fact]
+    public void TheMarkOfAShaderBlobWithoutBytesIsReadOnly()
+    {
+        using var shader = new GameMakerShader { PSSL_VertexData = new GameMakerShader.GameMakerRawShaderData() };
+        // ticking it on a blob without bytes saved a file the writer refused
+        Assert.All(PropertyModel.Describe(shader).Where(r => r.Name == "IsNull"), r => Assert.True(r.ReadOnly));
     }
 }
