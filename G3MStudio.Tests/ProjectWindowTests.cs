@@ -12,7 +12,7 @@ public sealed class ProjectWindowTests
 {
     private static async Task Settle(Func<bool> done)
     {
-        for (var i = 0; i < 500 && !done(); i++)
+        for (var i = 0; i < 2000 && !done(); i++) // up to 20 s: a project sync on the slowest CI runner takes several seconds
         {
             Dispatcher.UIThread.RunJobs();
             await Task.Delay(10);
