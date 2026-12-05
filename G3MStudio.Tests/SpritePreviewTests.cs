@@ -135,6 +135,23 @@ public sealed class SpritePreviewTests
         finally { SpritePreview.FirstVisible = true; }
     });
 
+    [Fact]
+    public Task AFrameIsPlacedAtItsOffsetInTheBoundingBox() => HeadlessApp.Run(() =>
+    {
+        using var piece = new Avalonia.Media.Imaging.WriteableBitmap(new Avalonia.PixelSize(2, 1), new Avalonia.Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Unpremul);
+        using (var at = piece.Lock()) System.Runtime.InteropServices.Marshal.Copy(new byte[] { 1, 2, 3, 255, 4, 5, 6, 255 }, 0, at.Address, 8);
+        var item = new GameMakerTexturePageItem { SourceWidth = 2, SourceHeight = 1, TargetX = 1, TargetY = 2, TargetWidth = 2, TargetHeight = 1, BoundingWidth = 4, BoundingHeight = 3 };
+        using var frame = (Avalonia.Media.Imaging.WriteableBitmap)SpritePreviewPlayer.Draw(piece, item, new GameMakerSprite());
+        Assert.Equal(new Avalonia.PixelSize(4, 3), frame.PixelSize);
+        using var pixels = frame.Lock();
+        var row = new byte[16];
+        System.Runtime.InteropServices.Marshal.Copy(pixels.Address + 2 * pixels.RowBytes, row, 0, 16);
+        Assert.Equal(new byte[] { 0, 0, 0, 0, 1, 2, 3, 255, 4, 5, 6, 255, 0, 0, 0, 0 }, row);
+        System.Runtime.InteropServices.Marshal.Copy(pixels.Address, row, 0, 16);
+        Assert.All(row, b => Assert.Equal(0, b));
+        return Task.CompletedTask;
+    });
+
     private sealed class PlayerHost(TextureBitmaps textures) : IDisposable
     {
         private readonly SpritePreviewPlayer _player = new(textures);

@@ -1,8 +1,10 @@
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using G3MLib.DataFile.Models;
 using G3MStudio.Core.Workspace;
@@ -29,9 +31,9 @@ public sealed class SpritePreviewPlayer : WrapPanel
     private GameMakerSprite? _sprite;
     private Image? _target;
     private IImage? _rest;
-    private RenderTargetBitmap?[]? _frames;
-    private RenderTargetBitmap? _first;
-    private Task<RenderTargetBitmap?[]>? _loading;
+    private Bitmap?[]? _frames;
+    private Bitmap? _first;
+    private Task<Bitmap?[]>? _loading;
 
     // Counts the stops: a Play that waited for the pages starts only when no Stop came in between.
     private int _stops;
@@ -103,12 +105,18 @@ public sealed class SpritePreviewPlayer : WrapPanel
                 return 0; // a frame edit changed the sprite during the scan (this read holds no model lock): frame 0 until the next show
             }
         });
-        if (sprite.Textures.Count <= shown || sprite.Textures[shown].Texture is not { TexturePage: { } page, SourceWidth: > 0, SourceHeight: > 0 } item || await _textures.GetAsync(page) is not { } bitmap) return;
-        // The player may have been bound to another sprite, or started, while the page decoded.
-        if (!ReferenceEquals(_sprite, sprite) || !ReferenceEquals(_target, target) || IsPlaying || _rest is not null) return;
+        if (sprite.Textures.Count <= shown || sprite.Textures[shown].Texture is not { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } item || await _textures.GetPieceAsync(item) is not WriteableBitmap piece) return;
 #pragma warning disable CA2000 // owned by the player, disposed when it binds another sprite
-        var picture = Draw(bitmap, item, sprite);
+        if (await Task.Run(() => TryDraw(piece, item, sprite)) is not { } picture) return; // the file closed during the draw
 #pragma warning restore CA2000
+
+        // The player may have been bound to another sprite, or started, while the page decoded.
+        if (!ReferenceEquals(_sprite, sprite) || !ReferenceEquals(_target, target) || IsPlaying || _rest is not null)
+        {
+            picture.Dispose();
+            return;
+        }
+
         var replaced = _first;
         (_first, target.Source) = (picture, picture);
         DeferredDispose.Release(replaced);
@@ -119,7 +127,7 @@ public sealed class SpritePreviewPlayer : WrapPanel
         if (IsPlaying || _sprite is not { Textures.Count: > 1 } sprite || _target is null) return;
         var loading = _loading ??= LoadAsync(sprite);
         var stops = _stops;
-        RenderTargetBitmap?[] frames;
+        Bitmap?[] frames;
         try
         {
             frames = await loading;
@@ -209,24 +217,65 @@ public sealed class SpritePreviewPlayer : WrapPanel
     private void ShowLabels() => _play.Content = Loc.Current[IsPlaying ? "sprites.pause" : "sprites.play"];
 
 #pragma warning disable CA2000 // the frames are owned by the player and disposed when it binds another sprite
-    private async Task<RenderTargetBitmap?[]> LoadAsync(GameMakerSprite sprite)
+    private async Task<Bitmap?[]> LoadAsync(GameMakerSprite sprite)
     {
-        var pictures = new RenderTargetBitmap?[sprite.Textures.Count];
-        foreach (var (i, frame) in sprite.Textures.Index())
-            if (frame.Texture is { TexturePage: { } page, SourceWidth: > 0, SourceHeight: > 0 } item && await _textures.GetAsync(page) is { } bitmap)
-                pictures[i] = Draw(bitmap, item, sprite);
-        return pictures;
+        var items = sprite.Textures.Select(f => f?.Texture is { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } item ? item : null).ToList();
+        var pieces = await _textures.GetPiecesAsync(items.OfType<GameMakerTexturePageItem>().Distinct());
+        return await Task.Run(() => items.Select(item => item is not null && pieces[item] is WriteableBitmap piece ? TryDraw(piece, item, sprite) : null).ToArray());
+    }
+
+    // A piece the cache freed during the draw (the file closed) leaves that frame empty, and the frames drawn already stay owned by the player.
+    private static Bitmap? TryDraw(WriteableBitmap piece, GameMakerTexturePageItem item, GameMakerSprite sprite)
+    {
+        try
+        {
+            return Draw(piece, item, sprite);
+        }
+        catch (ObjectDisposedException)
+        {
+            return null;
+        }
     }
 
     // A frame drawn at its place in the sprite's bounding box: a trimmed frame is smaller than the box and would wobble if shown alone.
-    internal static RenderTargetBitmap Draw(Bitmap page, GameMakerTexturePageItem item, GameMakerSprite sprite)
+    // Built in memory from the cut piece, off the UI thread: a render target made on the UI thread could stall it while a big file opens.
+    internal static Bitmap Draw(WriteableBitmap piece, GameMakerTexturePageItem item, GameMakerSprite sprite)
     {
-        var (width, height) = (item.BoundingWidth > 0 ? item.BoundingWidth : (int)sprite.Width, item.BoundingHeight > 0 ? item.BoundingHeight : (int)sprite.Height);
-        var target = new RenderTargetBitmap(new PixelSize(Math.Max(1, width), Math.Max(1, height)));
-        using var context = target.CreateDrawingContext(true);
-        using var options = context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None });
+        var (width, height) = (Math.Max(1, item.BoundingWidth > 0 ? item.BoundingWidth : (int)sprite.Width), Math.Max(1, item.BoundingHeight > 0 ? item.BoundingHeight : (int)sprite.Height));
         var (drawnWidth, drawnHeight) = (item.TargetWidth > 0 ? item.TargetWidth : item.SourceWidth, item.TargetHeight > 0 ? item.TargetHeight : item.SourceHeight);
-        context.DrawImage(page, new Rect(item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight), new Rect(item.TargetX, item.TargetY, drawnWidth, drawnHeight));
+        var (targetX, targetY, sourceWidth, sourceHeight) = (item.TargetX, item.TargetY, item.SourceWidth, item.SourceHeight); // read once: an edit may change the item meanwhile
+        if (drawnWidth <= 0 || drawnHeight <= 0) return new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
+        var target = new WriteableBitmap(new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
+        byte[] from;
+        int fromWidth, fromHeight;
+        lock (piece) // the cache hands the same piece to every view
+        {
+            using var source = piece.Lock();
+            (fromWidth, fromHeight) = (piece.PixelSize.Width, piece.PixelSize.Height);
+            from = new byte[fromWidth * fromHeight * 4];
+            for (var row = 0; row < fromHeight; row++) Marshal.Copy(source.Address + row * source.RowBytes, from, row * fromWidth * 4, fromWidth * 4);
+        }
+
+        using var to = target.Lock();
+        var line = new byte[width * 4];
+        for (var y = 0; y < height; y++)
+        {
+            Array.Clear(line);
+            var dy = y - targetY;
+            if (dy >= 0 && dy < drawnHeight)
+            {
+                // nearest pixel, as the editor shows sprites; the piece may be cut short by the page edge, and what is past it stays empty
+                var sy = (int)((long)dy * sourceHeight / drawnHeight);
+                for (var x = Math.Max(0, (int)targetX); sy < fromHeight && x < Math.Min(width, targetX + drawnWidth); x++)
+                {
+                    var sx = (int)((long)(x - targetX) * sourceWidth / drawnWidth);
+                    if (sx < fromWidth) Buffer.BlockCopy(from, ((sy * fromWidth) + sx) * 4, line, x * 4, 4);
+                }
+            }
+
+            Marshal.Copy(line, 0, to.Address + y * to.RowBytes, line.Length);
+        }
+
         return target;
     }
 #pragma warning restore CA2000
