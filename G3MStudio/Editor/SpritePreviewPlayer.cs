@@ -76,9 +76,11 @@ public sealed class SpritePreviewPlayer : WrapPanel
     public void Bind(GameMakerSprite? sprite, Image? target)
     {
         Stop();
-        // The frames are this player's own drawings and nothing shows them after Stop; a load still running is dropped when it ends.
-        // The old target may still show one of these until the next render pass: they are freed after it.
-        DeferredDispose.Release((_frames ?? []).Append(_first));
+        // The frames are this player's own drawings; a load still running is dropped when it ends. The next picture is drawn off the UI thread
+        // and can come after the next render pass, so an image still showing one of them lets go of it before they are freed.
+        var owned = (_frames ?? []).Append(_first).OfType<Bitmap>().ToList();
+        if (_target is { Source: Bitmap shown } old && owned.Contains(shown)) old.Source = null;
+        DeferredDispose.Release(owned);
         (_sprite, _target, _frames, _loading, _first, FirstShown) = (sprite, target, null, null, null, Task.CompletedTask);
         var many = sprite is { Textures.Count: > 1 } && target is not null;
         foreach (var control in new Control[] { _play, _stop, _loop, _speed }) control.GateKey(many ? null : "editors.object.oneFrame");
