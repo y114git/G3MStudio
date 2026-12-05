@@ -1,5 +1,6 @@
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using G3MLib.DataFile;
 using G3MLib.DataFile.Project;
 using G3MLib.Modding.Resources;
 using G3MStudio.Core.Notifications;
@@ -371,8 +372,9 @@ public partial class MainWindow
                 result = await link.BringInAsync(plan, choices, Pipeline, token);
             });
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException or GameMakerSerializationException)
         {
+            // A project that cannot be written into a data file (a texture page folder without its picture) is the project's state, not a crash
             Notify(NotificationLevel.Error, Loc.Current.Format("project.mergeFailed", ("reason", e.Message)));
             return;
         }
