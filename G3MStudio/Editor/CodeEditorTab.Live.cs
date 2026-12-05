@@ -91,12 +91,21 @@ public sealed partial class CodeEditorTab
     {
         var run = ++_liveRun;
         StopLint();
-        if (!EditorOptions.LiveCheck || _loading || Mode == CodeMode.Assembly || Editor.Text.Length > EditorOptions.LiveCheckMaxChars) return;
+        if (!EditorOptions.LiveCheck || _loading || Mode == CodeMode.Assembly || Editor.Text.Length > EditorOptions.LiveCheckMaxChars || _workspace.IsClosed) return;
+        GmlLintContext? context;
+        try
+        {
+            context = LiveLint ? GmlLintSource.For(_workspace, Target) : null;
+        }
+        catch (ObjectDisposedException)
+        {
+            return; // the file closed after the check above (Save As reopens it); the reopened tab checks again
+        }
+
         using var source = new CancellationTokenSource();
         var cancel = source.Token;
         _stopLint = source.Cancel;
         var (text, version, off) = (Editor.Text, _textVersion, EditorOptions.LintOff);
-        var context = LiveLint ? GmlLintSource.For(_workspace, Target) : null;
         IReadOnlyList<GmlDiagnostic> found;
         IReadOnlyList<LintIssue> issues = [];
         try
@@ -111,6 +120,10 @@ public sealed partial class CodeEditorTab
         catch (OperationCanceledException)
         {
             found = []; // a newer key press stopped this run; the newer run shows the squiggles
+        }
+        catch (ObjectDisposedException) when (_workspace.IsClosed)
+        {
+            return; // the file closed during the compile; the reopened tab checks again
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
