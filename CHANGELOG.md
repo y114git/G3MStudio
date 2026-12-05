@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.2.1] - 2026-12-04
+## [1.2.1] - 2026-12-05
 
 ### Added
 
@@ -22,6 +22,12 @@
 - The journal keeps a copy and warns when replaying it drops edits.
 - Delta projects follow the new game file when it is overwritten.
 - Plugin choices are kept while plugins are switched off.
+- Changing a sprite's size or margins in Properties rebuilds the collision masks that no longer fit. Before, the file could not be saved afterwards.
+- The empty-data mark of a shader's PSSL and Cg data can no longer be cleared on data that has no bytes. That made the file impossible to save.
+- A project whose texture folder is missing a page now shows why it cannot be built instead of closing the progress bar without a word.
+- The sprite preview builds its frames off the UI thread, so opening a big file no longer freezes Studio for seconds.
+- A code tab no longer crashes its live check when the file closes during the check (Save As reopens it).
+- A cut-off data file (an unfinished download or copy) fails to open with the usual message and is not sent as a crash report.
 
 ## [1.2.0] - 2026-12-02
 
