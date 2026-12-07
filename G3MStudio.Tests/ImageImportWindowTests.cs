@@ -72,6 +72,23 @@ public sealed class ImageImportWindowTests
         });
     }
 
+    // A tester cleared the frame width box by size: the cut threw on every refresh.
+    [Fact]
+    public async Task AClearedFrameSizeGivesNoFramesInsteadOfFailing()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            var window = new SheetImportWindow([Strip(4, 16)], null, (16, 16));
+            Named<ComboBox>(window, "SheetMode").SelectedIndex = 1;
+            Named<NumericUpDown>(window, "SheetWidth").Value = null;
+            Assert.Empty(window.Frames);
+            Assert.False(Named<Button>(window, "SheetOk").IsEnabled);
+            Named<NumericUpDown>(window, "SheetWidth").Value = 16;
+            Assert.Equal(4, window.Frames.Count);
+            return Task.CompletedTask;
+        });
+    }
+
     [Fact]
     public async Task AGifGivesItsOwnFramesWithoutCutting()
     {

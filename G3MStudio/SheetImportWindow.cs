@@ -147,7 +147,8 @@ public sealed class SheetImportWindow : Window
                 }
 
                 var count = Number(_count) > 0 ? Number(_count) : bySize ? 0 : Number(_columns) * Number(_rows);
-                _frames = SheetSplit.Cut(picture, new FrameGrid(Number(_width), Number(_height), Number(_offsetX), Number(_offsetY), Number(_gapX), Number(_gapY)), count);
+                // A cleared size box reads as 0: no frames until it holds a size again.
+                _frames = Number(_width) < 1 || Number(_height) < 1 ? [] : SheetSplit.Cut(picture, new FrameGrid(Number(_width), Number(_height), Number(_offsetX), Number(_offsetY), Number(_gapX), Number(_gapY)), count);
             }
 
             var (w, h) = _frames.Count > 0 ? (_frames[0].Width, _frames[0].Height) : (0, 0);
