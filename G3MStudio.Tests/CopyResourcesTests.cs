@@ -119,6 +119,29 @@ public sealed class CopyResourcesTests : IDisposable
         Assert.Single(again.Rooms, r => r.Name.Content == "room_a");
     }
 
+    // A tester's save failed with "Invalid mask data for sprite" after sprites came from another data file: the masks kept the size of the source file.
+    [Fact]
+    public async Task ACopiedSpriteWhoseMaskDoesNotFitTheTargetGetsAMaskThatSavesAndUndoPutsTheTargetBack()
+    {
+        using var a = await Open("a.win", Source());
+        using var b = await Open("b.win", Target());
+        var sprite = a.Data.Sprites.Single(s => s.Name.Content == "spr_a");
+        sprite.CollisionMasks.Clear();
+#pragma warning disable CA2000 // the sprite owns its masks
+        sprite.CollisionMasks.Add(new GameMakerSprite.MaskEntry { Width = 1, Height = 1, Data = [0x80] }); // sized for another file
+#pragma warning restore CA2000
+
+        await ResourceCopier.CopyAsync(a, b, await Plan(a, b, [("sprites", "spr_a")], dependencies: false), null, TestContext.Current.CancellationToken);
+
+        var copied = b.Data.Sprites.Single(s => s.Name.Content == "spr_a");
+        using var shape = copied.NewMaskEntry(b.Data);
+        Assert.Equal((shape.Width, shape.Height), (copied.CollisionMasks[0].Width, copied.CollisionMasks[0].Height));
+        using (var again = await GameMakerIO.ReadAsync(new MemoryStream(TestData.Bytes(b.Data)), cancellationToken: TestContext.Current.CancellationToken))
+            Assert.Single(again.Sprites, s => s.Name.Content == "spr_a");
+        b.History.Undo();
+        Assert.Empty(b.Data.Sprites);
+    }
+
     [Fact]
     public async Task ADuplicateInTheSameFileCopiesEveryTypeAsOneUndoStepAndPicturesAreNotShared()
     {

@@ -23,6 +23,7 @@ public sealed class CopyResourcesCommand : EditCommand
     private readonly uint _lastId;
     private ModelSnapshot? _snapshot;
     private ShallowMemento? _memento;
+    private RecalcMaskCommand[] _masks = [];
 
     public CopyResourcesCommand(byte[] package, CopyVersion source, IReadOnlyList<CopyStep> steps, uint lastInstanceId)
     {
@@ -75,6 +76,9 @@ public sealed class CopyResourcesCommand : EditCommand
             if (failed is not null) throw new InvalidOperationException($"{failed.Name} could not be copied: {failed.Message}");
             if (data.GeneralInfo is { } info && _lastId > info.LastObj) info.LastObj = _lastId;
             FillLayerLists(data);
+            // A mask keeps the size its source file gave it; a file of another version or another box needs another size, which the writer refuses.
+            _masks = [.. Steps.Where(s => s.Type == "sprites").Select(s => new RecalcMaskCommand(s.Name, onlyMisfits: true))];
+            foreach (var mask in _masks) mask.Apply(data);
         }
         catch
         {
@@ -93,6 +97,7 @@ public sealed class CopyResourcesCommand : EditCommand
     public override void Revert(GameMakerData data)
     {
         if (_snapshot is null || _memento is null) throw new InvalidOperationException("The copy was never applied.");
+        foreach (var mask in Enumerable.Reverse(_masks)) mask.Revert(data);
         _snapshot.Restore();
         _memento.Restore();
     }
