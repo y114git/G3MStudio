@@ -124,4 +124,35 @@ public sealed class PagePixelsIdleTests
             Assert.NotEqual(GMImage.ImageFormat.RawBgra, page.TextureData.Image.Format);
         });
     }
+
+    // Hang reports showed the 30 second tick waited on the UI thread for the read lock while a save or patch held the write lock.
+    [Fact]
+    public async Task TheTimedCheckDoesNotWaitOnTheCallingThreadWhileAnEditHoldsTheModel()
+    {
+        using var dir = new TempDir();
+        var path = dir.File("data.win");
+        using (var source = CopyResourcesTests.Source()) TestData.Write(path, source);
+        var userData = new UserData(dir.File("user"));
+        using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        var held = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        var writer = Task.Run(() =>
+        {
+            using (workspace.Lock.Write())
+            {
+                held.SetResult();
+                release.Task.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            }
+        }, TestContext.Current.CancellationToken);
+        await held.Task;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+#pragma warning disable CA2025 // awaited below, before the workspace is disposed
+        var encoding = MainWindow.EncodeIdlePagesAsync(workspace, TimeSpan.Zero, 0);
+#pragma warning restore CA2025
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"the caller was held for {watch.Elapsed.TotalMilliseconds:0} ms");
+        Assert.False(encoding.IsCompleted);
+        release.SetResult();
+        await encoding;
+        await writer;
+    }
 }

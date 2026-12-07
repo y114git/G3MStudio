@@ -193,8 +193,11 @@ public sealed partial class MainWindow
 
     internal static async Task EncodeIdlePagesAsync(Workspace workspace, TimeSpan idle, long cap)
     {
-        IReadOnlyList<RawPage> pages;
-        using (workspace.Lock.Read()) pages = PagePixels.Idle(workspace.Data, idle, cap);
+        // The read lock too is awaited off the UI thread: a save or a long background edit holds the write lock for many seconds.
+        var pages = await Task.Run(() =>
+        {
+            using (workspace.Lock.Read()) return PagePixels.Idle(workspace.Data, idle, cap);
+        });
         foreach (var page in pages)
         {
             var encoded = await Task.Run(() => PagePixels.Encode(page));
