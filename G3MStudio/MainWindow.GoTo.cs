@@ -1,3 +1,4 @@
+using G3MLib.DataFile;
 using G3MStudio.Commands;
 using G3MStudio.Core.Commands;
 using G3MStudio.Core.Localization;
@@ -143,7 +144,7 @@ public sealed partial class MainWindow
         if (Docking.OpenTab(kind, entry.Key, false) is not null && mode == GoToMode.Beside) SplitRight();
     }
 
-    private static async Task<string> GoToPreviewAsync(Workspace? workspace, GoToEntry entry)
+    internal static async Task<string> GoToPreviewAsync(Workspace? workspace, GoToEntry entry)
     {
         switch (entry.Kind)
         {
@@ -162,7 +163,13 @@ public sealed partial class MainWindow
         if (entry.Kind != GoToKind.Code && entry.Type != "code") return $"{entry.Name}{(entry.Alt.Length > 0 ? $" ({name})" : "")}\n{Loc.Current["explorer.type." + entry.Type]}";
         var text = await Task.Run(() =>
         {
-            using (workspace.Lock.Read()) return CodeText.Decompile(workspace.Data, name, workspace.DecompileContext());
+            using (workspace.Lock.Read())
+            {
+                var data = workspace.Data;
+                // Like its tab: a function inside another entry has no GML of its own, and an entry the decompiler gives up on shows its assembly.
+                if (data.Code.ByName(name)?.ParentEntry is not null) return CodeText.Disassemble(data, name);
+                return CodeLoader.Load(() => CodeText.Decompile(data, name, workspace.DecompileContext()), () => CodeText.Disassemble(data, name)).Text;
+            }
         });
         return string.Join('\n', text.Split('\n', PreviewLines + 1).Take(PreviewLines));
     }

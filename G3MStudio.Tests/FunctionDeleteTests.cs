@@ -171,4 +171,17 @@ public sealed class FunctionDeleteTests
             Assert.Contains(spare, workspace.Data.Variables);
         });
     }
+
+    // Go To once failed on a function inside another entry: the decompiler takes only top-level entries.
+    [Fact]
+    public async Task TheGoToPreviewOfAFunctionInsideAnotherEntryShowsItsAssembly()
+    {
+        using var dir = new TempDir();
+        var path = WriteGame(dir, barCallsFoo: false);
+        var userData = new UserData(dir.File("user"));
+        using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(path, null, TestContext.Current.CancellationToken);
+        var child = workspace.Data.Code.First(c => c.ParentEntry is not null).Name.Content!;
+        var preview = await MainWindow.GoToPreviewAsync(workspace, new G3MStudio.Core.Navigation.GoToEntry(G3MStudio.Core.Navigation.GoToKind.Code, child, "code:" + child, "code"));
+        Assert.False(string.IsNullOrWhiteSpace(preview));
+    }
 }
