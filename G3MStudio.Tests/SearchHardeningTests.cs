@@ -31,6 +31,13 @@ public sealed class SearchHardeningTests
     }
 
     [Fact]
+    public void AMatchInsideTheTrimmedIndentKeepsAnEmptyMarkInsteadOfANegativeOne()
+    {
+        var hit = Assert.Single(Scan("        x = 1;", new CodeSearchOptions("  ")));
+        Assert.All(hit.Matches!, m => Assert.True(m.Length >= 0 && m.Start + m.Length <= hit.Text.Length));
+    }
+
+    [Fact]
     public void AStarPatternListsOnlyLinesWhereItMatchesSomething()
     {
         var hits = Scan("baab\nxyz", new CodeSearchOptions("a*", UseRegex: true));

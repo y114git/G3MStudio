@@ -229,7 +229,7 @@ public static partial class CodeSearch
             if (m.Length == 0) { if (options.Replacement is null) continue; start = Math.Clamp(start, 0, text.Length); }
             var length = m.Length;
             // A match that reaches into the white space the row trims at its ends keeps the part that is shown.
-            if (start < 0) { length += start; start = 0; }
+            if (start < 0) { length = Math.Max(0, length + start); start = 0; }
             if (start + length > text.Length) length = Math.Max(0, text.Length - start);
             if (matches.Count == 0) column = m.Index + 1;
             matches.Add(new CodeMatch(start, length, options.Replacement is null ? null : Expand(m, options)));
