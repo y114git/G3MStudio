@@ -87,4 +87,21 @@ public sealed class TextureBitmapsPieceTests
             Assert.Equal((0, 2), (b.Skipped, b.Items.Count));
         });
     }
+
+    [Fact]
+    public async Task APieceAskedAfterTheFileClosedIsNoPictureAndNotAFailure()
+    {
+        using var data = TestData.Create(1, false);
+        for (var i = 0; i < 2; i++) TestData.AddPage(data);
+        var items = data.EmbeddedTextures.TakeLast(2).Select(page => new GameMakerTexturePageItem { TexturePage = page, SourceWidth = 8, SourceHeight = 8, TargetWidth = 8, TargetHeight = 8, BoundingWidth = 8, BoundingHeight = 8 }).ToList();
+        var gate = new ModelLock();
+        gate.Dispose(); // the workspace closed
+        await HeadlessApp.Run(async () =>
+        {
+            using var textures = new TextureBitmaps(gate);
+            var pieces = await textures.GetPiecesAsync(items);
+            Assert.All(items, item => Assert.Null(pieces[item]));
+            Assert.False(textures.TryGetPiece(items[0], out _)); // a later ask tries again
+        });
+    }
 }

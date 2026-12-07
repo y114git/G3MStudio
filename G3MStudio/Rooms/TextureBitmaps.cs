@@ -164,7 +164,9 @@ public sealed partial class TextureBitmaps(ModelLock? gate = null, long budget =
                 // The failed pieces leave the cache, so the next ask tries again instead of failing for good.
                 foreach (var (key, done) in list)
                 {
-                    done.TrySetException(e);
+                    // A file closed during the cut has no picture left to show; a failure there would reach only the callers that still wait.
+                    if (e is ObjectDisposedException) done.TrySetResult(null);
+                    else done.TrySetException(e);
                     if (_pages.TryGetValue(key, out var entry) && entry.Bitmap == done.Task) _pages.Remove(key);
                 }
             }
