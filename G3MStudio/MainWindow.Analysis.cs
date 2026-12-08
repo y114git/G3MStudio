@@ -1,5 +1,3 @@
-using G3MLib.Modding.Integrity;
-using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
 using G3MStudio.Localization;
@@ -18,37 +16,19 @@ public sealed partial class MainWindow
         var wanted = workspace is not null && !workspace.IsClosed && Workspaces.Settings.Current.CodeAnalyzeOnOpen;
         if (Analysis is { } running && (!wanted || running.Workspace != workspace))
         {
-            running.Dispose();
             Analysis = null;
+            running.Dispose();
             ShowAnalysis();
         }
 
         if (!wanted || Analysis is not null || workspace is null) return;
         var analysis = Analysis = new CodeAnalysis(workspace, entry => _codeTabs.Values.Any(t => t.Entry == entry));
-        analysis.ProgressChanged += ShowAnalysis;
+        // A late report of a check that was stopped (another file opened meanwhile) must not touch the status bar of the current one.
+        analysis.ProgressChanged += () =>
+        {
+            if (ReferenceEquals(Analysis, analysis)) ShowAnalysis();
+        };
         analysis.StartAsync().Forget();
-#pragma warning disable CA2025 // the task only compares the check, it never uses it after Dispose
-        CheckLinksAsync(workspace, analysis).Forget();
-#pragma warning restore CA2025
-    }
-
-    // The links of the data file, as Tools > Check Data File finds them; the rows join the panel without opening it.
-    private async Task CheckLinksAsync(Workspace workspace, CodeAnalysis analysis)
-    {
-        try
-        {
-            var issues = await workspace.ReadInBackground(data => DataIntegrityService.ValidateOnly(data).Issues, CancellationToken.None);
-            if (!ReferenceEquals(Analysis, analysis) || workspace.IsClosed) return; // stopped meanwhile
-            workspace.Problems.SetRaw(IntegrityProblems.Key, IntegrityProblems.From(issues));
-        }
-        catch (OperationCanceledException)
-        {
-            // the file closed meanwhile
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            FailureReport.Report(e, "analysis.links", FailureReport.FileTags(workspace.Path, workspace.Data));
-        }
     }
 
     private void ShowAnalysis()

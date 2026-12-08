@@ -1,3 +1,4 @@
+using G3MLib.DataFile;
 using Avalonia.Threading;
 using G3MLib.DataFile.Compiler;
 using G3MStudio.Core.Workspace;
@@ -158,6 +159,142 @@ public sealed class CodeAnalysisTests
                 CodeAnalysis.Decompiled = null;
                 release.TrySetResult();
             }
+        });
+    }
+
+    // The file opened without a window, for the checks that drive CodeAnalysis themselves.
+    private static async Task Direct(Func<Workspace, Task> body)
+    {
+        using var dir = new TempDir();
+        var path = WriteGame(dir);
+        var userData = new UserData(dir.File("user"));
+        using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(path, null, TestContext.Current.CancellationToken);
+        await HeadlessApp.Run(() => body(workspace));
+    }
+
+    private static int TopLevel(Workspace workspace) => workspace.Data.Code.Count(c => c.ParentEntry is null);
+
+    // With one worker, an entry queued while the worker is leaving must still be checked.
+    [Fact]
+    public async Task WithOneWorkerEveryEditIsCheckedAndTheRunEnds()
+    {
+        await Direct(async workspace =>
+        {
+            using var analysis = new CodeAnalysis(workspace, _ => false, workers: 1);
+            await analysis.StartAsync();
+            await Settle(() => analysis.Idle.IsCompleted && !analysis.IsRunning);
+            for (var round = 0; round < 20; round++)
+            {
+                var spare = round % 2 == 0;
+                Assert.True(workspace.Edit(new EditCodeCommand(Clean, spare ? "var spare = 1;\nreturn 5;\n" : "return 5;\n")));
+                await Settle(() => !analysis.IsRunning && analysis.Idle.IsCompleted && workspace.Problems.All.Any(p => p.Source == Clean && p.Code == "G3M105") == spare);
+            }
+        });
+    }
+
+    [Fact]
+    public async Task AnEntryThatCanNoLongerBeCheckedLosesTheRowsOfItsOlderText()
+    {
+        await Direct(async workspace =>
+        {
+            using var analysis = new CodeAnalysis(workspace, _ => false, workers: 2);
+            await analysis.StartAsync();
+            await Settle(() => analysis.Idle.IsCompleted && !analysis.IsRunning && Unused(workspace));
+            // Longer than the live check takes: it is checked on Apply, so the scan has nothing to show for it.
+            var text = "var unused = 1;\n" + string.Concat(Enumerable.Repeat("x = 1;\n", EditorOptions.LiveCheckMaxChars / 6)) + "return 2;\n";
+            Assert.True(workspace.Edit(new EditCodeCommand(Broken, text)));
+            await Settle(() => !analysis.IsRunning && analysis.Idle.IsCompleted && !Unused(workspace));
+        });
+    }
+
+    // A macro declared in one entry can change what every other entry may use: the edit touches one entry, but every entry is checked again.
+    [Fact]
+    public async Task ANewDeclarationChecksEveryEntryAgain()
+    {
+        await Direct(async workspace =>
+        {
+            using var analysis = new CodeAnalysis(workspace, _ => false, workers: 2);
+            await analysis.StartAsync();
+            await Settle(() => analysis.Idle.IsCompleted && !analysis.IsRunning);
+            var seen = new List<(int, int)>();
+            analysis.ProgressChanged += () => seen.Add(analysis.Progress);
+            Assert.True(workspace.Edit(new EditCodeCommand(Broken, "#macro MY_VALUE 3\nreturn MY_VALUE;\n")));
+            // The reports after the edit: a run of the edited entry alone counts 1, a run of every entry at least all of them (the edited one may come twice when the runs overlap).
+            await Settle(() => seen.Any(p => p.Item2 >= TopLevel(workspace)) && seen[^1].Item1 == seen[^1].Item2 && !analysis.IsRunning);
+        });
+    }
+
+    [Fact]
+    public async Task AStoppedCheckEndsItsRunAndIgnoresLaterEdits()
+    {
+        await Direct(async workspace =>
+        {
+            var analysis = new CodeAnalysis(workspace, _ => false, workers: 1);
+            await analysis.StartAsync();
+            analysis.Dispose();
+            analysis.Dispose(); // a second stop does nothing
+            Assert.True(analysis.Idle.IsCompleted);
+            Assert.True(workspace.Edit(new EditCodeCommand(Clean, "var spare = 1;\nreturn 5;\n")));
+            for (var i = 0; i < 30; i++)
+            {
+                Dispatcher.UIThread.RunJobs();
+                await Task.Delay(10, TestContext.Current.CancellationToken);
+            }
+
+            Assert.False(analysis.IsRunning);
+            Assert.DoesNotContain(workspace.Problems.All, p => p.Source == Clean);
+        });
+    }
+
+    // The code check context reads the model under the read lock; a save holding the write lock must not freeze the window while the check starts.
+    [Fact]
+    public async Task StartingWhileAnEditHoldsTheModelDoesNotWaitOnTheUiThread()
+    {
+        await Direct(async workspace =>
+        {
+            await GmlProjectSymbols.ReadyAsync(workspace);
+            var held = new TaskCompletionSource();
+            var release = new TaskCompletionSource();
+            var writer = Task.Run(() =>
+            {
+                using (workspace.Lock.Write())
+                {
+                    held.SetResult();
+                    release.Task.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+                }
+            }, TestContext.Current.CancellationToken);
+            await held.Task;
+            using var analysis = new CodeAnalysis(workspace, _ => false, workers: 1);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var start = analysis.StartAsync();
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"the UI thread waited {watch.Elapsed.TotalMilliseconds:0} ms");
+            release.SetResult();
+            await writer;
+            await start;
+            await Settle(() => analysis.Idle.IsCompleted && !analysis.IsRunning && Unused(workspace));
+        });
+    }
+
+    // The links are checked again after an edit, so a link broken later shows up too.
+    [Fact]
+    public async Task TheLinksAreCheckedAgainAfterAnEdit()
+    {
+        await Direct(async workspace =>
+        {
+            using var analysis = new CodeAnalysis(workspace, _ => false, workers: 1);
+            await analysis.StartAsync();
+            await Settle(() => analysis.Idle.IsCompleted && !analysis.IsRunning);
+            Assert.DoesNotContain(workspace.Problems.All, p => p.Code == "CODE.ParentLacksChild");
+            using (workspace.Lock.Write())
+            {
+                var parent = workspace.Data.Code.First(c => c.ParentEntry is null);
+#pragma warning disable CA2000 // the data model owns what is added to it
+                workspace.Data.Code.Add(new G3MLib.DataFile.Models.GameMakerCode { Name = workspace.Data.Strings.MakeString("gml_Script_probe_child"), ParentEntry = parent });
+#pragma warning restore CA2000
+            }
+
+            Assert.True(workspace.Edit(new EditCodeCommand(Clean, "return 6;\n")));
+            await Settle(() => workspace.Problems.All.Any(p => p.Code == "CODE.ParentLacksChild"));
         });
     }
 }

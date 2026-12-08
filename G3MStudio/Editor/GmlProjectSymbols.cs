@@ -50,6 +50,9 @@ public static class GmlProjectSymbols
     /// <summary>Whether an index exists, so that <see cref="Find"/> returning null means the name is declared nowhere else. Starts the build when there is none.</summary>
     public static bool IsBuilt(Workspace workspace) => AllOf(workspace) is not null;
 
+    /// <summary>Every name some entry declares, from the last index (empty before the first build).</summary>
+    public static IEnumerable<string> DeclaredNames(Workspace workspace) => AllOf(workspace)?.Keys ?? Enumerable.Empty<string>();
+
     /// <summary>Waits for an index that has every edit, for tests and for callers that need the full answer.</summary>
     public static async Task ReadyAsync(Workspace workspace)
     {
