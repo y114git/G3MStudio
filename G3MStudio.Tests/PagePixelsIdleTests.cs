@@ -125,6 +125,19 @@ public sealed class PagePixelsIdleTests
         });
     }
 
+    // The tick can fire just after the file closed: the model is gone, so there is nothing to encode and nothing to fail.
+    [Fact]
+    public async Task TheTimedCheckOfAClosedFileDoesNothing()
+    {
+        using var dir = new TempDir();
+        var path = dir.File("data.win");
+        using (var source = CopyResourcesTests.Source()) TestData.Write(path, source);
+        var userData = new UserData(dir.File("user"));
+        var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        workspace.Dispose();
+        await MainWindow.EncodeIdlePagesAsync(workspace, TimeSpan.Zero, 0);
+    }
+
     // Hang reports showed the 30 second tick waited on the UI thread for the read lock while a save or patch held the write lock.
     [Fact]
     public async Task TheTimedCheckDoesNotWaitOnTheCallingThreadWhileAnEditHoldsTheModel()

@@ -193,6 +193,9 @@ public sealed partial class MainWindow
 
     internal static async Task EncodeIdlePagesAsync(Workspace workspace, TimeSpan idle, long cap)
     {
+        // Closing the file waits for the pages in hand instead of releasing the model under them.
+        using var held = workspace.Hold();
+        if (held is null) return;
         // The read lock too is awaited off the UI thread: a save or a long background edit holds the write lock for many seconds.
         var pages = await Task.Run(() =>
         {
