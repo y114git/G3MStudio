@@ -110,6 +110,13 @@ public sealed class ShortcutsEditor : UserControl
         FocusCapture();
     }
 
+    /// <summary>After a change or an end of capture: with a filter active the list is filled again, since a row may no longer match it; otherwise the rows are rebuilt in place.</summary>
+    private void Settle(params string?[] ids)
+    {
+        if (_outer.Length > 0 || _filter.Text?.Trim().Length > 0) Fill();
+        else Refresh(ids);
+    }
+
     // The row was rebuilt, so the key press must reach the new button.
     private void FocusCapture()
     {
@@ -184,7 +191,7 @@ public sealed class ShortcutsEditor : UserControl
     {
         if (_capturing is not { } id) return;
         e.Handled = true;
-        if (e.Key == Key.Escape) { _capturing = null; Refresh(id); return; }
+        if (e.Key == Key.Escape) { _capturing = null; Settle(id); return; }
         if (e.Key is Key.Back or Key.Delete && e.KeyModifiers == KeyModifiers.None) { Set(id, _slot, null); return; }
         if (Describe(e) is { } shortcut) Set(id, _slot, shortcut);
     }
@@ -223,6 +230,6 @@ public sealed class ShortcutsEditor : UserControl
             Shortcuts = primary == _registry.DefaultShortcut(id) ? s.Shortcuts.Where(p => p.Key != id).ToDictionary() : new Dictionary<string, string>(s.Shortcuts) { [id] = primary ?? "" },
             ShortcutAliases = sameAliases ? s.ShortcutAliases.Where(p => p.Key != id).ToDictionary() : new Dictionary<string, string[]>(s.ShortcutAliases) { [id] = [.. aliases] },
         });
-        Refresh(was, id);
+        Settle(was, id);
     }
 }

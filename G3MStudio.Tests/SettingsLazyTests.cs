@@ -90,4 +90,32 @@ public sealed class SettingsLazyTests(ITestOutputHelper output)
             return Task.CompletedTask;
         });
     }
+
+    [Fact]
+    public async Task ARebindOutOfTheFilterRemovesItsRow()
+    {
+        using var dir = new TempDir();
+        await HeadlessApp.Run(() =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                var editor = new ShortcutsEditor(window.Registry, window.Workspaces.Settings);
+                var host = new Window { Content = editor, Width = 900, Height = 700 };
+                host.Show();
+                var command = window.Registry.All.First(c => c.Shortcut is not null);
+                bool Shown() => editor.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "Shortcut_" + command.Id);
+                editor.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "ShortcutFilter").Text = command.Shortcut;
+                for (var i = 0; i < 50; i++) Dispatcher.UIThread.RunJobs();
+                Assert.True(Shown());
+                editor.Set(command.Id, 0, "Ctrl+Alt+Shift+F12");
+                for (var i = 0; i < 50; i++) Dispatcher.UIThread.RunJobs();
+                Assert.False(Shown());
+                host.Close();
+            }
+            finally { window.Close(); }
+
+            return Task.CompletedTask;
+        });
+    }
 }
