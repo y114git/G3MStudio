@@ -189,7 +189,7 @@
     <Setter Property="MinWidth" Value="24" /><Setter Property="Width" Value="24" /><Setter Property="MinHeight" Value="24" /><Setter Property="Height" Value="24" />
     <Setter Property="Margin" Value="0" /><Setter Property="VerticalAlignment" Value="Center" />
   </Style>
-  <Style Selector="search|SearchPanel /template/ ToggleButton#Expander"><Setter Property="Width" Value="24" /><Setter Property="Height" Value="{DynamicResource Control.Height}" /><Setter Property="VerticalAlignment" Value="Top" /></Style>
+  <Style Selector="search|SearchPanel /template/ ToggleButton#Expander"><Setter Property="MinWidth" Value="24" /><Setter Property="MinHeight" Value="{DynamicResource Control.Height}" /><Setter Property="VerticalAlignment" Value="Top" /></Style>
   <Style Selector="search|SearchPanel /template/ StackPanel#PART_MessageView"><Setter Property="Margin" Value="4,4,0,0" /></Style>
   <Style Selector="GridSplitter"><Setter Property="Background" Value="{DynamicResource Border.Subtle}" /></Style>
   <!-- Controls that sit side by side or stacked never touch: a panel without its own gap gets one step of the spacing scale (a panel that sets its own gap keeps it). -->
