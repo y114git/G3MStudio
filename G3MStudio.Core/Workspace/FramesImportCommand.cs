@@ -1,4 +1,3 @@
-using System.Globalization;
 using G3MLib.DataFile;
 using G3MLib.DataFile.Models;
 
@@ -33,21 +32,21 @@ public sealed class FramesImportCommand(string sprite, IReadOnlyList<byte[]> pic
         new(a["sprite"], [.. a["pictures"].Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Convert.FromBase64String)], a["replace"] == "1");
 
     /// <summary>
-    /// The edit that imports <paramref name="frames"/>. With <paramref name="replace"/> the sprite takes the frame size (box and margins) and its masks are built again from the new pictures;
-    /// without it the frames must have the size of the sprite.
+    /// The edit that imports <paramref name="frames"/>. With <paramref name="replace"/> the masks are built again from the new pictures; frames of another size than the sprite
+    /// also change its size, origin and collision as <paramref name="change"/> says (<see cref="SpriteSizeChange.Default"/> when null). Without it the frames must have the size of the sprite.
     /// </summary>
-    public static EditCommand Build(GameMakerData data, string sprite, IReadOnlyList<PixelBuffer> frames, bool replace, long maxPngBytes = FramePicture.MaxPngBytes)
+    public static EditCommand Build(GameMakerData data, string sprite, IReadOnlyList<PixelBuffer> frames, bool replace, long maxPngBytes = FramePicture.MaxPngBytes, SpriteSizeChange? change = null)
     {
         if (frames.Count == 0) throw new InvalidDataException("There are no frames to import.");
         var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
         var (w, h) = (frames[0].Width, frames[0].Height);
         if (frames.Any(f => (f.Width, f.Height) != (w, h))) throw new InvalidDataException("The frames differ in size.");
-        if (!replace && (w, h) != ((int)target.Width, (int)target.Height))
-            throw new InvalidDataException($"The frames are {w} by {h} pixels and the sprite is {target.Width} by {target.Height}; replace the frames to take the new size.");
+        var same = (w, h) == ((int)target.Width, (int)target.Height);
+        if (!replace && !same) throw new InvalidDataException($"The frames are {w} by {h} pixels and the sprite is {target.Width} by {target.Height}; replace the frames to take the new size.");
         var import = new FramesImportCommand(sprite, FramePicture.ToPngs(frames, maxPngBytes), replace);
         if (!replace) return import;
-        SetPropertyCommand Set(string path, int value) => new("sprites", sprite, path, value.ToString(CultureInfo.InvariantCulture));
-        return new GroupCommand([import, Set("Width", w), Set("Height", h), Set("MarginLeft", 0), Set("MarginTop", 0), Set("MarginRight", w - 1), Set("MarginBottom", h - 1), new RecalcMaskCommand(sprite)]);
+        // frames of the sprite's size keep its box: only the masks are read from the new pictures
+        return same ? new GroupCommand([import, new RecalcMaskCommand(sprite)]) : new GroupCommand([import, .. (change ?? SpriteSizeChange.Default).Follow(target, w, h)]);
     }
 
     private GameMakerSprite Find(GameMakerData data) => data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");

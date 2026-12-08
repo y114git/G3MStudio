@@ -110,8 +110,14 @@ public sealed record ImportBuild(EditCommand? Command, IReadOnlyList<string> Key
     /// <summary>The part of the edit that reads .yy assets; after it ran, its <see cref="YyImportCommand.Skipped"/> lists what the library left out.</summary>
     public YyImportCommand? Yy { get; init; }
 
+    /// <summary>The sprites whose new frames have another size than the sprite, so the caller can ask how they change (<see cref="SpriteSizeChange"/>).</summary>
+    public IReadOnlyList<SpriteResized> Resized { get; init; } = [];
+
     public int Changed => Keys.Count;
 }
+
+/// <summary>A sprite of <see cref="OldWidth"/> by <see cref="OldHeight"/> pixels that an import gives frames of another size.</summary>
+public sealed record SpriteResized(string Sprite, int OldWidth, int OldHeight, int Width, int Height);
 
 /// <summary>
 /// Import from disk as one undoable edit. A scan reads what a folder or a set of files holds: an exported folder (Sprites/name/name.json and name_0.png), one type

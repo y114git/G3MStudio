@@ -50,6 +50,22 @@ public enum ReplaceSizePolicy
     OwnSize,
 }
 
+/// <summary>What happens to a sprite's collision when its pictures change size: ask, keep the box and the masks where they are on the art, or fit them to the new pictures.</summary>
+public enum SizeCollisionPolicy
+{
+    Ask,
+    Keep,
+    Fit,
+}
+
+/// <summary>Where the old art sits on a picture of another size, and with it the origin: bottom center suits characters that stand on their feet.</summary>
+public enum SizeAnchor
+{
+    BottomCenter,
+    Center,
+    TopLeft,
+}
+
 public enum RunOptionsLocation
 {
     StudioFolder,

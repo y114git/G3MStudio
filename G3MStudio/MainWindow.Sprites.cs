@@ -131,11 +131,23 @@ public sealed partial class MainWindow
             var window = new SheetImportWindow(frames, SheetSplit.StripCount(path), target is null ? (frames[0].Width, frames[0].Height) : ((int)target.Width, (int)target.Height));
             SheetImportOpened?.Invoke(window);
             if (!await window.AskAsync(this)) return;
+            SpriteSizeChange? change = null;
+            if (window.Replace && target is not null && window.Frames is [var first, ..])
+            {
+                (int Width, int Height) size;
+                using (workspace.Lock.Read()) size = ((int)target.Width, (int)target.Height);
+                if ((first.Width, first.Height) != size)
+                {
+                    change = await ChooseSizeChangeAsync(new SpriteResized(sprite, size.Width, size.Height, first.Width, first.Height), 0);
+                    if (change is null) return;
+                }
+            }
+
             EditCommand command;
             using (workspace.Lock.Read())
             {
                 if (newSprite) command = ResourceTemplates.NewSprite(workspace.Data, sprite = FileImport.NameFor(workspace.Data, path), window.Frames);
-                else command = FramesImportCommand.Build(workspace.Data, sprite, window.Frames, window.Replace);
+                else command = FramesImportCommand.Build(workspace.Data, sprite, window.Frames, window.Replace, change: change);
             }
 
             workspace.Edit(command);
@@ -167,15 +179,24 @@ public sealed partial class MainWindow
         if (files.Count == 0) return;
         try
         {
-            var (frames, build) = await Task.Run(() =>
+            var used = SpriteSizeChange.From(Workspaces.Settings.Current);
+            (int Frames, ImportBuild Build) Run(SpriteSizeChange change)
             {
                 using (workspace.Lock.Read())
                 {
                     var item = ResourceImport.FramesFor(workspace.Data, sprite, files);
                     if (item.Refusal is not null) throw new InvalidDataException(item.Refusal);
-                    return (item.Frames?.Count ?? files.Count, ResourceImport.Build(workspace.Data, [(item, ImportAction.Replace)], ImportParts.Pictures));
+                    return (item.Frames?.Count ?? files.Count, ResourceImport.Build(workspace.Data, [(item, ImportAction.Replace)], ImportParts.Pictures, sizeChange: change));
                 }
-            });
+            }
+
+            var (frames, build) = await Task.Run(() => Run(used));
+            if (build.Resized is [var resized, ..])
+            {
+                if (await ChooseSizeChangeAsync(resized, 0) is not { } change) return;
+                if (change != used) (frames, build) = await Task.Run(() => Run(change));
+            }
+
             if (build.Command is null)
             {
                 Notify(NotificationLevel.Info, Loc.Current.Format("sprites.framesSame", ("sprite", Shown("sprites", sprite))));
@@ -325,18 +346,44 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// The way to put a picture of another size in a frame's spot: the saved choice, or the answer of the dialog (null when it was cancelled). Stretch is what the item replace does without a choice.
-    /// A texture page item has no frame of its own, so the saved "own size" asks there.
+    /// A texture page item has no frame of its own, so the saved "own size" asks there. When the dialog also asked what the collision and the origin do, that answer comes along.
     /// </summary>
-    private async Task<(ReplaceSizePolicy Choice, bool Grow)?> ChooseSizeAsync(int pictureWidth, int pictureHeight, int frameWidth, int frameHeight, bool ownSize, (int Width, int Height)? spriteSize)
+    private async Task<(ReplaceSizePolicy Choice, bool Grow, SpriteSizeChange? Size)?> ChooseSizeAsync(int pictureWidth, int pictureHeight, int frameWidth, int frameHeight, bool ownSize, (int Width, int Height)? spriteSize)
     {
-        var saved = Workspaces.Settings.Current.ReplaceSize;
-        if (saved != ReplaceSizePolicy.Ask && (ownSize || saved != ReplaceSizePolicy.OwnSize)) return (saved, saved == ReplaceSizePolicy.OwnSize && spriteSize is { } s && (pictureWidth > s.Width || pictureHeight > s.Height)); // a saved own size grows the sprite too, or the picture would stick out of its box
-        if (SizeChooser is { } test) return await test(ownSize);
-        var window = new ReplaceSizeWindow(pictureWidth, pictureHeight, frameWidth, frameHeight, ownSize, spriteSize);
+        var settings = Workspaces.Settings.Current;
+        var saved = settings.ReplaceSize;
+        if (saved != ReplaceSizePolicy.Ask && (ownSize || saved != ReplaceSizePolicy.OwnSize)) return (saved, saved == ReplaceSizePolicy.OwnSize && spriteSize is { } s && (pictureWidth > s.Width || pictureHeight > s.Height), null); // a saved own size grows the sprite too, or the picture would stick out of its box
+        if (SizeChooser is { } test) return await test(ownSize) is { } answer ? (answer.Choice, answer.Grow, null) : null;
+        var window = new ReplaceSizeWindow(pictureWidth, pictureHeight, frameWidth, frameHeight, ownSize, spriteSize, SpriteSizeChange.From(settings));
         if (!await window.AskAsync(this)) return null;
         if (window.Remember && (ownSize || saved == ReplaceSizePolicy.Ask)) Workspaces.Settings.Update(x => x with { ReplaceSize = window.Choice });
-        return (window.Choice, window.GrowSprite);
+        if (!window.AsksSizeChange) return (window.Choice, window.GrowSprite, null);
+        if (window.Remember) RememberSizeChange(window.SizeChange);
+        return (window.Choice, window.GrowSprite, window.SizeChange);
     }
+
+    /// <summary>
+    /// What the collision and the origin of a sprite do when new frames give it another size: the saved choice, or the answer of the dialog (null when it was cancelled).
+    /// <paramref name="more"/> counts the other sprites the same answer is for.
+    /// </summary>
+    private async Task<SpriteSizeChange?> ChooseSizeChangeAsync(SpriteResized sprite, int more)
+    {
+        var settings = Workspaces.Settings.Current;
+        if (settings.SizeCollision != SizeCollisionPolicy.Ask) return SpriteSizeChange.From(settings);
+        if (SizeChangeChooser is { } test) return await test(sprite);
+        var message = Loc.Current.Format("replaceSize.spriteMessage", ("sprite", Shown("sprites", sprite.Sprite)), ("pw", sprite.Width), ("ph", sprite.Height), ("sw", sprite.OldWidth), ("sh", sprite.OldHeight));
+        if (more > 0) message += " " + Loc.Current.Format("replaceSize.more", ("count", more));
+        var window = new ReplaceSizeWindow(message, SpriteSizeChange.From(settings));
+        if (!await window.AskAsync(this)) return null;
+        if (window.Remember) RememberSizeChange(window.SizeChange);
+        return window.SizeChange;
+    }
+
+    private void RememberSizeChange(SpriteSizeChange change) =>
+        Workspaces.Settings.Update(x => x with { SizeCollision = change.KeepCollision ? SizeCollisionPolicy.Keep : SizeCollisionPolicy.Fit, SizeAnchor = change.Anchor });
+
+    /// <summary>Test hook: answers what the collision and the origin do without a dialog (null cancels).</summary>
+    internal Func<SpriteResized, Task<SpriteSizeChange?>>? SizeChangeChooser { get; set; }
 
     /// <summary>Test hook: answers the size choice without a dialog.</summary>
     internal Func<bool, Task<(ReplaceSizePolicy Choice, bool Grow)?>>? SizeChooser { get; set; }
@@ -349,7 +396,7 @@ public sealed partial class MainWindow
             var bytes = await File.ReadAllBytesAsync(path);
             var picture = FramePicture.FromBytes(bytes); // refuses what cannot be read before it reaches the history
             EditCommand command;
-            (ReplaceSizePolicy Choice, bool Grow) way = (ReplaceSizePolicy.Ask, false);
+            (ReplaceSizePolicy Choice, bool Grow, SpriteSizeChange? Size) way = (ReplaceSizePolicy.Ask, false, null);
             bool differs;
             (int Width, int Height) spot, box;
             using (workspace.Lock.Read())
@@ -364,9 +411,15 @@ public sealed partial class MainWindow
             {
                 if (await ChooseSizeAsync(picture.Width, picture.Height, spot.Width, spot.Height, true, box) is not { } chosen) return;
                 way = chosen;
+                // a saved own size grows the sprite without the dialog, so the collision and the origin are asked here
+                if (way.Grow && way.Size is null)
+                {
+                    way.Size = await ChooseSizeChangeAsync(new SpriteResized(sprite, box.Width, box.Height, Math.Max(box.Width, picture.Width), Math.Max(box.Height, picture.Height)), 0);
+                    if (way.Size is null) return;
+                }
             }
 
-            using (workspace.Lock.Read()) command = FramePicture.ReplaceFrameWith(workspace.Data, sprite, frame, picture, way.Choice, way.Grow);
+            using (workspace.Lock.Read()) command = FramePicture.ReplaceFrameWith(workspace.Data, sprite, frame, picture, way.Choice, way.Grow ? way.Size : null);
             workspace.Edit(command);
             Notify(NotificationLevel.Info, Loc.Current.Format("sprites.replaced", ("frame", frame), ("sprite", Shown("sprites", sprite))));
         }

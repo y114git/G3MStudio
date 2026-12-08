@@ -189,7 +189,7 @@ public sealed class FrameRoundTripTests
         var history = new EditHistory(data);
         history.Execute(ResourceTemplates.NewSprite(data, "spr_g", [Solid(16, 16, Red)]));
         var big = Solid(24, 20, Blue);
-        history.Execute(FramePicture.ReplaceFrameWith(data, "spr_g", 0, big, ReplaceSizePolicy.OwnSize, true));
+        history.Execute(FramePicture.ReplaceFrameWith(data, "spr_g", 0, big, ReplaceSizePolicy.OwnSize, SpriteSizeChange.Default));
         var sprite = data.Sprites.ByName("spr_g")!;
         Assert.Equal((24u, 20u), (sprite.Width, sprite.Height));
         Assert.Equal((24, 20), (sprite.Textures[0].Texture!.TargetWidth, sprite.Textures[0].Texture!.TargetHeight));

@@ -12,7 +12,7 @@ public sealed class MaskResizeCommand(string sprite, int oldWidth, int oldHeight
 {
     public const string Name = "maskResize";
 
-    private (MaskBox Box, (byte[] Data, int Width, int Height)[] Masks)? _old;
+    private (MaskBox Box, (byte[]? Data, int Width, int Height)[] Masks)? _old;
 
     public override string Kind => Name;
 
@@ -40,7 +40,7 @@ public sealed class MaskResizeCommand(string sprite, int oldWidth, int oldHeight
         var target = Find(data, sprite);
         int width = (int)target.Width, height = (int)target.Height;
         var oldBox = SpriteMaskCommand.BoxOf(target);
-        _old = (oldBox, [.. target.CollisionMasks.Select(m => (m.Data, m.Width, m.Height))]);
+        _old = (oldBox, [.. target.CollisionMasks.Select(m => (m?.Data, m?.Width ?? 0, m?.Height ?? 0))]);
         // The first pixel column that lands in the old box and the last: with a stretch, the new pixels whose source lies in it.
         int Low(int v, int from, int to, int anchor) => scale ? (int)(((long)v * to + from - 1) / from) : v + (to - from) * anchor / 2;
         int High(int v, int from, int to, int anchor) => scale ? (int)(((long)(v + 1) * to + from - 1) / from) - 1 : v + (to - from) * anchor / 2;
@@ -52,6 +52,7 @@ public sealed class MaskResizeCommand(string sprite, int oldWidth, int oldHeight
         var (oldArea, area) = (modern ? oldBox : SpriteMask.Full(oldWidth, oldHeight), modern ? box : SpriteMask.Full(width, height));
         foreach (var mask in target.CollisionMasks)
         {
+            if (mask?.Data is null) continue; // an empty slot, or an entry the file writes as an empty mask of the right size
             var (stride, bits) = ((area.Width + 7) / 8, new byte[((area.Width + 7) / 8) * area.Height]);
             var fromStride = (mask.Width + 7) / 8;
             for (var y = 0; y < area.Height; y++)
@@ -78,6 +79,7 @@ public sealed class MaskResizeCommand(string sprite, int oldWidth, int oldHeight
         var target = Find(data, sprite);
         if (_old is not { } old) throw new InvalidOperationException("The edit was never applied.");
         (target.MarginLeft, target.MarginTop, target.MarginRight, target.MarginBottom) = (old.Box.Left, old.Box.Top, old.Box.Right, old.Box.Bottom);
-        foreach (var (mask, saved) in target.CollisionMasks.Zip(old.Masks)) (mask.Data, mask.Width, mask.Height) = saved;
+        foreach (var (mask, saved) in target.CollisionMasks.Zip(old.Masks))
+            if (mask is not null && saved.Data is { } bytes) (mask.Data, mask.Width, mask.Height) = (bytes, saved.Width, saved.Height);
     }
 }

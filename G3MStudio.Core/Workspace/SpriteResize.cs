@@ -20,6 +20,9 @@ public sealed record ResizeSpec(bool Scale, int Width, int Height, int AnchorX =
     /// <summary>With a stretch of a whole sprite: scale the collision box and the origin with the pixels (false: they stay as they are). A canvas change always moves them with the pixels.</summary>
     public bool ScaleBox { get; init; } = true;
 
+    /// <summary>With a canvas change of a whole sprite: the box (in any mode) and the mask bits move with the pixels, so the sprite collides as before. False: an automatic or full box is found again from the new picture.</summary>
+    public bool KeepBox { get; init; } = true;
+
     public ImageOp Op => Scale
         ? Smooth ? new ImageOp(ImageOps.Scale, ImageOp.Format(Width), ImageOp.Format(Height), "smooth") : new ImageOp(ImageOps.Scale, ImageOp.Format(Width), ImageOp.Format(Height))
         : new ImageOp(ImageOps.Resize, ImageOp.Format(Width), ImageOp.Format(Height), ImageOp.Format(AnchorX), ImageOp.Format(AnchorY), ImageOp.Format(Fill));
@@ -55,8 +58,8 @@ public static class SpriteResize
         return items.Count == 1 ? items[0] : new GroupCommand(items);
     }
 
-    // The box, margins and origin follow the pixels: scaled with a stretch, shifted by the anchor with a canvas change. An automatic or full box is found again from
-    // the new pixels; a manual box moves with them and its mask bits are resampled the same way, so a hand-made mask keeps its shape.
+    // The box, margins and origin follow the pixels: scaled with a stretch, shifted by the anchor with a canvas change. A manual box, and any box of a canvas change
+    // with KeepBox, moves with them and its mask bits are resampled the same way, so a hand-made mask keeps its shape; otherwise the box is found again from the new pixels.
     private static IEnumerable<EditCommand> Box(GameMakerData data, GameMakerSprite s, ResizeSpec spec)
     {
         int w = Math.Max(1, (int)s.Width), h = Math.Max(1, (int)s.Height); // a sprite with no size would divide by zero in the scale
@@ -79,7 +82,7 @@ public static class SpriteResize
             yield break;
         }
 
-        if ((MaskMode)s.BBoxMode == MaskMode.Manual) yield return new MaskResizeCommand(name, w, h, spec.Scale, spec.AnchorX, spec.AnchorY);
+        if ((MaskMode)s.BBoxMode == MaskMode.Manual || (!spec.Scale && spec.KeepBox)) yield return new MaskResizeCommand(name, w, h, spec.Scale, spec.AnchorX, spec.AnchorY);
         else yield return new SpriteMaskCommand(name, (MaskMode)s.BBoxMode, SpriteMaskCommand.ShapeOf(s), SpriteMaskCommand.BoxOf(s));
     }
 

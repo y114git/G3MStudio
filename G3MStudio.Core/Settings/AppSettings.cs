@@ -26,6 +26,12 @@ public sealed record AppSettings
     /// <summary>What Replace Frame and Replace picture do when the picture is not the size of the frame (<c>files.replaceSize</c>).</summary>
     public ReplaceSizePolicy ReplaceSize { get; init; } = ReplaceSizePolicy.Ask;
 
+    /// <summary>What a sprite's collision does when its pictures change size (<c>files.sizeCollision</c>).</summary>
+    public SizeCollisionPolicy SizeCollision { get; init; } = SizeCollisionPolicy.Ask;
+
+    /// <summary>Where the old art and the origin sit on pictures of another size (<c>files.sizeAnchor</c>).</summary>
+    public SizeAnchor SizeAnchor { get; init; } = SizeAnchor.BottomCenter;
+
     /// <summary>Open the window where it was closed (<c>ui.rememberWindow</c>); UTMT-SET-06.</summary>
     public bool RememberWindow { get; init; } = true;
 
@@ -406,6 +412,8 @@ public sealed record AppSettings
             RunStopSeconds = Math.Clamp(RunStopSeconds, 1, 60),
             RunCompat = Enum.IsDefined(RunCompat) ? RunCompat : CompatMode.Auto,
             ReplaceSize = Enum.IsDefined(ReplaceSize) ? ReplaceSize : ReplaceSizePolicy.Ask,
+            SizeCollision = Enum.IsDefined(SizeCollision) ? SizeCollision : SizeCollisionPolicy.Ask,
+            SizeAnchor = Enum.IsDefined(SizeAnchor) ? SizeAnchor : SizeAnchor.BottomCenter,
             RunCompatProgram = RunCompatProgram ?? "",
             RunWinePrefix = RunWinePrefix ?? "",
             RunCompatCommand = RunCompatCommand ?? "",

@@ -10,9 +10,10 @@ public static partial class ResourceImport
 {
     /// <summary>
     /// The one edit that imports the chosen items with the chosen parts; null when nothing would change. Pictures and audio that equal what the resource already holds are left
-    /// alone. Throws (and changes nothing) when a file cannot be read. Hold the model read lock.
+    /// alone. Sprites that get frames of another size change as <paramref name="sizeChange"/> says (<see cref="SpriteSizeChange.Default"/> when null) and are listed in
+    /// <see cref="ImportBuild.Resized"/>. Throws (and changes nothing) when a file cannot be read. Hold the model read lock.
     /// </summary>
-    public static ImportBuild Build(GameMakerData data, IEnumerable<(ImportItem Item, ImportAction Action)> choices, ImportParts parts, IReadOnlyList<string>? emitters = null, bool allowLarge = false)
+    public static ImportBuild Build(GameMakerData data, IEnumerable<(ImportItem Item, ImportAction Action)> choices, ImportParts parts, IReadOnlyList<string>? emitters = null, bool allowLarge = false, SpriteSizeChange? sizeChange = null)
     {
         var choiceList = choices.ToList();
         // A copy's name must not be one that an added resource of this import takes.
@@ -23,7 +24,7 @@ public static partial class ResourceImport
         YyImportCommand? yy = null;
         var scratch = Directory.CreateTempSubdirectory("g3mstudio-import-").FullName;
         var addDir = Path.Combine(scratch, "add");
-        var batch = new Batch([], [], Path.Combine(scratch, "replace"), Path.Combine(scratch, "current"));
+        var batch = new Batch([], [], Path.Combine(scratch, "replace"), Path.Combine(scratch, "current"), sizeChange ?? SpriteSizeChange.Default, []);
         var (commands, steps, replaceDir) = (batch.Commands, batch.Steps, batch.PackageDir);
         try
         {
@@ -89,7 +90,7 @@ public static partial class ResourceImport
             CopyPackage.TryDelete(scratch);
         }
 
-        return new ImportBuild(commands.Count switch { 0 => null, 1 => commands[0], _ => new GroupCommand(commands) }, keys, unchanged) { Yy = yy };
+        return new ImportBuild(commands.Count switch { 0 => null, 1 => commands[0], _ => new GroupCommand(commands) }, keys, unchanged) { Yy = yy, Resized = batch.Resized };
     }
 
     // The settings and whole resources of the import as one package the library copies in.
@@ -138,10 +139,9 @@ public static partial class ResourceImport
         var newFrames = replace && frames is not null && !SameFrames(data, name, frames);
         if (newFrames && frames is not null)
         {
-            var (w, h) = (frames[0].Width, frames[0].Height);
-            commands.Add(current is not null && (w, h) == ((int)current.Width, (int)current.Height)
-                ? new GroupCommand([new FramesImportCommand(name, FramePicture.ToPngs(frames, FramePicture.MaxPngBytes), true), new RecalcMaskCommand(name)])
-                : FramesImportCommand.Build(data, name, frames, true));
+            if (current is not null && (frames[0].Width, frames[0].Height) != ((int)current.Width, (int)current.Height))
+                batch.Resized.Add(new SpriteResized(name, (int)current.Width, (int)current.Height, frames[0].Width, frames[0].Height));
+            commands.Add(FramesImportCommand.Build(data, name, frames, true, change: batch.SizeChange));
         }
 
         if (item.Yy is not null)
@@ -310,7 +310,7 @@ public static partial class ResourceImport
 
     // What the build collects: edits that run first, then one package of settings and whole resources that the library imports. CurrentDir holds exports of the
     // resources as they are, to tell settings that change nothing.
-    private sealed record Batch(List<EditCommand> Commands, List<CopyStep> Steps, string PackageDir, string CurrentDir);
+    private sealed record Batch(List<EditCommand> Commands, List<CopyStep> Steps, string PackageDir, string CurrentDir, SpriteSizeChange SizeChange, List<SpriteResized> Resized);
 
     private static void CopyFolder(string from, string to)
     {

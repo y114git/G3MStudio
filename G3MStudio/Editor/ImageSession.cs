@@ -208,7 +208,7 @@ public sealed class WorkspaceImageSession : ImageSession, IDisposable
     public override bool CommitResize(int frame, ResizeSpec spec, bool allFrames, string? group, FitOptions? fit = null)
     {
         EditCommand command;
-        using (_workspace.Lock.Read()) command = SpriteResize.Build(_workspace.Data, _sprite, frame, spec with { Fit = fit }, allFrames, group);
+        using (_workspace.Lock.Read()) command = SpriteResize.Build(_workspace.Data, _sprite, frame, spec with { Fit = fit, KeepBox = ResizeChoices.KeepsCollision }, allFrames, group);
         Commit(command);
         return true;
     }

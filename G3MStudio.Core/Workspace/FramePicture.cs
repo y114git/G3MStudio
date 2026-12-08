@@ -141,21 +141,25 @@ public static class FramePicture
 
     /// <summary>
     /// <see cref="ReplaceFrameWith(GameMakerData, string, int, PixelBuffer, byte[])"/> for a picture of another size, by the choice made: stretch it into the frame's spot, keep its pixels 1:1 in that spot,
-    /// or give the frame a spot of the picture's size on a page of its own (nothing else on any page moves). With <paramref name="growSprite"/> the sprite takes the picture's size when that is larger.
+    /// or give the frame a spot of the picture's size on a page of its own (nothing else on any page moves). With <paramref name="grow"/> the sprite takes the picture's size when that is larger:
+    /// the other frames and the picture sit on the larger sprite at its anchor, which also says what the origin and the collision do.
     /// </summary>
-    public static EditCommand ReplaceFrameWith(GameMakerData data, string sprite, int frame, PixelBuffer picture, ReplaceSizePolicy choice, bool growSprite = false)
+    public static EditCommand ReplaceFrameWith(GameMakerData data, string sprite, int frame, PixelBuffer picture, ReplaceSizePolicy choice, SpriteSizeChange? grow = null)
     {
         if (!SizeDiffers(data, sprite, frame, picture) || choice is ReplaceSizePolicy.Ask) return ReplaceFrameWith(data, sprite, frame, picture, ToPng(picture));
         var target = data.Sprites.First(s => s?.Name?.Content == sprite);
         var item = target.Textures[frame].Texture ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
         if (choice == ReplaceSizePolicy.OwnSize)
         {
-            var own = new FrameOwnPictureCommand(sprite, frame, ToPng(picture), (0, 0));
             var (w, h) = (Math.Max((int)target.Width, picture.Width), Math.Max((int)target.Height, picture.Height));
-            if (!growSprite || (w, h) == ((int)target.Width, (int)target.Height)) return own;
-            SetPropertyCommand Set(string path, int value) => new("sprites", sprite, path, value.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            var full = (target.MarginRight, target.MarginBottom) == ((int)target.Width - 1, (int)target.Height - 1);
-            return new GroupCommand([own, Set("Width", w), Set("Height", h), .. full ? new[] { Set("MarginRight", w - 1), Set("MarginBottom", h - 1) } : [], new RecalcMaskCommand(sprite)]);
+            if (grow is not { } change || (w, h) == ((int)target.Width, (int)target.Height)) return new FrameOwnPictureCommand(sprite, frame, ToPng(picture), (0, 0));
+            var (ax, ay) = change.Anchors;
+            List<int> others = [.. Enumerable.Range(0, target.Textures.Count).Where(i => i != frame)];
+            // the other frames move by the anchor as a canvas change of the whole sprite does; at the top left corner they stay where they are
+            EditCommand[] move = change.Offset((int)target.Width, (int)target.Height, w, h) != (0, 0) && others.Count > 0
+                ? [new FramesFitCommand(sprite, others, new ResizeSpec(false, w, h, ax, ay).Op, whole: true)]
+                : [];
+            return new GroupCommand([.. move, new FrameOwnPictureCommand(sprite, frame, ToPng(picture), change.Offset(picture.Width, picture.Height, w, h)), .. change.Follow(target, w, h)]);
         }
 
         var spot = choice == ReplaceSizePolicy.Stretch ? StretchTo(picture, item.TargetWidth, item.TargetHeight) : FitKeeping(picture, item.TargetWidth, item.TargetHeight);

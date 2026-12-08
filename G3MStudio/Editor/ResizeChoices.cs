@@ -38,6 +38,9 @@ public sealed record ResizeChoices
     /// <summary>The window's settings, where the choices are kept between runs; without it (tests) they last for the run.</summary>
     public static void Hook(SettingsStore store) => _store = new WeakReference<SettingsStore>(store);
 
+    /// <summary>A canvas change of a whole sprite keeps its collision, unless Settings > Files says to fit it to the new pictures.</summary>
+    public static bool KeepsCollision => _store?.TryGetTarget(out var store) != true || store?.Current.SizeCollision != SizeCollisionPolicy.Fit;
+
     /// <summary>Applying a dialog sets it; the next dialog reads it.</summary>
     public static ResizeChoices Current
     {

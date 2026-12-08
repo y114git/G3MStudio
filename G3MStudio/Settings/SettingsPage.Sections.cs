@@ -337,6 +337,10 @@ public sealed partial class SettingsPage
         };
 
         var replaceSize = Modes("ReplaceSize", Enum.GetValues<ReplaceSizePolicy>(), ["settings.replaceSizeAsk", "settings.replaceSizeStretch", "settings.replaceSizeKeep", "settings.replaceSizeOwn"], s.ReplaceSize, (x, m) => x with { ReplaceSize = m });
+        var sizeCollision = Modes("SizeCollision", Enum.GetValues<SizeCollisionPolicy>(), ["settings.replaceSizeAsk", "replaceSize.keepCollision", "replaceSize.fitCollision"], s.SizeCollision, (x, m) => x with { SizeCollision = m });
+        ToolTip.SetTip(sizeCollision, Loc.Current["replaceSize.collisionTip"]);
+        var sizeAnchor = Modes("SizeAnchor", Enum.GetValues<SizeAnchor>(), ["replaceSize.bottomCenter", "replaceSize.center", "replaceSize.topLeft"], s.SizeAnchor, (x, m) => x with { SizeAnchor = m });
+        ToolTip.SetTip(sizeAnchor, Loc.Current["replaceSize.anchorTip"]);
         var backups = Number("Backups", 1, AppSettings.MaxBackups, 1, s.BackupCount, (x, n) => x with { BackupCount = n });
         ToolTip.SetTip(backups, Loc.Current["settings.backupsTip"]);
         var checkBeforeSave = new CheckBox { Name = "CheckBeforeSave", Tag = Loc.Current["settings.checkBeforeSave"], Content = Loc.Current["settings.checkBeforeSave"], IsChecked = s.CheckBeforeSave };
@@ -348,6 +352,8 @@ public sealed partial class SettingsPage
             Row("settings.backups", backups),
             checkBeforeSave,
             Row("settings.replaceSize", replaceSize),
+            Row("settings.sizeCollision", sizeCollision),
+            Row("settings.sizeAnchor", sizeAnchor),
             ask,
             rememberWindow,
             prereleases,
