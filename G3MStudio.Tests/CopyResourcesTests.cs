@@ -143,6 +143,25 @@ public sealed class CopyResourcesTests : IDisposable
     }
 
     [Fact]
+    public void AnEmptyMaskSlotIsSkippedWhenMisfitMasksAreRebuilt()
+    {
+        using var data = Source();
+        var sprite = data.Sprites.Single(s => s.Name.Content == "spr_a");
+        sprite.CollisionMasks.Clear();
+#pragma warning disable CA2000 // the sprite owns its masks
+        sprite.CollisionMasks.Add(null!);
+        sprite.CollisionMasks.Add(new GameMakerSprite.MaskEntry { Width = 1, Height = 1, Data = [0x80] });
+#pragma warning restore CA2000
+        var command = new RecalcMaskCommand("spr_a", onlyMisfits: true);
+        command.Apply(data);
+        using var shape = sprite.NewMaskEntry(data);
+        Assert.Null(sprite.CollisionMasks[0]);
+        Assert.Equal((shape.Width, shape.Height), (sprite.CollisionMasks[1].Width, sprite.CollisionMasks[1].Height));
+        command.Revert(data);
+        Assert.Equal(1, sprite.CollisionMasks[1].Width);
+    }
+
+    [Fact]
     public async Task ADuplicateInTheSameFileCopiesEveryTypeAsOneUndoStepAndPicturesAreNotShared()
     {
         var workspace = await new WorkspaceService(_userData, RecentFiles.Load(_userData)).OpenAsync(Corpus.Files(Corpus.Folder).First(), cancellationToken: TestContext.Current.CancellationToken);

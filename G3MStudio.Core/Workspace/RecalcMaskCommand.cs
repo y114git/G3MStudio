@@ -61,6 +61,7 @@ public sealed class RecalcMaskCommand(string sprite, int tolerance = 0, bool onl
         for (var i = 0; i < target.CollisionMasks.Count; i++)
         {
             var entry = target.CollisionMasks[i];
+            if (entry is null) continue; // an empty slot has no mask to fit
             using var shape = target.NewMaskEntry(data);
             if (onlyMisfits && entry.Width == shape.Width && entry.Height == shape.Height && entry.Data?.Length == (shape.Width + 7) / 8 * shape.Height) continue;
             var frame = target.Textures.ElementAtOrDefault(Math.Min(i, Math.Max(0, target.Textures.Count - 1)))?.Texture;

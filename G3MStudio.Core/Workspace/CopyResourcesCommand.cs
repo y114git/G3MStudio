@@ -77,11 +77,18 @@ public sealed class CopyResourcesCommand : EditCommand
             if (data.GeneralInfo is { } info && _lastId > info.LastObj) info.LastObj = _lastId;
             FillLayerLists(data);
             // A mask keeps the size its source file gave it; a file of another version or another box needs another size, which the writer refuses.
-            _masks = [.. Steps.Where(s => s.Type == "sprites").Select(s => new RecalcMaskCommand(s.Name, onlyMisfits: true))];
-            foreach (var mask in _masks) mask.Apply(data);
+            var copied = Steps.Where(s => s.Type == "sprites").Select(s => s.Name).Where(name => data.Sprites.Any(x => x?.Name?.Content == name));
+            _masks = [];
+            foreach (var mask in copied.Select(name => new RecalcMaskCommand(name, onlyMisfits: true)))
+            {
+                mask.Apply(data);
+                _masks = [.. _masks, mask];
+            }
         }
         catch
         {
+            foreach (var mask in Enumerable.Reverse(_masks)) mask.Revert(data); // the mask bytes of a replaced sprite go back before the snapshot restores the lists
+            _masks = [];
             snapshot.Restore();
             memento.Restore();
             throw;
