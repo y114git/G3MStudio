@@ -161,13 +161,12 @@ public sealed partial class TextureBitmaps(ModelLock? gate = null, long budget =
             }
             catch (Exception e)
             {
-                // The failed pieces leave the cache, so the next ask tries again instead of failing for good.
+                // The failed pieces leave the cache, so the next ask tries again instead of failing for good. A piece cut before the failure stays: the cache owns its bitmap.
                 foreach (var (key, done) in list)
                 {
                     // A file closed during the cut has no picture left to show; a failure there would reach only the callers that still wait.
-                    if (e is ObjectDisposedException) done.TrySetResult(null);
-                    else done.TrySetException(e);
-                    if (_pages.TryGetValue(key, out var entry) && entry.Bitmap == done.Task) _pages.Remove(key);
+                    var failed = e is ObjectDisposedException ? done.TrySetResult(null) : done.TrySetException(e);
+                    if (failed && _pages.TryGetValue(key, out var entry) && entry.Bitmap == done.Task) _pages.Remove(key);
                 }
             }
         }
