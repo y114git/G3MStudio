@@ -20,6 +20,7 @@ public sealed class FileDropTests
             try
             {
                 window.Show();
+                window.SizeChooser = _ => Task.FromResult<(Core.Settings.ReplaceSizePolicy, bool)?>((Core.Settings.ReplaceSizePolicy.OwnSize, false)); // the size dialog is modal
                 await window.OpenAsync(file);
                 var workspace = window.Workspaces.Current!;
                 var sprites = workspace.Data.Sprites.Count;

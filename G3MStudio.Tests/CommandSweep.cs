@@ -82,6 +82,7 @@ internal static class CommandSweep
         window.Confirmer = (_, _) => Task.FromResult(yes);
         window.TransferChooser = () => Task.FromResult<string?>(null);
         window.FrameSizeChooser = () => Task.FromResult<int?>(null);
+        window.SizeChooser = _ => Task.FromResult<(G3MStudio.Core.Settings.ReplaceSizePolicy, bool)?>((G3MStudio.Core.Settings.ReplaceSizePolicy.OwnSize, false));
         window.CopyTargetChooser = _ => Task.FromResult<Workspace?>(null);
         window.ImportFromFileChooser = _ => Task.FromResult<Workspace?>(null);
         window.DiffRightChooser = _ => Task.FromResult<Workspace?>(null);
