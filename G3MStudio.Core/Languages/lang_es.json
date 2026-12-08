@@ -3174,7 +3174,7 @@
     "keep": "Conservar los píxeles de la imagen 1:1 en el hueco actual (desde la esquina superior izquierda; lo que no cabe se recorta, el resto queda transparente)",
     "own": "Dar al fotograma un hueco del tamaño de la imagen (ninguna otra imagen se mueve)",
     "grow": "Hacer también el sprite de {w} x {h} píxeles para que quepa la imagen",
-    "remember": "Recordar mi elección (se cambia en Ajustes > Archivos)"
+    "remember": "Recordar mi elección (se cambia en Configuración > Archivos)"
   },
   "run": {
     "noRunner": "No se encontró el juego junto a {file}. Pon el ejecutable del juego en la misma carpeta.",
