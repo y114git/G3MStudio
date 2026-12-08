@@ -1104,7 +1104,8 @@
     }
   },
   "status": {
-    "assetId": "ID {index}"
+    "assetId": "ID {index}",
+    "analysis": "코드 검사 중 {done}/{total}"
   },
   "notify": {
     "close": "알림 닫기",
@@ -1200,6 +1201,7 @@
     "codeBracketColors": "중첩 수준별로 괄호 색 지정",
     "codeLigatures": "코드의 글꼴 합자",
     "codeLiveCheck": "입력 중 구문 문제 표시",
+    "codeAnalyzeOnOpen": "파일을 연 후 모든 코드 검사",
     "codeChecks": "코드 검사",
     "lintRule": {
       "G3M101": "알 수 없는 함수",
@@ -1508,6 +1510,7 @@
       "codeBracketColors": "괄호를 중첩 깊이에 따라 색칠해 짝을 쉽게 찾을 수 있게 합니다. 색은 색상 > 코드에 있습니다.",
       "codeLigatures": "코드 글꼴이 지원하면 !=, => 같은 기호 쌍을 하나로 이어진 기호로 그립니다.",
       "codeLiveCheck": "컴파일하기 전, 입력하는 동안 코드의 실수에 밑줄을 긋습니다.",
+      "codeAnalyzeOnOpen": "데이터 파일을 연 후 모든 코드 항목을 백그라운드에서 검사하고, 찾은 내용을 문제 패널에 표시합니다. 각 항목을 열지 않아도 문제를 볼 수 있습니다. 큰 게임에서는 프로세서를 조금 사용합니다.",
       "codeChecks": "컴파일은 되지만 의도와 다르게 동작할 가능성이 있는 코드에 대한 경고입니다. 체크를 해제하면 그 경고가 어디서나 숨겨집니다.",
       "codeAssetNumberTypes": "코드의 단순 숫자, 예를 들어 draw_sprite(5)를 이름으로 바꿀 수 있는 리소스 종류입니다.",
       "codeAssetNumbersGame": "게임 자체 스크립트에서 어떤 인수가 에셋을 받는지도 학습하므로 scr_play(12)를 scr_play(snd_item)으로 바꿀 수 있습니다.",

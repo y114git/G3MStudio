@@ -102,6 +102,27 @@ public sealed partial class Workspace
         Release();
     }
 
+    /// <summary>
+    /// Keeps the model for a background job that reads it under <see cref="Lock"/> over a long time (one entry after another): closing the file waits until the result is disposed.
+    /// Null once the file is closing.
+    /// </summary>
+    public IDisposable? Hold()
+    {
+        try { Enter(); }
+        catch (ObjectDisposedException) { return null; }
+        return new Held(this);
+    }
+
+    private sealed class Held(Workspace workspace) : IDisposable
+    {
+        private int _left;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _left, 1) == 0) workspace.Leave();
+        }
+    }
+
     private CancellationTokenSource BeginSave(CancellationToken cancellationToken)
     {
         Enter();

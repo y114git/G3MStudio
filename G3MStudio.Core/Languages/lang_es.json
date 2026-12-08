@@ -1104,7 +1104,8 @@
     }
   },
   "status": {
-    "assetId": "ID {index}"
+    "assetId": "ID {index}",
+    "analysis": "Revisando código {done}/{total}"
   },
   "notify": {
     "close": "Descartar notificación",
@@ -1200,6 +1201,7 @@
     "codeBracketColors": "Colorear corchetes por nivel de anidación",
     "codeLigatures": "Ligaduras de fuente en el código",
     "codeLiveCheck": "Mostrar problemas de sintaxis al escribir",
+    "codeAnalyzeOnOpen": "Revisar todo el código al abrir un archivo",
     "codeChecks": "Comprobaciones de código",
     "lintRule": {
       "G3M101": "Funciones desconocidas",
@@ -1508,6 +1510,7 @@
       "codeBracketColors": "Da color a los corchetes según su nivel de anidación, para que cada pareja sea fácil de encontrar. Los colores están en Colores > Código.",
       "codeLigatures": "Dibuja algunos pares de signos, como != o =>, como un solo símbolo unido cuando la fuente del código lo admite.",
       "codeLiveCheck": "Subraya los errores del código mientras escribes, antes de compilar.",
+      "codeAnalyzeOnOpen": "Al abrir un archivo de datos, revisa cada entrada de código en segundo plano y muestra lo que encuentra en el panel Problemas, así ves los errores sin abrir cada entrada. En juegos grandes usa algo de procesador.",
       "codeChecks": "Avisos sobre código que compila pero probablemente no hace lo que se quería. Una casilla desmarcada oculta ese aviso en todas partes.",
       "codeAssetNumberTypes": "Los tipos de recurso cuyos números sueltos en el código, como draw_sprite(5), se pueden sustituir por sus nombres.",
       "codeAssetNumbersGame": "También aprende de los scripts del propio juego qué argumentos reciben un recurso, así scr_play(12) puede pasar a scr_play(snd_item).",

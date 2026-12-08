@@ -1104,7 +1104,8 @@
     }
   },
   "status": {
-    "assetId": "ID {index}"
+    "assetId": "ID {index}",
+    "analysis": "Checking code {done}/{total}"
   },
   "notify": {
     "close": "Dismiss notification",
@@ -1200,6 +1201,7 @@
     "codeBracketColors": "Color brackets by nesting level",
     "codeLigatures": "Font ligatures in code",
     "codeLiveCheck": "Show syntax problems while typing",
+    "codeAnalyzeOnOpen": "Check all code after opening a file",
     "codeChecks": "Code checks",
     "lintRule": {
       "G3M101": "Unknown functions",
@@ -1508,6 +1510,7 @@
       "codeBracketColors": "Gives brackets a color by how deep they are nested, so each pair is easy to match. The colors are under Colors > Code.",
       "codeLigatures": "Draws some sign pairs, such as != or =>, as one joined symbol when the code font supports it.",
       "codeLiveCheck": "Underlines mistakes in the code while you type, before you compile.",
+      "codeAnalyzeOnOpen": "After a data file opens, checks every code entry in the background and lists what it finds in the Problems panel, so you see problems without opening each entry. Uses some processor time on big games.",
       "codeChecks": "Warnings about code that compiles but probably does not do what was meant. A cleared box hides that warning everywhere.",
       "codeAssetNumberTypes": "The resource types whose plain numbers in code, such as draw_sprite(5), can be replaced with their names.",
       "codeAssetNumbersGame": "Also learns from the game's own scripts which arguments take an asset, so scr_play(12) can become scr_play(snd_item).",

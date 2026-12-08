@@ -179,6 +179,8 @@ public sealed partial class SettingsPage
 
         var codeLive = new CheckBox { Name = "CodeLiveCheck", Tag = Loc.Current["settings.codeLiveCheck"], Content = Loc.Current["settings.codeLiveCheck"], IsChecked = s.CodeLiveCheck };
         codeLive.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CodeLiveCheck = codeLive.IsChecked == true }); };
+        var codeAnalyze = new CheckBox { Name = "CodeAnalyzeOnOpen", Tag = Loc.Current["settings.codeAnalyzeOnOpen"], Content = Loc.Current["settings.codeAnalyzeOnOpen"], IsChecked = s.CodeAnalyzeOnOpen };
+        codeAnalyze.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CodeAnalyzeOnOpen = codeAnalyze.IsChecked == true }); };
 
         // One box per code check; a cleared box hides that check's findings in every code tab.
         var lintRules = new WrapPanel { Tag = Loc.Current["settings.codeChecks"], ItemSpacing = 12, LineSpacing = 4 };
@@ -238,6 +240,7 @@ public sealed partial class SettingsPage
             codeBrackets,
             codeLigatures,
             codeLive,
+            codeAnalyze,
             Row("settings.codeChecks", lintRules),
             newGlobal,
             Row("settings.codeAssetNumbers", assetMode),

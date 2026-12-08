@@ -1104,7 +1104,8 @@
     }
   },
   "status": {
-    "assetId": "ID {index}"
+    "assetId": "ID {index}",
+    "analysis": "正在检查代码 {done}/{total}"
   },
   "notify": {
     "close": "关闭通知",
@@ -1200,6 +1201,7 @@
     "codeBracketColors": "按嵌套层级为括号着色",
     "codeLigatures": "代码中的字体连字",
     "codeLiveCheck": "输入时显示语法问题",
+    "codeAnalyzeOnOpen": "打开文件后检查所有代码",
     "codeChecks": "代码检查",
     "lintRule": {
       "G3M101": "未知函数",
@@ -1508,6 +1510,7 @@
       "codeBracketColors": "按嵌套深度给括号着色，方便找到成对的括号。颜色在 颜色 > 代码 中。",
       "codeLigatures": "当代码字体支持时，把 != 或 => 这类符号组合画成一个连在一起的符号。",
       "codeLiveCheck": "在你输入时，在编译之前，给代码中的错误加下划线。",
+      "codeAnalyzeOnOpen": "打开数据文件后，在后台检查每个代码条目，并把发现的问题列在“问题”面板中，无需逐个打开条目就能看到问题。大型游戏会占用一些处理器时间。",
       "codeChecks": "对能编译但很可能不符合原意的代码的警告。取消勾选会在所有地方隐藏该警告。",
       "codeAssetNumberTypes": "代码中的纯数字，例如 draw_sprite(5)，可被替换为名称的资源类型。",
       "codeAssetNumbersGame": "还会从游戏自己的脚本中学习哪些参数接受资源，这样 scr_play(12) 可以变成 scr_play(snd_item)。",

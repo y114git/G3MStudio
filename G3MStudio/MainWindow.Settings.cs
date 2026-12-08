@@ -225,6 +225,7 @@ public partial class MainWindow
         _search.Configure(Math.Clamp(s.SearchContextLines, 0, 3), Math.Max(100, s.SearchMaxResults), s.SearchLive);
         Editor.EditorOptions.SetAssetNumbers(s.CodeAssetNumbers, s.CodeAssetNumberTypes);
         Editor.EditorOptions.SetLintOff(s.CodeLintOff);
+        UpdateAnalysis(Workspaces.Current);
         Editor.EditorOptions.SetFavourites(s.FavouriteFunctions);
         if (_layerAutosave is { } autosave) autosave.Enabled = s.Image.LayerAutosave;
         ApplyShortcuts(s, Changed(x => (x.Shortcuts, x.ShortcutAliases)));

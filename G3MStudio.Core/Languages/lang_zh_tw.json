@@ -1104,7 +1104,8 @@
     }
   },
   "status": {
-    "assetId": "ID {index}"
+    "assetId": "ID {index}",
+    "analysis": "正在檢查程式碼 {done}/{total}"
   },
   "notify": {
     "close": "關閉通知",
@@ -1200,6 +1201,7 @@
     "codeBracketColors": "依巢狀層級為括號上色",
     "codeLigatures": "程式碼中的字型連字",
     "codeLiveCheck": "輸入時顯示語法問題",
+    "codeAnalyzeOnOpen": "開啟檔案後檢查所有程式碼",
     "codeChecks": "程式碼檢查",
     "lintRule": {
       "G3M101": "未知函式",
@@ -1508,6 +1510,7 @@
       "codeBracketColors": "依巢狀深度為括號上色，方便找到成對的括號。顏色在 顏色 > 程式碼 中。",
       "codeLigatures": "當程式碼字型支援時，把 != 或 => 這類符號組合畫成一個連在一起的符號。",
       "codeLiveCheck": "在你輸入時，在編譯之前，為程式碼中的錯誤加底線。",
+      "codeAnalyzeOnOpen": "開啟資料檔案後，在背景檢查每個程式碼條目，並把發現的問題列在「問題」面板中，不必逐一開啟條目就能看到問題。大型遊戲會佔用一些處理器時間。",
       "codeChecks": "對能編譯但很可能不符合原意的程式碼的警告。取消勾選會在所有地方隱藏該警告。",
       "codeAssetNumberTypes": "程式碼中的純數字，例如 draw_sprite(5)，可被替換為名稱的資源類型。",
       "codeAssetNumbersGame": "還會從遊戲自己的指令碼中學習哪些參數接受資源，這樣 scr_play(12) 可以變成 scr_play(snd_item)。",

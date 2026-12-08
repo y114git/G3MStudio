@@ -350,6 +350,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
             foreach (var id in _soundViews.Keys.ToList()) ForgetSound(id);
             _health?.Stop();
             _health = null; // another file: its failures are not these
+            UpdateAnalysis(null);
             BindNicknames(workspace);
             Explorer.Load(workspace?.Name ?? "", workspace?.Data);
             UpdateHiding();
@@ -403,6 +404,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
                 Avalonia.Threading.Dispatcher.UIThread.Post(RefreshSounds); // the history raises Changed under the write lock: the tabs look at the audio after it
             };
             SetStatus(() => Loc.Current["app.ready"]);
+            UpdateAnalysis(workspace);
             ShowProject(workspace);
             if (workspace.RecoveredEdits > 0) Notify(NotificationLevel.Info, Loc.Current.Format("app.recovered", ("count", workspace.RecoveredEdits)));
             if (workspace.RecoveryProblem is { } problem) Notify(NotificationLevel.Warning, Loc.Current.Format(workspace.RecoveryCopyKept ? "app.recoveryPartial" : "app.recoveryPartialNoCopy", ("reason", problem)));

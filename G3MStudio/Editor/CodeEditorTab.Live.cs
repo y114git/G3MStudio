@@ -112,10 +112,10 @@ public sealed partial class CodeEditorTab
         {
             var gms2 = _workspace.Gms2OrLater;
             // The compile of the real game finds syntax and semantic errors; an entry it cannot take falls back to the plain parse.
-            found = await Task.Run(() => LiveParser?.Invoke(text) ?? LiveCompile.Check(_workspace, Target, text, cancel) ?? LiveCheck.Parse(text, MacroRegistry.Of(_workspace.Data).Table(Target)));
+            found = await Task.Run(() => LiveParser?.Invoke(text) ?? LiveCheck.Compile(_workspace, Target, text, cancel));
             // The code check reads brackets and statements from tokens: on text the parser rejects it would guess, so it waits for a clean parse.
             if (context is not null && !found.Any(d => d.Severity == DiagnosticSeverity.Error) && run == _liveRun)
-                issues = await Task.Run(() => Lint(text, gms2, context, cancel));
+                issues = await Task.Run(() => LiveCheck.Lint(text, gms2, context, cancel));
         }
         catch (OperationCanceledException)
         {
@@ -154,7 +154,17 @@ public sealed partial class CodeEditorTab
     internal IEnumerable<QuickFix> LintFixesAt(int offset) => _problemsVersion != _textVersion ? [] :
         _lintIssues.Where(i => i.Fix is not null && offset >= i.Diagnostic.Span.StartOffset && offset <= i.Diagnostic.Span.EndOffset).Select(i => i.Fix).OfType<QuickFix>();
 
-    private static IReadOnlyList<LintIssue> Lint(string text, bool gms2OrLater, GmlLintContext context, CancellationToken cancellationToken)
+}
+
+/// <summary>The problems the parser reports for a GML text, without touching the data file.</summary>
+public static class LiveCheck
+{
+    /// <summary>The errors the compile of the real game finds in the text of the entry; an entry it cannot take falls back to the plain parse. Runs on any thread.</summary>
+    public static IReadOnlyList<GmlDiagnostic> Compile(Workspace workspace, string entry, string text, CancellationToken cancellationToken) =>
+        LiveCompile.Check(workspace, entry, text, cancellationToken) ?? Parse(text, MacroRegistry.Of(workspace.Data).Table(entry));
+
+    /// <summary>The findings of the code check that are not turned off. Run it only on text the parser takes: on other text it would guess.</summary>
+    public static IReadOnlyList<LintIssue> Lint(string text, bool gms2OrLater, GmlLintContext context, CancellationToken cancellationToken)
     {
         try
         {
@@ -169,11 +179,7 @@ public sealed partial class CodeEditorTab
             return [];
         }
     }
-}
 
-/// <summary>The problems the parser reports for a GML text, without touching the data file.</summary>
-public static class LiveCheck
-{
     /// <param name="text">The GML.</param>
     /// <param name="macros">The macros other code entries declare, expanded like the compile does.</param>
     public static IReadOnlyList<GmlDiagnostic> Parse(string text, IReadOnlyDictionary<string, string>? macros = null)

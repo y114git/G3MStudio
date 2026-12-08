@@ -24,6 +24,7 @@
           <Button DockPanel.Dock="Right" Name="ProjectButton" IsVisible="False" Padding="8,0,8,2" MinHeight="28" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="{DynamicResource FontSize.Caption}" />
           <Button DockPanel.Dock="Right" Name="NotifyButton" Padding="8,0,8,2" MinHeight="28" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="{DynamicResource FontSize.Caption}" />
           <TextBlock DockPanel.Dock="Right" Name="RunText" VerticalAlignment="Center" IsVisible="False" Margin="8,0,0,0" FontSize="{DynamicResource FontSize.Caption}" Foreground="{DynamicResource Text.Accent}" />
+          <TextBlock DockPanel.Dock="Right" Name="AnalysisText" VerticalAlignment="Center" IsVisible="False" Classes="muted" Margin="8,0,0,0" FontSize="{DynamicResource FontSize.Caption}" />
           <TextBlock DockPanel.Dock="Right" Name="MemoryText" VerticalAlignment="Center" Classes="muted" Margin="8,0,0,0" FontSize="{DynamicResource FontSize.Caption}" />
           <TextBlock DockPanel.Dock="Right" Name="AssetIdText" VerticalAlignment="Center" IsVisible="False" Classes="muted" Margin="8,0,0,0" FontSize="{DynamicResource FontSize.Caption}" />
           <theme:MiddleEllipsisTextBlock Name="StatusText" VerticalAlignment="Center" Focusable="True" FontSize="{DynamicResource FontSize.Caption}" />

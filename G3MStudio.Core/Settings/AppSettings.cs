@@ -340,6 +340,9 @@ public sealed record AppSettings
     /// <summary>Squiggles for syntax problems while typing, after a pause of about 400 ms.</summary>
     public bool CodeLiveCheck { get; init; } = true;
 
+    /// <summary>After a data file opens, check all of its code in the background and list the problems in the Problems panel; off by default.</summary>
+    public bool CodeAnalyzeOnOpen { get; init; }
+
     /// <summary>The code checks that are turned off, by rule code (G3M107 for deprecated functions).</summary>
     public IReadOnlyList<string> CodeLintOff { get; init; } = [];
 

@@ -1104,7 +1104,8 @@
     }
   },
   "status": {
-    "assetId": "ID {index}"
+    "assetId": "ID {index}",
+    "analysis": "コードをチェック中 {done}/{total}"
   },
   "notify": {
     "close": "通知を閉じる",
@@ -1200,6 +1201,7 @@
     "codeBracketColors": "括弧をネストの深さで色分け",
     "codeLigatures": "コードのフォント合字",
     "codeLiveCheck": "入力中に構文の問題を表示",
+    "codeAnalyzeOnOpen": "ファイルを開いた後にすべてのコードをチェック",
     "codeChecks": "コードチェック",
     "lintRule": {
       "G3M101": "不明な関数",
@@ -1508,6 +1510,7 @@
       "codeBracketColors": "括弧をネストの深さで色分けし、対応する括弧を見つけやすくします。色は 色 > コード にあります。",
       "codeLigatures": "コードのフォントが対応していれば、!= や => のような記号の組み合わせを1つにつながった記号として描きます。",
       "codeLiveCheck": "入力中、コンパイルする前に、コードの誤りに下線を引きます。",
+      "codeAnalyzeOnOpen": "データファイルを開いた後、すべてのコードエントリをバックグラウンドでチェックし、見つかった問題を「問題」パネルに表示します。各エントリを開かなくても問題が分かります。大きなゲームではプロセッサを少し使います。",
       "codeChecks": "コンパイルは通るものの、意図とは違う動きになりそうなコードへの警告です。チェックを外すと、その警告はどこでも非表示になります。",
       "codeAssetNumberTypes": "コード内の素の数値、たとえば draw_sprite(5) を名前に置き換えられるリソースの種類です。",
       "codeAssetNumbersGame": "ゲーム自体のスクリプトから、どの引数がアセットを取るかも学習するので、scr_play(12) を scr_play(snd_item) にできます。",

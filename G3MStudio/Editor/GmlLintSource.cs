@@ -29,9 +29,11 @@ public static class GmlLintSource
     /// The context for code of the entry in the open file: also knows the macros, enums and dynamically made names other entries declare.
     /// Call it on the UI thread; the result may be used on any thread.
     /// </summary>
-    public static GmlLintContext For(Workspace workspace, string entry)
+    public static GmlLintContext For(Workspace workspace, string entry) => For(workspace, entry, For(workspace));
+
+    /// <summary>The same from a context of the open file already made on the UI thread; this one may be called on any thread.</summary>
+    public static GmlLintContext For(Workspace workspace, string entry, GmlLintContext shared)
     {
-        var shared = For(workspace);
         var instance = !entry.StartsWith(ScriptPrefix, StringComparison.Ordinal) && !entry.StartsWith("gml_GlobalScript_", StringComparison.Ordinal);
         // Before the first index of other entries is built any name may be declared there; the tab checks again when the index is ready.
         return shared with { IsKnown = name => shared.IsKnown(name) || GmlProjectSymbols.Find(workspace, name, entry) is not null || !GmlProjectSymbols.IsBuilt(workspace), InstanceCode = instance };

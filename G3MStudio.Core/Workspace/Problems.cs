@@ -70,10 +70,23 @@ public sealed class ProblemsModel
 
     public void Set(string source, IReadOnlyList<GmlDiagnostic> diagnostics)
     {
-        if (diagnostics.Count == 0) { Clear(source); return; }
+        if (Put(source, diagnostics)) Changed?.Invoke();
+    }
+
+    /// <summary>The same for many sources with one <see cref="Changed"/>, so the panel is built once for a batch of a background check.</summary>
+    public void SetMany(IEnumerable<(string Source, IReadOnlyList<GmlDiagnostic> Diagnostics)> results)
+    {
+        var changed = false;
+        foreach (var (source, diagnostics) in results) changed |= Put(source, diagnostics);
+        if (changed) Changed?.Invoke();
+    }
+
+    private bool Put(string source, IReadOnlyList<GmlDiagnostic> diagnostics)
+    {
+        if (diagnostics.Count == 0) return _bySource.Remove(source);
         // The compiler can report the same spot twice with the same code (a short and a longer wording); the panel shows the first.
         _bySource[source] = [.. diagnostics.Select(d => new Problem(source, d.Severity.ToString(), d.Code, d.Message, d.Span.StartLine, d.Span.StartColumn) { Length = d.MacroName is null ? d.Span.Length : 0 }).DistinctBy(p => (p.Code, p.Line, p.Column))];
-        Changed?.Invoke();
+        return true;
     }
 
     /// <summary>Replaces what a source other than a code entry reported (the last run); the rows keep their own <see cref="Problem.Source"/>.</summary>
