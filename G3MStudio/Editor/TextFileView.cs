@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using AvaloniaEdit.Search;
@@ -48,7 +47,7 @@ public sealed class TextFileView : DockPanel
         };
         _apply.Click += (_, _) => Apply();
         _revert.Click += (_, _) => _editor.Text = _applied;
-        var bar = new WrapPanel { ItemSpacing = 8, Margin = new Thickness(8, 4), Children = { _apply, _revert } };
+        var bar = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Classes = { "toolbar" }, Children = { _apply, _revert } };
         SetDock(bar, Avalonia.Controls.Dock.Top);
         Children.Add(bar);
         Children.Add(_editor);

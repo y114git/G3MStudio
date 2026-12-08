@@ -104,8 +104,8 @@ public sealed partial class CodeEditorTab : DockPanel
             if (e.Property == AvaloniaEdit.Editing.TextArea.OverstrikeModeProperty) mode.Text = Loc.Current[e.NewValue is true ? "editor.typingOverwrite" : "editor.typingInsert"];
         };
         // The buttons and the message wrap onto more lines in a narrow tab or a long language; only the typing mode keeps its place at the end.
-        var buttons = new WrapPanel { Children = { _apply, _revert, _assembly, _outlineButton, _message, _copyDetails } };
-        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Margin = new Thickness(8, 4), Children = { buttons, mode } };
+        var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { _apply, _revert, _assembly, _outlineButton, _message, _copyDetails } };
+        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Classes = { "toolbar" }, Children = { buttons, mode } };
         Grid.SetColumn(mode, 1);
         _copyDetails.Click += (_, _) => CopyDetails();
         SetDock(bar, Avalonia.Controls.Dock.Top);
