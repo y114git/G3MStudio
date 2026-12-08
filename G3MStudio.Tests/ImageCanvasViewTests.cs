@@ -102,11 +102,11 @@ public sealed class ImageCanvasViewTests
             try
             {
                 for (var i = 0; i < 40; i++) canvas.Step(-1); // not fitted any more, at the lowest zoom of a 4096 picture
-                Assert.Equal(1.0 / 256, canvas.Zoom);
+                Assert.Equal(ZoomSteps.Floor, canvas.Zoom);
                 canvas.State.Picture = new PixelBuffer(64, 64);
                 canvas.Refresh();
                 Assert.Equal(canvas.MinZoom, canvas.Zoom);
-                Assert.True(canvas.Zoom >= ZoomSteps.Floor, "a small picture never goes below the shared floor");
+                Assert.True(canvas.Zoom >= 0.25, "the 64 pixel picture is at least 16 screen pixels wide");
             }
             finally { window.Close(); }
 
@@ -124,14 +124,14 @@ public sealed class ImageCanvasViewTests
             {
                 for (var i = 0; i < 40; i++) canvas.Step(-1);
                 Assert.Equal(canvas.MinZoom, canvas.Zoom);
-                Assert.Equal(1.0 / 128, canvas.Zoom); // the long side of the picture is 16 pixels
-                Assert.Equal("0.78%", canvas.ZoomText);
+                Assert.Equal(ZoomSteps.Floor, canvas.Zoom); // a large picture stops at the shared floor
+                Assert.Equal("10%", canvas.ZoomText);
                 canvas.ZoomBy(0.5);
                 Assert.Equal(canvas.MinZoom, canvas.Zoom); // no further
                 var halved = 0;
                 canvas.Fit();
                 canvas.ZoomTo(1);
-                for (var z = canvas.Zoom; z > 1.0 / 64; z = canvas.Zoom)
+                for (var z = canvas.Zoom; z > canvas.MinZoom; z = canvas.Zoom)
                 {
                     canvas.Step(-1);
                     Assert.True(canvas.Zoom < z);
