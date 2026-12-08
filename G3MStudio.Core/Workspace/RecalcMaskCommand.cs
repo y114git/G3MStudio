@@ -12,23 +12,28 @@ namespace G3MStudio.Core.Workspace;
 /// <param name="sprite">The name of the sprite.</param>
 /// <param name="tolerance">The alpha a pixel must be above to be solid.</param>
 /// <param name="onlyMisfits">Rebuild only the masks whose size no longer fits the sprite (after a size or margin edit), so an imported mask that still fits is kept.</param>
-public sealed class RecalcMaskCommand(string sprite, int tolerance = 0, bool onlyMisfits = false) : EditCommand
+/// <param name="matchFrames">A sprite with a precise mask per frame first gets one mask a frame again (after the frame count changed): extra masks go, new ones are built.</param>
+public sealed class RecalcMaskCommand(string sprite, int tolerance = 0, bool onlyMisfits = false, bool matchFrames = false) : EditCommand
 {
     public const string Name = "recalcMask";
 
     private (byte[]? Data, int Width, int Height)[] _old = []; // a new frame size changes the mask size too
+    private GameMakerSprite.MaskEntry[] _list = [];
 
     public override string Kind => Name;
 
     public override string Editor => "sprites";
 
-    public override IReadOnlyDictionary<string, string> Args { get; } = onlyMisfits
-        ? new Dictionary<string, string> { ["sprite"] = sprite, ["tolerance"] = tolerance.ToString(CultureInfo.InvariantCulture), ["misfits"] = "true" }
-        : new Dictionary<string, string> { ["sprite"] = sprite, ["tolerance"] = tolerance.ToString(CultureInfo.InvariantCulture) };
+    public override IReadOnlyDictionary<string, string> Args { get; } = new Dictionary<string, string> { ["sprite"] = sprite, ["tolerance"] = tolerance.ToString(CultureInfo.InvariantCulture) }
+        .Concat(onlyMisfits ? [new KeyValuePair<string, string>("misfits", "true")] : [])
+        .Concat(matchFrames ? [new KeyValuePair<string, string>("frames", "true")] : []).ToDictionary();
 
     public override IReadOnlyList<ProjectTouch>? Touches { get; } = [new("Sprites", sprite)];
 
-    public static RecalcMaskCommand FromArgs(IReadOnlyDictionary<string, string> a) => new(a["sprite"], int.Parse(a["tolerance"], CultureInfo.InvariantCulture), a.ContainsKey("misfits"));
+    public static RecalcMaskCommand FromArgs(IReadOnlyDictionary<string, string> a) => new(a["sprite"], int.Parse(a["tolerance"], CultureInfo.InvariantCulture), a.ContainsKey("misfits"), a.ContainsKey("frames"));
+
+    /// <summary>True when the sprite keeps a precise mask for each frame: the file marks it only by holding more than one mask.</summary>
+    public static bool PerFrame(GameMakerSprite sprite) => sprite.SepMasks == GameMakerSprite.SepMaskType.Precise && sprite.CollisionMasks.Count > 1;
 
     /// <summary>The mask bytes for one frame: rows of (width + 7) / 8 bytes, the leftmost pixel in the top bit. The mask starts at <paramref name="corner"/> of the sprite.</summary>
     public static byte[] BuildMask(GameMakerTexturePageItem? frame, GMImage? page, int width, int height, int tolerance, (int X, int Y) corner = default)
@@ -56,7 +61,14 @@ public sealed class RecalcMaskCommand(string sprite, int tolerance = 0, bool onl
     public override void Apply(GameMakerData data)
     {
         var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        _list = [.. target.CollisionMasks];
         _old = [.. target.CollisionMasks.Select(m => (m?.Data, m?.Width ?? 0, m?.Height ?? 0))];
+        if (matchFrames && PerFrame(target) && target.Textures.Count > 0)
+        {
+            while (target.CollisionMasks.Count > target.Textures.Count) target.CollisionMasks.RemoveAt(target.CollisionMasks.Count - 1);
+            while (target.CollisionMasks.Count < target.Textures.Count) target.CollisionMasks.Add(new GameMakerSprite.MaskEntry([], 0, 0)); // sized and built below
+        }
+
         var raw = new Dictionary<GameMakerEmbeddedTexture, GMImage?>();
         for (var i = 0; i < target.CollisionMasks.Count; i++)
         {
@@ -78,6 +90,12 @@ public sealed class RecalcMaskCommand(string sprite, int tolerance = 0, bool onl
     public override void Revert(GameMakerData data)
     {
         var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        if (_list.Length != target.CollisionMasks.Count || !_list.SequenceEqual(target.CollisionMasks))
+        {
+            target.CollisionMasks.Clear();
+            foreach (var mask in _list) target.CollisionMasks.Add(mask);
+        }
+
         foreach (var (old, mask) in _old.Zip(target.CollisionMasks))
             if (mask is not null && old.Data is { } bytes) (mask.Data, mask.Width, mask.Height) = (bytes, old.Width, old.Height);
     }

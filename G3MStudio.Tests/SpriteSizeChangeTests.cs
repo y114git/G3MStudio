@@ -174,6 +174,57 @@ public sealed class SpriteSizeChangeTests
         Assert.Equal(before, (State(sprite), [.. sprite.CollisionMasks[0].Data]), new StateComparer());
     }
 
+    [Theory]
+    [InlineData(true, 5)]
+    [InlineData(true, 2)]
+    [InlineData(false, 5)]
+    [InlineData(false, 2)]
+    [InlineData(null, 5)]
+    [InlineData(null, 2)]
+    public void AMaskPerFrameFollowsANewFrameCount(bool? keep, int count)
+    {
+        // null: frames of the sprite's size
+        var (data, history, sprite) = Player(true, frames: 3);
+        using var owned = data;
+        history.Execute(new SpriteMaskCommand("spr_p", MaskMode.Manual, MaskShape.PrecisePerFrame, new MaskBox(4, 8, 11, 15)));
+        var before = sprite.CollisionMasks.Select(m => (m.Data.ToArray(), m.Width, m.Height)).ToList();
+        var entries = sprite.CollisionMasks.ToList();
+        var size = keep is null ? 16 : 24;
+        history.Execute(FramesImportCommand.Build(data, "spr_p", [.. Enumerable.Repeat(Solid(size, size, Blue), count)], true, change: new SpriteSizeChange(keep ?? true, SizeAnchor.BottomCenter)));
+        Assert.Equal(count, sprite.CollisionMasks.Count);
+        var (width, height) = sprite.CalculateMaskDimensions(data);
+        Assert.All(sprite.CollisionMasks, m => Assert.Equal((width, height, (width + 7) / 8 * height), (m.Width, m.Height, m.Data.Length)));
+        Assert.All(sprite.CollisionMasks, m => Assert.True(Solid(m, 0, 0))); // read from the new blue frames
+        AssertReadsBack(data);
+        history.Undo();
+        Assert.Equal(entries, sprite.CollisionMasks);
+        Assert.Equal(before, [.. sprite.CollisionMasks.Select(m => (m.Data.ToArray(), m.Width, m.Height))], new MaskComparer());
+    }
+
+    [Fact]
+    public void AddingAndRemovingFramesKeepsOneMaskAFrame()
+    {
+        var (data, history, sprite) = Player(true, frames: 2);
+        using var owned = data;
+        history.Execute(new SpriteMaskCommand("spr_p", MaskMode.Manual, MaskShape.PrecisePerFrame, new MaskBox(4, 8, 11, 15)));
+        var entries = sprite.CollisionMasks.ToList();
+        history.Execute(new FrameListCommand("spr_p", FrameListCommand.Duplicate, 0));
+        Assert.Equal(3, sprite.CollisionMasks.Count);
+        Assert.Equal(entries[0].Data, sprite.CollisionMasks[1].Data);
+        history.Execute(new FrameListCommand("spr_p", FrameListCommand.Remove, 2));
+        Assert.Equal(2, sprite.CollisionMasks.Count);
+        AssertReadsBack(data);
+        history.Undo();
+        history.Undo();
+        Assert.Equal(entries, sprite.CollisionMasks);
+        history.Execute(FramesImportCommand.Build(data, "spr_p", [Solid(16, 16, Blue)], false));
+        Assert.Equal(3, sprite.CollisionMasks.Count);
+        Assert.Equal(entries[0].Data, sprite.CollisionMasks[0].Data); // the old frames keep their masks
+        Assert.True(Solid(sprite.CollisionMasks[2], 0, 0));
+        history.Undo();
+        Assert.Equal(entries, sprite.CollisionMasks);
+    }
+
     [Fact]
     public async Task ReplaceFramesFromFilesAsksOnceForABiggerPictureAndAppliesTheAnswer()
     {

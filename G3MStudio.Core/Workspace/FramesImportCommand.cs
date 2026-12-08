@@ -44,9 +44,10 @@ public sealed class FramesImportCommand(string sprite, IReadOnlyList<byte[]> pic
         var same = (w, h) == ((int)target.Width, (int)target.Height);
         if (!replace && !same) throw new InvalidDataException($"The frames are {w} by {h} pixels and the sprite is {target.Width} by {target.Height}; replace the frames to take the new size.");
         var import = new FramesImportCommand(sprite, FramePicture.ToPngs(frames, maxPngBytes), replace);
-        if (!replace) return import;
+        // a mask per frame: the added frames get masks of their own, the masks of the old frames stay
+        if (!replace) return RecalcMaskCommand.PerFrame(target) ? new GroupCommand([import, new RecalcMaskCommand(sprite, onlyMisfits: true, matchFrames: true)]) : import;
         // frames of the sprite's size keep its box: only the masks are read from the new pictures
-        return same ? new GroupCommand([import, new RecalcMaskCommand(sprite)]) : new GroupCommand([import, .. (change ?? SpriteSizeChange.Default).Follow(target, w, h)]);
+        return same ? new GroupCommand([import, new RecalcMaskCommand(sprite, matchFrames: true)]) : new GroupCommand([import, .. (change ?? SpriteSizeChange.Default).Follow(target, w, h, frames.Count)]);
     }
 
     private GameMakerSprite Find(GameMakerData data) => data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");

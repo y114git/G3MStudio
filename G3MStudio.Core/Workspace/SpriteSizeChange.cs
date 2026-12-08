@@ -30,10 +30,12 @@ public sealed record SpriteSizeChange(bool KeepCollision, SizeAnchor Anchor)
 
     /// <summary>
     /// The edits that follow new frames of <paramref name="width"/> by <paramref name="height"/>: the sprite's size, the origin and the collision. They run after the frames
-    /// changed (a fitted mask is read from them); undo brings back every value.
+    /// changed (a fitted mask is read from them); undo brings back every value. With <paramref name="frames"/> new frames in place of a different number, a sprite with a
+    /// mask per frame gets one mask a frame again, read from the new pictures (inside the kept box when the collision is kept).
     /// </summary>
-    public IEnumerable<EditCommand> Follow(GameMakerSprite sprite, int width, int height)
+    public IEnumerable<EditCommand> Follow(GameMakerSprite sprite, int width, int height, int? frames = null)
     {
+        var recount = frames is { } count && count != sprite.Textures.Count && RecalcMaskCommand.PerFrame(sprite);
         var name = sprite.Name?.Content ?? throw new InvalidOperationException("The sprite has no name.");
         var (oldWidth, oldHeight) = ((int)sprite.Width, (int)sprite.Height);
         var (x, y) = Offset(oldWidth, oldHeight, width, height);
@@ -45,6 +47,7 @@ public sealed record SpriteSizeChange(bool KeepCollision, SizeAnchor Anchor)
         {
             var (ax, ay) = Anchors;
             yield return new MaskResizeCommand(name, oldWidth, oldHeight, false, ax, ay);
+            if (recount) yield return new RecalcMaskCommand(name, matchFrames: true);
             yield break;
         }
 
@@ -52,6 +55,6 @@ public sealed record SpriteSizeChange(bool KeepCollision, SizeAnchor Anchor)
         yield return Set("MarginTop", 0);
         yield return Set("MarginRight", width - 1);
         yield return Set("MarginBottom", height - 1);
-        yield return new RecalcMaskCommand(name);
+        yield return new RecalcMaskCommand(name, matchFrames: true);
     }
 }
