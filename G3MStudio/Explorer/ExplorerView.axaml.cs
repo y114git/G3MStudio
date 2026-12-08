@@ -36,6 +36,9 @@ public partial class ExplorerView : UserControl
         HiddenCount.Tapped += (_, _) => ShowFilterOptions();
         ViewToggle.Click += (_, _) => ViewToggleRequested?.Invoke();
         FilterOptions.Content = G3MStudio.Theme.GlyphIcons.Chevron(Avalonia.Layout.Orientation.Vertical, true);
+        CollapseAll.Content = G3MStudio.Theme.GlyphIcons.CollapseAll();
+        CollapseAll.Click += (_, _) => Model.FoldAll(false);
+        CollapseAll.Labeled("explorer.collapseAll");
         OptionsFold.Click += (_, _) => OptionsFolded = !OptionsFolded;
         ApplyFold();
         Model.Changed += ShowRows;
@@ -398,6 +401,7 @@ public partial class ExplorerView : UserControl
         ApplyFold();
         var word = Loc.Current[Model.FolderView ? "explorer.viewFolders" : "explorer.viewTypes"];
         if (!Equals(ViewToggle.Content, word)) ViewToggle.Content = word;
+        CollapseAll.Labeled("explorer.collapseAll");
         ToolTip.SetTip(ViewToggle, Loc.Current["explorer.viewToggle"]);
         Avalonia.Automation.AutomationProperties.SetName(ViewToggle, Loc.Current["explorer.viewToggle"]);
         BreadcrumbScroll.IsVisible = Model.Scope is not null;

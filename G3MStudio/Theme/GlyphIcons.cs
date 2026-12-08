@@ -14,10 +14,15 @@ public static class GlyphIcons
     private const string Plus = "M5.2,1.5 L6.8,1.5 L6.8,5.2 L10.5,5.2 L10.5,6.8 L6.8,6.8 L6.8,10.5 L5.2,10.5 L5.2,6.8 L1.5,6.8 L1.5,5.2 L5.2,5.2 Z";
     private const string Minus = "M1.5,5.2 L10.5,5.2 L10.5,6.8 L1.5,6.8 Z";
 
+    private const string Collapse = "M1.5,5.2 L6,0.7 L10.5,5.2 L9.6,6.1 L6,2.5 L2.4,6.1 Z M1.5,10.7 L6,6.2 L10.5,10.7 L9.6,11.6 L6,8 L2.4,11.6 Z";
+
     private const string Left = "M8.5,1.5 L4,6 L8.5,10.5 L9.6,9.4 L6.2,6 L9.6,2.6 Z";
     private const string Right = "M3.5,1.5 L8,6 L3.5,10.5 L2.4,9.4 L5.8,6 L2.4,2.6 Z";
 
     public static Control Chevron(Avalonia.Layout.Orientation axis, bool towardsEnd) => Make(axis == Avalonia.Layout.Orientation.Vertical ? (towardsEnd ? Down : Up) : (towardsEnd ? Right : Left));
+
+    /// <summary>Two chevrons pointing up: fold everything.</summary>
+    public static Control CollapseAll() => Make(Collapse);
 
     public static Control Close() => Make(Cross);
 

@@ -8,6 +8,7 @@
   <DockPanel>
     <!-- The buttons share the title row so the filter box keeps the full width of a narrow dock. -->
     <DockPanel DockPanel.Dock="Top" Margin="8,8,8,0">
+      <Button Name="CollapseAll" DockPanel.Dock="Left" Classes="icon" Margin="0,0,4,0" />
       <Button Name="FilterOptions" DockPanel.Dock="Right" Margin="4,0,0,0" />
       <Button Name="ViewToggle" DockPanel.Dock="Right" Margin="4,0,0,0" />
       <theme:MiddleEllipsisTextBlock Name="Header" VerticalAlignment="Center" />

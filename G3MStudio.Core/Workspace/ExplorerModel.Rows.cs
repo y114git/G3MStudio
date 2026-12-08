@@ -153,7 +153,7 @@ public sealed partial class ExplorerModel
     /// <summary>True for the key of a resource or data type of the loaded file, the headings that hold entries.</summary>
     public bool IsType(string key) => _sections.Any(s => s.Type.Key == key);
 
-    /// <summary>Opens or folds every type heading and the data group at once.</summary>
+    /// <summary>Opens or folds every type heading, the data group, the folders and the collections at once.</summary>
     public void FoldAll(bool open)
     {
         foreach (var key in _sections.Select(s => s.Type.Key).Append(DataGroup))
@@ -161,6 +161,10 @@ public sealed partial class ExplorerModel
             if (!Follows(key)) _touched.Add(key);
             _ = Follows(key) ? (open ? _foldedNarrow.Remove(key) : _foldedNarrow.Add(key)) : open ? _expanded.Add(key) : _expanded.Remove(key);
         }
+
+        // A folder or collection is open or not by its default and a flip, so it flips only when it is in the other state.
+        foreach (var key in Organizer.Folders.Select(f => FolderPrefix + f.Id).Concat(Organizer.Collections.Select(c => CollectionPrefix + c.Name)))
+            if (IsOpen(key) != open && !_flipped.Remove(key)) _flipped.Add(key);
 
         Rebuild();
     }

@@ -49,6 +49,31 @@ public sealed class ExplorerFoldTests
     }
 
     [Fact]
+    public async Task TheCollapseAllButtonFoldsEveryTypeInOneClick()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            var view = new Explorer.ExplorerView();
+            var window = new Window { Width = 320, Height = 600, Content = view };
+            window.Show();
+            try
+            {
+                using var data = ExplorerModelTests.Generate(20);
+                view.Model.Load(data);
+                Dispatcher.UIThread.RunJobs();
+                var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CollapseAll");
+                Assert.Equal(Localization.Loc.Current["explorer.collapseAll"], ToolTip.GetTip(button));
+                view.Model.FoldAll(true);
+                Assert.Contains(view.Model.Rows, r => r.IsItem);
+                button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Assert.DoesNotContain(view.Model.Rows, r => r.IsItem);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public async Task TheFoldedStateIsRememberedAndRestoredOnStart()
     {
         using var dir = new TempDir();
