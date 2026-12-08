@@ -63,10 +63,13 @@ public sealed class ExplorerFoldTests
                 Dispatcher.UIThread.RunJobs();
                 var button = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "CollapseAll");
                 Assert.Equal(Localization.Loc.Current["explorer.collapseAll"], ToolTip.GetTip(button));
+                view.Model.Quick = view.Model.Quick with { Recent = [Core.Workspace.ResourceTypes.KeyOf("sprites", "spr_1")], Favourites = [Core.Workspace.ResourceTypes.KeyOf("sprites", "spr_2")] };
                 view.Model.FoldAll(true);
                 Assert.Contains(view.Model.Rows, r => r.IsItem);
+                Assert.Contains(view.Model.Rows, r => r.Key == Core.Workspace.ExplorerModel.QuickRecent);
                 button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Assert.DoesNotContain(view.Model.Rows, r => r.IsItem);
+                Assert.DoesNotContain(view.Model.Rows, r => r.Key is Core.Workspace.ExplorerModel.QuickRecent or Core.Workspace.ExplorerModel.QuickFavourites);
             }
             finally { window.Close(); }
             return Task.CompletedTask;
