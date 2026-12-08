@@ -334,7 +334,7 @@ public sealed partial class MainWindow
         if (SizeChooser is { } test) return await test(ownSize);
         var window = new ReplaceSizeWindow(pictureWidth, pictureHeight, frameWidth, frameHeight, ownSize, spriteSize);
         if (!await window.AskAsync(this)) return null;
-        if (window.Remember) Workspaces.Settings.Update(x => x with { ReplaceSize = window.Choice });
+        if (window.Remember && (ownSize || saved == ReplaceSizePolicy.Ask)) Workspaces.Settings.Update(x => x with { ReplaceSize = window.Choice });
         return (window.Choice, window.GrowSprite);
     }
 
