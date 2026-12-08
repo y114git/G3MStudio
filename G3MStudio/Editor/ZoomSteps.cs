@@ -18,8 +18,5 @@ public static class ZoomSteps
     public static double Step(IReadOnlyList<double> levels, double zoom, int by) =>
         by > 0 ? levels.FirstOrDefault(l => l > zoom * 1.001, levels[^1]) : levels.LastOrDefault(l => l < zoom / 1.001, levels[0]);
 
-    /// <summary>The level closest to a zoom, for a saved value that is not on the list.</summary>
-    public static double Nearest(IReadOnlyList<double> levels, double zoom) => levels.MinBy(l => Math.Abs(l - zoom));
-
     public static string Label(double zoom) => $"{zoom.ToString("0.##", CultureInfo.InvariantCulture)}x";
 }
