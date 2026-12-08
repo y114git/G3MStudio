@@ -111,12 +111,13 @@ public static class FramePicture
         return new FrameOwnPictureCommand(sprite, frame, file, (0, 0));
     }
 
-    /// <summary>True when the picture is not the size the frame is stored at, so the user has a choice to make (<see cref="ReplaceSizePolicy"/>).</summary>
+    /// <summary>True when the picture is neither the size the frame is stored at nor the sprite's <see cref="FullCanvas"/> (what Export Frames writes), so the user has a choice to make (<see cref="ReplaceSizePolicy"/>).</summary>
     public static bool SizeDiffers(GameMakerData data, string sprite, int frame, PixelBuffer picture)
     {
-        var item = (data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.")).Textures.ElementAtOrDefault(frame)?.Texture
-            ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
-        return (picture.Width, picture.Height) != (item.TargetWidth, item.TargetHeight);
+        var found = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
+        var item = found.Textures.ElementAtOrDefault(frame)?.Texture ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
+        var size = (picture.Width, picture.Height);
+        return size != (item.TargetWidth, item.TargetHeight) && size != FullCanvas(found);
     }
 
     /// <summary>The picture stretched to a size (what a replace into a spot of another size has always done).</summary>

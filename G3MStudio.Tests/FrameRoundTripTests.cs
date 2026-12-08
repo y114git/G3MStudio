@@ -170,6 +170,18 @@ public sealed class FrameRoundTripTests
     }
 
     [Fact]
+    public void AFullCanvasExportOfATrimmedFrameReplacesItInPlaceWithoutAChoice()
+    {
+        using var dir = new TempDir();
+        using var data = Trimmed();
+        var before = Drawn(data, "spr_t", 0);
+        var picture = FramePicture.FromBytes(File.ReadAllBytes(Export(data, dir.File("out"), true)[0]));
+        Assert.False(FramePicture.SizeDiffers(data, "spr_t", 0, picture));
+        new EditHistory(data).Execute(FramePicture.ReplaceFrameWith(data, "spr_t", 0, picture, ReplaceSizePolicy.Stretch));
+        Assert.Equal(before, Drawn(data, "spr_t", 0));
+    }
+
+    [Fact]
     public void ALargerPictureCanGrowTheSpriteAndUndoPutsItsSizeBack()
     {
         using var data = TestData.Create(0);
