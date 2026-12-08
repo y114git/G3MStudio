@@ -35,7 +35,8 @@ public sealed class TileIndexOverlay(GameMakerBackground set, Func<double> zoom)
         var total = (int)Math.Min(set.GMS2TileCount, 16384);
         for (var i = 0; i < total; i++)
         {
-            var (x, y, _, h) = TileGeometry.RectOf(set, i);
+            var (x, y, w, h) = TileGeometry.RectOf(set, i);
+            if (Math.Min(w, h) * scale < 12) return; // too small for a label, and every cell has the same size
             if (x * scale > Bounds.Width || y * scale > Bounds.Height) continue;
             var text = new FormattedText(i.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface.Default, Math.Clamp(h * scale / 3, 8, 14), Brushes.White);
             var at = new Point(x * scale + 1, y * scale + 1);
