@@ -142,14 +142,14 @@ public static class FramePicture
     /// <see cref="ReplaceFrameWith(GameMakerData, string, int, PixelBuffer, byte[])"/> for a picture of another size, by the choice made: stretch it into the frame's spot, keep its pixels 1:1 in that spot,
     /// or give the frame a spot of the picture's size on a page of its own (nothing else on any page moves). With <paramref name="growSprite"/> the sprite takes the picture's size when that is larger.
     /// </summary>
-    public static EditCommand ReplaceFrameWith(GameMakerData data, string sprite, int frame, PixelBuffer picture, byte[] file, ReplaceSizePolicy choice, bool growSprite = false)
+    public static EditCommand ReplaceFrameWith(GameMakerData data, string sprite, int frame, PixelBuffer picture, ReplaceSizePolicy choice, bool growSprite = false)
     {
-        if (!SizeDiffers(data, sprite, frame, picture) || choice is ReplaceSizePolicy.Ask) return ReplaceFrameWith(data, sprite, frame, picture, file);
+        if (!SizeDiffers(data, sprite, frame, picture) || choice is ReplaceSizePolicy.Ask) return ReplaceFrameWith(data, sprite, frame, picture, ToPng(picture));
         var target = data.Sprites.First(s => s?.Name?.Content == sprite);
-        var item = target.Textures[frame].Texture!;
+        var item = target.Textures[frame].Texture ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
         if (choice == ReplaceSizePolicy.OwnSize)
         {
-            var own = new FrameOwnPictureCommand(sprite, frame, file, (0, 0));
+            var own = new FrameOwnPictureCommand(sprite, frame, ToPng(picture), (0, 0));
             var (w, h) = (Math.Max((int)target.Width, picture.Width), Math.Max((int)target.Height, picture.Height));
             if (!growSprite || (w, h) == ((int)target.Width, (int)target.Height)) return own;
             SetPropertyCommand Set(string path, int value) => new("sprites", sprite, path, value.ToString(System.Globalization.CultureInfo.InvariantCulture));

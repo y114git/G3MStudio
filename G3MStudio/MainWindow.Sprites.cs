@@ -356,7 +356,8 @@ public sealed partial class MainWindow
             {
                 differs = FramePicture.SizeDiffers(workspace.Data, sprite, frame, picture);
                 var target = workspace.Data.Sprites.First(s => s?.Name?.Content == sprite);
-                (spot, box) = ((target.Textures[frame].Texture!.TargetWidth, target.Textures[frame].Texture!.TargetHeight), ((int)target.Width, (int)target.Height));
+                var item = target.Textures[frame].Texture ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
+                (spot, box) = ((item.TargetWidth, item.TargetHeight), ((int)target.Width, (int)target.Height));
             }
 
             if (differs)
@@ -365,7 +366,7 @@ public sealed partial class MainWindow
                 way = chosen;
             }
 
-            using (workspace.Lock.Read()) command = FramePicture.ReplaceFrameWith(workspace.Data, sprite, frame, picture, bytes, way.Choice, way.Grow);
+            using (workspace.Lock.Read()) command = FramePicture.ReplaceFrameWith(workspace.Data, sprite, frame, picture, way.Choice, way.Grow);
             workspace.Edit(command);
             Notify(NotificationLevel.Info, Loc.Current.Format("sprites.replaced", ("frame", frame), ("sprite", Shown("sprites", sprite))));
         }

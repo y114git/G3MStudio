@@ -5,7 +5,7 @@ namespace G3MStudio.Editor;
 /// <summary>The zoom steps below whole size and the stepping along a list of levels, shared by the views that zoom a picture.</summary>
 public static class ZoomSteps
 {
-    /// <summary>The smallest zoom of a view that does not choose its own floor.</summary>
+    /// <summary>Views without a floor of their own zoom out to a tenth of the picture.</summary>
     public const double Floor = 0.1;
 
     /// <summary>The steps under 1x: the buttons and the wheel stop at each of them.</summary>

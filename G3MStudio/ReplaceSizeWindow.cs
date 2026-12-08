@@ -27,8 +27,12 @@ public sealed class ReplaceSizeWindow : Window
         var names = new[] { "Stretch", "Keep", "OwnSize" };
         var keys = new[] { "replaceSize.stretch", "replaceSize.keep", "replaceSize.own" };
         _choices = [.. _policies.Select((p, i) => new RadioButton { Name = "Replace" + names[(int)p - 1], GroupName = "ReplaceSize", Content = Loc.Current[keys[(int)p - 1]], IsChecked = i == 0 })];
-        var grows = spriteSize is { } sprite && (pictureWidth > sprite.Width || pictureHeight > sprite.Height);
-        if (grows) _grow.Content = Loc.Current.Format("replaceSize.grow", ("w", Math.Max(pictureWidth, spriteSize!.Value.Width)), ("h", Math.Max(pictureHeight, spriteSize.Value.Height)));
+        var grows = false;
+        if (spriteSize is { } sprite && (pictureWidth > sprite.Width || pictureHeight > sprite.Height))
+        {
+            grows = true;
+            _grow.Content = Loc.Current.Format("replaceSize.grow", ("w", Math.Max(pictureWidth, sprite.Width)), ("h", Math.Max(pictureHeight, sprite.Height)));
+        }
         _grow.IsVisible = false;
         if (grows && ownSize)
         {
