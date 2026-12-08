@@ -183,7 +183,7 @@
   <Style Selector="Border.panel"><Setter Property="Padding" Value="{DynamicResource Panel.Padding}" /></Style>
   <!-- Long lists with a name on the left and its value far to the right: every other row is shaded and the row under the pointer lights up, so the eye keeps the line. -->
   <Style Selector="Border.row"><Setter Property="Background" Value="Transparent" /><Setter Property="CornerRadius" Value="{DynamicResource Radius.Control}" /><Setter Property="Padding" Value="6,2" /></Style>
-  <Style Selector="Border.row:nth-child(2n)"><Setter Property="Background" Value="{DynamicResource Bg.Raised}" /></Style>
+  <Style Selector="Border.row.alt"><Setter Property="Background" Value="{DynamicResource Bg.Raised}" /></Style>
   <Style Selector="Border.row:pointerover"><Setter Property="Background" Value="{DynamicResource Border.Subtle}" /></Style>
   <Style Selector="ListBox.striped ListBoxItem:nth-child(2n)"><Setter Property="Background" Value="{DynamicResource Bg.Raised}" /></Style>
   <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource Text.Muted}" /></Style>

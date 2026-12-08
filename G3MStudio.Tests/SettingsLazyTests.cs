@@ -64,4 +64,30 @@ public sealed class SettingsLazyTests(ITestOutputHelper output)
             return Task.CompletedTask;
         });
     }
+
+    // The shortcut list has hundreds of rows: the first show at once and the rest follow in batches, so the page opens fast.
+    [Fact]
+    public async Task TheShortcutListShowsItsFirstRowsAtOnceAndTheRestFollow()
+    {
+        using var dir = new TempDir();
+        await HeadlessApp.Run(() =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                var editor = new ShortcutsEditor(window.Registry, window.Workspaces.Settings);
+                int rows() => editor.GetVisualDescendants().Count(c => c is Avalonia.Controls.Border b && b.Classes.Contains("row"));
+                var host = new Window { Content = editor, Width = 900, Height = 700 };
+                host.Show();
+                var first = rows();
+                Assert.InRange(first, 1, 40);
+                for (var i = 0; i < 50 && rows() < window.Registry.All.Count(); i++) Dispatcher.UIThread.RunJobs();
+                Assert.Equal(window.Registry.All.Count(), rows());
+                host.Close();
+            }
+            finally { window.Close(); }
+
+            return Task.CompletedTask;
+        });
+    }
 }

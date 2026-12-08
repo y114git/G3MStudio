@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using G3MStudio.Core.Commands;
 using G3MStudio.Core.Settings;
 using G3MStudio.Localization;
@@ -16,10 +17,17 @@ public sealed class ShortcutsEditor : UserControl
     private readonly TextBox _filter = new() { Name = "ShortcutFilter", PlaceholderText = Loc.Current["settings.shortcutFilter"] };
     private readonly StackPanel _rows = new() { Spacing = 0 }; // the rows are shaded in turn, so they sit edge to edge
     private readonly TextBlock _note = new() { Name = "ShortcutNote", Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+    private readonly Dictionary<string, Border> _built = [];
     private string? _capturing;
     private string _outer = ""; // what the search box of the Settings page asks for (see Narrow)
     private int _slot; // 0 is the primary gesture, k the alias k, AddSlot a new alias
+    private int _generation;
+    private Button? _focus;
     private const int AddSlot = int.MaxValue;
+
+    // The list has hundreds of rows and each is a dozen controls to build and lay out: the first rows show at once and the rest follow in batches,
+    // so the page opens and answers keys while it fills.
+    private const int FirstRows = 24, RowsPerBatch = 32;
 
     /// <summary>True while a shortcut waits for its keys; the window must not run commands then.</summary>
     public static bool Capturing { get; private set; }
@@ -57,48 +65,99 @@ public sealed class ShortcutsEditor : UserControl
 
     private void Fill()
     {
+        var generation = ++_generation;
         _rows.Children.Clear();
+        _built.Clear();
         Capturing = _capturing is not null;
-        Button? focus = null;
         var text = _filter.Text?.Trim() ?? "";
+        var shown = new List<string>();
         foreach (var command in _registry.All.OrderBy(c => c.Id, StringComparer.Ordinal))
         {
             var title = command.Title ?? MainWindow.PaletteTitle(command.Id, Loc.Current);
-            if (!Hit(command, title, text) || !Hit(command, title, _outer)) continue;
-            var id = command.Id;
-            var buttons = new WrapPanel { [Grid.ColumnProperty] = 1, ItemSpacing = 8 };
-            Button Slot(string name, int slot, string label)
-            {
-                var button = new Button { Name = name, MinWidth = 128, Content = _capturing == id && _slot == slot ? Loc.Current["settings.pressKeys"] : G3MStudio.Commands.Shortcuts.Display(label) };
-                if (slot == AddSlot && _capturing != id) // a plain "+" button, not a field-like box
-                {
-                    button.ClearValue(MinWidthProperty); // the icon style gives it the control height as its width
-                    button.Content = G3MStudio.Theme.GlyphIcons.Add();
-                    button.Classes.Add("icon");
-                    button.Labeled("settings.addShortcut");
-                }
-
-                button.Click += (_, _) => { (_capturing, _slot) = (id, slot); Fill(); };
-                if (_capturing == id && _slot == slot) focus = button;
-                return button;
-            }
-
-            buttons.Children.Add(Slot("Shortcut_" + id, 0, command.Shortcut ?? Loc.Current["settings.noShortcut"]));
-            var aliases = command.Aliases ?? [];
-            for (var i = 0; i < aliases.Count; i++) buttons.Children.Add(Slot($"ShortcutAlias_{id}_{i + 1}", i + 1, aliases[i]));
-            buttons.Children.Add(Slot("ShortcutAdd_" + id, AddSlot, "+"));
-            var isDefault = GestureComparer.Instance.Equals(command.Shortcut, _registry.DefaultShortcut(id)) && aliases.SequenceEqual(_registry.DefaultAliases(id), GestureComparer.Instance);
-            var reset = new Button { Name = "ShortcutReset_" + id, Content = Loc.Current["settings.reset"], IsEnabled = !isDefault };
-            reset.Click += (_, _) => Apply(id, _registry.DefaultShortcut(id), _registry.DefaultAliases(id));
-            buttons.Children.Add(reset);
-            // The title takes the width the keys leave, cut with an ellipsis and complete in its tooltip.
-            var label = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = title, VerticalAlignment = VerticalAlignment.Center, Margin = new Avalonia.Thickness(0, 0, 8, 0) };
-            ToolTip.SetTip(label, title);
-            _rows.Children.Add(new Border { Classes = { "row" }, Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { label, buttons } } });
+            if (Hit(command, title, text) && Hit(command, title, _outer)) shown.Add(command.Id);
         }
 
-        // The rows were rebuilt, so the key press must reach the new button.
-        if (focus is not null) Avalonia.Threading.Dispatcher.UIThread.Post(() => focus.Focus());
+        AddRows(shown, 0, generation);
+    }
+
+    private void AddRows(List<string> ids, int from, int generation)
+    {
+        if (generation != _generation) return; // the list was filled again meanwhile
+        var to = Math.Min(ids.Count, from + (from == 0 ? FirstRows : RowsPerBatch));
+        for (var i = from; i < to; i++)
+        {
+            var row = Row(_registry.Get(ids[i]), i % 2 == 1); // shaded in turn by a class: a child-position selector re-checks every sibling on each added row
+            _built[ids[i]] = row;
+            _rows.Children.Add(row);
+        }
+
+        FocusCapture();
+        if (to < ids.Count) Dispatcher.UIThread.Post(() => AddRows(ids, to, generation), DispatcherPriority.Background);
+    }
+
+    /// <summary>Builds the rows of some commands again in place (their keys changed, or they start or stop waiting for keys); the other rows and the scroll position stay.</summary>
+    private void Refresh(params string?[] ids)
+    {
+        Capturing = _capturing is not null;
+        foreach (var id in ids.Distinct())
+        {
+            if (id is null || !_built.TryGetValue(id, out var old)) continue;
+            var row = Row(_registry.Get(id), old.Classes.Contains("alt"));
+            _rows.Children[_rows.Children.IndexOf(old)] = row;
+            _built[id] = row;
+        }
+
+        FocusCapture();
+    }
+
+    // The row was rebuilt, so the key press must reach the new button.
+    private void FocusCapture()
+    {
+        if (_focus is not { } button) return;
+        _focus = null;
+        Dispatcher.UIThread.Post(() => button.Focus());
+    }
+
+    private Border Row(Command command, bool alt)
+    {
+        var id = command.Id;
+        var title = command.Title ?? MainWindow.PaletteTitle(id, Loc.Current);
+        var buttons = new WrapPanel { [Grid.ColumnProperty] = 1, ItemSpacing = 8 };
+        Button Slot(string name, int slot, string label)
+        {
+            var button = new Button { Name = name, MinWidth = 128, Content = _capturing == id && _slot == slot ? Loc.Current["settings.pressKeys"] : G3MStudio.Commands.Shortcuts.Display(label) };
+            if (slot == AddSlot && _capturing != id) // a plain "+" button, not a field-like box
+            {
+                button.ClearValue(MinWidthProperty); // the icon style gives it the control height as its width
+                button.Content = G3MStudio.Theme.GlyphIcons.Add();
+                button.Classes.Add("icon");
+                button.Labeled("settings.addShortcut");
+            }
+
+            button.Click += (_, _) =>
+            {
+                var was = _capturing;
+                (_capturing, _slot) = (id, slot);
+                Refresh(was, id);
+            };
+            if (_capturing == id && _slot == slot) _focus = button;
+            return button;
+        }
+
+        buttons.Children.Add(Slot("Shortcut_" + id, 0, command.Shortcut ?? Loc.Current["settings.noShortcut"]));
+        var aliases = command.Aliases ?? [];
+        for (var i = 0; i < aliases.Count; i++) buttons.Children.Add(Slot($"ShortcutAlias_{id}_{i + 1}", i + 1, aliases[i]));
+        buttons.Children.Add(Slot("ShortcutAdd_" + id, AddSlot, "+"));
+        var isDefault = GestureComparer.Instance.Equals(command.Shortcut, _registry.DefaultShortcut(id)) && aliases.SequenceEqual(_registry.DefaultAliases(id), GestureComparer.Instance);
+        var reset = new Button { Name = "ShortcutReset_" + id, Content = Loc.Current["settings.reset"], IsEnabled = !isDefault };
+        reset.Click += (_, _) => Apply(id, _registry.DefaultShortcut(id), _registry.DefaultAliases(id));
+        buttons.Children.Add(reset);
+        // The title takes the width the keys leave, cut with an ellipsis and complete in its tooltip.
+        var label = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = title, VerticalAlignment = VerticalAlignment.Center, Margin = new Avalonia.Thickness(0, 0, 8, 0) };
+        ToolTip.SetTip(label, title);
+        var border = new Border { Classes = { "row" }, Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { label, buttons } } };
+        border.Classes.Set("alt", alt);
+        return border;
     }
 
     private static bool Hit(Command command, string title, string text) =>
@@ -125,7 +184,7 @@ public sealed class ShortcutsEditor : UserControl
     {
         if (_capturing is not { } id) return;
         e.Handled = true;
-        if (e.Key == Key.Escape) { _capturing = null; Fill(); return; }
+        if (e.Key == Key.Escape) { _capturing = null; Refresh(id); return; }
         if (e.Key is Key.Back or Key.Delete && e.KeyModifiers == KeyModifiers.None) { Set(id, _slot, null); return; }
         if (Describe(e) is { } shortcut) Set(id, _slot, shortcut);
     }
@@ -153,6 +212,7 @@ public sealed class ShortcutsEditor : UserControl
 
     private void Apply(string id, string? primary, IReadOnlyList<string> aliases, string? changed = null)
     {
+        var was = _capturing;
         (_capturing, Capturing) = (null, false);
         aliases = [.. aliases.Where(a => !string.Equals(a, primary, StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase)];
         var others = changed is null ? [] : _registry.UsersOf(changed, id).Select(c => c.Title ?? MainWindow.PaletteTitle(c.Id, Loc.Current)).ToList();
@@ -163,6 +223,6 @@ public sealed class ShortcutsEditor : UserControl
             Shortcuts = primary == _registry.DefaultShortcut(id) ? s.Shortcuts.Where(p => p.Key != id).ToDictionary() : new Dictionary<string, string>(s.Shortcuts) { [id] = primary ?? "" },
             ShortcutAliases = sameAliases ? s.ShortcutAliases.Where(p => p.Key != id).ToDictionary() : new Dictionary<string, string[]>(s.ShortcutAliases) { [id] = [.. aliases] },
         });
-        Fill();
+        Refresh(was, id);
     }
 }
