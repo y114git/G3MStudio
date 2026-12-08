@@ -20,7 +20,7 @@ public sealed record ResizeSpec(bool Scale, int Width, int Height, int AnchorX =
     /// <summary>With a stretch of a whole sprite: scale the collision box and the origin with the pixels (false: they stay as they are). A canvas change always moves them with the pixels.</summary>
     public bool ScaleBox { get; init; } = true;
 
-    /// <summary>With a canvas change of a whole sprite: the box (in any mode) and the mask bits move with the pixels, so the sprite collides as before. False: an automatic or full box is found again from the new picture.</summary>
+    /// <summary>With a canvas change of a whole sprite: a manual or automatic box and the mask bits move with the pixels, so the sprite collides as before (a full box always covers the new picture). False: an automatic box is found again from the new picture.</summary>
     public bool KeepBox { get; init; } = true;
 
     public ImageOp Op => Scale
@@ -82,8 +82,10 @@ public static class SpriteResize
             yield break;
         }
 
-        if ((MaskMode)s.BBoxMode == MaskMode.Manual || (!spec.Scale && spec.KeepBox)) yield return new MaskResizeCommand(name, w, h, spec.Scale, spec.AnchorX, spec.AnchorY);
-        else yield return new SpriteMaskCommand(name, (MaskMode)s.BBoxMode, SpriteMaskCommand.ShapeOf(s), SpriteMaskCommand.BoxOf(s));
+        var boxMode = (MaskMode)s.BBoxMode;
+        // a full box always covers the whole picture, so it is found again like a box that is not kept
+        if (boxMode == MaskMode.Manual || (!spec.Scale && spec.KeepBox && boxMode != MaskMode.Full)) yield return new MaskResizeCommand(name, w, h, spec.Scale, spec.AnchorX, spec.AnchorY);
+        else yield return new SpriteMaskCommand(name, boxMode, SpriteMaskCommand.ShapeOf(s), SpriteMaskCommand.BoxOf(s));
     }
 
     /// <summary>Where a coordinate of the old picture lands in the new one: stretched, or shifted by the anchor.</summary>

@@ -5,8 +5,9 @@ using G3MLib.DataFile.Models;
 namespace G3MStudio.Core.Workspace;
 
 /// <summary>
-/// Follows a resize of the sprite's frames with a manual collision box: the margins move with the pixels (stretched, or shifted by the anchor and kept inside the picture)
-/// and each mask is resampled the same way, so a hand-made mask keeps its shape. Runs after the sprite's Width and Height are set; the old box and masks come back on undo.
+/// Follows a resize of the sprite's frames with its collision box: the margins move with the pixels (stretched, or shifted by the anchor and kept inside the picture)
+/// and each mask is resampled the same way, so a hand-made mask keeps its shape. Used for a manual box, and for any box that new pictures of another size keep
+/// (<see cref="SpriteSizeChange"/>, a canvas change that keeps the box). Runs after the sprite's Width and Height are set; the old box and masks come back on undo.
 /// </summary>
 public sealed class MaskResizeCommand(string sprite, int oldWidth, int oldHeight, bool scale, int anchorX, int anchorY) : EditCommand
 {

@@ -125,6 +125,28 @@ public sealed class ResourceImportTests
     }
 
     [Fact]
+    public async Task PicturesOfAnotherSizeMoveTheOriginByTheSizeChoiceOverTheRecordedOne()
+    {
+        using var dir = new TempDir();
+        var (workspace, folder) = await Exported(dir);
+        using var _ = workspace;
+        var data = workspace.Data;
+        var item = Path.Combine(folder, "Sprites", "spr_a");
+        var sprite = data.Sprites.ByName("spr_a")!;
+        var (width, height, originX, originY) = ((int)sprite.Width, (int)sprite.Height, sprite.OriginX, sprite.OriginY);
+        foreach (var png in Directory.GetFiles(item, "*.png")) File.Delete(png);
+        Picture(Path.Combine(item, "spr_a_0.png"), width + 8, height + 16, MagickColors.Green);
+        var json = Path.Combine(item, "spr_a.json");
+        var node = JsonNode.Parse(await File.ReadAllTextAsync(json, TestContext.Current.CancellationToken))!.AsObject();
+        (node["width"], node["height"], node["originX"], node["originY"]) = (width + 8, height + 16, 3, 3);
+        await File.WriteAllTextAsync(json, node.ToJsonString(), TestContext.Current.CancellationToken);
+        var build = BuildAll(data, ResourceImport.Scan(data, [item]));
+        Assert.Equal([new SpriteResized("spr_a", width, height, width + 8, height + 16)], build.Resized);
+        workspace.History.Execute(build.Command!);
+        Assert.Equal((width + 8u, height + 16u, originX + 4, originY + 16), (sprite.Width, sprite.Height, sprite.OriginX, sprite.OriginY)); // bottom center
+    }
+
+    [Fact]
     public async Task AWholeExportedFolderGoesBackInAsOneUndoableStep()
     {
         using var dir = new TempDir();

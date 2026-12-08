@@ -157,18 +157,20 @@ public sealed class SpriteSizeChangeTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void AnEditImageCanvasGrowthKeepsAFullBoxWhereItWasUnlessItFits(bool keep)
+    [InlineData(MaskMode.Full, true, 0, 0, 23, 31)]
+    [InlineData(MaskMode.Full, false, 0, 0, 23, 31)]
+    [InlineData(MaskMode.Automatic, true, 8, 24, 15, 31)]
+    [InlineData(MaskMode.Automatic, false, 8, 24, 15, 31)]
+    public void AnEditImageCanvasGrowthGivesAFullBoxTheWholePictureAndMovesAnAutomaticOne(MaskMode mode, bool keep, int left, int top, int right, int bottom)
     {
         var (data, history, sprite) = Player(true);
         using var owned = data;
-        history.Execute(new SpriteMaskCommand("spr_p", MaskMode.Full, MaskShape.Rectangle, default));
+        history.Execute(new SpriteMaskCommand("spr_p", mode, MaskShape.Precise, default));
         var before = (State(sprite), sprite.CollisionMasks[0].Data.ToArray());
         history.Execute(SpriteResize.Build(data, "spr_p", 0, new ResizeSpec(false, 24, 32, 1, 2) { KeepBox = keep }, true, null));
-        Assert.Equal((24u, 32u, 12, 32, 1u), (sprite.Width, sprite.Height, sprite.OriginX, sprite.OriginY, sprite.BBoxMode));
-        Assert.Equal(keep ? (4, 16, 19, 31) : (0, 0, 23, 31), (sprite.MarginLeft, sprite.MarginTop, sprite.MarginRight, sprite.MarginBottom));
-        Assert.Equal(keep ? (16, 16) : (24, 32), (sprite.CollisionMasks[0].Width, sprite.CollisionMasks[0].Height)); // from 2024.6 the mask covers the box
+        Assert.Equal((24u, 32u, 12, 32, (uint)mode), (sprite.Width, sprite.Height, sprite.OriginX, sprite.OriginY, sprite.BBoxMode));
+        Assert.Equal((left, top, right, bottom), (sprite.MarginLeft, sprite.MarginTop, sprite.MarginRight, sprite.MarginBottom));
+        Assert.Equal((right - left + 1, bottom - top + 1), (sprite.CollisionMasks[0].Width, sprite.CollisionMasks[0].Height)); // from 2024.6 the mask covers the box
         AssertReadsBack(data);
         history.Undo();
         Assert.Equal(before, (State(sprite), [.. sprite.CollisionMasks[0].Data]), new StateComparer());
@@ -187,6 +189,7 @@ public sealed class SpriteSizeChangeTests
         var (data, history, sprite) = Player(true, frames: 3);
         using var owned = data;
         history.Execute(new SpriteMaskCommand("spr_p", MaskMode.Manual, MaskShape.PrecisePerFrame, new MaskBox(4, 8, 11, 15)));
+        history.Execute(new ImportMaskCommand("spr_p", 0, new byte[sprite.CollisionMasks[0].Data.Length])); // a hand-made empty mask on frame 0
         var before = sprite.CollisionMasks.Select(m => (m.Data.ToArray(), m.Width, m.Height)).ToList();
         var entries = sprite.CollisionMasks.ToList();
         var size = keep is null ? 16 : 24;
@@ -194,11 +197,74 @@ public sealed class SpriteSizeChangeTests
         Assert.Equal(count, sprite.CollisionMasks.Count);
         var (width, height) = sprite.CalculateMaskDimensions(data);
         Assert.All(sprite.CollisionMasks, m => Assert.Equal((width, height, (width + 7) / 8 * height), (m.Width, m.Height, m.Data.Length)));
-        Assert.All(sprite.CollisionMasks, m => Assert.True(Solid(m, 0, 0))); // read from the new blue frames
+        // a kept box keeps the masks of the old frames; new slots, and every mask otherwise, are read from the new blue frames
+        Assert.Equal(keep != true, Solid(sprite.CollisionMasks[0], 0, 0));
+        Assert.All(sprite.CollisionMasks.Skip(1), m => Assert.True(Solid(m, 0, 0)));
         AssertReadsBack(data);
         history.Undo();
         Assert.Equal(entries, sprite.CollisionMasks);
         Assert.Equal(before, [.. sprite.CollisionMasks.Select(m => (m.Data.ToArray(), m.Width, m.Height))], new MaskComparer());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnAutomaticBoxMovesWithTheArtAndKeepsItsMode(bool modern)
+    {
+        var (data, history, sprite) = Player(modern);
+        using var owned = data;
+        history.Execute(new SpriteMaskCommand("spr_p", MaskMode.Automatic, MaskShape.Precise, default));
+        Assert.Equal((4, 8, 11, 15, 0u, 8, 16), State(sprite));
+        history.Execute(FramesImportCommand.Build(data, "spr_p", [Solid(24, 32, Blue)], true));
+        Assert.Equal((8, 24, 15, 31, 0u, 12, 32), State(sprite));
+        var mask = sprite.CollisionMasks[0];
+        var (left, top) = modern ? (8, 24) : (0, 0);
+        Assert.True(Solid(mask, 8 - left, 24 - top) && Solid(mask, 15 - left, 31 - top));
+        AssertReadsBack(data);
+    }
+
+    [Fact]
+    public void ALockedOriginStaysWhileTheBoxMovesWithTheArt()
+    {
+        var (data, history, sprite) = Player(true);
+        using var owned = data;
+        history.Execute(FramesImportCommand.Build(data, "spr_p", [Solid(24, 32, Blue)], true, change: SpriteSizeChange.Default with { LockedOrigins = ["spr_p"] }));
+        Assert.Equal((8, 24, 15, 31, 2u, 8, 16), State(sprite));
+    }
+
+    [Fact]
+    public void ABlankFrameGetsAnEmptyMaskAndAnEmptySlotStaysASlot()
+    {
+        var (data, history, sprite) = Player(true, frames: 2);
+        using var owned = data;
+        history.Execute(new SpriteMaskCommand("spr_p", MaskMode.Manual, MaskShape.PrecisePerFrame, new MaskBox(4, 8, 11, 15)));
+        history.Execute(FrameListCommand.AddBlank(sprite, 0));
+        Assert.Equal(3, sprite.CollisionMasks.Count);
+        Assert.All(sprite.CollisionMasks[1].Data, b => Assert.Equal(0, b));
+        Assert.True(Solid(sprite.CollisionMasks[0], 0, 0));
+        history.Undo();
+
+        // a frame whose mask slot holds no bytes keeps a slot of its own when it is copied, and its slot comes back when it is removed and undone
+        var entries = sprite.CollisionMasks.ToList();
+        sprite.CollisionMasks[1].Data = null!;
+        history.Execute(new FrameListCommand("spr_p", FrameListCommand.Duplicate, 1));
+        Assert.Equal(3, sprite.CollisionMasks.Count);
+        history.Undo();
+        history.Execute(new FrameListCommand("spr_p", FrameListCommand.Remove, 1));
+        Assert.Single(sprite.CollisionMasks);
+        history.Undo();
+        Assert.Equal(entries, sprite.CollisionMasks);
+    }
+
+    [Fact]
+    public void GrowingFromOneFrameKeepsTheFramesThatReachPastTheBox()
+    {
+        var (data, history, _) = Player(true, frames: 2);
+        using var owned = data;
+        history.Execute(new FrameOwnPictureCommand("spr_p", 1, FramePicture.ToPng(Solid(4, 4, Red)), (14, 14))); // reaches 2 pixels past the 16 x 16 box
+        history.Execute(FramePicture.ReplaceFrameWith(data, "spr_p", 0, Solid(24, 20, Blue), ReplaceSizePolicy.OwnSize, SpriteSizeChange.Default));
+        var other = FramePicture.ReadFull(data, "spr_p", 1);
+        Assert.Equal((Red, Red), (other.Get(18, 18), other.Get(21, 21))); // moved by (4, 4) with nothing cut off
     }
 
     [Fact]

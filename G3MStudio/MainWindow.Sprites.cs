@@ -138,8 +138,8 @@ public sealed partial class MainWindow
                 using (workspace.Lock.Read()) size = ((int)target.Width, (int)target.Height);
                 if ((first.Width, first.Height) != size)
                 {
-                    change = await ChooseSizeChangeAsync(new SpriteResized(sprite, size.Width, size.Height, first.Width, first.Height), 0);
-                    if (change is null) return;
+                    change = await ChooseSizeChangeAsync(new SpriteResized(sprite, size.Width, size.Height, first.Width, first.Height), 0, SavedSizeChange());
+                    if (change is null || Workspaces.Current != workspace) return;
                 }
             }
 
@@ -179,7 +179,8 @@ public sealed partial class MainWindow
         if (files.Count == 0) return;
         try
         {
-            var used = SpriteSizeChange.From(Workspaces.Settings.Current);
+            var used = SavedSizeChange();
+            var version = workspace.History.Version;
             (int Frames, ImportBuild Build) Run(SpriteSizeChange change)
             {
                 using (workspace.Lock.Read())
@@ -193,8 +194,9 @@ public sealed partial class MainWindow
             var (frames, build) = await Task.Run(() => Run(used));
             if (build.Resized is [var resized, ..])
             {
-                if (await ChooseSizeChangeAsync(resized, 0) is not { } change) return;
-                if (change != used) (frames, build) = await Task.Run(() => Run(change));
+                if (await ChooseSizeChangeAsync(resized, 0, used) is not { } change || Workspaces.Current != workspace) return;
+                // an edit made while the question was open makes the build stale
+                if (change != used || workspace.History.Version != version) (frames, build) = await Task.Run(() => Run(change));
             }
 
             if (build.Command is null)
@@ -359,24 +361,35 @@ public sealed partial class MainWindow
         if (window.Remember && (ownSize || saved == ReplaceSizePolicy.Ask)) Workspaces.Settings.Update(x => x with { ReplaceSize = window.Choice });
         if (!window.AsksSizeChange) return (window.Choice, window.GrowSprite, null);
         if (window.Remember) RememberSizeChange(window.SizeChange);
-        return (window.Choice, window.GrowSprite, window.SizeChange);
+        return (window.Choice, window.GrowSprite, window.SizeChange with { LockedOrigins = LockedOrigins() });
+    }
+
+    /// <summary>The saved size choice, with the sprites whose origin is locked in an open sprite editor.</summary>
+    private SpriteSizeChange SavedSizeChange() => SpriteSizeChange.From(Workspaces.Settings.Current) with { LockedOrigins = LockedOrigins() };
+
+    private HashSet<string> LockedOrigins()
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (id, view) in _frameViews)
+            if (view.OriginLocked && Docking.Tabs.Get(id)?.Key is { } key && ResourceTypes.SplitKey(key) is var (_, name)) names.Add(name);
+        return names;
     }
 
     /// <summary>
     /// What the collision and the origin of a sprite do when new frames give it another size: the saved choice, or the answer of the dialog (null when it was cancelled).
-    /// <paramref name="more"/> counts the other sprites the same answer is for.
+    /// <paramref name="more"/> counts the other sprites the same answer is for; <paramref name="saved"/> is <see cref="SavedSizeChange"/>, returned as it is when nothing is asked.
     /// </summary>
-    private async Task<SpriteSizeChange?> ChooseSizeChangeAsync(SpriteResized sprite, int more)
+    private async Task<SpriteSizeChange?> ChooseSizeChangeAsync(SpriteResized sprite, int more, SpriteSizeChange saved)
     {
         var settings = Workspaces.Settings.Current;
-        if (settings.SizeCollision != SizeCollisionPolicy.Ask) return SpriteSizeChange.From(settings);
-        if (SizeChangeChooser is { } test) return await test(sprite);
+        if (settings.SizeCollision != SizeCollisionPolicy.Ask) return saved;
+        if (SizeChangeChooser is { } test) return await test(sprite) is { } answer ? answer with { LockedOrigins = saved.LockedOrigins } : null;
         var message = Loc.Current.Format("replaceSize.spriteMessage", ("sprite", Shown("sprites", sprite.Sprite)), ("pw", sprite.Width), ("ph", sprite.Height), ("sw", sprite.OldWidth), ("sh", sprite.OldHeight));
         if (more > 0) message += " " + Loc.Current.Format("replaceSize.more", ("count", more));
-        var window = new ReplaceSizeWindow(message, SpriteSizeChange.From(settings));
+        var window = new ReplaceSizeWindow(message, saved);
         if (!await window.AskAsync(this)) return null;
         if (window.Remember) RememberSizeChange(window.SizeChange);
-        return window.SizeChange;
+        return window.SizeChange with { LockedOrigins = saved.LockedOrigins };
     }
 
     private void RememberSizeChange(SpriteSizeChange change) =>
@@ -414,11 +427,12 @@ public sealed partial class MainWindow
                 // a saved own size grows the sprite without the dialog, so the collision and the origin are asked here
                 if (way.Grow && way.Size is null)
                 {
-                    way.Size = await ChooseSizeChangeAsync(new SpriteResized(sprite, box.Width, box.Height, Math.Max(box.Width, picture.Width), Math.Max(box.Height, picture.Height)), 0);
+                    way.Size = await ChooseSizeChangeAsync(new SpriteResized(sprite, box.Width, box.Height, Math.Max(box.Width, picture.Width), Math.Max(box.Height, picture.Height)), 0, SavedSizeChange());
                     if (way.Size is null) return;
                 }
             }
 
+            if (Workspaces.Current != workspace) return; // the file closed or changed while the question was open
             using (workspace.Lock.Read()) command = FramePicture.ReplaceFrameWith(workspace.Data, sprite, frame, picture, way.Choice, way.Grow ? way.Size : null);
             workspace.Edit(command);
             Notify(NotificationLevel.Info, Loc.Current.Format("sprites.replaced", ("frame", frame), ("sprite", Shown("sprites", sprite))));

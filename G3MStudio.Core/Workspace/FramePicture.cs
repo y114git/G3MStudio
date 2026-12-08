@@ -155,9 +155,11 @@ public static class FramePicture
             if (grow is not { } change || (w, h) == ((int)target.Width, (int)target.Height)) return new FrameOwnPictureCommand(sprite, frame, ToPng(picture), (0, 0));
             var (ax, ay) = change.Anchors;
             List<int> others = [.. Enumerable.Range(0, target.Textures.Count).Where(i => i != frame)];
-            // the other frames move by the anchor as a canvas change of the whole sprite does; at the top left corner they stay where they are
+            // The other frames move by the anchor as a canvas change of the whole sprite does; at the top left corner they stay where they are.
+            // A frame that reaches past the sprite's box is drawn on the larger canvas, which grows by as much, so it moves by the same amount and loses no pixel.
+            var (canvasWidth, canvasHeight) = FullCanvas(target);
             EditCommand[] move = change.Offset((int)target.Width, (int)target.Height, w, h) != (0, 0) && others.Count > 0
-                ? [new FramesFitCommand(sprite, others, new ResizeSpec(false, w, h, ax, ay).Op, whole: true)]
+                ? [new FramesFitCommand(sprite, others, new ResizeSpec(false, canvasWidth + w - (int)target.Width, canvasHeight + h - (int)target.Height, ax, ay).Op, whole: true)]
                 : [];
             return new GroupCommand([.. move, new FrameOwnPictureCommand(sprite, frame, ToPng(picture), change.Offset(picture.Width, picture.Height, w, h)), .. change.Follow(target, w, h)]);
         }

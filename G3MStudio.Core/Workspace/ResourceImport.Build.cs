@@ -137,16 +137,19 @@ public static partial class ResourceImport
         }
 
         var newFrames = replace && frames is not null && !SameFrames(data, name, frames);
-        if (newFrames && frames is not null)
+        // New frames of another size move the box and the origin by the size choice, which wins over the box and origin the settings recorded.
+        var resized = false;
+        if (newFrames && current is not null && frames is [var first, ..] && (first.Width, first.Height) != ((int)current.Width, (int)current.Height))
         {
-            if (current is not null && (frames[0].Width, frames[0].Height) != ((int)current.Width, (int)current.Height))
-                batch.Resized.Add(new SpriteResized(name, (int)current.Width, (int)current.Height, frames[0].Width, frames[0].Height));
-            commands.Add(FramesImportCommand.Build(data, name, frames, true, change: batch.SizeChange));
+            resized = true;
+            batch.Resized.Add(new SpriteResized(name, (int)current.Width, (int)current.Height, first.Width, first.Height));
         }
+
+        if (newFrames && frames is not null) commands.Add(FramesImportCommand.Build(data, name, frames, true, change: batch.SizeChange));
 
         if (item.Yy is not null)
         {
-            if (own.HasFlag(ImportParts.Properties)) YySpriteSettings(data, item, name, replace && !newFrames, commands);
+            if (own.HasFlag(ImportParts.Properties) && !resized) YySpriteSettings(data, item, name, replace && !newFrames, commands);
             return;
         }
 
@@ -157,8 +160,8 @@ public static partial class ResourceImport
         json.Remove("textureFrames");
         json.Remove("index");
         var (width, height, count) = frames is not null ? (frames[0].Width, frames[0].Height, frames.Count) : ((int)(current?.Width ?? 0), (int)(current?.Height ?? 0), current?.Textures.Count ?? 0);
-        if (json["width"]?.GetValue<long>() != width || json["height"]?.GetValue<long>() != height)
-            foreach (var key in SizeKeys.Append("collisionMasks")) json.Remove(key);
+        if (resized || json["width"]?.GetValue<long>() != width || json["height"]?.GetValue<long>() != height)
+            foreach (var key in SizeKeys.Append("collisionMasks").Concat(resized ? ["originX", "originY"] : [])) json.Remove(key);
         // New pictures get the mask rebuilt from them; a recorded mask belongs to the old ones.
         else if (recordedFrames != count || newFrames) json.Remove("collisionMasks");
         json["name"] = name;

@@ -354,7 +354,8 @@ public sealed partial class MainWindow
     private async Task ApplyImportAsync(Workspace workspace, ImportScan scan, ImportChoice choice, string source, bool allowLarge = false)
     {
         ImportBuild build;
-        var used = SpriteSizeChange.From(Workspaces.Settings.Current);
+        var used = SavedSizeChange();
+        var version = workspace.History.Version;
         Task<ImportBuild> Run(SpriteSizeChange change) => Task.Run(() => { using (workspace.Lock.Read()) return ResourceImport.Build(workspace.Data, choice.Items, choice.Parts, scan.Emitters, allowLarge, change); });
         try
         {
@@ -369,8 +370,9 @@ public sealed partial class MainWindow
         // Existing sprites that get pictures of another size: one answer for all of them, and the build again only when it differs from the saved one
         if (build.Resized is [var resized, ..])
         {
-            if (await ChooseSizeChangeAsync(resized, build.Resized.Count - 1) is not { } change) return;
-            if (change != used) build = await Run(change);
+            if (await ChooseSizeChangeAsync(resized, build.Resized.Count - 1, used) is not { } change || Workspaces.Current != workspace) return;
+            // an edit made while the question was open makes the build stale
+            if (change != used || workspace.History.Version != version) build = await Run(change);
         }
 
         if (build.Command is null)

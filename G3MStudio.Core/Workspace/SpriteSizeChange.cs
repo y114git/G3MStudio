@@ -14,6 +14,9 @@ public sealed record SpriteSizeChange(bool KeepCollision, SizeAnchor Anchor)
     /// <summary>The safe choice for game logic: the collision stays, and the feet of a character stay on the origin.</summary>
     public static readonly SpriteSizeChange Default = new(true, SizeAnchor.BottomCenter);
 
+    /// <summary>The sprites whose origin is locked in the sprite editor: their origin stays where it is.</summary>
+    public IReadOnlyCollection<string> LockedOrigins { get; init; } = [];
+
     /// <summary>The saved choice; "ask" keeps the collision.</summary>
     public static SpriteSizeChange From(AppSettings settings) => new(settings.SizeCollision != SizeCollisionPolicy.Fit, settings.SizeAnchor);
 
@@ -31,7 +34,7 @@ public sealed record SpriteSizeChange(bool KeepCollision, SizeAnchor Anchor)
     /// <summary>
     /// The edits that follow new frames of <paramref name="width"/> by <paramref name="height"/>: the sprite's size, the origin and the collision. They run after the frames
     /// changed (a fitted mask is read from them); undo brings back every value. With <paramref name="frames"/> new frames in place of a different number, a sprite with a
-    /// mask per frame gets one mask a frame again, read from the new pictures (inside the kept box when the collision is kept).
+    /// mask per frame gets one mask a frame again: kept masks stay and the new slots are read from the new pictures. A full box always covers the whole new picture.
     /// </summary>
     public IEnumerable<EditCommand> Follow(GameMakerSprite sprite, int width, int height, int? frames = null)
     {
@@ -42,19 +45,22 @@ public sealed record SpriteSizeChange(bool KeepCollision, SizeAnchor Anchor)
         SetPropertyCommand Set(string path, int value) => new("sprites", name, path, value.ToString(CultureInfo.InvariantCulture));
         yield return Set("Width", width);
         yield return Set("Height", height);
-        if ((x, y) != (0, 0)) yield return new SpriteOriginCommand(name, sprite.OriginX + x, sprite.OriginY + y);
-        if (KeepCollision)
+        if ((x, y) != (0, 0) && !LockedOrigins.Contains(name)) yield return new SpriteOriginCommand(name, sprite.OriginX + x, sprite.OriginY + y);
+        IEnumerable<EditCommand> WholeBox() => [Set("MarginLeft", 0), Set("MarginTop", 0), Set("MarginRight", width - 1), Set("MarginBottom", height - 1)];
+        if (!KeepCollision)
         {
-            var (ax, ay) = Anchors;
-            yield return new MaskResizeCommand(name, oldWidth, oldHeight, false, ax, ay);
-            if (recount) yield return new RecalcMaskCommand(name, matchFrames: true);
+            foreach (var command in WholeBox()) yield return command;
+            yield return new RecalcMaskCommand(name, matchFrames: true);
             yield break;
         }
 
-        yield return Set("MarginLeft", 0);
-        yield return Set("MarginTop", 0);
-        yield return Set("MarginRight", width - 1);
-        yield return Set("MarginBottom", height - 1);
-        yield return new RecalcMaskCommand(name, matchFrames: true);
+        // the box and the mask bits move with the art; an automatic box moved with the art is the box of the moved art
+        var (ax, ay) = Anchors;
+        yield return new MaskResizeCommand(name, oldWidth, oldHeight, false, ax, ay);
+        var full = (MaskMode)sprite.BBoxMode == MaskMode.Full;
+        if (full)
+            foreach (var command in WholeBox()) yield return command;
+        // only the masks that no longer fit the box are read again, so the kept masks keep their shape
+        if (full || recount) yield return new RecalcMaskCommand(name, onlyMisfits: true, matchFrames: true);
     }
 }
