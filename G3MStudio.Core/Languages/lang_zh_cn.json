@@ -1277,6 +1277,11 @@
     "backups": "数据文件备份（1 至 100）",
     "backupsTip": "每个备份都是数据文件的完整副本：500 MB 文件的 100 个备份会占用 50 GB 磁盘空间，每次保存都会把每个备份重命名一次。",
     "checkBeforeSave": "在“保存”和“另存为”之前检查数据文件中的损坏链接",
+    "replaceSize": "图片大小与要替换的帧不同时",
+    "replaceSizeAsk": "询问我",
+    "replaceSizeStretch": "拉伸到帧大小",
+    "replaceSizeKeep": "按 1:1 保留像素",
+    "replaceSizeOwn": "使用图片自身大小",
     "askOnClose": "关闭时若有未保存的更改则先询问",
     "askRisky": "执行有风险的操作前先询问，并允许仍然执行",
     "unsafeSilently": "不经询问允许有风险的操作",
@@ -3158,6 +3163,15 @@
     "framesTrimmed": "裁剪到绘制部分（文件更小，偏移保存在 .json 中）",
     "framesExportFailed": "无法导出 {sprite} 的帧：{reason}",
     "gifExportFailed": "无法将 {sprite} 导出为 GIF：{reason}"
+  },
+  "replaceSize": {
+    "title": "图片大小不同",
+    "message": "图片为 {pw} x {ph} 像素,帧为 {fw} x {fh} 像素。要怎么处理?",
+    "stretch": "将图片拉伸以适应帧当前的位置",
+    "keep": "按 1:1 将图片像素放在当前位置(从左上角开始,放不下的部分裁掉,多余部分透明)",
+    "own": "为帧分配与图片大小相同的位置(不移动其他图片)",
+    "grow": "同时将精灵改为 {w} x {h} 像素以容纳图片",
+    "remember": "记住我的选择(可在设置 > 文件中更改)"
   },
   "run": {
     "noRunner": "在 {file} 旁边找不到游戏。请把游戏可执行文件放在同一文件夹中。",

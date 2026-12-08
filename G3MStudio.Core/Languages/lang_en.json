@@ -1277,6 +1277,11 @@
     "backups": "Backups of the data file (1 to 100)",
     "backupsTip": "Each backup is a full copy of the data file, so 100 backups of a 500 MB file take 50 GB on disk, and every save renames each backup once.",
     "checkBeforeSave": "Check the data file for broken links before Save and Save As",
+    "replaceSize": "When a picture is not the size of the frame it replaces",
+    "replaceSizeAsk": "Ask me",
+    "replaceSizeStretch": "Stretch it to the frame",
+    "replaceSizeKeep": "Keep its pixels 1:1",
+    "replaceSizeOwn": "Use the picture's own size",
     "askOnClose": "Ask before closing with unsaved changes",
     "askRisky": "Ask before risky actions and offer to do them anyway",
     "unsafeSilently": "Allow risky actions without asking",
@@ -3158,6 +3163,15 @@
     "framesTrimmed": "Trimmed to the drawn part (smaller files, the .json keeps the offsets)",
     "framesExportFailed": "Could not export the frames of {sprite}: {reason}",
     "gifExportFailed": "Could not export {sprite} as a GIF: {reason}"
+  },
+  "replaceSize": {
+    "title": "Picture size differs",
+    "message": "The picture is {pw} x {ph} pixels and the frame is {fw} x {fh}. What should happen?",
+    "stretch": "Stretch the picture to fit the frame's current spot",
+    "keep": "Keep the picture's pixels 1:1 in the current spot (the top left corner; what does not fit is cut off, the rest is transparent)",
+    "own": "Give the frame a spot of the picture's own size (no other picture moves)",
+    "grow": "Also make the sprite {w} x {h} pixels so the picture fits",
+    "remember": "Remember my choice (change it in Settings > Files)"
   },
   "run": {
     "noRunner": "The game was not found next to {file}. Put the game executable in the same folder.",

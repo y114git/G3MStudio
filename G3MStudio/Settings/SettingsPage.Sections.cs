@@ -333,6 +333,7 @@ public sealed partial class SettingsPage
             if (folders is [{ } folder, ..] && Pick.FolderPath(folder) is { } picked) location.Text = picked;
         };
 
+        var replaceSize = Modes("ReplaceSize", Enum.GetValues<ReplaceSizePolicy>(), ["settings.replaceSizeAsk", "settings.replaceSizeStretch", "settings.replaceSizeKeep", "settings.replaceSizeOwn"], s.ReplaceSize, (x, m) => x with { ReplaceSize = m });
         var backups = Number("Backups", 1, AppSettings.MaxBackups, 1, s.BackupCount, (x, n) => x with { BackupCount = n });
         ToolTip.SetTip(backups, Loc.Current["settings.backupsTip"]);
         var checkBeforeSave = new CheckBox { Name = "CheckBeforeSave", Tag = Loc.Current["settings.checkBeforeSave"], Content = Loc.Current["settings.checkBeforeSave"], IsChecked = s.CheckBeforeSave };
@@ -343,6 +344,7 @@ public sealed partial class SettingsPage
             Heading("settings.files"),
             Row("settings.backups", backups),
             checkBeforeSave,
+            Row("settings.replaceSize", replaceSize),
             ask,
             rememberWindow,
             prereleases,

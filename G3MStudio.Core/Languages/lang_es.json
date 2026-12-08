@@ -1277,6 +1277,11 @@
     "backups": "Copias de seguridad del archivo de datos (1 a 100)",
     "backupsTip": "Cada copia de seguridad es una copia completa del archivo de datos: 100 copias de un archivo de 500 MB ocupan 50 GB en disco, y cada guardado renombra cada copia una vez.",
     "checkBeforeSave": "Buscar enlaces rotos en el archivo de datos antes de Guardar y Guardar como",
+    "replaceSize": "Cuando la imagen no tiene el tamaño del fotograma que sustituye",
+    "replaceSizeAsk": "Preguntar",
+    "replaceSizeStretch": "Estirarla al fotograma",
+    "replaceSizeKeep": "Conservar sus píxeles 1:1",
+    "replaceSizeOwn": "Usar el tamaño de la imagen",
     "askOnClose": "Preguntar antes de cerrar con cambios sin guardar",
     "askRisky": "Preguntar antes de acciones arriesgadas y permitir hacerlas igualmente",
     "unsafeSilently": "Permitir acciones arriesgadas sin preguntar",
@@ -3158,6 +3163,15 @@
     "framesTrimmed": "Recortado a la parte dibujada (archivos más pequeños, el .json guarda los desplazamientos)",
     "framesExportFailed": "No se pudieron exportar los fotogramas de {sprite}: {reason}",
     "gifExportFailed": "No se pudo exportar {sprite} como GIF: {reason}"
+  },
+  "replaceSize": {
+    "title": "El tamaño de la imagen es distinto",
+    "message": "La imagen mide {pw} x {ph} píxeles y el fotograma {fw} x {fh}. ¿Qué hacer?",
+    "stretch": "Estirar la imagen al hueco actual del fotograma",
+    "keep": "Conservar los píxeles de la imagen 1:1 en el hueco actual (desde la esquina superior izquierda; lo que no cabe se recorta, el resto queda transparente)",
+    "own": "Dar al fotograma un hueco del tamaño de la imagen (ninguna otra imagen se mueve)",
+    "grow": "Hacer también el sprite de {w} x {h} píxeles para que quepa la imagen",
+    "remember": "Recordar mi elección (se cambia en Ajustes > Archivos)"
   },
   "run": {
     "noRunner": "No se encontró el juego junto a {file}. Pon el ejecutable del juego en la misma carpeta.",

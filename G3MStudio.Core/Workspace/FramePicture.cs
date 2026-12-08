@@ -2,6 +2,7 @@ using G3MLib.DataFile;
 using G3MLib.DataFile.Models;
 using G3MLib.DataFile.Util;
 using G3MLib.Modding.Resources;
+using G3MStudio.Core.Settings;
 using ImageMagick;
 
 namespace G3MStudio.Core.Workspace;
@@ -108,6 +109,56 @@ public static class FramePicture
         if ((picture.Width, picture.Height) == (item.TargetWidth, item.TargetHeight))
             return (picture.Width, picture.Height) == (item.SourceWidth, item.SourceHeight) ? new ReplaceFrameCommand(sprite, frame, ToPng(picture)) : new TextureFitCommand("sprites", sprite, frame, ToPng(picture));
         return new FrameOwnPictureCommand(sprite, frame, file, (0, 0));
+    }
+
+    /// <summary>True when the picture is not the size the frame is stored at, so the user has a choice to make (<see cref="ReplaceSizePolicy"/>).</summary>
+    public static bool SizeDiffers(GameMakerData data, string sprite, int frame, PixelBuffer picture)
+    {
+        var item = (data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.")).Textures.ElementAtOrDefault(frame)?.Texture
+            ?? throw new InvalidOperationException($"Sprite '{sprite}' has no frame {frame}.");
+        return (picture.Width, picture.Height) != (item.TargetWidth, item.TargetHeight);
+    }
+
+    /// <summary>The picture stretched to a size (what a replace into a spot of another size has always done).</summary>
+    public static PixelBuffer StretchTo(PixelBuffer picture, int width, int height)
+    {
+        using var image = ReplaceFrameCommand.ReadPicture(ToPng(picture));
+        image.Resize(new MagickGeometry((uint)width, (uint)height) { IgnoreAspectRatio = true });
+        image.Alpha(AlphaOption.Set);
+        using var pixels = image.GetPixels();
+        return new PixelBuffer(width, height, pixels.ToByteArray(PixelMapping.RGBA) ?? throw new InvalidOperationException("The picture has no pixels."));
+    }
+
+    /// <summary>The picture's own pixels on a clear canvas of the given size from the top left corner: what does not fit is cut off, what is left over stays transparent.</summary>
+    public static PixelBuffer FitKeeping(PixelBuffer picture, int width, int height)
+    {
+        var result = new PixelBuffer(width, height);
+        for (var y = 0; y < Math.Min(height, picture.Height); y++)
+            Buffer.BlockCopy(picture.Data, y * picture.Width * 4, result.Data, y * width * 4, Math.Min(width, picture.Width) * 4);
+        return result;
+    }
+
+    /// <summary>
+    /// <see cref="ReplaceFrameWith(GameMakerData, string, int, PixelBuffer, byte[])"/> for a picture of another size, by the choice made: stretch it into the frame's spot, keep its pixels 1:1 in that spot,
+    /// or give the frame a spot of the picture's size on a page of its own (nothing else on any page moves). With <paramref name="growSprite"/> the sprite takes the picture's size when that is larger.
+    /// </summary>
+    public static EditCommand ReplaceFrameWith(GameMakerData data, string sprite, int frame, PixelBuffer picture, byte[] file, ReplaceSizePolicy choice, bool growSprite = false)
+    {
+        if (!SizeDiffers(data, sprite, frame, picture) || choice is ReplaceSizePolicy.Ask) return ReplaceFrameWith(data, sprite, frame, picture, file);
+        var target = data.Sprites.First(s => s?.Name?.Content == sprite);
+        var item = target.Textures[frame].Texture!;
+        if (choice == ReplaceSizePolicy.OwnSize)
+        {
+            var own = new FrameOwnPictureCommand(sprite, frame, file, (0, 0));
+            var (w, h) = (Math.Max((int)target.Width, picture.Width), Math.Max((int)target.Height, picture.Height));
+            if (!growSprite || (w, h) == ((int)target.Width, (int)target.Height)) return own;
+            SetPropertyCommand Set(string path, int value) => new("sprites", sprite, path, value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var full = (target.MarginRight, target.MarginBottom) == ((int)target.Width - 1, (int)target.Height - 1);
+            return new GroupCommand([own, Set("Width", w), Set("Height", h), .. full ? new[] { Set("MarginRight", w - 1), Set("MarginBottom", h - 1) } : [], new RecalcMaskCommand(sprite)]);
+        }
+
+        var spot = choice == ReplaceSizePolicy.Stretch ? StretchTo(picture, item.TargetWidth, item.TargetHeight) : FitKeeping(picture, item.TargetWidth, item.TargetHeight);
+        return ReplaceFrameWith(data, sprite, frame, spot, ToPng(spot));
     }
 
     /// <summary>The files Export Frames writes for a sprite: name_0.png, name_1.png, in <paramref name="folder"/>, the names Import and Replace Frames from Files read back.</summary>

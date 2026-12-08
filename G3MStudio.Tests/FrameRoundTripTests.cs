@@ -1,4 +1,5 @@
 using G3MLib.DataFile;
+using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
 
 namespace G3MStudio.Tests;
@@ -137,6 +138,57 @@ public sealed class FrameRoundTripTests
         var item = data.Sprites.ByName("spr_t")!.Textures[1].Texture!;
         Assert.Equal((7, 9, 5, 2), (item.TargetX, item.TargetY, item.TargetWidth, item.TargetHeight));
         Assert.Equal(Red, Drawn(data, "spr_t", 1)[9 * 16 + 7]);
+    }
+
+    [Fact]
+    public void ASmallerPictureIsStretchedKeptOneToOneOrGivenItsOwnSpotAndEveryChoiceUndoes()
+    {
+        using var data = TestData.Create(0);
+        TestData.AddPage(data);
+        var history = new EditHistory(data);
+        history.Execute(ResourceTemplates.NewSprite(data, "spr_c", [Solid(16, 16, Red)]));
+        var small = Solid(8, 8, Blue);
+        var file = FramePicture.ToPng(small);
+        var clear = default(Rgba);
+
+        history.Execute(FramePicture.ReplaceFrameWith(data, "spr_c", 0, small, file, ReplaceSizePolicy.Stretch));
+        Assert.All(Drawn(data, "spr_c", 0), p => Assert.Equal(Blue, p));
+        history.Undo();
+        Assert.All(Drawn(data, "spr_c", 0), p => Assert.Equal(Red, p));
+
+        history.Execute(FramePicture.ReplaceFrameWith(data, "spr_c", 0, small, file, ReplaceSizePolicy.Keep));
+        var kept = Drawn(data, "spr_c", 0);
+        Assert.Equal((Blue, Blue, clear), (kept[0], kept[7 * 16 + 7], kept[8 * 16 + 8]));
+        history.Undo();
+
+        history.Execute(FramePicture.ReplaceFrameWith(data, "spr_c", 0, small, file, ReplaceSizePolicy.OwnSize));
+        var item = data.Sprites.ByName("spr_c")!.Textures[0].Texture!;
+        Assert.Equal((8, 8), (item.TargetWidth, item.TargetHeight));
+        history.Undo();
+        Assert.Equal((16, 16), (data.Sprites.ByName("spr_c")!.Textures[0].Texture!.TargetWidth, data.Sprites.ByName("spr_c")!.Textures[0].Texture!.TargetHeight));
+        Assert.All(Drawn(data, "spr_c", 0), p => Assert.Equal(Red, p));
+    }
+
+    [Fact]
+    public void ALargerPictureCanGrowTheSpriteAndUndoPutsItsSizeBack()
+    {
+        using var data = TestData.Create(0);
+        TestData.AddPage(data);
+        var history = new EditHistory(data);
+        history.Execute(ResourceTemplates.NewSprite(data, "spr_g", [Solid(16, 16, Red)]));
+        var big = Solid(24, 20, Blue);
+        history.Execute(FramePicture.ReplaceFrameWith(data, "spr_g", 0, big, FramePicture.ToPng(big), ReplaceSizePolicy.OwnSize, true));
+        var sprite = data.Sprites.ByName("spr_g")!;
+        Assert.Equal((24u, 20u), (sprite.Width, sprite.Height));
+        Assert.Equal((24, 20), (sprite.Textures[0].Texture!.TargetWidth, sprite.Textures[0].Texture!.TargetHeight));
+        history.Undo();
+        Assert.Equal((16u, 16u), (sprite.Width, sprite.Height));
+        Assert.Equal(16, sprite.Textures[0].Texture!.TargetWidth);
+
+        // Keeping the pixels never changes the sprite, and a picture of the right size asks nothing.
+        history.Execute(FramePicture.ReplaceFrameWith(data, "spr_g", 0, big, FramePicture.ToPng(big), ReplaceSizePolicy.Keep));
+        Assert.Equal((16u, 16u), (sprite.Width, sprite.Height));
+        Assert.False(FramePicture.SizeDiffers(data, "spr_g", 0, Solid(16, 16, Red)));
     }
 
     [Fact]

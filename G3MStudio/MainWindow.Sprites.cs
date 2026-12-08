@@ -1,6 +1,7 @@
 using G3MLib.DataFile.Models;
 using G3MLib.Modding.Resources;
 using G3MStudio.Core.Notifications;
+using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
 using G3MStudio.Localization;
@@ -302,7 +303,15 @@ public sealed partial class MainWindow
         try
         {
             var bytes = await File.ReadAllBytesAsync(path);
-            using (ReplaceFrameCommand.ReadPicture(bytes)) { } // refuses what cannot be read before it reaches the history
+            var picture = FramePicture.FromBytes(bytes); // refuses what cannot be read before it reaches the history
+            (int Width, int Height) spot;
+            using (workspace.Lock.Read()) spot = (ReplaceItemCommand.ItemOf(workspace.Data, type, name) is var item ? (item.TargetWidth, item.TargetHeight) : default);
+            if ((picture.Width, picture.Height) != spot)
+            {
+                if (await ChooseSizeAsync(picture.Width, picture.Height, spot.Width, spot.Height, false, null) is not { } chosen) return false;
+                if (chosen.Choice == ReplaceSizePolicy.Keep) bytes = FramePicture.ToPng(FramePicture.FitKeeping(picture, spot.Width, spot.Height));
+            }
+
             workspace.Edit(new ReplaceItemCommand(type, name, bytes));
             Notify(NotificationLevel.Info, Loc.Current.Format("textureItem.replaced", ("name", workspace.Nicknames.Both(type, name))));
             return true;
@@ -314,6 +323,24 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// The way to put a picture of another size in a frame's spot: the saved choice, or the answer of the dialog (null when it was cancelled). Stretch is what the item replace does without a choice.
+    /// A texture page item has no frame of its own, so the saved "own size" asks there.
+    /// </summary>
+    private async Task<(ReplaceSizePolicy Choice, bool Grow)?> ChooseSizeAsync(int pictureWidth, int pictureHeight, int frameWidth, int frameHeight, bool ownSize, (int Width, int Height)? spriteSize)
+    {
+        var saved = Workspaces.Settings.Current.ReplaceSize;
+        if (saved != ReplaceSizePolicy.Ask && (ownSize || saved != ReplaceSizePolicy.OwnSize)) return (saved, saved == ReplaceSizePolicy.OwnSize && spriteSize is { } s && (pictureWidth > s.Width || pictureHeight > s.Height)); // a saved own size grows the sprite too, or the picture would stick out of its box
+        if (SizeChooser is { } test) return await test(ownSize);
+        var window = new ReplaceSizeWindow(pictureWidth, pictureHeight, frameWidth, frameHeight, ownSize, spriteSize);
+        if (!await window.AskAsync(this)) return null;
+        if (window.Remember) Workspaces.Settings.Update(x => x with { ReplaceSize = window.Choice });
+        return (window.Choice, window.GrowSprite);
+    }
+
+    /// <summary>Test hook: answers the size choice without a dialog.</summary>
+    internal Func<bool, Task<(ReplaceSizePolicy Choice, bool Grow)?>>? SizeChooser { get; set; }
+
     /// <summary>Puts a picture file on one frame of a sprite; one undoable step. Used by Replace Frame and by a picture dropped on a sprite tab.</summary>
     private async Task ReplaceFrameFromAsync(Workspace workspace, string sprite, int frame, string path)
     {
@@ -322,7 +349,23 @@ public sealed partial class MainWindow
             var bytes = await File.ReadAllBytesAsync(path);
             var picture = FramePicture.FromBytes(bytes); // refuses what cannot be read before it reaches the history
             EditCommand command;
-            using (workspace.Lock.Read()) command = FramePicture.ReplaceFrameWith(workspace.Data, sprite, frame, picture, bytes);
+            (ReplaceSizePolicy Choice, bool Grow) way = (ReplaceSizePolicy.Ask, false);
+            bool differs;
+            (int Width, int Height) spot, box;
+            using (workspace.Lock.Read())
+            {
+                differs = FramePicture.SizeDiffers(workspace.Data, sprite, frame, picture);
+                var target = workspace.Data.Sprites.First(s => s?.Name?.Content == sprite);
+                (spot, box) = ((target.Textures[frame].Texture!.TargetWidth, target.Textures[frame].Texture!.TargetHeight), ((int)target.Width, (int)target.Height));
+            }
+
+            if (differs)
+            {
+                if (await ChooseSizeAsync(picture.Width, picture.Height, spot.Width, spot.Height, true, box) is not { } chosen) return;
+                way = chosen;
+            }
+
+            using (workspace.Lock.Read()) command = FramePicture.ReplaceFrameWith(workspace.Data, sprite, frame, picture, bytes, way.Choice, way.Grow);
             workspace.Edit(command);
             Notify(NotificationLevel.Info, Loc.Current.Format("sprites.replaced", ("frame", frame), ("sprite", Shown("sprites", sprite))));
         }
