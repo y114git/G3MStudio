@@ -402,6 +402,7 @@ public sealed record AppSettings
             BackupCount = Math.Clamp(BackupCount, 1, MaxBackups),
             RunStopSeconds = Math.Clamp(RunStopSeconds, 1, 60),
             RunCompat = Enum.IsDefined(RunCompat) ? RunCompat : CompatMode.Auto,
+            ReplaceSize = Enum.IsDefined(ReplaceSize) ? ReplaceSize : ReplaceSizePolicy.Ask,
             RunCompatProgram = RunCompatProgram ?? "",
             RunWinePrefix = RunWinePrefix ?? "",
             RunCompatCommand = RunCompatCommand ?? "",
