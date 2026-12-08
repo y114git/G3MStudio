@@ -3177,7 +3177,7 @@
     "own": "Give the frame a spot of the picture's own size (no other picture moves)",
     "grow": "Also make the sprite {w} x {h} pixels so the picture fits",
     "spriteMessage": "The new pictures of {sprite} are {pw} x {ph} pixels and the sprite is {sw} x {sh}. What should happen to its collision and origin?",
-    "more": "The answer is for {count} more sprites of another size too.",
+    "more": "The answer is for {count} more {count:sprite|sprites} of another size too.",
     "collision": "Collision",
     "anchor": "Placement",
     "keepCollision": "Keep the current collision box",

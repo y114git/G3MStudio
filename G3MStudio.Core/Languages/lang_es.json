@@ -3177,7 +3177,7 @@
     "own": "Dar al fotograma un hueco del tamaño de la imagen (ninguna otra imagen se mueve)",
     "grow": "Hacer también el sprite de {w} x {h} píxeles para que quepa la imagen",
     "spriteMessage": "Las imágenes nuevas de {sprite} miden {pw} x {ph} píxeles y el sprite mide {sw} x {sh}. ¿Qué hacer con su colisión y su origen?",
-    "more": "La respuesta vale también para {count} sprites más de otro tamaño.",
+    "more": "La respuesta vale también para {count} {count:sprite|sprites} más de otro tamaño.",
     "collision": "Colisión",
     "anchor": "Colocación",
     "keepCollision": "Conservar la caja de colisión actual",
