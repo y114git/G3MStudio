@@ -3755,6 +3755,7 @@
     "scaleBox": "Escalar la caja de colisión y el origen",
     "scaleBoxTip": "Activado: la caja de colisión, sus márgenes y el origen del sprite se escalan con la imagen. Desactivado: conservan sus valores en píxeles, y la máscara se vuelve a leer de los píxeles nuevos solo donde hace falta.",
     "scaleBoxOff": "Esta opción solo vale para Cambiar imagen. Cambiar lienzo siempre mueve la caja y el origen junto con los píxeles.",
+    "keepBoxOff": "Esta opción solo vale para Cambiar lienzo.",
     "fillOff": "El relleno solo se aplica al cambiar el tamaño del lienzo. Cambiar el tamaño de la imagen estira la imagen sobre todo el lienzo.",
     "methodOff": "El método solo se aplica al cambiar el tamaño de la imagen. Cambiar el tamaño del lienzo deja los píxeles como están.",
     "anchorOff": "El ancla solo se aplica al cambiar el tamaño del lienzo. Cambiar el tamaño de la imagen estira toda la imagen.",

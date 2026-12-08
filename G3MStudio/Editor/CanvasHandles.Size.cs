@@ -10,7 +10,7 @@ internal sealed partial class CanvasHandles
     internal static ResizeSpec Spec((int X, int Y) side, (int Width, int Height) size, bool stretch, bool allFrames = false)
     {
         var (ax, ay) = (side.X < 0 ? 2 : 0, side.Y < 0 ? 2 : 0);
-        if (!stretch) return new(false, size.Width, size.Height, ax, ay) { AllFrames = allFrames };
+        if (!stretch) return new(false, size.Width, size.Height, ax, ay) { AllFrames = allFrames, KeepBox = ResizeChoices.KeepsCollision }; // a drag asks nothing: Ask keeps the box
         var choices = ResizeChoices.Current;
         return new(true, size.Width, size.Height, ax, ay) { Smooth = choices.Smooth, ScaleBox = choices.Box, AllFrames = allFrames };
     }

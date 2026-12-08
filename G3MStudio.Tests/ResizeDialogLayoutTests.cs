@@ -11,7 +11,7 @@ namespace G3MStudio.Tests;
 /// <summary>The Resize Image/Canvas dialog keeps every field, the unit box included, in one label and value grid: the controls share one left edge at every interface scale.</summary>
 public sealed class ResizeDialogLayoutTests
 {
-    private static readonly string[] Fields = ["ResizeMode", "ResizeUnit", "ResizeWidth", "ResizeHeight", "ResizeKeep", "ResizeMethod", "ResizeFill", "ResizeScaleBox", "ResizeScope", "ResizeGroup"];
+    private static readonly string[] Fields = ["ResizeMode", "ResizeUnit", "ResizeWidth", "ResizeHeight", "ResizeKeep", "ResizeMethod", "ResizeFill", "ResizeScaleBox", "ResizeKeepBox", "ResizeScope", "ResizeGroup"];
 
     [Theory]
     [InlineData(100, "en")]

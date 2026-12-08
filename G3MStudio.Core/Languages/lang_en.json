@@ -3755,6 +3755,7 @@
     "scaleBox": "Scale collision box and origin",
     "scaleBoxTip": "On: the collision box, its margins and the origin of the sprite are scaled with the picture. Off: they keep their pixel values, and a mask is read again from the new pixels only where it has to be.",
     "scaleBoxOff": "This choice applies only to Resize image. Resize canvas always moves the box and the origin with the pixels.",
+    "keepBoxOff": "This choice applies only to Resize canvas.",
     "fillOff": "The fill applies only to Resize canvas. Resize image stretches the picture over the whole canvas.",
     "methodOff": "The method applies only to Resize image. Resize canvas keeps the pixels as they are.",
     "anchorOff": "The anchor applies only to Resize canvas. Resize image stretches the whole picture.",

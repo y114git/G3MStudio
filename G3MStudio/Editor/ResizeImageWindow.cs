@@ -33,6 +33,7 @@ public sealed class ResizeImageWindow : Window
     private readonly int _frame;
     private readonly Button _ok;
     private readonly CheckBox _scaleBox = new() { Name = "ResizeScaleBox" };
+    private readonly CheckBox _keepBox = new() { Name = "ResizeKeepBox", IsChecked = ResizeChoices.KeepsCollision };
     private readonly bool _hasBox;
     private readonly ResizeChoices _last = ResizeChoices.Current;
     private readonly ComboBox _group = new() { Name = "ResizeGroup", MinWidth = 200 };
@@ -75,6 +76,7 @@ public sealed class ResizeImageWindow : Window
         _warn.Foreground = Avalonia.Application.Current?.FindResource("Warning") as Avalonia.Media.IBrush;
         _scaleBox.Content = Loc.Current["image.scaleBox"];
         _scaleBox.IsChecked = last.Box;
+        _keepBox.Content = Loc.Current["replaceSize.keepCollision"];
         _group.ItemsSource = groups;
         _group.SelectedItem = group;
         SetValues(size.Width, size.Height);
@@ -110,7 +112,12 @@ public sealed class ResizeImageWindow : Window
         // One grid for every field: labels in the left column, controls (and the check boxes) on one left edge in the right one. A row that does not apply is left out, so it leaves no gap.
         List<(string, Control)> rows = [(Loc.Current["image.mode"], _mode), (Loc.Current["image.unit"], _unit), (Loc.Current["image.p.width"], _width), (Loc.Current["image.p.height"], _height), ("", _keep),
             (Loc.Current["image.method"], _method), (Loc.Current["image.fill"], _fill), (Loc.Current["image.anchor"], grid)];
-        if (box) rows.Add(("", _scaleBox));
+        if (box)
+        {
+            rows.Add(("", _scaleBox));
+            rows.Add(("", _keepBox));
+        }
+
         if (frames > 1) rows.Add((Loc.Current["image.scopeLabel"], new StackPanel { Name = "ResizeScope", Spacing = 4, Children = { _scopeFrame, _scopeAll, _warn } }));
         if (groups.Count > 0) rows.Add((Loc.Current["image.textureGroup"], _group));
         body.Children.Add(DialogFrame.Form([.. rows]));
@@ -125,7 +132,7 @@ public sealed class ResizeImageWindow : Window
         PlanFit();
         ShowScope();
         DialogFrame.Show(this, body, [ok, DialogFrame.Cancel(this, () => Close(false), "ResizeCancel")], scroll: DialogScroll.Vertical,
-            dirty: DialogFrame.Snapshot([_mode, _method, _fill, _unit, _width, _height, _keep, _scaleBox, _group, .. _advanced?.Fields ?? []]));
+            dirty: DialogFrame.Snapshot([_mode, _method, _fill, _unit, _width, _height, _keep, _scaleBox, _keepBox, _group, .. _advanced?.Fields ?? []]));
     }
 
     private bool _fitQueued;
@@ -153,13 +160,19 @@ public sealed class ResizeImageWindow : Window
         ToolTip.SetTip(anchors, scale ? Loc.Current["image.anchorOff"] : Loc.Current["image.anchorTip"]);
         _method.GateKey(scale ? null : "image.methodOff");
         _scaleBox.GateKey(scale ? null : "image.scaleBoxOff");
+        _keepBox.GateKey(scale ? "image.keepBoxOff" : null);
         _fill.GateKey(scale ? "image.fillOff" : null);
         if (scale)
         {
             ToolTip.SetTip(_method, Loc.Current["image.methodTip"]);
             ToolTip.SetTip(_scaleBox, Loc.Current["image.scaleBoxTip"]);
         }
-        else ToolTip.SetTip(_fill, Loc.Current["image.fillTip"]);
+        else
+        {
+            ToolTip.SetTip(_fill, Loc.Current["image.fillTip"]);
+            ToolTip.SetTip(_keepBox, Loc.Current["replaceSize.collisionTip"]);
+        }
+
         ToolTip.SetShowOnDisabled(anchors, true);
     }
 
@@ -215,7 +228,7 @@ public sealed class ResizeImageWindow : Window
             var (w, h) = ((double)(_width.Value ?? 1), (double)(_height.Value ?? 1));
             var (pw, ph) = Percent ? (ResizeSpec.Percent(_size.Width, w), ResizeSpec.Percent(_size.Height, h)) : ((int)w, (int)h);
             var anchor = Math.Max(0, Array.FindIndex(_anchors, a => a.IsChecked == true));
-            return new ResizeChoice(new ResizeSpec(_mode.SelectedIndex == 0, pw, ph, anchor % 3, anchor / 3) { Smooth = _method.SelectedIndex == 1, Fill = ResizeChoices.FillColour(_fill.SelectedIndex), ScaleBox = !_hasBox || _scaleBox.IsChecked == true }, AllFrames, _groups.Count > 0 ? _group.SelectedItem as string : null, _advanced?.Options);
+            return new ResizeChoice(new ResizeSpec(_mode.SelectedIndex == 0, pw, ph, anchor % 3, anchor / 3) { Smooth = _method.SelectedIndex == 1, Fill = ResizeChoices.FillColour(_fill.SelectedIndex), ScaleBox = !_hasBox || _scaleBox.IsChecked == true, KeepBox = _hasBox ? _keepBox.IsChecked == true : ResizeChoices.KeepsCollision }, AllFrames, _groups.Count > 0 ? _group.SelectedItem as string : null, _advanced?.Options);
         }
     }
 
