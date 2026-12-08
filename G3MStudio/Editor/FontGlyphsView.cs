@@ -169,8 +169,8 @@ public sealed class FontGlyphsView : StackPanel
         Children.Add(field);
         var backdrop = new ComboBox { Name = "GlyphPreviewBackdrop", ItemsSource = BackdropKeys.Select(k => Loc.Current[k]).ToList(), SelectedIndex = 0 };
         backdrop.SelectionChanged += (_, _) => _preview.Background = (FontBackdrop)Math.Max(0, backdrop.SelectedIndex);
-        var zoom = new ComboBox { Name = "GlyphPreviewZoom", ItemsSource = new[] { "1x", "2x", "3x", "4x", "6x", "8x" }, SelectedIndex = 1 };
-        zoom.SelectionChanged += (_, _) => _preview.Scale = new[] { 1, 2, 3, 4, 6, 8 }[Math.Max(0, zoom.SelectedIndex)];
+        var zoom = new ComboBox { Name = "GlyphPreviewZoom", ItemsSource = new[] { "0.25x", "0.5x", "1x", "2x", "3x", "4x", "6x", "8x" }, SelectedIndex = 3 };
+        zoom.SelectionChanged += (_, _) => _preview.Scale = new[] { 0.25, 0.5, 1, 2, 3, 4, 6, 8 }[Math.Max(0, zoom.SelectedIndex)];
         var grid = new CheckBox { Name = "GlyphPreviewGrid", Content = Loc.Current["fonts.previewGrid"] };
         grid.IsCheckedChanged += (_, _) => _preview.Grid = grid.IsChecked == true;
         Children.Add(new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { new TextBlock { Text = Loc.Current["fonts.previewBack"], VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, backdrop, new TextBlock { Text = Loc.Current["fonts.previewZoom"], VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, zoom, grid } });

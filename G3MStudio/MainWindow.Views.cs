@@ -47,7 +47,7 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, CodeEditorTab> _codeTabs = [];
     private readonly Dictionary<string, SpriteFramesView> _frameViews = [];
     private readonly Dictionary<string, SpriteEditorView> _spriteViews = [];
-    private readonly Dictionary<string, int[]> _savedSprites = []; // a sprite tab built again (language change) takes its zoom and frame back, once
+    private readonly Dictionary<string, double[]> _savedSprites = []; // a sprite tab built again (language change) takes its zoom and frame back, once
     private readonly Dictionary<string, ImageEditorView> _imageViews = [];
     private readonly Dictionary<string, RoomPreview> _roomViews = [];
     private readonly Dictionary<string, SoundPlayerView> _soundViews = [];

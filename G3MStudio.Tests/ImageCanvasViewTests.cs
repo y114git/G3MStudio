@@ -106,7 +106,7 @@ public sealed class ImageCanvasViewTests
                 canvas.State.Picture = new PixelBuffer(64, 64);
                 canvas.Refresh();
                 Assert.Equal(canvas.MinZoom, canvas.Zoom);
-                Assert.True(canvas.Zoom >= 0.25, "the 64 pixel picture is at least 16 screen pixels wide");
+                Assert.True(canvas.Zoom >= ZoomSteps.Floor, "a small picture never goes below the shared floor");
             }
             finally { window.Close(); }
 

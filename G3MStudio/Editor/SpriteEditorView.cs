@@ -50,11 +50,11 @@ public sealed class SpriteEditorView : ScrollViewer
         var zoomOut = new Button { Name = "SpriteZoomOut", Content = G3MStudio.Theme.GlyphIcons.Remove(), MinWidth = 32 }.Labeled("rooms.zoomOut");
         var zoomIn = new Button { Name = "SpriteZoomIn", Content = G3MStudio.Theme.GlyphIcons.Add(), MinWidth = 32 }.Labeled("rooms.zoomIn");
         var zoomText = _zoomText;
-        void Zoom(int by) => SetZoom(Tools.Canvas.Zoom + by);
+        void Zoom(int by) => SetZoom(ZoomSteps.Step(SpriteCanvas.Levels, Tools.Canvas.Zoom, by));
 
         zoomOut.Click += (_, _) => Zoom(-1);
         zoomIn.Click += (_, _) => Zoom(1);
-        zoomText.Text = $"{Tools.Canvas.Zoom}x";
+        zoomText.Text = ZoomSteps.Label(Tools.Canvas.Zoom);
         var viewer = new ScrollViewer { Name = "SpriteCanvasHost", HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = Tools.Canvas };
         ZoomWheel.Attach(viewer, by =>
         {
@@ -72,7 +72,7 @@ public sealed class SpriteEditorView : ScrollViewer
         Tools.Canvas.ResizeDropped += spec => CommitCanvasSize(workspace, sprite, spec);
         _hint.Text = ResizeScope.DragHint(sprite.Textures.Count > 1);
         Tools.Canvas.ResizeDragging += spec => ShowDrag(sprite, spec);
-        Tools.Canvas.ZoomChanged += () => _zoomText.Text = $"{Tools.Canvas.Zoom}x";
+        Tools.Canvas.ZoomChanged += () => _zoomText.Text = ZoomSteps.Label(Tools.Canvas.Zoom);
         Grid.SetRow(_hint, 2);
         _canvasColumn.Children.Add(_hint);
         Grid.SetRow(viewer, 1);
@@ -163,21 +163,21 @@ public sealed class SpriteEditorView : ScrollViewer
     /// <summary>Shows why an edit of the sprite was refused.</summary>
     public Action<NotificationLevel, string>? Notify { get; init; }
 
-    private void SetZoom(int zoom)
+    private void SetZoom(double zoom)
     {
         Tools.Canvas.Zoom = zoom;
-        _zoomText.Text = $"{Tools.Canvas.Zoom}x";
+        _zoomText.Text = ZoomSteps.Label(Tools.Canvas.Zoom);
     }
 
     /// <summary>What a rebuilt tab (a language change) must keep: zoom, the frame, onion skin and origin lock.</summary>
-    public int[] ViewState => [Tools.Canvas.Zoom, Frames.SelectedFrame, Frames.Onion ? 1 : 0, Frames.OriginLocked ? 1 : 0];
+    public double[] ViewState => [Tools.Canvas.Zoom, Frames.SelectedFrame, Frames.Onion ? 1 : 0, Frames.OriginLocked ? 1 : 0];
 
-    public async Task RestoreViewAsync(int[] state)
+    public async Task RestoreViewAsync(double[] state)
     {
         if (state.Length < 4) return;
         SetZoom(state[0]);
         await Frames.Ready;
-        Frames.Pick(state[1]);
+        Frames.Pick((int)state[1]);
         (Frames.Onion, Frames.OriginLocked) = (state[2] == 1, state[3] == 1);
     }
 

@@ -50,7 +50,8 @@ public sealed class TextureItemView : DockPanel
     private readonly ScrollViewer _scroll = new() { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Background = G3MStudio.Theme.CanvasTheme.Bg };
     private readonly TextBlock _caption = new() { Classes = { "muted" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private readonly Avalonia.Controls.Shapes.Rectangle _mark = new() { Stroke = G3MStudio.Theme.CanvasTheme.Hover, StrokeThickness = 2, IsVisible = false, IsHitTestVisible = false, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
-    private readonly Slider _zoomBar = new() { Minimum = 1, Maximum = 8, Value = 1, Width = 160, TickFrequency = 1, IsSnapToTickEnabled = true };
+    private static readonly double[] Levels = ZoomSteps.Levels(1, 2, 3, 4, 5, 6, 7, 8);
+    private readonly Slider _zoomBar = new() { Minimum = 0, Maximum = Levels.Length - 1, Value = Array.IndexOf(Levels, 1.0), Width = 160, TickFrequency = 1, IsSnapToTickEnabled = true }; // the slider walks the zoom steps by position
 
     // replace: asks the owner to replace the picture of the item (a picker and one undoable edit); true when it did. Null shows no Replace button.
     // edit: opens the image editor on the picture; null shows no Edit Image button. history: a picture applied elsewhere (the image editor, an undo) is drawn again.
@@ -60,7 +61,7 @@ public sealed class TextureItemView : DockPanel
         (_item, _textures) = (item, textures);
         Height = 300;
         RenderOptions.SetBitmapInterpolationMode(_image, BitmapInterpolationMode.None);
-        _zoomBar.ValueChanged += (_, e) => Zoom = e.NewValue;
+        _zoomBar.ValueChanged += (_, e) => Zoom = Levels[Math.Clamp((int)Math.Round(e.NewValue), 0, Levels.Length - 1)];
         var export = new Button { Name = "ExportItem", Content = Loc.Current["textureItem.export"] };
         export.Click += async (_, _) => await ExportAsync(item);
         var bar = new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { _zoomBar, export, _caption } };
@@ -164,7 +165,7 @@ public sealed class TextureItemView : DockPanel
     private bool BeginMarkDrag(int x, int y, Point at)
     {
         if (!MarkEditable || _marked is not { } m || x < m.X || y < m.Y || x >= m.X + m.W || y >= m.Y + m.H) return false;
-        _drag = (m, at, x >= m.X + m.W - Math.Max(1, 6 / (int)Zoom) && y >= m.Y + m.H - Math.Max(1, 6 / (int)Zoom));
+        _drag = (m, at, x >= m.X + m.W - Math.Max(1, (int)(6 / Zoom)) && y >= m.Y + m.H - Math.Max(1, (int)(6 / Zoom)));
         return true;
     }
 
@@ -267,7 +268,7 @@ public sealed class TextureItemView : DockPanel
         get;
         set
         {
-            field = Math.Clamp(value, 1, 8);
+            field = Math.Clamp(value, ZoomSteps.Floor, 8);
             ApplyZoom();
         }
     } = 1;
@@ -275,6 +276,7 @@ public sealed class TextureItemView : DockPanel
     private void ApplyZoom()
     {
         if (_image.Source is not { } source) return;
+        RenderOptions.SetBitmapInterpolationMode(_image, Zoom < 1 ? BitmapInterpolationMode.MediumQuality : BitmapInterpolationMode.None);
         _image.Width = source.Size.Width * Zoom;
         _image.Height = source.Size.Height * Zoom;
         _image.Stretch = Stretch.Fill;
@@ -311,7 +313,7 @@ public sealed class TextureItemView : DockPanel
         if (DisplayAs is not null && _image.Source is { } plain) _image.Source = DisplayAs(plain);
         _caption.Text = $"{item.SourceWidth} x {item.SourceHeight}";
         // Start at the largest whole scale that still fits the view, so a small sheet is readable without touching the slider. A view in other columns keeps the zoom.
-        if (DisplayAs is null) _zoomBar.Value = Math.Clamp(Math.Floor(260.0 / Math.Max(item.SourceWidth, item.SourceHeight)), 1, 8);
+        if (DisplayAs is null) _zoomBar.Value = Array.IndexOf(Levels, Math.Clamp(Math.Floor(260.0 / Math.Max(item.SourceWidth, item.SourceHeight)), 1, 8));
         ApplyZoom();
         PictureChanged?.Invoke();
     }

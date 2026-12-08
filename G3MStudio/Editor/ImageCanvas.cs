@@ -235,8 +235,8 @@ public sealed partial class ImageCanvas : Control, IDisposable
     private bool _fitted = true;
     private double _wheel;
 
-    /// <summary>The smallest zoom: the longest side of the picture is still about 16 screen pixels (never below 1/256, never above 1).</summary>
-    public double MinZoom => Math.Clamp(16.0 / Math.Max(1, Math.Max(Picture.Width, Picture.Height)), 1.0 / 256, 1);
+    /// <summary>The smallest zoom: the longest side of the picture is still about 16 screen pixels (never below 1/256, never above 0.1).</summary>
+    public double MinZoom => Math.Clamp(16.0 / Math.Max(1, Math.Max(Picture.Width, Picture.Height)), 1.0 / 256, ZoomSteps.Floor);
 
     /// <summary>Where the top left corner of the picture is on screen.</summary>
     public Point Origin { get; private set; } = new(16, 16);

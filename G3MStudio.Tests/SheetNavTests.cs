@@ -43,7 +43,7 @@ public sealed class SheetNavTests
                 Assert.Equal(2, preview.Zoom);
                 window.MouseWheel(inside, new Vector(0, -1), RawInputModifiers.Control);
                 window.MouseWheel(inside, new Vector(0, -1), RawInputModifiers.Control);
-                Assert.Equal(0.5, preview.Zoom);
+                Assert.Equal(0.75, preview.Zoom);
                 window.MouseWheel(inside, new Vector(0, 2), RawInputModifiers.Control);
                 Assert.Equal(2, preview.Zoom);
                 Dispatcher.UIThread.RunJobs();

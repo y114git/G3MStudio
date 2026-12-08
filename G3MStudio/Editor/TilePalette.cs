@@ -17,6 +17,7 @@ public sealed class TilePalette : ScrollViewer
 
     private readonly GameMakerBackground _set;
     private readonly Canvas _canvas = new();
+    private static readonly double[] Levels = ZoomSteps.Levels(1, 2, 3, 4, 5, 6, 7, 8);
     private readonly ScaleTransform _scale = new(1, 1);
     private readonly Border _marker = new() { BorderBrush = G3MStudio.Theme.CanvasTheme.Line, BorderThickness = new Thickness(2), IsHitTestVisible = false };
 
@@ -25,13 +26,15 @@ public sealed class TilePalette : ScrollViewer
         _set = set;
         Name = "TilePalette";
         HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+        RenderOptions.SetBitmapInterpolationMode(_canvas, BitmapInterpolationMode.None);
         Content = new LayoutTransformControl { Child = _canvas, LayoutTransform = _scale };
         // Ctrl+wheel zooms and the pan button drags, like the other sheets.
         ZoomWheel.Attach(this, by =>
         {
-            var next = Math.Clamp(_scale.ScaleX + by, 1, 8);
+            var next = ZoomSteps.Step(Levels, _scale.ScaleX, by);
             if (next == _scale.ScaleX) return false;
             (_scale.ScaleX, _scale.ScaleY) = (next, next);
+            RenderOptions.SetBitmapInterpolationMode(_canvas, next < 1 ? BitmapInterpolationMode.MediumQuality : BitmapInterpolationMode.None);
             return true;
         });
         SheetNav.Attach(this);
@@ -78,7 +81,6 @@ public sealed class TilePalette : ScrollViewer
     {
         if (_set.Texture is not { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } item || await textures.GetPieceAsync(item) is not { } picture) return;
         var image = new Image { Source = picture, Width = item.SourceWidth, Height = item.SourceHeight, Stretch = Stretch.None };
-        RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.None);
         // The page may hold the sheet without its empty margin: the picture goes back to its place in the full sheet, where the cells and the marker are measured.
         _canvas.Width = Math.Max(item.BoundingWidth, item.TargetX + item.SourceWidth);
         _canvas.Height = Math.Max(item.BoundingHeight, item.TargetY + item.SourceHeight);

@@ -59,7 +59,7 @@ public sealed class SpriteCanvas : Control
     /// <summary>The longest side of the control in screen pixels; beyond it a graphics card cannot draw the canvas, so the zoom gives way.</summary>
     internal const int MaxExtent = 8192;
 
-    private int FitZoom => Math.Max(1, MaxExtent / Math.Max(1, Math.Max(W, H)));
+    private double FitZoom => MaxExtent / (double)Math.Max(1, Math.Max(W, H)) is var fit && fit >= 1 ? Math.Floor(fit) : Math.Max(ZoomSteps.Floor, fit);
 
     private void Resize()
     {
@@ -138,13 +138,16 @@ public sealed class SpriteCanvas : Control
         else ShowFrameAsync(Frame).Forget();
     }
 
-    /// <summary>Whole-number magnification, 1 to 32.</summary>
-    public int Zoom
+    /// <summary>The zoom steps of the buttons and the wheel: 0.1, 0.25, 0.5, 0.75, then 1 to 32.</summary>
+    public static readonly double[] Levels = ZoomSteps.Levels([.. Enumerable.Range(1, 32).Select(i => (double)i)]);
+
+    /// <summary>Magnification, 0.1 to 32.</summary>
+    public double Zoom
     {
         get;
         set
         {
-            var zoom = Math.Clamp(value, 1, Math.Min(32, FitZoom));
+            var zoom = Math.Clamp(value, ZoomSteps.Floor, Math.Max(ZoomSteps.Floor, Math.Min(32, FitZoom)));
             if (zoom == field) return;
             field = zoom;
             Resize();
@@ -388,6 +391,9 @@ public sealed class SpriteCanvas : Control
         InvalidateVisual();
     }
 
+    // Zoomed in a pixel is a hard-edged square; zoomed out, neighbours are averaged so thin lines do not drop out.
+    private BitmapInterpolationMode Smoothing => Zoom < 1 ? BitmapInterpolationMode.MediumQuality : BitmapInterpolationMode.None;
+
     public override void Render(DrawingContext context)
     {
         var transform = context.PushTransform(Matrix.CreateTranslation(Pad, Pad));
@@ -395,11 +401,11 @@ public sealed class SpriteCanvas : Control
         Chequer.Draw(context, area, 8);
         using (context.PushOpacity(0.3))
             foreach (var (ghost, place) in _ghosts)
-                using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None })) context.DrawImage(ghost, new Rect(ghost.Size), new Rect(place.X * Zoom, place.Y * Zoom, place.Width * Zoom, place.Height * Zoom));
+                using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Smoothing })) context.DrawImage(ghost, new Rect(ghost.Size), new Rect(place.X * Zoom, place.Y * Zoom, place.Width * Zoom, place.Height * Zoom));
         if (_picture is { } shown)
         {
             var target = new Rect(shown.Target.X * Zoom, shown.Target.Y * Zoom, shown.Target.Width * Zoom, shown.Target.Height * Zoom);
-            using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None })) context.DrawImage(shown.Picture, new Rect(shown.Picture.Size), target);
+            using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Smoothing })) context.DrawImage(shown.Picture, new Rect(shown.Picture.Size), target);
         }
 
         if (ShowBox) DrawBox(context, CurrentBox);

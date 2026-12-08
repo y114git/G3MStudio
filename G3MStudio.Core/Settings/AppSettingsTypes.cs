@@ -41,6 +41,15 @@ public enum MismatchPolicy
     Refuse,
 }
 
+/// <summary>What Replace Frame does with a picture whose size differs from the frame: ask, stretch it into the frame's spot, keep its pixels 1:1 in that spot, or give the frame a spot of the picture's size.</summary>
+public enum ReplaceSizePolicy
+{
+    Ask,
+    Stretch,
+    Keep,
+    OwnSize,
+}
+
 public enum RunOptionsLocation
 {
     StudioFolder,

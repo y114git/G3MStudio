@@ -34,8 +34,8 @@ public sealed class FontPreview : Control
 
     public string Text { get; set { field = value; Relayout(); } } = "";
 
-    /// <summary>Whole-number zoom of 1 to 8.</summary>
-    public int Scale { get; set { field = Math.Clamp(value, 1, 8); Relayout(); InvalidateMeasure(); InvalidateVisual(); } } = 2;
+    /// <summary>Zoom of 0.25 to 8; the steps under 1 average neighbouring pixels.</summary>
+    public double Scale { get; set { field = Math.Clamp(value, 0.25, 8); RenderOptions.SetBitmapInterpolationMode(this, field < 1 ? BitmapInterpolationMode.MediumQuality : BitmapInterpolationMode.None); Relayout(); InvalidateMeasure(); InvalidateVisual(); } } = 2;
 
     public FontBackdrop Background { get; set { field = value; InvalidateVisual(); } }
 

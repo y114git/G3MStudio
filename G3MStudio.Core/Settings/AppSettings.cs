@@ -23,6 +23,9 @@ public sealed record AppSettings
     /// <summary>Check the links inside the data file before each save and ask when problems are found (<c>files.checkBeforeSave</c>).</summary>
     public bool CheckBeforeSave { get; init; }
 
+    /// <summary>What Replace Frame and Replace picture do when the picture is not the size of the frame (<c>files.replaceSize</c>).</summary>
+    public ReplaceSizePolicy ReplaceSize { get; init; } = ReplaceSizePolicy.Ask;
+
     /// <summary>Open the window where it was closed (<c>ui.rememberWindow</c>); UTMT-SET-06.</summary>
     public bool RememberWindow { get; init; } = true;
 
@@ -293,7 +296,7 @@ public sealed record AppSettings
     public int ExplorerZoom { get; init; } = 100;
 
     /// <summary>The zoom a sprite editor opens at, kept from the last change; 0 fits the sprite.</summary>
-    public int SpriteZoom { get; init; }
+    public double SpriteZoom { get; init; }
 
     /// <summary>Applies to a data file that has no saved Explorer state yet.</summary>
     public ExplorerSort ExplorerSortOrder { get; init; } = ExplorerSort.ListOrder;

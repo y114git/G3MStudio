@@ -22,8 +22,8 @@ public sealed class TexturePagePreview : Border
     private readonly TextBlock _areaText = new() { Name = "PageSelectionText", VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     // The area buttons float over the picture, so showing them never moves the picture under the pointer.
     private readonly WrapPanel _areaPanel = new() { Name = "PageAreaPanel", ItemSpacing = 8, LineSpacing = 4, IsVisible = false, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, Margin = new Thickness(8, 6, 22, 0), MaxWidth = 520 };
-    private static readonly double[] Levels = [0.25, 0.5, 1, 2, 3, 4, 6, 8];
-    private int _level = 2;
+    private static readonly double[] Levels = ZoomSteps.Levels(1, 2, 3, 4, 6, 8);
+    private int _level = Array.IndexOf(Levels, 1.0);
     private (int X, int Y, int W, int H)? _area;
     private bool _panning;
 
