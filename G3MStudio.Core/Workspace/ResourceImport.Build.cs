@@ -82,27 +82,7 @@ public static partial class ResourceImport
                 commands.Add(yy);
             }
 
-            if (steps.Count > 0)
-            {
-                try
-                {
-                    // Only the emitters the chosen particle systems name come along, so a skipped system leaves its emitters as they are.
-                    var named = steps.Any(s => s.Type == "particleSystems") ? StringsIn(replaceDir, addDir, "ParticleSystems") : [];
-                    foreach (var emitter in emitters ?? [])
-                        if (named.Contains(Path.GetFileName(emitter))) CopyFolder(emitter, Path.Combine(replaceDir, "ParticleSystemEmitters", Path.GetFileName(emitter)));
-                    ClashingRoomsToAdd(data, steps, replaceDir, addDir);
-                    // New items come from another file's export or an older state: their room instance ids move above the ones in use, like in a copy.
-                    var lastId = Directory.Exists(addDir) ? CopyPackage.Prepare(addDir, new Dictionary<string, string>(), ResourceCopier.FirstFreeInstanceId(data)) : 0;
-                    // A replacing room keeps its ids; new instances placed later must start above them.
-                    lastId = Math.Max(lastId, (uint)Math.Min(uint.MaxValue, RoomIds(replaceDir).DefaultIfEmpty(0).Max()));
-                    if (Directory.Exists(addDir)) CopyFolder(addDir, replaceDir);
-                    commands.Add(new CopyResourcesCommand(CopyPackage.Zip(replaceDir, allowLarge), CopyVersion.Of(data), steps, lastId));
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
-                {
-                    throw new InvalidDataException(e.Message, e);
-                }
-            }
+            if (steps.Count > 0) commands.Add(Package(data, steps, replaceDir, addDir, emitters, allowLarge));
         }
         finally
         {
@@ -110,6 +90,29 @@ public static partial class ResourceImport
         }
 
         return new ImportBuild(commands.Count switch { 0 => null, 1 => commands[0], _ => new GroupCommand(commands) }, keys, unchanged) { Yy = yy };
+    }
+
+    // The settings and whole resources of the import as one package the library copies in.
+    private static CopyResourcesCommand Package(GameMakerData data, List<CopyStep> steps, string replaceDir, string addDir, IReadOnlyList<string>? emitters, bool allowLarge)
+    {
+        try
+        {
+            // Only the emitters the chosen particle systems name come along, so a skipped system leaves its emitters as they are.
+            var named = steps.Any(s => s.Type == "particleSystems") ? StringsIn(replaceDir, addDir, "ParticleSystems") : [];
+            foreach (var emitter in emitters ?? [])
+                if (named.Contains(Path.GetFileName(emitter))) CopyFolder(emitter, Path.Combine(replaceDir, "ParticleSystemEmitters", Path.GetFileName(emitter)));
+            ClashingRoomsToAdd(data, steps, replaceDir, addDir);
+            // New items come from another file's export or an older state: their room instance ids move above the ones in use, like in a copy.
+            var lastId = Directory.Exists(addDir) ? CopyPackage.Prepare(addDir, new Dictionary<string, string>(), ResourceCopier.FirstFreeInstanceId(data)) : 0;
+            // A replacing room keeps its ids; new instances placed later must start above them.
+            lastId = Math.Max(lastId, (uint)Math.Min(uint.MaxValue, RoomIds(replaceDir).DefaultIfEmpty(0).Max()));
+            if (Directory.Exists(addDir)) CopyFolder(addDir, replaceDir);
+            return new CopyResourcesCommand(CopyPackage.Zip(replaceDir, allowLarge), CopyVersion.Of(data), steps, lastId);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            throw new InvalidDataException(e.Message, e);
+        }
     }
 
     private static void Sprite(GameMakerData data, ImportItem item, string name, ImportParts own, bool replace, Batch batch)
