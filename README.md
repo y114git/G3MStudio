@@ -157,7 +157,7 @@ Anonymous crash reports and usage statistics are on by default and can be switch
 | --- | --- |
 | [G3M](https://github.com/y114git/G3M) | Desktop mod manager for GameMaker games. |
 | [G3MTool](https://github.com/y114git/G3MTool) | GUI and command line tool for patching, merging and inspecting data files. |
-| [G3MLib](https://github.com/y114git/G3MLib) | The .NET library that reads, writes, decompiles and patches GameMaker data files. G3MStudio uses G3MLib 1.1.9. |
+| [G3MLib](https://github.com/y114git/G3MLib) | The .NET library that reads, writes, decompiles and patches GameMaker data files. G3MStudio uses G3MLib 1.1.10. |
 | [G3MWiki](https://g3m.gitbook.io/g3m-wiki) | Documentation for all of them. |
 
 ## Build From Source

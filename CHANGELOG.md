@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.2.2] - 2026-12-08
+
+### Added
+
+- **Settings > Code editor > Check all code after opening a file** (off by default). Studio checks every code entry and the data file links in the background and fills the Problems panel, so problems show up without opening each entry. Edits check the entries they touch again, and closing the file stops the check.
+- Sprite, texture, tile set, font and image views zoom below 100%, down to 10%.
+- **Collapse All** button at the top left of the Explorer folds every type, folder and collection in one click.
+- **Edit > Replace Sprite Frame...** with a picture of another size asks how to place it: stretch it into the frame's spot, keep its pixels 1:1, or give the frame the picture's own size (and grow the sprite when it needs to). "Remember my choice" and **Settings > Files** keep the answer. A picture of the frame's size or of the full sprite size is placed as before, without asking.
+- Pictures of another size no longer break the collision of a sprite or where the game draws it. **Sprite > Replace Frames from Files**, **Import Sheet**, **Import Resources** and **Edit > Replace Sprite Frame** ask what happens when the sprite changes size: keep the current collision box (the default, so the game collides as before) or fit it to the new pictures, and where the old art and the origin go (bottom center by default, so the feet of a character stay on the origin). Resize canvas in Edit Image keeps the collision box too. **Settings > Files** keeps the answer.
+
+### Changed
+
+- **Settings > Keyboard shortcuts** opens at once: the first rows show right away and the rest follow.
+- Updated to G3MLib 1.1.10: patches keep sounds that live in audio group files, the order of new resources, external texture pages, room effects and the local variables of code, and merges no longer lose the audio of new sounds or empty events.
+- UndertaleModTool scripts run more like in UndertaleModTool: helper files loaded with `#load`, `using UndertaleModTool;`, Newtonsoft.Json and scripts that run other scripts from their Scripts folder work. A script that builds its own Windows window says why it cannot run here instead of listing compiler errors.
+- Opening a file that is not a data file (a ZIP or patch, an archive, an xdelta file, a program, an empty or cut-short file) says what it is and which file to pick.
+
+### Fixed
+
+- Fixed the crashes from the crash reports: search matches inside the indent of a line, closing a file while room pictures are cut, Go To previews of functions inside other entries, a cleared frame size in the sheet import, and saving after resources were copied from another data file with masks of another size.
+- Studio no longer stops answering while a save holds the file and the memory check packs idle texture pages.
+- Undo and redo of sprite edits that add texture pages, fit pictures to pages or create sprites and fonts bring back exactly what the edit made, so later redo steps no longer point at the wrong pages.
+
 ## [1.2.1] - 2026-12-05
 
 ### Added
