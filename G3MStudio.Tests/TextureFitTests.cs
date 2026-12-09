@@ -40,6 +40,24 @@ public sealed class TextureFitTests
 
     private static TextureFitCommand Fit(string sprite, PixelBuffer picture) => new("sprites", sprite, 0, FramePicture.ToPng(picture));
 
+    [Fact]
+    public void UndoOfAFitAfterTheNewSpriteBeforeItWasRedoneKeepsThePageTheRedoMade()
+    {
+        using var data = CopyResourcesTests.Source();
+        var history = new EditHistory(data);
+        history.Execute(ResourceTemplates.New(data, "sprites", "spr_new"));
+        history.Execute(Fit("spr_new", Solid(70, 50, Red)));
+        history.Undo();
+        history.Undo();
+        history.Redo(); // the sprite is made again, on a page of its own
+        history.Redo();
+        history.Undo();
+
+        var pages = data.EmbeddedTextures.ToHashSet();
+        Assert.All(data.TexturePageItems, item => Assert.Contains(item.TexturePage, pages));
+        AssertValidFile(data);
+    }
+
     private static void AssertSolid(GameMakerData data, string sprite, int width, int height, Rgba colour)
     {
         var picture = FramePicture.Read(data, sprite, 0);

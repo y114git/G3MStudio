@@ -13,6 +13,7 @@ public abstract class TextureFitEdit : EditCommand
 {
     private State? _before, _after;
     private List<GameMakerTexturePageItem> _items = [];
+    private List<GameMakerEmbeddedTexture> _madePages = [];
     private List<GameMakerTexturePageItem?> _made = [];
     private List<GameMakerTexturePageItem?> _templates = [];
 
@@ -34,7 +35,7 @@ public abstract class TextureFitEdit : EditCommand
     {
         if (_after is not null)
         {
-            _after.Restore(data, _items, true);
+            _after.Restore(data, _items, _madePages, true);
             for (var i = 0; i < _made.Count; i++)
                 if (_made[i] is { } item) Bind(data, i, item);
             return;
@@ -47,6 +48,7 @@ public abstract class TextureFitEdit : EditCommand
         _before = State.Of(data, touched);
         _templates = [.. requests.Select(r => r.Template)];
         _made = [.. Enumerable.Repeat<GameMakerTexturePageItem?>(null, requests.Count)];
+        _madePages = [];
         try
         {
             Place(data, layout, placements, evicted, pictures);
@@ -57,7 +59,7 @@ public abstract class TextureFitEdit : EditCommand
             // a step that throws halfway leaves no half edit behind: the history records nothing, so the data must be as before
             _items = [.. _made.OfType<GameMakerTexturePageItem>()];
             Revert(data);
-            (_before, _items, _made, _templates) = (null, [], [], []);
+            (_before, _items, _made, _templates, _madePages) = (null, [], [], [], []);
             throw;
         }
 
@@ -79,7 +81,7 @@ public abstract class TextureFitEdit : EditCommand
             payload[i] = given ?? (p.Request.Item is { } kept ? Old(kept, RectOf(kept)) : throw new InvalidOperationException("A new item needs a picture."));
         }
 
-        foreach (var space in layout.Spaces.Where(s => s.Created)) space.Page = NewPage(data, space, placements.First(p => p.Space == space).Request.Origin.TexturePage);
+        foreach (var space in layout.Spaces.Where(s => s.Created)) _madePages.Add(space.Page = NewPage(data, space, placements.First(p => p.Space == space).Request.Origin.TexturePage));
         foreach (var space in layout.Spaces)
             if (space.Page is { } made && (space.Width, space.Height) != (made.TextureData.Image.Width, made.TextureData.Image.Height)) PagePixels.Resize(made, space.Width, space.Height);
 
@@ -130,7 +132,7 @@ public abstract class TextureFitEdit : EditCommand
     public override void Revert(GameMakerData data)
     {
         if (_before is null) throw new InvalidOperationException("The edit was never applied.");
-        _before.Restore(data, _items, false);
+        _before.Restore(data, _items, _madePages, false);
         for (var i = 0; i < _made.Count; i++)
             if (_made[i] is not null && _templates[i] is { } old) Bind(data, i, old);
     }
@@ -205,13 +207,15 @@ public abstract class TextureFitEdit : EditCommand
             return state;
         }
 
-        /// <summary>Puts the saved state back. Pages and items the edit made are in the data file only in the state after it.</summary>
-        public void Restore(GameMakerData data, List<GameMakerTexturePageItem> madeItems, bool after)
+        /// <summary>
+        /// Puts the saved state back. Pages and items the edit made are in the data file only in the state after it. Only those come and go: a page another
+        /// edit made in between (a new sprite made again by a redo) is not this edit's to take out, and items still point at it.
+        /// </summary>
+        public void Restore(GameMakerData data, List<GameMakerTexturePageItem> madeItems, List<GameMakerEmbeddedTexture> madePages, bool after)
         {
-            var created = _pages.Select(p => p.Page).Where(p => !data.EmbeddedTextures.Contains(p)).ToList();
             if (after)
             {
-                foreach (var page in created)
+                foreach (var page in madePages.Where(p => !data.EmbeddedTextures.Contains(p)))
                 {
                     data.EmbeddedTextures.Add(page);
                     page.TextureInfo?.TexturePages.Add(new(page));
@@ -221,7 +225,7 @@ public abstract class TextureFitEdit : EditCommand
             }
             else
             {
-                foreach (var page in data.EmbeddedTextures.Where(p => !_pages.Any(s => s.Page == p)).ToList())
+                foreach (var page in madePages.Where(data.EmbeddedTextures.Contains))
                 {
                     data.EmbeddedTextures.Remove(page);
                     if (page.TextureInfo?.TexturePages is { } list && list.FirstOrDefault(r => ReferenceEquals(r.Resource, page)) is { } entry) list.Remove(entry);
