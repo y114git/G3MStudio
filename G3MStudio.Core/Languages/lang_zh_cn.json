@@ -3499,7 +3499,7 @@
     "pickSave": "脚本询问保存位置",
     "pick": "选择脚本 (.csx)",
     "title": "运行脚本",
-    "confirm": "运行 {name}？\n\n脚本可以更改数据文件中的任何内容，也可以读写这台电脑上的任何文件。更改无法撤销，可用“还原为已保存”恢复。只运行你信任的脚本。\n\n这里运行 UndertaleModTool 风格的 .csx 脚本，但只提供该工具的一部分函数：Data、FilePath、ScriptPath、ScriptMessage、ScriptWarning、ScriptError 和 ScriptQuestion（一律回答“是”）。需要对话框、反编译助手或界面的脚本会因编译错误而停止，错误会指出缺少的函数。",
+    "confirm": "运行 {name}？\n\n脚本可以更改数据文件中的任何内容，也可以读写这台电脑上的任何文件。更改无法撤销，可用“还原为已保存”恢复。只运行你信任的脚本。\n\n可以运行 UndertaleModTool 的 .csx 脚本：脚本的提问、文本输入和文件选择会以对话框打开。用 Windows Forms 或 WPF 创建自己窗口的脚本无法运行，并会给出说明。",
     "running": "正在运行 {name}...",
     "done": "{name} 已完成。",
     "failed": "{name} 失败：{reason}",

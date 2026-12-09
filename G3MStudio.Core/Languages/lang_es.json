@@ -3499,7 +3499,7 @@
     "pickSave": "El script pregunta dónde guardar",
     "pick": "Elige un script (.csx)",
     "title": "Ejecutar script",
-    "confirm": "¿Ejecutar {name}?\n\nUn script puede cambiar cualquier cosa del archivo de datos y leer y escribir cualquier archivo de este equipo. El cambio no se puede deshacer; Revertir al guardado es la vuelta atrás. Ejecuta solo scripts de confianza.\n\nSe ejecutan scripts .csx al estilo de UndertaleModTool, pero aquí solo existe parte de las funciones de esa herramienta: Data, FilePath, ScriptPath, ScriptMessage, ScriptWarning, ScriptError y ScriptQuestion (respondida con sí). Los scripts que necesitan diálogos, las ayudas del descompilador o la interfaz se detienen con un error de compilación que nombra la función que falta.",
+    "confirm": "¿Ejecutar {name}?\n\nUn script puede cambiar cualquier cosa del archivo de datos y leer y escribir cualquier archivo de este equipo. El cambio no se puede deshacer; Revertir al guardado es la vuelta atrás. Ejecuta solo scripts de confianza.\n\nAquí se ejecutan los scripts .csx de UndertaleModTool: sus preguntas, campos de texto y selectores de archivos se abren como diálogos. Un script que crea su propia ventana con Windows Forms o WPF no puede ejecutarse y lo indica.",
     "running": "Ejecutando {name}...",
     "done": "{name} terminó.",
     "failed": "{name} falló: {reason}",

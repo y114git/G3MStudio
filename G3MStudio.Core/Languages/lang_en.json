@@ -3499,7 +3499,7 @@
     "pickSave": "The script asks where to save",
     "pick": "Choose a script (.csx)",
     "title": "Run script",
-    "confirm": "Run {name}?\n\nA script can change anything in the data file and can read and write any file on this computer. The change cannot be undone; Revert to Saved is the way back. Only run scripts you trust.\n\nThis runs UndertaleModTool-style .csx scripts, but only part of that tool's functions exist here: Data, FilePath, ScriptPath, ScriptMessage, ScriptWarning, ScriptError and ScriptQuestion (answered yes). Scripts that need dialogs, the decompiler helpers or the UI stop with a compile error that names the missing function.",
+    "confirm": "Run {name}?\n\nA script can change anything in the data file and can read and write any file on this computer. The change cannot be undone; Revert to Saved is the way back. Only run scripts you trust.\n\nUndertaleModTool .csx scripts run here: their questions, text inputs and file pickers open as dialogs. A script that builds its own window with Windows Forms or WPF cannot run and says so.",
     "running": "Running {name}...",
     "done": "{name} finished.",
     "failed": "{name} failed: {reason}",
