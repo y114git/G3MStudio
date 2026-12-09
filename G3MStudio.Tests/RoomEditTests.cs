@@ -580,6 +580,21 @@ public sealed class RoomEditTests
     }
 
     [Fact]
+    public async Task TheElementListOfARoomWithoutLayersHoldsItsInstances()
+    {
+        // G3MLib reads rooms of files before GameMaker Studio 2 with an empty layer list, not a missing one
+        using var room = new GameMakerRoom { Layers = [] };
+        room.GameObjects.Add(new GameMakerRoom.GameObject { InstanceID = 100001 });
+        await HeadlessApp.Run(() =>
+        {
+            var list = new Editor.RoomElementList(room);
+            list.Show(null);
+            Assert.Single(list.Elements);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public async Task TheElementListDrawsItsRows()
     {
         using var data = TestData.Create(1);
