@@ -185,9 +185,13 @@ public sealed class WorkspaceImageSession : ImageSession, IDisposable
         get
         {
             using (_workspace.Lock.Read())
-                return new ResizeContext(FrameCount, [.. (_workspace.Data.TextureGroupInfo ?? []).Select(g => g.Name.Content ?? "")], SpriteResize.GroupOf(_workspace.Data, _sprite),
+            {
+                // an undo can take the sprite away while its tab is still open
+                if (_workspace.Data.Sprites.FirstOrDefault(s => s?.Name?.Content == _sprite) is not { } sprite) return null;
+                return new ResizeContext(sprite.Textures.Count, [.. (_workspace.Data.TextureGroupInfo ?? []).Select(g => g.Name.Content ?? "")], SpriteResize.GroupOf(_workspace.Data, _sprite),
                     PagesOf(_workspace.Data), TextureFit.AutomaticMaxSide(_workspace.Data), Box: true,
-                    FrameSizes: [.. _workspace.Data.Sprites.First(s => s?.Name?.Content == _sprite).Textures.Select(t => (t.Texture?.TargetWidth ?? 0, t.Texture?.TargetHeight ?? 0))]);
+                    FrameSizes: [.. sprite.Textures.Select(t => (t.Texture?.TargetWidth ?? 0, t.Texture?.TargetHeight ?? 0))]);
+            }
         }
     }
 

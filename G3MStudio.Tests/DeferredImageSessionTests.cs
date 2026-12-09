@@ -306,5 +306,15 @@ public sealed class DeferredImageSessionTests
     }
 
     [Fact]
+    public async Task ASpriteUndoneAwayUnderItsTabHasNoResizeContext()
+    {
+        using var dir = new TempDir();
+        using var workspace = await Open(dir);
+        using var session = new DeferredImageSession(workspace, "spr_gone");
+
+        Assert.Null(session.ResizeContext);
+    }
+
+    [Fact]
     public void TheImageEditsAreDeferredByDefault() => Assert.False(new G3MStudio.Core.Settings.ImageOptions().ApplyImmediately);
 }
