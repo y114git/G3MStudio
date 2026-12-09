@@ -66,7 +66,7 @@ public static class SpriteTemplate
     {
         if (item.TexturePage is not { } page) return;
         data.EmbeddedTextures.Remove(page);
-        if (page.TextureInfo?.TexturePages is { Count: > 0 } pages) pages.RemoveAt(pages.Count - 1);
+        if (page.TextureInfo?.TexturePages is { } pages && pages.FirstOrDefault(r => ReferenceEquals(r.Resource, page)) is { } entry) pages.Remove(entry);
         data.TexturePageItems.Remove(item);
     }
 
