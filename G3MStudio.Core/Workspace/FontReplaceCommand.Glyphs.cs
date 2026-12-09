@@ -52,8 +52,19 @@ public sealed partial class FontReplaceCommand
                 (_old, target.Texture) = (target.Texture, _grown);
             }
 
-            TakeAllCharacters(target);
-            Put(target, _after);
+            try
+            {
+                TakeAllCharacters(target);
+                Put(target, _after);
+            }
+            catch when (_grown is not null && _old is not null)
+            {
+                // a failed redo records nothing in the history, so the font gets its sheet back
+                target.Texture = _old;
+                SpriteTemplate.RemoveItem(data, _grown);
+                throw;
+            }
+
             return;
         }
 
