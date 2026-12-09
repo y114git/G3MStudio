@@ -56,18 +56,23 @@ public sealed class FramesImportCommand(string sprite, IReadOnlyList<byte[]> pic
     {
         var target = Find(data);
         _before = [.. target.Textures];
-        _added = [];
-        try
+        if (_added.Count > 0)
         {
-            foreach (var picture in pictures)
-            {
-                _added.Add(AddPicture(data, picture));
-            }
+            // a redo: the same items and pages, which later edits point at
+            foreach (var item in _added) SpriteTemplate.PutBack(data, item);
         }
-        catch
+        else
         {
-            TakeOut(data);
-            throw;
+            try
+            {
+                foreach (var picture in pictures) _added.Add(AddPicture(data, picture));
+            }
+            catch
+            {
+                TakeOut(data);
+                _added = [];
+                throw;
+            }
         }
 
         if (replace) target.Textures.Clear();
@@ -80,11 +85,10 @@ public sealed class FramesImportCommand(string sprite, IReadOnlyList<byte[]> pic
         return SpriteTemplate.AddItem(data, image);
     }
 
-    // The last page added goes first: a page leaves the end of its group's list.
+    // The last page added goes first: a page leaves the end of its group's list. The items are kept for a redo.
     private void TakeOut(GameMakerData data)
     {
         foreach (var item in Enumerable.Reverse(_added)) SpriteTemplate.RemoveItem(data, item);
-        _added = [];
     }
 
     public override void Revert(GameMakerData data)

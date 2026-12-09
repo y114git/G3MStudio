@@ -50,6 +50,14 @@ public sealed class FrameOwnPictureCommand(string sprite, int frame, byte[] pict
     {
         var entry = Entry(data);
         var old = entry.Texture ?? throw new InvalidOperationException($"Frame {frame} of '{sprite}' has no picture.");
+        if (_item is not null)
+        {
+            // a redo: the same item and page, which later edits point at
+            SpriteTemplate.PutBack(data, _item);
+            (_before, entry.Texture) = (old, _item);
+            return;
+        }
+
         using var image = ReplaceFrameCommand.ReadPicture(picture);
         // The frame keeps its place inside the sprite's box (or takes the one asked for); a larger picture grows the box of the frame.
         var (x, y) = at ?? (old.TargetX, old.TargetY);

@@ -92,8 +92,7 @@ public sealed partial class FontReplaceCommand(string font, byte[] fontFile, boo
         if (_grown is not null)
         {
             target.Texture = _old ?? throw new InvalidOperationException("The font lost its old sheet.");
-            SpriteTemplate.RemoveItem(data, _grown);
-            _grown = null;
+            SpriteTemplate.RemoveItem(data, _grown); // kept for a redo
         }
 
         if (_oldGlyphs is not null) (target.Glyphs, target.RangeStart, target.RangeEnd) = (_oldGlyphs, _oldRange.Start, _oldRange.End);

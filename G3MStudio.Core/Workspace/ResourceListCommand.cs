@@ -136,8 +136,14 @@ public sealed class ResourceListCommand : EditCommand
                 _item = new GameMakerTimeline { Name = name };
                 data.Timelines.Add((GameMakerTimeline)_item);
                 break;
+            // A redo brings back the same sprite or font with its page and item: the edits after it hold those objects.
             case "sprites":
-                _newSprite = SpriteTemplate.Create(data, _name);
+                if (_newSprite is { Textures: [{ Texture: { } kept }, ..] })
+                {
+                    SpriteTemplate.PutBack(data, kept);
+                    data.Sprites.Add(_newSprite);
+                }
+                else _newSprite = SpriteTemplate.Create(data, _name);
                 _item = _newSprite;
                 break;
             case "shaders":
@@ -149,7 +155,8 @@ public sealed class ResourceListCommand : EditCommand
                 data.Rooms.Add((GameMakerRoom)_item);
                 break;
             case "fonts":
-                _item = NewFont(data, name);
+                if (_item is GameMakerFont && _newFontSheet is { } sheet) SpriteTemplate.PutBack(data, sheet);
+                else if (_item is not GameMakerFont) _item = NewFont(data, name);
                 data.Fonts.Add((GameMakerFont)_item);
                 break;
             case "sequences":

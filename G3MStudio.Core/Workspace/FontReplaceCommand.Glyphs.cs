@@ -45,6 +45,13 @@ public sealed partial class FontReplaceCommand
         _before ??= Capture(target);
         if (_after is not null)
         {
+            if (_grown is not null)
+            {
+                // a redo of a grown sheet: the same item and page, which later edits point at
+                SpriteTemplate.PutBack(data, _grown);
+                (_old, target.Texture) = (target.Texture, _grown);
+            }
+
             TakeAllCharacters(target);
             Put(target, _after);
             return;
@@ -89,8 +96,7 @@ public sealed partial class FontReplaceCommand
 
         foreach (var (glyph, r) in target.Glyphs.Zip(rects)) (glyph.SourceX, glyph.SourceY, glyph.SourceWidth, glyph.SourceHeight, glyph.Shift, glyph.Offset) = (r.X, r.Y, r.Width, r.Height, r.Shift, r.Offset);
         (target.Ascender, target.LineHeight) = (ascender, target.LineHeight == 0 ? 0 : lineHeight);
-        // A grown sheet is drawn again on redo: its page left the file on undo.
-        if (_grown is null) _after = Capture(target);
+        _after = Capture(target);
     }
     // With allCharacters, the font gets one glyph for every character of the file (the same glyph objects on redo).
     private void TakeAllCharacters(GameMakerFont target)

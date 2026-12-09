@@ -70,6 +70,21 @@ public static class SpriteTemplate
         data.TexturePageItems.Remove(item);
     }
 
+    /// <summary>
+    /// Puts an item that <see cref="RemoveItem"/> took out back in, with its page: a redo brings back the same objects, since the edits after it
+    /// (a texture fit, an image edit) hold those objects and would otherwise write to ones that are no longer in the file.
+    /// </summary>
+    public static void PutBack(GameMakerData data, GameMakerTexturePageItem item)
+    {
+        if (item.TexturePage is { } page && !data.EmbeddedTextures.Contains(page))
+        {
+            data.EmbeddedTextures.Add(page);
+            page.TextureInfo?.TexturePages.Add(new(page));
+        }
+
+        if (!data.TexturePageItems.Contains(item)) data.TexturePageItems.Add(item);
+    }
+
     /// <summary>Adds the sprite to the data file with <paramref name="use"/> as its only frame, or with a blank frame on a page of its own when there is none.</summary>
     public static GameMakerSprite Create(GameMakerData data, string name, GameMakerTexturePageItem? use = null)
     {

@@ -21,6 +21,7 @@ public sealed partial class SpriteFromAreaCommand(string page, (int X, int Y, in
     private GameMakerTexturePageItem? _added;
     private GameMakerSprite? _created;
     private GameMakerSprite.TextureEntry? _entry;
+    private GameMakerTexturePageItem? _item; // set once applied: a redo brings back the same item, sprite and frame, which later edits point at
 
     public override string Kind => Name;
 
@@ -43,14 +44,14 @@ public sealed partial class SpriteFromAreaCommand(string page, (int X, int Y, in
     {
         var texture = data.EmbeddedTextures.FirstOrDefault(t => t?.Name?.Content == page) ?? throw new InvalidOperationException($"Texture page '{page}' does not exist.");
         if (Problem(texture, x, y, width, height) is { } problem) throw new InvalidOperationException(problem);
-        var item = Existing(data, texture, x, y, width, height);
-        _added = null;
-        if (item is null)
+        var item = _item ?? Existing(data, texture, x, y, width, height);
+        if (_item is null)
         {
-            item = NewItem(texture, x, y, width, height);
-            data.TexturePageItems.Add(item);
-            _added = item;
+            _added = null;
+            item ??= _added = NewItem(texture, x, y, width, height);
         }
+
+        if (_added is not null) data.TexturePageItems.Add(_added);
 
         try
         {
@@ -60,12 +61,13 @@ public sealed partial class SpriteFromAreaCommand(string page, (int X, int Y, in
                     break;
                 case NewSprite:
                     if (!RenameService.IsValidName(sprite) || RenameService.IsNameInUse(data, sprite)) throw new InvalidOperationException($"'{sprite}' is not a free plain name.");
-                    _created = SpriteTemplate.Create(data, sprite, item);
+                    if (_created is not null) data.Sprites.Add(_created);
+                    else _created = SpriteTemplate.Create(data, sprite, item);
                     break;
                 case AddFrame:
                     var target = data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite) ?? throw new InvalidOperationException($"Sprite '{sprite}' does not exist.");
                     if (target.Width != width || target.Height != height) throw new InvalidOperationException($"The sprite is {target.Width} by {target.Height}, the area is {width} by {height}.");
-                    _entry = new GameMakerSprite.TextureEntry { Texture = item };
+                    _entry ??= new GameMakerSprite.TextureEntry { Texture = item };
                     target.Textures.Add(_entry);
                     break;
                 default:
@@ -77,24 +79,16 @@ public sealed partial class SpriteFromAreaCommand(string page, (int X, int Y, in
             if (_added is not null) data.TexturePageItems.Remove(_added);
             throw;
         }
+
+        _item = item;
     }
 
     public override void Revert(GameMakerData data)
     {
-        if (_created is not null)
-        {
-            data.Sprites.Remove(_created);
-            _created = null;
-        }
-
-        if (_entry is not null)
-        {
-            data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite)?.Textures.Remove(_entry);
-            _entry = null;
-        }
-
+        // what this edit added is kept for a redo
+        if (_created is not null) data.Sprites.Remove(_created);
+        if (_entry is not null) data.Sprites.FirstOrDefault(s => s?.Name?.Content == sprite)?.Textures.Remove(_entry);
         if (_added is not null) data.TexturePageItems.Remove(_added);
-        _added = null;
     }
 }
 #pragma warning restore CA1001
