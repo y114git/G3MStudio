@@ -70,7 +70,7 @@ public sealed partial class RoomPreview : DockPanel
             var bar = new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Margin = new Thickness(8, 8, 8, 4), Children = { _tool, EditButtons(), ViewButtons(), _placeHint } };
             SetDock(bar, Avalonia.Controls.Dock.Top);
             Children.Add(bar);
-            if (room.Layers is not null)
+            if (workspace.Data.IsGameMaker2())
             {
                 var layers = _layers = new RoomLayersPanel(room, workspace);
                 layers.LockChanged += ApplyLocks;

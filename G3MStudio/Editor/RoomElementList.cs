@@ -80,7 +80,7 @@ public sealed class RoomElementList : ListBox
     /// <summary>Lists the elements of the layer, or of every layer when none is given.</summary>
     public void Show(Layer? layer)
     {
-        Elements = _room.Layers is null ? [.. _room.GameObjects ?? []] : [.. (layer is null ? _room.Layers : [layer]).SelectMany(Of)];
+        Elements = _room.Layers is not { Count: > 0 } ? [.. _room.GameObjects ?? []] : [.. (layer is null ? _room.Layers : [layer]).SelectMany(Of)];
         IsVisible = Elements.Count > 0; // an empty list would only be a blank band under the canvas
         Refill([]);
     }
