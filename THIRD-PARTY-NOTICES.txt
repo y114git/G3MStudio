@@ -16,6 +16,9 @@ G3MStudio is licensed under the GNU General Public License v3 (see LICENSE). It 
 | Silk.NET.OpenAL and Silk.NET.Core (OpenAL bindings) | MIT | Copyright (c) .NET Foundation and Contributors |
 | Silk.NET.OpenAL.Soft.Native (OpenAL Soft) | LGPL-2.0-or-later | Copyright (c) OpenAL Soft authors; linked dynamically as a separate native library, not modified; replace it by putting your own build (soft_oal.dll, libopenal.so or libopenal.dylib) next to the program; source at https://github.com/kcat/openal-soft, see docs/design/audio.md |
 | G3MLib | GPL-3.0-only | Copyright (c) y114git |
+| Microsoft.CodeAnalysis (Roslyn C# scripting, through G3MLib) | MIT | Copyright (c) .NET Foundation and Contributors |
+| SharpZipLib (through G3MLib) | MIT | Copyright (c) 2000-2018 SharpZipLib Contributors |
+| Newtonsoft.Json (through G3MLib) | MIT | Copyright (c) 2007 James Newton-King |
 
 MIT License
 
