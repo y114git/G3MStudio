@@ -155,6 +155,15 @@ public static class GmlSymbols
         return found;
     }
 
+    /// <summary>The token where the local (var, static or parameter) that the name at the token means is declared, in the function the token stands in (or the code outside every function), or -1.</summary>
+    public static int LocalDeclarationAt(GmlDoc doc, int token)
+    {
+        var owners = FunctionOwners(doc);
+        int[] own = [.. Enumerable.Range(0, owners.Length).Where(i => owners[i] == owners[token])];
+        var (locals, _) = GmlScopes.Declarations(doc.Text, [.. own.Select(i => doc.Tokens[i])]);
+        return locals.TryGetValue(doc.Slice(token), out var at) ? own[at] : -1;
+    }
+
     /// <summary>Per token, the token index of the innermost function keyword it stands in, or -1 for the code outside every function.</summary>
     private static int[] FunctionOwners(GmlDoc doc)
     {

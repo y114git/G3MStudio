@@ -56,7 +56,7 @@ public sealed partial class CodeEditorTab
         }
 
         if (member && IsObjectName(owner)) return InstanceVariable(doc, owner, word) ?? Builtin(word);
-        if (!member && DeclarationOffset(word) is { } declared) return new NavTarget(NavKind.Local, "", word, declared);
+        if (!member && DeclarationOffset(word, token) is { } declared) return new NavTarget(NavKind.Local, "", word, declared);
         if (member && owner == "global" && (DeclarationsOf(doc).Globals.TryGetValue(word, out var globalvar) ? globalvar : AssignmentOf(doc, word, global: true)) is { } here)
             return new NavTarget(NavKind.Local, "", word, doc.Start(here));
         if (!member && GmlNames.Definitions(_workspace)(word) is { } key)

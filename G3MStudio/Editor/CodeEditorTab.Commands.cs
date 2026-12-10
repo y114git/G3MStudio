@@ -98,13 +98,17 @@ public sealed partial class CodeEditorTab
         else if (Editor.Text.IndexOf('"' + name + '"', StringComparison.Ordinal) is var literal and >= 0) MoveCaret(literal + 1); // a name made by variable_instance_set and the like
     }
 
-    /// <summary>Where a name is declared in this text: a function block or a var, static, global or parameter, or an enum member, as an offset. Null when it is not.</summary>
-    public int? DeclarationOffset(string name)
+    /// <summary>
+    /// Where a name is declared in this text: a function block or a var, static, global or parameter, or an enum member, as an offset. Null when it is not.
+    /// With the token of a use, a var, static or parameter counts only in the function that use stands in.
+    /// </summary>
+    public int? DeclarationOffset(string name, int token = -1)
     {
         var doc = Doc;
         if (Outline(doc).FirstOrDefault(o => o.Name == name && o.Kind is "function" or "enum" or "macro") is { } item) return item.Offset;
         var (locals, globals) = DeclarationsOf(doc);
-        if (locals.TryGetValue(name, out var local) || globals.TryGetValue(name, out local)) return doc.Start(local);
+        var local = !locals.TryGetValue(name, out var first) ? -1 : token >= 0 ? GmlSymbols.LocalDeclarationAt(doc, token) : first;
+        if (local >= 0 || globals.TryGetValue(name, out local)) return doc.Start(local);
         return GmlSymbols.EnumMemberOf(doc, name) is { } member ? doc.Start(member.Token) : null;
     }
 

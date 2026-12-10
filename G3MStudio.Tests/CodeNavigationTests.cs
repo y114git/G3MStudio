@@ -172,6 +172,21 @@ public sealed class CodeNavigationTests
     }
 
     [Fact]
+    public async Task ALocalLeadsToItsDeclarationInItsOwnFunction()
+    {
+        await WithTab((tab, _) =>
+        {
+            tab.Editor.Text = "function a() { var count = 1; return count; }\nfunction b(count) { return count; }\nfunction c() { return count; }\n";
+            var second = tab.Text.IndexOf("count", tab.Text.IndexOf("function b", StringComparison.Ordinal), StringComparison.Ordinal);
+            Assert.Equal(tab.Text.IndexOf("count", StringComparison.Ordinal), tab.TargetAt(tab.Text.IndexOf("return count", StringComparison.Ordinal) + 8)?.Offset);
+            Assert.Equal(second, tab.TargetAt(tab.Text.IndexOf("return count", second, StringComparison.Ordinal) + 8)?.Offset);
+            // c has no local of that name: the locals of a and b are not its declaration.
+            Assert.Null(tab.TargetAt(tab.Text.LastIndexOf("count", StringComparison.Ordinal) + 1));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public async Task TheTextAreaGetsItsOwnCursorBackWhenTheUnderlineGoes()
     {
         await WithTab((tab, _) =>
