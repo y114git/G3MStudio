@@ -156,7 +156,9 @@ public sealed partial class CodeEditorTab
         var span = wanted && point is { } at ? NameSpan(at) : null;
         if (_link.Span == span) return;
         _link.Span = span;
-        Editor.TextArea.Cursor = span is null ? null : new Cursor(StandardCursorType.Hand);
+        // Cleared, not set to null: a local null would hide the I-beam the editor theme gives the text area.
+        if (span is null) Editor.TextArea.ClearValue(InputElement.CursorProperty);
+        else Editor.TextArea.Cursor = new Cursor(StandardCursorType.Hand);
         Editor.TextArea.TextView.InvalidateLayer(KnownLayer.Text);
     }
 

@@ -109,4 +109,27 @@ public sealed class CodeNavigationTests
             return Task.CompletedTask;
         });
     }
+
+    [Fact]
+    public async Task TheTextAreaGetsItsOwnCursorBackWhenTheUnderlineGoes()
+    {
+        await WithTab((tab, _) =>
+        {
+            EditorOptions.SetNavigation(Core.Settings.CodeNavigation.CtrlClick, false, true);
+            tab.Editor.Text = "helper(1);\n";
+            tab.UpdateLayout();
+            var area = tab.Editor.TextArea;
+            var before = area.Cursor;
+            // A point of the editor over "helper".
+            var point = Enumerable.Range(0, 400).Select(x => new Avalonia.Point(x, 8)).First(p => tab.Editor.GetPositionFromPoint(p) is { IsAtEndOfLine: false } position && tab.Editor.Document.GetOffset(position.Location) == 2);
+            tab.ShowLinkAt(Avalonia.Input.KeyModifiers.Control, point);
+            Assert.NotNull(tab.LinkSpan);
+            Assert.True(area.IsSet(Avalonia.Input.InputElement.CursorProperty));
+            tab.ShowLinkAt(Avalonia.Input.KeyModifiers.None, null);
+            Assert.Null(tab.LinkSpan);
+            Assert.False(area.IsSet(Avalonia.Input.InputElement.CursorProperty));
+            Assert.Same(before, area.Cursor);
+            return Task.CompletedTask;
+        });
+    }
 }
