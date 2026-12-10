@@ -305,6 +305,10 @@ public interface IShell : IOrganizeShell
 
     void MoveResourceDown();
 
+    void MoveResourceTop();
+
+    void MoveResourceBottom();
+
     void EnableProject();
 
     void SyncProject();

@@ -165,8 +165,10 @@ public static partial class AppCommands
         Add("edit.reveal", null, shell.RevealInExplorer, WorkspaceOpen);
         Add("edit.toggleFavourite", null, shell.ToggleFavourite, WorkspaceOpen);
         Add("edit.addTag", null, shell.AddTag, WorkspaceOpen);
-        Add("edit.moveUp", null, shell.MoveResourceUp, ResourceSelected);
-        Add("edit.moveDown", null, shell.MoveResourceDown, ResourceSelected);
+        Add("edit.moveUp", "Ctrl+Alt+Up", shell.MoveResourceUp, ResourceSelected);
+        Add("edit.moveDown", "Ctrl+Alt+Down", shell.MoveResourceDown, ResourceSelected);
+        Add("edit.moveTop", "Ctrl+Alt+Home", shell.MoveResourceTop, ResourceSelected);
+        Add("edit.moveBottom", "Ctrl+Alt+End", shell.MoveResourceBottom, ResourceSelected);
         Add("edit.copyName", null, shell.CopyName, ResourceSelected);
         Add("edit.findUnreferenced", null, shell.FindUnreferenced, WorkspaceOpen);
         Add("edit.findChildren", null, shell.FindChildren, WorkspaceOpen);

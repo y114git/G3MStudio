@@ -139,7 +139,8 @@ public partial class ExplorerView
         {
             ClearDrop();
             if (e.DataTransfer.TryGetValue(ResourceDrag.Keys) is not { } text || DropTarget(e) is not { } target) return;
-            DropOnto?.Invoke(target, [.. text.Split('\n', StringSplitOptions.RemoveEmptyEntries)], e.KeyModifiers.HasFlag(KeyModifiers.Control));
+            if (target.IsItem) ReorderOnto?.Invoke(text.Trim(), target);
+            else DropOnto?.Invoke(target, [.. text.Split('\n', StringSplitOptions.RemoveEmptyEntries)], e.KeyModifiers.HasFlag(KeyModifiers.Control));
             e.Handled = true;
         });
         List.AddHandler(TextInputEvent, OnTextInput, Avalonia.Interactivity.RoutingStrategies.Tunnel);

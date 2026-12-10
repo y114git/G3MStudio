@@ -102,6 +102,38 @@ public static class AssetNumbersApply
         return new AssetNumbersResult(list.Sum(e => e.Numbers), list.Count, [.. failed.Distinct().Order(StringComparer.Ordinal)]);
     }
 
+    /// <summary>
+    /// The code entries that hold a number standing for one of these assets of a type (draw_sprite(5, ...)), with how many: moving the assets in their list changes those numbers' meaning.
+    /// The asset types the editor offers numbers for are covered (<see cref="Settings.AssetNumberTypes.All"/>); a number the table cannot tie to a function is not found.
+    /// </summary>
+    public static async Task<IReadOnlyList<(string Entry, int Count)>> FindIdUsesAsync(Workspace workspace, string type, IReadOnlySet<string> assets, CancellationToken cancellationToken = default)
+    {
+        if (!Settings.AssetNumberTypes.All.Contains(type) || assets.Count == 0) return [];
+        AssetNames names;
+        string[] entries;
+        GlobalDecompileContext context;
+        using (workspace.Lock.Read())
+        {
+            names = new AssetNames(workspace.Data);
+            entries = [.. workspace.Data.Code.Where(c => c.ParentEntry is null).Select(c => c.Name?.Content).OfType<string>()];
+            context = workspace.DecompileContext();
+        }
+
+        var parameters = ParametersFor(workspace);
+        var found = new ConcurrentBag<(string, int)>();
+        await Parallel.ForEachAsync(entries, new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Environment.ProcessorCount }, (entry, _) =>
+        {
+            if (TryDecompile(workspace, entry, context) is { } text)
+            {
+                var count = AssetNumberReplacer.Find(text, names, parameters, workspace.Gms2OrLater, t => t == type).Count(e => assets.Contains(e.Name));
+                if (count > 0) found.Add((entry, count));
+            }
+
+            return ValueTask.CompletedTask;
+        });
+        return [.. found.OrderBy(f => f.Item1, StringComparer.Ordinal)];
+    }
+
     private static string? TryDecompile(Workspace workspace, string entry, GlobalDecompileContext context)
     {
         try

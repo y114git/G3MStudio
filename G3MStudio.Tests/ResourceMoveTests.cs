@@ -32,4 +32,33 @@ public sealed class ResourceMoveTests
         Assert.Equal("obj_1,obj_0,obj_2", Order(data));
         Assert.Throws<InvalidOperationException>(() => new ResourceMoveCommand("objects", "obj_1", -1).Apply(data));
     }
+
+    [Fact]
+    public void AnEntryMovesOntoAnotherPlaceOrAnEndKeepsItsReferencesAndUndoPutsTheOrderBack()
+    {
+        using var data = TestData.Create(4);
+        var history = new EditHistory(data);
+        var (parent, child) = (data.GameObjects[0], data.GameObjects[3]);
+        child.ParentId = parent;
+
+        Assert.Equal(["obj_0", "obj_1", "obj_2"], ResourceMoveCommand.Affected(data, "objects", "obj_0", 0, "obj_2"));
+        Assert.False(ResourceMoveCommand.CanMoveTo(data, "objects", "obj_0", ResourceMoveCommand.Top));
+        Assert.True(ResourceMoveCommand.CanMoveTo(data, "objects", "obj_0", ResourceMoveCommand.Bottom));
+        Assert.Empty(ResourceMoveCommand.Affected(data, "objects", "obj_0", 0, "missing"));
+
+        var command = ResourceMoveCommand.To("objects", "obj_0", "obj_2");
+        history.Execute(command);
+        Assert.Equal("obj_1,obj_2,obj_0,obj_3", Order(data));
+        Assert.Same(parent, child.ParentId); // a reference is by object, so it follows the move
+        history.Execute(ResourceMoveCommand.To("objects", "obj_3", ResourceMoveCommand.Top));
+        Assert.Equal("obj_3,obj_1,obj_2,obj_0", Order(data));
+        history.Undo();
+        history.Undo();
+        Assert.Equal("obj_0,obj_1,obj_2,obj_3", Order(data));
+        Assert.Same(parent, child.ParentId);
+
+        // The journal keeps the target too.
+        EditCommand.Create(command.Kind, command.Args).Apply(data);
+        Assert.Equal("obj_1,obj_2,obj_0,obj_3", Order(data));
+    }
 }

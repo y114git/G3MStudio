@@ -126,18 +126,44 @@ public partial class MainWindow
         return null;
     }
 
-    /// <summary>Deletes the selected resource after a question, or says why it cannot go: a resource that something uses stays.</summary>
     public void MoveResourceUp() => MoveResource(-1);
 
     public void MoveResourceDown() => MoveResource(1);
 
-    // Swaps the selected entry with its neighbour; at the end of the list nothing happens.
-    private void MoveResource(int by)
+    public void MoveResourceTop() => MoveResource(0, ResourceMoveCommand.Top);
+
+    public void MoveResourceBottom() => MoveResource(0, ResourceMoveCommand.Bottom);
+
+    private void MoveResource(int by, string to = "")
     {
         if (Workspaces.Current is not { } workspace) return;
         var key = Explorer.SelectedKey ?? (Docking.ActiveTabId is { } id ? Docking.Tabs.Get(id)?.Key : null);
-        if (key is null || ResourceTypes.SplitKey(key) is not var (type, name) || !ResourceMoveCommand.CanMove(workspace.Data, type, name, by)) return;
-        workspace.Edit(new ResourceMoveCommand(type, name, by));
+        if (key is null || ResourceTypes.SplitKey(key) is not var (type, name)) return;
+        MoveResourceAsync(workspace, type, name, by, to).Forget();
+    }
+
+    /// <summary>
+    /// Moves a resource in its list as one undo step. The IDs of the resources it passes change, so it asks first, and it refuses while code holds a number that stands for one of them
+    /// (that number would then mean another resource). False when nothing moved.
+    /// </summary>
+    public async Task<bool> MoveResourceAsync(Workspace workspace, string type, string name, int by, string to = "")
+    {
+        IReadOnlyList<string> affected;
+        using (workspace.Lock.Read()) affected = ResourceMoveCommand.Affected(workspace.Data, type, name, by, to);
+        if (affected.Count == 0) return false;
+        var uses = await AssetNumbersApply.FindIdUsesAsync(workspace, type, affected.ToHashSet(StringComparer.Ordinal));
+        if (uses.Count > 0)
+        {
+            var entries = string.Join(", ", uses.Take(3).Select(u => workspace.Nicknames.CodeLabel(u.Entry))) + (uses.Count > 3 ? $" (+{uses.Count - 3})" : "");
+            Notify(NotificationLevel.Error, Loc.Current.Format("explorer.moveRefused", ("name", workspace.Nicknames.Both(type, name)), ("count", uses.Sum(u => u.Count)), ("entries", entries)));
+            return false;
+        }
+
+        var text = Loc.Current.Format("explorer.moveAsk", ("name", workspace.Nicknames.Both(type, name)), ("count", affected.Count));
+        if (!await Confirm(Prompts.MoveResource, Loc.Current["explorer.moveTitle"], text, "common.move")) return false;
+        ResourceMoveCommand command = to.Length > 0 ? ResourceMoveCommand.To(type, name, to) : new(type, name, by);
+        if (!workspace.Edit(command)) Queued();
+        return true;
     }
 
     /// <summary>Deletes every selected resource as one undo step, after one question that lists what uses them.</summary>
@@ -258,6 +284,8 @@ public partial class MainWindow
             List<MenuItem> order = [];
             if (ResourceMoveCommand.CanMove(Workspaces.Current.Data, row.Key, row.Text, -1)) order.Add(Item("edit.moveUp"));
             if (ResourceMoveCommand.CanMove(Workspaces.Current.Data, row.Key, row.Text, 1)) order.Add(Item("edit.moveDown"));
+            if (ResourceMoveCommand.CanMoveTo(Workspaces.Current.Data, row.Key, row.Text, ResourceMoveCommand.Top)) order.Add(Item("edit.moveTop"));
+            if (ResourceMoveCommand.CanMoveTo(Workspaces.Current.Data, row.Key, row.Text, ResourceMoveCommand.Bottom)) order.Add(Item("edit.moveBottom"));
             if (order.Count > 0) menu.Items.Add(new Separator());
             foreach (var item in order) menu.Items.Add(item);
             if (ResourceListCommand.Deletable.Contains(row.Key) || ResourceListCommand.IsTableEntry(row.Key)) menu.Items.Add(Item("edit.delete"));

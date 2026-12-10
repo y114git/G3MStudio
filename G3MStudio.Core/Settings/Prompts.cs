@@ -28,6 +28,7 @@ public static class Prompts
     public const string CopyKeepOrganize = "copyKeepOrganize";
     public const string DeleteResource = "deleteResource";
     public const string DeleteMany = "deleteMany";
+    public const string MoveResource = "moveResource";
     public const string MultiFolder = "multiFolder";
     public const string ReplaceFont = "replaceFont";
     public const string RevertToSaved = "revertToSaved";
@@ -48,6 +49,7 @@ public static class Prompts
         new(CopyKeepOrganize),
         new(DeleteResource, false),
         new(DeleteMany, false),
+        new(MoveResource, false), // a warning that the IDs change: ask, or always go ahead
         new(MultiFolder, false), // a warning with one way on: the only choices are to ask or to go ahead
         new(ReplaceFont),
         new(RevertToSaved),

@@ -45,6 +45,10 @@ internal sealed class FakeShell : IShell
     public void MoveResourceUp() { }
 
     public void MoveResourceDown() { }
+
+    public void MoveResourceTop() { }
+
+    public void MoveResourceBottom() { }
     public void DeleteResource() { }
     public void Zoom(int step) { }
     public void Exit() { }

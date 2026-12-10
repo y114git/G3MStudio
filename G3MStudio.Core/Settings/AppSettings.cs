@@ -284,6 +284,9 @@ public sealed record AppSettings
     /// <summary>The Explorer leaves out the data group (Strings, Variables, Functions and the other data lists).</summary>
     public bool ExplorerHideData { get; init; }
 
+    /// <summary>Resources of a type can be reordered by dragging them in the Explorer. Off by default: a new order changes the IDs of the resources.</summary>
+    public bool ExplorerAllowReorder { get; init; }
+
     /// <summary>Folders and collections start open in the Explorer.</summary>
     public bool ExplorerFoldersOpen { get; init; } = true;
 

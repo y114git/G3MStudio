@@ -37,6 +37,8 @@ public sealed partial class SettingsPage
         dataOpen.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { ExplorerOpenDataOnSearch = dataOpen.IsChecked == true }); };
         var dataHide = new CheckBox { Name = "ExplorerHideData", Tag = Loc.Current["settings.explorerHideData"], Content = Loc.Current["settings.explorerHideData"], IsChecked = s.ExplorerHideData };
         dataHide.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { ExplorerHideData = dataHide.IsChecked == true }); };
+        var allowReorder = new CheckBox { Name = "ExplorerAllowReorder", Tag = Loc.Current["settings.explorerAllowReorder"], Content = Loc.Current["settings.explorerAllowReorder"], IsChecked = s.ExplorerAllowReorder };
+        allowReorder.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { ExplorerAllowReorder = allowReorder.IsChecked == true }); };
         var anonymous = Visibility("ExplorerAnonymousFunctions", "settings.explorerAnonymous", s.ExplorerAnonymousFunctions, (x, v) => x with { ExplorerAnonymousFunctions = v });
         var structs = Visibility("ExplorerStructConstructors", "settings.explorerStructs", s.ExplorerStructConstructors, (x, v) => x with { ExplorerStructConstructors = v });
         var inner = Visibility("ExplorerInnerFunctions", "settings.explorerInner", s.ExplorerInnerFunctions, (x, v) => x with { ExplorerInnerFunctions = v });
@@ -57,6 +59,6 @@ public sealed partial class SettingsPage
             MinWidth = Wide(15),
         };
         start.SelectionChanged += (_, _) => { if (!_building && start.SelectedIndex >= 0) _store.Update(x => x with { SpritePreviewFirstVisible = start.SelectedIndex == 0 }); };
-        return [folderView, counts, open, typesFolded, dataOpen, dataHide, hideCode, hideBroken, anonymous, structs, inner, Row("settings.explorerSort", sort), Row("settings.spritePreviewStart", start), Row("settings.explorerIconSize", thumbSize, new TextBlock { Text = Loc.Current["settings.pixelUnit"], VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center })];
+        return [folderView, counts, open, typesFolded, dataOpen, dataHide, allowReorder, hideCode, hideBroken, anonymous, structs, inner, Row("settings.explorerSort", sort), Row("settings.spritePreviewStart", start), Row("settings.explorerIconSize", thumbSize, new TextBlock { Text = Loc.Current["settings.pixelUnit"], VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center })];
     }
 }

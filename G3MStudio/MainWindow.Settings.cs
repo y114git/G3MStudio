@@ -223,6 +223,7 @@ public partial class MainWindow
         Editor.EditorOptions.SetLayout(s.CodeTabWidth, s.CodeBracketColors, s.CodeLigatures, s.CodeLiveCheck);
         Editor.EditorOptions.SetHoverDelay(s.CodeHoverDelayMs);
         Editor.EditorOptions.SetNavigation(s.CodeNavigate, s.CodeNavigatePreview, s.CodeNavigateUnderline);
+        Explorer.AllowReorder = s.ExplorerAllowReorder;
         _search.Configure(Math.Clamp(s.SearchContextLines, 0, 3), Math.Max(100, s.SearchMaxResults), s.SearchLive);
         Editor.EditorOptions.SetAssetNumbers(s.CodeAssetNumbers, s.CodeAssetNumberTypes);
         Editor.EditorOptions.SetLintOff(s.CodeLintOff);

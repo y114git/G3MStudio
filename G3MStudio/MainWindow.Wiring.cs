@@ -50,6 +50,10 @@ public sealed partial class MainWindow
         Explorer.CurrentSettings = () => Workspaces.Settings.Current;
         Explorer.EditSettings = change => Workspaces.Settings.Update(change);
         Explorer.DropOnto = DropOntoRow;
+        Explorer.ReorderOnto = (key, target) =>
+        {
+            if (Workspaces.Current is { } open && ResourceTypes.SplitKey(key) is var (type, name)) MoveResourceAsync(open, type, name, 0, target.Text).Forget();
+        };
         Explorer.ViewToggleRequested += ToggleFolderView;
         Explorer.OptionsFoldChanged += folded => Workspaces.Settings.Update(x => x with { ExplorerOptionsFolded = folded });
         Explorer.ZoomChanged += zoom => Workspaces.Settings.Update(x => x with { ExplorerZoom = zoom }, notify: false);

@@ -120,8 +120,18 @@ public partial class ExplorerView : UserControl
     /// <summary>Whether a row takes dropped resources: a folder, a collection, or a tag.</summary>
     public static bool AcceptsDrop(ExplorerRow row) => row.Kind is ExplorerRowKind.Folder or ExplorerRowKind.Collection || row.Kind == ExplorerRowKind.Type && row.Key.StartsWith(ExplorerModel.TagPrefix, StringComparison.Ordinal);
 
-    private static ExplorerRow? DropTarget(DragEventArgs e) =>
-        (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>()?.DataContext is ExplorerRow row && AcceptsDrop(row) ? row : null;
+    /// <summary>Resources can be reordered: one dragged onto another resource of its type takes that place (Settings > Explorer; off by default).</summary>
+    public bool AllowReorder { get; set; }
+
+    /// <summary>A resource (its tab key) was dropped onto another entry of its type to take its place.</summary>
+    public Action<string, ExplorerRow>? ReorderOnto { get; set; }
+
+    private ExplorerRow? DropTarget(DragEventArgs e) =>
+        (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>()?.DataContext is ExplorerRow row && (AcceptsDrop(row) || CanReorderOnto(row, e)) ? row : null;
+
+    // One entry dragged onto another of the same type; several selected entries are not reordered.
+    private bool CanReorderOnto(ExplorerRow row, DragEventArgs e) =>
+        AllowReorder && row.IsItem && e.DataTransfer.TryGetValue(ResourceDrag.Keys)?.Split('\n', StringSplitOptions.RemoveEmptyEntries) is [var key] && ResourceTypes.SplitKey(key) is var (type, name) && type == row.Key && name != row.Text;
 
     /// <summary>The highlighted row (the last one selected), including headings.</summary>
     public ExplorerRow? SelectedRow => List.SelectedItem as ExplorerRow;
