@@ -173,6 +173,8 @@ public sealed class GmlLintFlowTests
         Assert.Equal(["LIMIT macro", "Mode enum", "best global", "worst global", "stamina variable", "level global"], found.Select(s => $"{s.Name} {s.Kind}"));
         Assert.Equal("#macro LIMIT 7", found[0].Preview);
         Assert.Empty(GmlProjectSymbols.Extract("gml_Script_plain", "x = 1;\n", true));
+        // A global.name assignment is found with a space before the dot; a comparison is not one.
+        Assert.Equal(["score global."], GmlProjectSymbols.Extract("gml_Script_set", "global .score = 1;\nif (global .level == 2) { }\n", true).Select(s => $"{s.Name} {s.Kind}"));
     }
 
     [Fact]

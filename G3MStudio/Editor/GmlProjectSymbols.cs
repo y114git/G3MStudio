@@ -197,7 +197,7 @@ public static class GmlProjectSymbols
     public static ProjectSymbol[] Extract(string entry, string text, bool gms2OrLater)
     {
         // Most entries declare nothing: skip the tokenizer for them.
-        if (!text.Contains("#macro", StringComparison.Ordinal) && !text.Contains("enum", StringComparison.Ordinal) && !text.Contains("globalvar", StringComparison.Ordinal) && !text.Contains("_set", StringComparison.Ordinal) && !text.Contains("global.", StringComparison.Ordinal)) return [];
+        if (!text.Contains("#macro", StringComparison.Ordinal) && !text.Contains("enum", StringComparison.Ordinal) && !text.Contains("global", StringComparison.Ordinal) && !text.Contains("_set", StringComparison.Ordinal)) return [];
         var doc = GmlDoc.Parse(text, gms2OrLater);
         var found = new List<ProjectSymbol>();
         var assigned = new HashSet<string>(StringComparer.Ordinal); // the globals this entry assigns, each once
