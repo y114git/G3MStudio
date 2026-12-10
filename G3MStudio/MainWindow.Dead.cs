@@ -8,7 +8,10 @@ public sealed partial class MainWindow
     public void ShowDeadResources()
     {
         if (Workspaces.Current is not { } workspace) return;
-        ShowTool(PerFile + "deadResources", () => new DeadResourcesWindow(workspace.Nicknames, () => ScanDeadAsync(workspace), chosen => DeleteDeadAsync(workspace, chosen)));
+        ShowTool(PerFile + "deadResources", () => new DeadResourcesWindow(workspace.Nicknames, () => ScanDeadAsync(workspace), chosen => DeleteDeadAsync(workspace, chosen))
+        {
+            ExportTo = async found => (await ExportResultsAsync("dead_resources", Loc.Current["dead.title"], [.. found.Select(f => ExportRow(workspace, f.Item.Type, f.Item.Name, f.Note))]))?.Text,
+        });
     }
 
     private Task<IReadOnlyList<DeadResource>> ScanDeadAsync(Workspace workspace)

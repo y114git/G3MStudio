@@ -104,8 +104,8 @@ public sealed partial class LocalizationTests
     [GeneratedRegex(@"(?:\b(?:Text|Content|Header|Title|Watermark|PlaceholderText)\s*=\s*|FilePickerFileType\(|ToolTip\.SetTip\(\s*\w+\s*,\s*|AutomationProperties\.SetName\(\s*\w+\s*,\s*)""([^""\r\n]*)""")]
     private static partial Regex LiteralUiText();
 
-    // CSV is a file format name, the same in every language.
-    private static readonly HashSet<string> LiteralAllowed = ["MB", "KB", "GB", "CSV"];
+    // CSV and Markdown are file format names, the same in every language.
+    private static readonly HashSet<string> LiteralAllowed = ["MB", "KB", "GB", "CSV", "Markdown"];
 
     [Fact]
     public void NoUserVisibleTextIsHardCodedInTheApp()

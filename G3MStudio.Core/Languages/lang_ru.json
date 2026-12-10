@@ -2875,7 +2875,14 @@
     "failed": "Не удалось найти использования {name}: {reason}",
     "usesSearching": "Ищем, что использует {name}...",
     "usesFound": "Ресурсов, которые использует {name}: {count}. Двойной щелчок открывает ресурс.",
-    "usesNone": "{name} не использует ресурсов."
+    "usesNone": "{name} не использует ресурсов.",
+    "export": "Экспорт...",
+    "exported": "Сохранено строк: {count}, файл {name}.",
+    "exportFailed": "Не удалось сохранить список: {reason}",
+    "columnKind": "Тип",
+    "columnName": "Имя",
+    "columnId": "ID",
+    "columnWhere": "Где"
   },
   "help": {
     "noBrowser": "Не удалось запустить браузер. Откройте {url} сами."

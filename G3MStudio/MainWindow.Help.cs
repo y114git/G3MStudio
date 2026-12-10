@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using G3MLib.DataFile.Models;
@@ -151,6 +152,55 @@ public sealed partial class MainWindow
         if (Workspaces.Current is not { } workspace || !ApplyCodeEditors()) return;
         await DeleteManyAsync(workspace, [.. hits.SelectMany(h => h.OwnerType is { } type ? new[] { (type, h.OwnerName) } : [])]);
         FindUnreferenced();
+    }
+
+    /// <summary>Saves the rows of the Usages panel; a use in compiled code gets its line and text, as its row shows them.</summary>
+    private async Task ExportUsagesAsync(IReadOnlyList<UsageHit> hits)
+    {
+        if (Workspaces.Current is not { } workspace) return;
+        var rows = new List<string[]>(hits.Count);
+        foreach (var hit in hits)
+        {
+            var where = hit.OwnerType == "code" && hit.Where.Contains(" @", StringComparison.Ordinal) && await UsageDetailAsync(hit) is { Length: > 0 } line ? line : hit.Where;
+            rows.Add(ExportRow(workspace, hit.OwnerType, hit.OwnerName, where));
+        }
+
+        if (await ExportResultsAsync("usages", _usages.Status, rows) is var (text, saved)) Notify(saved ? NotificationLevel.Info : NotificationLevel.Warning, text);
+    }
+
+    /// <summary>One exported row: the kind of the entry, its name, its ID and where the use is.</summary>
+    private static string[] ExportRow(Workspace workspace, string? type, string name, string where)
+    {
+        int? id = null;
+        if (type is not null)
+            using (workspace.Lock.Read()) id = ResourceTypes.IdOf(workspace.Data, ResourceTypes.KeyOf(type, name));
+        return [type is null ? "" : Loc.Current["explorer.type." + type], name, id?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "", where];
+    }
+
+    /// <summary>Asks where to save a result list and writes it as CSV or Markdown, by the file type picked. Returns what to tell the user and whether the file was written, or null when nothing was picked.</summary>
+    private async Task<(string Text, bool Saved)?> ExportResultsAsync(string fileName, string title, List<string[]> rows)
+    {
+        var file = await Pick.SaveAsync(StorageProvider, new FilePickerSaveOptions
+        {
+            Title = Loc.Current["usages.export"].TrimEnd('.'),
+            DefaultExtension = "csv",
+            SuggestedFileName = fileName + ".csv",
+            FileTypeChoices = [new FilePickerFileType("CSV") { Patterns = ["*.csv"] }, new FilePickerFileType("Markdown") { Patterns = ["*.md"] }],
+        });
+        if (file?.TryGetLocalPath() is not { } path) return null;
+        string[] header = [Loc.Current["usages.columnKind"], Loc.Current["usages.columnName"], Loc.Current["usages.columnId"], Loc.Current["usages.columnWhere"]];
+        try
+        {
+            // The BOM lets spreadsheet programs read a CSV as UTF-8; Markdown goes without one.
+            await File.WriteAllTextAsync(path, ResultExport.For(path, title, header, rows), new System.Text.UTF8Encoding(!ResultExport.IsMarkdown(path)));
+            var done = Loc.Current.Format("usages.exported", ("count", rows.Count), ("name", Path.GetFileName(path)));
+            return (done, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            var failed = Loc.Current.Format("usages.exportFailed", ("reason", e.Message));
+            return (failed, false);
+        }
     }
 
     public void FindUnreferenced()

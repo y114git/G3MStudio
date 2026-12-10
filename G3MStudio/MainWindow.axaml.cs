@@ -83,6 +83,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         _usages.DetailOf = UsageDetailAsync;
         WireNicknames();
         _usages.RemoveRequested += hits => RemoveUnreferencedAsync(hits).Forget();
+        _usages.ExportRequested += hits => ExportUsagesAsync(hits).Forget();
         WireReference();
         InitProject();
         Notifications.Changed += UpdateNotifyButton; // not UpdateTexts: relabelling every panel and the title while a toast fades costs frames

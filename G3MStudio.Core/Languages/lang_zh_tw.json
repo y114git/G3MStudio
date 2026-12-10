@@ -2875,7 +2875,14 @@
     "failed": "無法搜尋 {name}：{reason}",
     "usesSearching": "正在尋找 {name} 使用的內容...",
     "usesFound": "{name} 使用了 {count} 個資源。按兩下可開啟。",
-    "usesNone": "{name} 沒有使用任何資源。"
+    "usesNone": "{name} 沒有使用任何資源。",
+    "export": "匯出...",
+    "exported": "已將 {count} 列儲存至 {name}。",
+    "exportFailed": "無法儲存清單：{reason}",
+    "columnKind": "類型",
+    "columnName": "名稱",
+    "columnId": "ID",
+    "columnWhere": "位置"
   },
   "help": {
     "noBrowser": "無法啟動瀏覽器。請自行開啟 {url}。"

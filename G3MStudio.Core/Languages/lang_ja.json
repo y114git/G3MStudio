@@ -2875,7 +2875,14 @@
     "failed": "{name} を検索できませんでした: {reason}",
     "usesSearching": "{name} が使用しているものを検索中...",
     "usesFound": "{name} は {count} 件のアセットを使用しています。ダブルクリックで開きます。",
-    "usesNone": "{name} はアセットを使用していません。"
+    "usesNone": "{name} はアセットを使用していません。",
+    "export": "エクスポート...",
+    "exported": "{count} 行を {name} に保存しました。",
+    "exportFailed": "一覧を保存できませんでした: {reason}",
+    "columnKind": "種類",
+    "columnName": "名前",
+    "columnId": "ID",
+    "columnWhere": "場所"
   },
   "help": {
     "noBrowser": "ブラウザーを起動できませんでした。{url} を自分で開いてください。"

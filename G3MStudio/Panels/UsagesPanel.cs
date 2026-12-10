@@ -14,6 +14,7 @@ public sealed class UsagesPanel : UserControl
     private readonly ListBox _list = new() { Name = "UsagesList", SelectionMode = SelectionMode.Multiple };
     private readonly Button _remove = new Button { Name = "UsagesRemove", IsVisible = false }.Tr(ContentControl.ContentProperty, "usages.removeSelected");
     private readonly Button _exclude = new Button { Name = "UsagesExclude", IsVisible = false }.Tr(ContentControl.ContentProperty, "usages.excludeSelected");
+    private readonly Button _export = new Button { Name = "UsagesExport", IsVisible = false }.Tr(ContentControl.ContentProperty, "usages.export");
     private readonly TextBlock _note = new TextBlock { Name = "UsagesNote", Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false }.Tr(TextBlock.TextProperty, "usages.unrefNote");
     private readonly TextBlock _excludeNote = new TextBlock { Name = "UsagesExcludeNote", Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false }.Tr(TextBlock.TextProperty, "usages.excludeNote");
     private readonly TextBlock _empty = new TextBlock { Name = "UsagesEmpty", Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Hint, TextWrapping = Avalonia.Media.TextWrapping.Wrap }.Tr(TextBlock.TextProperty, "usages.empty");
@@ -35,10 +36,14 @@ public sealed class UsagesPanel : UserControl
         _list.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Enter && _list.SelectedItem is UsageHit hit) { e.Handled = true; OpenRequested?.Invoke(hit); } };
         _remove.Click += (_, _) => RemoveSelected();
         _exclude.Click += (_, _) => ExcludeSelected();
+        _export.Click += (_, _) => ExportRequested?.Invoke(Hits);
+        // The list fills after a search and empties on Clear: the button shows while there is something to write out.
+        _list.PropertyChanged += (_, e) => { if (e.Property == ItemsControl.ItemsSourceProperty) _export.IsVisible = e.NewValue is System.Collections.ICollection { Count: > 0 }; };
         var layout = new DockPanel { Margin = new Avalonia.Thickness(8) };
         DockPanel.SetDock(_status, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(_remove, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(_exclude, Avalonia.Controls.Dock.Top);
+        DockPanel.SetDock(_export, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(_note, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(_excludeNote, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(_empty, Avalonia.Controls.Dock.Top);
@@ -48,6 +53,7 @@ public sealed class UsagesPanel : UserControl
         layout.Children.Add(_remove);
         layout.Children.Add(_exclude);
         layout.Children.Add(_excludeNote);
+        layout.Children.Add(_export);
         layout.Children.Add(_list);
         Content = layout;
     }
@@ -75,6 +81,9 @@ public sealed class UsagesPanel : UserControl
 
     /// <summary>Asked for by Remove Selected under the unreferenced assets; the window deletes them through the usual delete question.</summary>
     public event Action<IReadOnlyList<UsageHit>>? RemoveRequested;
+
+    /// <summary>Asked for by Export: the window saves the rows shown as CSV or Markdown.</summary>
+    public event Action<IReadOnlyList<UsageHit>>? ExportRequested;
 
     /// <summary>Asks to remove the selected rows of the unreferenced list.</summary>
     public void RemoveSelected()

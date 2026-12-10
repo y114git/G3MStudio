@@ -2875,7 +2875,14 @@
     "failed": "无法搜索 {name}：{reason}",
     "usesSearching": "正在查找 {name} 使用的内容...",
     "usesFound": "{name} 使用了 {count} 个资源。双击可打开。",
-    "usesNone": "{name} 没有使用任何资源。"
+    "usesNone": "{name} 没有使用任何资源。",
+    "export": "导出...",
+    "exported": "已将 {count} 行保存到 {name}。",
+    "exportFailed": "无法保存列表：{reason}",
+    "columnKind": "类型",
+    "columnName": "名称",
+    "columnId": "ID",
+    "columnWhere": "位置"
   },
   "help": {
     "noBrowser": "无法启动浏览器。请自行打开 {url}。"

@@ -2875,7 +2875,14 @@
     "failed": "Could not search for {name}: {reason}",
     "usesSearching": "Looking for what {name} uses...",
     "usesFound": "Assets used by {name}: {count}. Double click one to open it.",
-    "usesNone": "{name} does not use any asset."
+    "usesNone": "{name} does not use any asset.",
+    "export": "Export...",
+    "exported": "Saved {count} rows to {name}.",
+    "exportFailed": "Could not save the list: {reason}",
+    "columnKind": "Kind",
+    "columnName": "Name",
+    "columnId": "ID",
+    "columnWhere": "Where"
   },
   "help": {
     "noBrowser": "No browser could be started. Open {url} yourself."

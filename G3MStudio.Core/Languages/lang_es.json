@@ -2875,7 +2875,14 @@
     "failed": "No se pudo buscar {name}: {reason}",
     "usesSearching": "Buscando lo que usa {name}...",
     "usesFound": "Recursos que usa {name}: {count}. Haz doble clic en uno para abrirlo.",
-    "usesNone": "{name} no usa ningún recurso."
+    "usesNone": "{name} no usa ningún recurso.",
+    "export": "Exportar...",
+    "exported": "Se guardaron {count} filas en {name}.",
+    "exportFailed": "No se pudo guardar la lista: {reason}",
+    "columnKind": "Tipo",
+    "columnName": "Nombre",
+    "columnId": "ID",
+    "columnWhere": "Dónde"
   },
   "help": {
     "noBrowser": "No se pudo iniciar ningún navegador. Abre {url} tú mismo."
