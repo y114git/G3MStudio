@@ -144,6 +144,17 @@ public sealed class CodeNavigationTests
     }
 
     [Fact]
+    public async Task ABareNameDoesNotLeadToAGlobalAssignedElsewhere()
+    {
+        await WithTab((tab, _) =>
+        {
+            tab.Editor.Text = "score += 1;\n";
+            Assert.Null(tab.TargetAt(At(tab, "score")));
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public async Task TheTextAreaGetsItsOwnCursorBackWhenTheUnderlineGoes()
     {
         await WithTab((tab, _) =>

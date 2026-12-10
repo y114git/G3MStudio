@@ -60,7 +60,7 @@ public sealed partial class CodeEditorTab
         if (member && owner == "global" && DeclarationOffset(word) is { } here) return new NavTarget(NavKind.Local, "", word, here);
         if (!member && GmlNames.Definitions(_workspace)(word) is { } key)
             return key.StartsWith("code:", StringComparison.Ordinal) ? new NavTarget(NavKind.Code, key, word) : new NavTarget(NavKind.Resource, key, word);
-        if (GmlProjectSymbols.Find(_workspace, word, Target) is { } symbol && symbol.Kind switch { "global" => true, "variable" => !member || owner == "self", _ => !member })
+        if (GmlProjectSymbols.Find(_workspace, word, Target, s => s.Kind switch { "global" => true, "global." => owner == "global", "variable" => !member || owner == "self", _ => !member }) is { } symbol)
             return new NavTarget(NavKind.Code, ResourceTypes.KeyOf("code", symbol.Entry), word);
         if (!member || owner == "self")
             if (InstanceVariable(doc, GmlNames.OwnerObject(Entry, GmlNames.ObjectVariables(_workspace)) ?? "", word) is { } instance) return instance;

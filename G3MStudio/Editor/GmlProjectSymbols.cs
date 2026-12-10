@@ -7,7 +7,7 @@ namespace G3MStudio.Editor;
 
 /// <summary>A name one code entry declares for the whole game: a macro, an enum, a globalvar, a global.name assigned, or a variable made by variable_instance_set and the like.</summary>
 /// <param name="Name">The declared name.</param>
-/// <param name="Kind">macro, enum, global or variable.</param>
+/// <param name="Kind">macro, enum, global, global. (a global.name assigned, which code reaches only through global.) or variable.</param>
 /// <param name="Entry">The code entry that declares it.</param>
 /// <param name="Preview">The line that declares it.</param>
 public sealed record ProjectSymbol(string Name, string Kind, string Entry, string Preview);
@@ -40,11 +40,11 @@ public static class GmlProjectSymbols
     /// <summary>Raised on the UI thread when a build of the index is done, so code checked while it was missing or out of date can be checked again.</summary>
     public static event Action<Workspace>? Ready;
 
-    /// <summary>Where the name is declared outside the entry, or null (also before the first build is done). While the index is built again after an edit, the last one answers.</summary>
-    public static ProjectSymbol? Find(Workspace workspace, string name, string? except = null)
+    /// <summary>Where the name is declared outside the entry, or null (also before the first build is done). While the index is built again after an edit, the last one answers. <paramref name="where"/> keeps only the declarations it accepts.</summary>
+    public static ProjectSymbol? Find(Workspace workspace, string name, string? except = null, Func<ProjectSymbol, bool>? where = null)
     {
         var all = AllOf(workspace);
-        return all is not null && all.TryGetValue(name, out var found) ? found.FirstOrDefault(s => s.Entry != except) : null;
+        return all is not null && all.TryGetValue(name, out var found) ? found.FirstOrDefault(s => s.Entry != except && (where is null || where(s))) : null;
     }
 
     /// <summary>Whether an index exists, so that <see cref="Find"/> returning null means the name is declared nowhere else. Starts the build when there is none.</summary>
@@ -225,7 +225,7 @@ public static class GmlProjectSymbols
                     if (tokens[j].Kind == GmlTokenKind.Identifier) found.Add(new ProjectSymbol(doc.Slice(j), "global", entry, Line(i)));
             }
             else if (word == "global" && i + 3 < tokens.Count && doc.IsPunct(i + 1, '.') && tokens[i + 2].Kind == GmlTokenKind.Identifier && doc.IsPunct(i + 3, '=') && !(i + 4 < tokens.Count && doc.IsPunct(i + 4, '=')) && assigned.Add(doc.Slice(i + 2)))
-                found.Add(new ProjectSymbol(doc.Slice(i + 2), "global", entry, Line(i)));
+                found.Add(new ProjectSymbol(doc.Slice(i + 2), "global.", entry, Line(i)));
             else if (word is "variable_instance_set" or "variable_struct_set" or "struct_set" or "variable_global_set" && doc.IsPunct(i + 1, '('))
             {
                 // The name is the first argument of variable_global_set and the second of the others, when it is a plain string.
