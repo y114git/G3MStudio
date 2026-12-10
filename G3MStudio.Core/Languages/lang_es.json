@@ -1041,6 +1041,8 @@
       "help": "Ayuda sobre el nombre",
       "peekDefinition": "Ver definición",
       "colour": "Color: {name}",
+      "constant": "Constante: {name}",
+      "constants": "Constantes con este valor ({count})",
       "rename": "Cambiar nombre del símbolo",
       "quickFix": "Corrección rápida...",
       "goToDefinition": "Ir a la definición",

@@ -1041,6 +1041,8 @@
       "help": "名称帮助",
       "peekDefinition": "速览定义",
       "colour": "颜色：{name}",
+      "constant": "常量：{name}",
+      "constants": "具有此值的常量（{count}）",
       "rename": "重命名符号",
       "quickFix": "快速修复...",
       "goToDefinition": "转到定义",

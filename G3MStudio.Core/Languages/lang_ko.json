@@ -1041,6 +1041,8 @@
       "help": "이름 도움말",
       "peekDefinition": "정의 미리 보기",
       "colour": "색상: {name}",
+      "constant": "상수: {name}",
+      "constants": "이 값의 상수 ({count})",
       "rename": "기호 이름 바꾸기",
       "quickFix": "빠른 수정...",
       "goToDefinition": "정의로 이동",

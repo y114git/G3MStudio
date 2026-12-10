@@ -1041,6 +1041,8 @@
       "help": "名稱說明",
       "peekDefinition": "預覽定義",
       "colour": "顏色：{name}",
+      "constant": "常數：{name}",
+      "constants": "具有此值的常數（{count}）",
       "rename": "重新命名符號",
       "quickFix": "快速修正...",
       "goToDefinition": "跳至定義",

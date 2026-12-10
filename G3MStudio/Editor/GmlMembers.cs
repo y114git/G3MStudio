@@ -111,6 +111,41 @@ public static class GmlMembers
         return [];
     }
 
+    /// <summary>
+    /// The members of every enum the text declares, with the values that can be read: "= 5" or "= -5" sets one, a member without a value is one more than the one before (from 0).
+    /// A member set by any other expression has no known value, and neither has a member after it that has no value of its own.
+    /// </summary>
+    public static IEnumerable<(string Enum, string Member, long Value)> EnumValues(GmlDoc doc)
+    {
+        for (var t = 0; t + 2 < doc.Tokens.Count; t++)
+        {
+            if (doc.Tokens[t].Kind != GmlTokenKind.Keyword || doc.Slice(t) != "enum" || doc.Tokens[t + 1].Kind != GmlTokenKind.Identifier || !doc.IsPunct(t + 2, '{')) continue;
+            var close = doc.PairOf(t + 2) is var pair and >= 0 ? pair : doc.Tokens.Count;
+            long? next = 0;
+            var depth = 0;
+            for (var i = t + 3; i < close; i++)
+            {
+                if (doc.IsPunct(i, '(') || doc.IsPunct(i, '[') || doc.IsPunct(i, '{')) depth++;
+                else if (doc.IsPunct(i, ')') || doc.IsPunct(i, ']') || doc.IsPunct(i, '}')) depth--;
+                else if (depth == 0 && doc.Tokens[i].Kind == GmlTokenKind.Identifier && (doc.IsPunct(i - 1, '{') || doc.IsPunct(i - 1, ',')))
+                {
+                    var value = i + 1 < close && doc.IsPunct(i + 1, '=') ? SetValue(doc, i + 2, close) : next;
+                    if (value is { } known) yield return (doc.Slice(t + 1), doc.Slice(i), known);
+                    next = value + 1;
+                }
+            }
+        }
+    }
+
+    // A whole number, maybe negative, that stands alone before the next comma or the end of the enum; null for any other expression.
+    private static long? SetValue(GmlDoc doc, int at, int close)
+    {
+        var negative = at < close && doc.IsPunct(at, '-');
+        if (negative) at++;
+        if (at >= close || doc.Tokens[at].Kind != GmlTokenKind.Number || at + 1 < close && !doc.IsPunct(at + 1, ',')) return null;
+        return G3MStudio.Core.Workspace.NumberAssets.LiteralAt(doc.Text, doc.Start(at)) is { } literal ? negative ? -literal.Value : literal.Value : null;
+    }
+
     // The first token of the dotted name that ends at token last: global.target, self.a.b, name.
     private static int ChainStart(GmlDoc doc, int last)
     {

@@ -85,4 +85,34 @@ public sealed class CodeMenuTests
             return Task.CompletedTask;
         });
     }
+
+    [Fact]
+    public async Task ANumberOffersTheConstantsAndEnumMembersOfItsValueAndAClickWritesTheName()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir, withCode: true);
+        var userData = new UserData(dir.File("user"));
+        using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(path, null, TestContext.Current.CancellationToken);
+        await HeadlessApp.Run(async () =>
+        {
+            var tab = new CodeEditorTab(workspace, "gml_Script_probe");
+            var window = new Window { Content = tab, Width = 900, Height = 600 };
+            window.Show();
+            try
+            {
+                await tab.Ready;
+                tab.Editor.Text = "enum Dir { left = 37, up }\nk = 37;\nm = 38;\n";
+                List<MenuItem> Items(string part) => [.. tab.NumberItems(workspace, tab.Text.IndexOf(part, StringComparison.Ordinal) + 1).OfType<MenuItem>()];
+                string Texts(string part) => string.Join("|", Items(part).SelectMany(i => i.Items.OfType<MenuItem>().Prepend(i)).Select(i => i.Header as string));
+                Assert.Contains("Constant: vk_left", Texts("37;"), StringComparison.Ordinal);
+                Assert.Contains("Constant: Dir.left", Texts("37;"), StringComparison.Ordinal);
+                Assert.Contains("Constant: Dir.up", Texts("38;"), StringComparison.Ordinal);
+                Assert.Contains("Constant: vk_up", Texts("38;"), StringComparison.Ordinal);
+
+                Items("37;").Single(i => i.Header as string == "Constant: vk_left").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                Assert.Contains("k = vk_left;", tab.Text, StringComparison.Ordinal);
+            }
+            finally { window.Close(); }
+        });
+    }
 }

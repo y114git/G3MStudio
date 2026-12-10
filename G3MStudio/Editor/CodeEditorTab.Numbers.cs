@@ -6,7 +6,7 @@ using G3MStudio.Localization;
 
 namespace G3MStudio.Editor;
 
-// What a number in the code can stand for, at the top of the context menu: each resource with that index (a click goes to it) and the colour of a colour value.
+// What a number in the code can stand for, at the top of the context menu: each resource with that index (a click goes to it), the built-in constants and enum members of that value (a click writes the name) and the colour of a colour value.
 public sealed partial class CodeEditorTab
 {
     /// <summary>The numbers of a text that are assets, by the function they are passed to and the types the settings allow.</summary>
@@ -65,6 +65,19 @@ public sealed partial class CodeEditorTab
         return edits.Count == 0 ? load : load with { Text = AssetNumberReplacer.Apply(load.Text, edits) };
     }
 
+    private const int MaxConstantItems = 6;
+
+    // Writes a name in place of the number literal at the offset, as one undo step.
+    private void ReplaceNumber(int offset, string name)
+    {
+        var text = Editor.Text;
+        static bool Part(char c) => char.IsAsciiLetterOrDigit(c) || c == '$';
+        int start = offset, end = offset;
+        while (start > 0 && Part(text[start - 1])) start--;
+        while (end < text.Length && Part(text[end])) end++;
+        if (end > start) Editor.Document.Replace(start, end - start, name);
+    }
+
     internal List<Control> NumberItems(Workspace workspace, int offset)
     {
         var items = new List<Control>();
@@ -88,6 +101,20 @@ public sealed partial class CodeEditorTab
 
         // A decimal number is a colour only when it is a named one (16777215 is c_white); six hex digits are always a colour.
         var colour = literal.Value <= 0xFFFFFF ? GmlColors.NameOf(literal.Value) : null;
+        List<string> named;
+        using (workspace.Lock.Read()) named = [.. NumberAssets.Constants(new G3MLib.DataFile.Compiler.BuiltinList(workspace.Data).Constants, literal.Value).Where(n => n != colour)];
+        named.AddRange(GmlMembers.EnumValues(Doc).Where(e => e.Value == literal.Value).Select(e => e.Enum + "." + e.Member));
+        // 0 and 1 match many constants: past a few they go into a submenu so the menu stays short.
+        var constants = named.Count > MaxConstantItems ? new MenuItem { Header = Loc.Current.Format("code.menu.constants", ("count", named.Count)) } : null;
+        foreach (var name in named)
+        {
+            var item = new MenuItem { Header = Loc.Current.Format("code.menu.constant", ("name", name)), IsEnabled = !Editor.IsReadOnly };
+            item.Click += (_, _) => ReplaceNumber(offset, name);
+            if (constants is null) items.Add(item);
+            else constants.Items.Add(item);
+        }
+
+        if (constants is not null) items.Add(constants);
         if (literal.Value <= 0xFFFFFF && (colour is not null || literal is { Hex: true, Digits: 6 }))
         {
             var (r, g, b) = GmlColors.FromBgr((int)literal.Value);

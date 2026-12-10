@@ -1041,6 +1041,8 @@
       "help": "名前のヘルプ",
       "peekDefinition": "定義をここに表示",
       "colour": "色: {name}",
+      "constant": "定数: {name}",
+      "constants": "この値の定数 ({count})",
       "rename": "シンボルの名前を変更",
       "quickFix": "クイックフィックス...",
       "goToDefinition": "定義へ移動",

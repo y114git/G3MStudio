@@ -63,4 +63,11 @@ public sealed class GmlDocNamesTests
         Assert.NotEmpty(GmlDoc.Parse(text, false).Named("hp"));
         Assert.Empty(GmlDoc.Parse(text, true).Named("hp"));
     }
+
+    [Fact]
+    public void EnumValuesCountOnFromTheLastKnownValue()
+    {
+        var doc = GmlDoc.Parse("enum A { x, y = 5, z, w = -2, q, r = B.s, t }", true);
+        Assert.Equal(["x=0", "y=5", "z=6", "w=-2", "q=-1"], GmlMembers.EnumValues(doc).Select(e => $"{e.Member}={e.Value}"));
+    }
 }

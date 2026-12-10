@@ -44,4 +44,14 @@ public sealed class NumberAssetsTests
         Assert.Empty(NumberAssets.Find(data, 5000));
         Assert.Empty(NumberAssets.Find(data, -1));
     }
+
+    [Fact]
+    public void TheBuiltInConstantsOfAValueComeInNameOrder()
+    {
+        var constants = new G3MLib.DataFile.Compiler.BuiltinList().Constants;
+        Assert.Contains("vk_left", NumberAssets.Constants(constants, 37));
+        Assert.Contains("c_white", NumberAssets.Constants(constants, 16777215));
+        Assert.Empty(NumberAssets.Constants(new Dictionary<string, double> { ["a"] = 1 }, 2));
+        Assert.Equal(["a", "b"], NumberAssets.Constants(new Dictionary<string, double> { ["b"] = 3, ["a"] = 3 }, 3));
+    }
 }

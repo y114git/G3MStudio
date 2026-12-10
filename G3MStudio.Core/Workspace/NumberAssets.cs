@@ -18,6 +18,10 @@ public static class NumberAssets
         return found;
     }
 
+    /// <summary>The names of the built-in GML constants (colours, vk_ keys and the rest the compiler knows) whose value is <paramref name="value"/>, in name order.</summary>
+    public static IReadOnlyList<string> Constants(IReadOnlyDictionary<string, double> constants, long value) =>
+        [.. constants.Where(c => c.Value == value).Select(c => c.Key).Order(StringComparer.Ordinal)];
+
     /// <summary>The whole number literal under an offset of the text, or null when the offset is not on one.</summary>
     public static NumberLiteral? LiteralAt(string text, int offset)
     {

@@ -1041,6 +1041,8 @@
       "help": "Help on Name",
       "peekDefinition": "Peek Definition",
       "colour": "Colour: {name}",
+      "constant": "Constant: {name}",
+      "constants": "Constants with this value ({count})",
       "rename": "Rename Symbol",
       "quickFix": "Quick Fix...",
       "goToDefinition": "Go to Definition",
