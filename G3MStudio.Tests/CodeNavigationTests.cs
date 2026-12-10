@@ -10,7 +10,7 @@ public sealed class CodeNavigationTests
     private const string Defs = "#macro LIMIT 10\nenum Mode { off, on }\nglobal.score = 0;\nfunction helper(a)\n{\n    return a;\n}\n";
 
     // The sample file with a second code entry that declares a macro, an enum, a global and a function for the whole game.
-    private static async Task WithTab(Func<CodeEditorTab, Workspace, Task> body)
+    private static async Task WithTab(Func<CodeEditorTab, Workspace, Task> body, string entry = "gml_Script_probe", Action<Workspace>? setup = null)
     {
         using var dir = new TempDir();
         string path;
@@ -25,10 +25,11 @@ public sealed class CodeNavigationTests
         var userData = new UserData(dir.File("user"));
         using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(path, null, TestContext.Current.CancellationToken);
         workspace.Edit(new EditCodeCommand("gml_GlobalScript_defs", Defs)); // the applied text keeps its macros and enums, which compiled code inlines
+        setup?.Invoke(workspace);
         await GmlProjectSymbols.ReadyAsync(workspace);
         await HeadlessApp.Run(async () =>
         {
-            var tab = new CodeEditorTab(workspace, "gml_Script_probe");
+            var tab = new CodeEditorTab(workspace, entry);
             var window = new Window { Content = tab, Width = 900, Height = 600 };
             window.Show();
             try
@@ -108,6 +109,38 @@ public sealed class CodeNavigationTests
             Assert.Equal("draw_text", help);
             return Task.CompletedTask;
         });
+    }
+
+    // obj_0 with a Create event that sets hp and a Step event that changes it.
+    private const string Create = "gml_Object_obj_0_Create_0", Step = "gml_Object_obj_0_Step_0";
+
+    private static void AddEvents(Workspace workspace)
+    {
+        workspace.Edit(new ObjectEventCommand("obj_0", ObjectEventCommand.Add, 0, 0));
+        workspace.Edit(new ObjectEventCommand("obj_0", ObjectEventCommand.Add, 3, 0));
+        workspace.Edit(new EditCodeCommand(Create, "hp = 3;"));
+        workspace.Edit(new EditCodeCommand(Step, "hp = hp - 1;"));
+    }
+
+    [Fact]
+    public async Task TheCreateEntryOfAnInstanceVariableIsReadOncePerEditStep()
+    {
+        await WithTab((_, workspace) =>
+        {
+            Assert.Equal(Create, GmlNames.VariableEntry(workspace, "obj_0", "hp"));
+            // Code changed outside the history is not read again until the next edit step, so the underline can ask on every pointer move.
+            using (workspace.Lock.Write())
+            {
+                var group = new CodeImportGroup(workspace.Data);
+                group.QueueReplace(Create, "mp = 3;");
+                group.Import();
+            }
+
+            Assert.Equal(Create, GmlNames.VariableEntry(workspace, "obj_0", "hp"));
+            workspace.Edit(new EditCodeCommand(Create, "mp = 3;"));
+            Assert.Null(GmlNames.VariableEntry(workspace, "obj_0", "hp"));
+            return Task.CompletedTask;
+        }, setup: AddEvents);
     }
 
     [Fact]

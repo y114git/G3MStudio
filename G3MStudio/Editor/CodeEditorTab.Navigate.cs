@@ -69,12 +69,12 @@ public sealed partial class CodeEditorTab
 
     private bool IsObjectName(string name) => name.Length > 0 && GmlNames.ObjectVariables(_workspace)(name) is not null;
 
-    // An instance variable the Create code of the object assigns: in this entry when it is the Create code of that object, else the entry that has it (found when asked for, not on every move).
+    // An instance variable the Create code of the object assigns: in this text when it is that Create code, else the Create entry that assigns it.
     private NavTarget? InstanceVariable(GmlDoc doc, string objectName, string word)
     {
-        if (objectName.Length == 0 || GmlNames.ObjectVariables(_workspace)(objectName) is not { } variables || !variables.Contains(word)) return null;
-        if (GmlNames.OwnerObject(Entry, GmlNames.ObjectVariables(_workspace)) == objectName && AssignmentOf(doc, word) is { } at) return new NavTarget(NavKind.Local, "", word, doc.Start(at));
-        return GmlNames.VariableEntry(_workspace, objectName, word) is { } entry ? new NavTarget(NavKind.Code, ResourceTypes.KeyOf("code", entry), word) : null;
+        if (objectName.Length == 0 || GmlNames.VariableEntry(_workspace, objectName, word) is not { } entry) return null;
+        if (entry == Entry && AssignmentOf(doc, word) is { } at) return new NavTarget(NavKind.Local, "", word, doc.Start(at));
+        return new NavTarget(NavKind.Code, ResourceTypes.KeyOf("code", entry), word);
     }
 
     private static NavTarget? Builtin(string word) => GmlNames.Reference.Find(word) is not null ? new NavTarget(NavKind.Builtin, "", word) : null;

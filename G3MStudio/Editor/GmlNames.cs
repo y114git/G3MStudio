@@ -136,13 +136,21 @@ public static class GmlNames
     private sealed class ObjectCache
     {
         public int Version = -1;
-        public readonly Dictionary<string, IReadOnlyList<string>?> Items = new(StringComparer.Ordinal);
+        public readonly Dictionary<string, ObjectInfo?> Items = new(StringComparer.Ordinal);
     }
+
+    // The variables the Create code of an object chain assigns, and for each the first Create entry that assigns it.
+    private sealed record ObjectInfo(IReadOnlyList<string> Variables, Dictionary<string, string> Entries);
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Workspace, ObjectCache> ObjectCaches = [];
 
     /// <summary>The variables the Create code of an object assigns, its parents included, or null when the name is no object of the file. Read once per object and edit step.</summary>
-    public static Func<string, IReadOnlyList<string>?> ObjectVariables(Workspace workspace) => name =>
+    public static Func<string, IReadOnlyList<string>?> ObjectVariables(Workspace workspace) => name => ObjectOf(workspace, name)?.Variables;
+
+    /// <summary>The Create code entry of the object (or of a parent) that assigns the instance variable, or null. Read once per object and edit step, with <see cref="ObjectVariables"/>.</summary>
+    public static string? VariableEntry(Workspace workspace, string objectName, string variable) => ObjectOf(workspace, objectName)?.Entries.GetValueOrDefault(variable);
+
+    private static ObjectInfo? ObjectOf(Workspace workspace, string name)
     {
         var cache = ObjectCaches.GetOrCreateValue(workspace);
         lock (cache)
@@ -153,22 +161,22 @@ public static class GmlNames
                 cache.Version = workspace.History.Version;
             }
 
-            if (!cache.Items.TryGetValue(name, out var known)) cache.Items[name] = known = ReadObjectVariables(workspace, name);
+            if (!cache.Items.TryGetValue(name, out var known)) cache.Items[name] = known = ReadObject(workspace, name);
             return known;
         }
-    };
+    }
 
-    private static List<string>? ReadObjectVariables(Workspace workspace, string name)
+    private static ObjectInfo? ReadObject(Workspace workspace, string name)
     {
         using var read = workspace.Lock.Read();
         if (workspace.Data.GameObjects.FirstOrDefault(o => o?.Name?.Content == name) is not { } obj) return null;
         var context = workspace.DecompileContext();
-        var names = new SortedSet<string>(StringComparer.Ordinal);
+        var entries = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var code in CreateEntries(obj))
         {
             try
             {
-                foreach (var variable in GmlMembers.AssignedNames(CodeText.Decompile(workspace.Data, code, context), workspace.Gms2OrLater)) names.Add(variable);
+                foreach (var variable in GmlMembers.AssignedNames(CodeText.Decompile(workspace.Data, code, context), workspace.Gms2OrLater)) entries.TryAdd(variable, code);
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
@@ -176,7 +184,7 @@ public static class GmlNames
             }
         }
 
-        return [.. names];
+        return new ObjectInfo([.. entries.Keys.Order(StringComparer.Ordinal)], entries);
     }
 
     // The Create code entries of an object and then of its parents.
@@ -188,27 +196,6 @@ public static class GmlNames
             if (o.Events.Count == 0) continue;
             foreach (var code in o.Events[0].SelectMany(e => e.Actions).Select(a => a.CodeId?.Name?.Content).OfType<string>()) yield return code;
         }
-    }
-
-    /// <summary>The Create code entry of the object (or of a parent) that assigns the instance variable, or null. It reads the Create code of one object chain, so call it for a click, not for every pointer move.</summary>
-    public static string? VariableEntry(Workspace workspace, string objectName, string variable)
-    {
-        using var read = workspace.Lock.Read();
-        if (workspace.Data.GameObjects.FirstOrDefault(o => o?.Name?.Content == objectName) is not { } obj) return null;
-        var context = workspace.DecompileContext();
-        foreach (var code in CreateEntries(obj))
-        {
-            try
-            {
-                if (GmlMembers.AssignedNames(CodeText.Decompile(workspace.Data, code, context), workspace.Gms2OrLater).Contains(variable)) return code;
-            }
-            catch (Exception e) when (e is not OutOfMemoryException)
-            {
-                // An entry that does not decompile has no answer.
-            }
-        }
-
-        return null;
     }
 
     private static readonly string[] EventWords = ["Create", "Destroy", "Alarm", "Step", "Collision", "Keyboard", "KeyPress", "KeyRelease", "Mouse", "Other", "Draw", "Gesture", "PreCreate", "CleanUp", "Async"];
