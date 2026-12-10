@@ -16,6 +16,15 @@ public sealed class ResultExportTests
     }
 
     [Fact]
+    public void CsvKeepsAFormulaFromTheGameAsTextAndNumbersAsTheyAre()
+    {
+        string[][] rows = [["Code", "=HYPERLINK(\"x\")", "-1", "+5"], ["Code", "@cmd", "12", "-x = 1;"], ["Code", "\tname", "1.5e3", "\rline"]];
+        Assert.Equal(
+            "Kind,Name,ID,Where\r\nCode,\"'=HYPERLINK(\"\"x\"\")\",-1,+5\r\nCode,'@cmd,12,'-x = 1;\r\nCode,'\tname,1.5e3,\"'\rline\"\r\n",
+            ResultExport.ToCsv(Header, rows));
+    }
+
+    [Fact]
     public void MarkdownEscapesPipesAndKeepsEachRowOnOneLine()
     {
         string[][] rows = [["Code", "gml_Script_a", "3", "12: a = b | c;"], ["Objects", "obj_0", "0", "one\r\ntwo \\ three"]];

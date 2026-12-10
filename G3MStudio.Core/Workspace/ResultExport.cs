@@ -12,7 +12,10 @@ public static class ResultExport
     public static string For(string path, string title, IReadOnlyList<string> header, IEnumerable<IReadOnlyList<string>> rows) =>
         IsMarkdown(path) ? ToMarkdown(title, header, rows) : ToCsv(header, rows);
 
-    /// <summary>The header and rows as CSV: a field with a comma, a quote or a line break goes in quotes, with each quote doubled.</summary>
+    /// <summary>
+    /// The header and rows as CSV: a field with a comma, a quote or a line break goes in quotes, with each quote doubled. A field that a spreadsheet would run
+    /// as a formula (it starts with =, +, -, @, a tab or a carriage return and is not a number) gets a ' in front.
+    /// </summary>
     public static string ToCsv(IReadOnlyList<string> header, IEnumerable<IReadOnlyList<string>> rows)
     {
         var csv = new StringBuilder();
@@ -20,8 +23,12 @@ public static class ResultExport
         return csv.ToString();
     }
 
-    private static string CsvField(string field) =>
-        field.AsSpan().IndexOfAny(",\"\r\n") >= 0 ? "\"" + field.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : field;
+    private static string CsvField(string field)
+    {
+        // Names and code lines come from the game file, so a cell such as =HYPERLINK(...) must stay text.
+        if (field.Length > 0 && field[0] is '=' or '+' or '-' or '@' or '\t' or '\r' && !double.TryParse(field, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)) field = "'" + field;
+        return field.AsSpan().IndexOfAny(",\"\r\n") >= 0 ? "\"" + field.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"" : field;
+    }
 
     /// <summary>The title and a Markdown table of the rows: a pipe in a cell is escaped and a line break becomes &lt;br&gt;, so each row stays one line.</summary>
     public static string ToMarkdown(string title, IReadOnlyList<string> header, IEnumerable<IReadOnlyList<string>> rows)
