@@ -1,12 +1,16 @@
 # Changelog
 
-## [1.2.2] - 2026-12-08
+## [1.2.2] - 2026-12-10
 
 ### Added
 
 - **Settings > Code editor > Check all code after opening a file** (off by default). Studio checks every code entry and the data file links in the background and fills the Problems panel, so problems show up without opening each entry. Edits check the entries they touch again, and closing the file stops the check.
 - Sprite, texture, tile set, font and image views zoom below 100%, down to 10%.
 - **Collapse All** button at the top left of the Explorer folds every type, folder and collection in one click.
+- **Go to Definition** (F12 or Ctrl+click) reaches every name in code: a resource opens its tab, a function, macro, enum, global or instance variable opens the code that declares it at that line, and a built-in name opens the Function Reference. **Settings > Code editor** picks Ctrl+click, a plain click or F12 only, can open resources in a preview tab, and underlines the name a click goes to.
+- Right-clicking a number in code lists the built-in constants (colours, `vk_` keys and the rest) and the enum members with that value next to the assets with that ID. A click writes the name in place of the number.
+- **Export** button in Find Usages, Find Unreferenced Assets and Find Dead Resources saves the list as CSV or Markdown, with the kind, name, ID and place of each row.
+- **Edit > Move to Top** and **Move to Bottom**, and dragging a resource onto another of its type in the Explorer (turn it on in **Settings > Explorer**). A move changes IDs, so Studio asks first and refuses while code holds a number that stands for one of those IDs. Undo puts the old order back. Move Up and Move Down get the shortcuts `Ctrl+Alt+Up` and `Ctrl+Alt+Down`.
 - **Edit > Replace Sprite Frame...** with a picture of another size asks how to place it: stretch it into the frame's spot, keep its pixels 1:1, or give the frame the picture's own size (and grow the sprite when it needs to). "Remember my choice" and **Settings > Files** keep the answer. A picture of the frame's size or of the full sprite size is placed as before, without asking.
 - Pictures of another size no longer break the collision of a sprite or where the game draws it. **Sprite > Replace Frames from Files**, **Import Sheet**, **Import Resources** and **Edit > Replace Sprite Frame** ask what happens when the sprite changes size: keep the current collision box (the default, so the game collides as before) or fit it to the new pictures, and where the old art and the origin go (bottom center by default, so the feet of a character stay on the origin). Resize canvas in Edit Image keeps the collision box too. **Settings > Files** keeps the answer.
 
