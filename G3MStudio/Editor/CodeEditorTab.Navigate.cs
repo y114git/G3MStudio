@@ -57,14 +57,17 @@ public sealed partial class CodeEditorTab
 
         if (member && IsObjectName(owner)) return InstanceVariable(doc, owner, word) ?? Builtin(word);
         if (!member && DeclarationOffset(word) is { } declared) return new NavTarget(NavKind.Local, "", word, declared);
-        if (member && owner == "global" && DeclarationOffset(word) is { } here) return new NavTarget(NavKind.Local, "", word, here);
+        if (member && owner == "global" && (DeclarationsOf(doc).Globals.TryGetValue(word, out var globalvar) ? globalvar : AssignmentOf(doc, word, global: true)) is { } here)
+            return new NavTarget(NavKind.Local, "", word, doc.Start(here));
         if (!member && GmlNames.Definitions(_workspace)(word) is { } key)
             return key.StartsWith("code:", StringComparison.Ordinal) ? new NavTarget(NavKind.Code, key, word) : new NavTarget(NavKind.Resource, key, word);
         if (GmlProjectSymbols.Find(_workspace, word, Target, s => s.Kind switch { "global" => true, "global." => owner == "global", "variable" => !member || owner == "self", _ => !member }) is { } symbol)
             return new NavTarget(NavKind.Code, ResourceTypes.KeyOf("code", symbol.Entry), word);
-        if (!member || owner == "self")
-            if (InstanceVariable(doc, GmlNames.OwnerObject(Entry, GmlNames.ObjectVariables(_workspace)) ?? "", word) is { } instance) return instance;
-        return Builtin(word);
+        var instanceName = !member || owner == "self";
+        if (instanceName && InstanceVariable(doc, GmlNames.OwnerObject(Entry, GmlNames.ObjectVariables(_workspace)) ?? "", word) is { } instance) return instance;
+        if (Builtin(word) is { } builtin) return builtin;
+        // Last, the first assignment in this text: a variable that nothing above declares (in a script, or an instance variable the Create code does not set).
+        return instanceName && AssignmentOf(doc, word, global: false) is { } at ? new NavTarget(NavKind.Local, "", word, doc.Start(at)) : null;
     }
 
     private bool IsObjectName(string name) => name.Length > 0 && GmlNames.ObjectVariables(_workspace)(name) is not null;
@@ -73,19 +76,20 @@ public sealed partial class CodeEditorTab
     private NavTarget? InstanceVariable(GmlDoc doc, string objectName, string word)
     {
         if (objectName.Length == 0 || GmlNames.VariableEntry(_workspace, objectName, word) is not { } entry) return null;
-        if (entry == Entry && AssignmentOf(doc, word) is { } at) return new NavTarget(NavKind.Local, "", word, doc.Start(at));
+        if (entry == Entry && AssignmentOf(doc, word, global: false) is { } at) return new NavTarget(NavKind.Local, "", word, doc.Start(at));
         return new NavTarget(NavKind.Code, ResourceTypes.KeyOf("code", entry), word);
     }
 
     private static NavTarget? Builtin(string word) => GmlNames.Reference.Find(word) is not null ? new NavTarget(NavKind.Builtin, "", word) : null;
 
-    /// <summary>The first token of the name that is assigned (name = ..., self.name = ..., global.name = ...), or -1.</summary>
-    private static int? AssignmentOf(GmlDoc doc, string name)
+    /// <summary>The first token of the name that is assigned, or null: name = ... and self.name = ... when <paramref name="global"/> is false, global.name = ... when it is true, any of them when it is null.</summary>
+    private static int? AssignmentOf(GmlDoc doc, string name, bool? global = null)
     {
         foreach (var i in doc.Named(name))
         {
             if (i + 1 >= doc.Tokens.Count || !doc.IsPunct(i + 1, '=') || (i + 2 < doc.Tokens.Count && doc.IsPunct(i + 2, '='))) continue;
-            if (i > 0 && doc.IsPunct(i - 1, '.') && !(i > 1 && doc.Slice(i - 2) is "self" or "global")) continue;
+            var owner = i > 0 && doc.IsPunct(i - 1, '.') ? (i > 1 ? doc.Slice(i - 2) : "") : null;
+            if (owner is not (null or "self" or "global") || global == true && owner != "global" || global == false && owner == "global") continue;
             if (i > 0 && doc.Tokens[i - 1].Kind == GmlTokenKind.Keyword && doc.Slice(i - 1) == "var") continue;
             return i;
         }

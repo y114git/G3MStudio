@@ -144,6 +144,23 @@ public sealed class CodeNavigationTests
     }
 
     [Fact]
+    public async Task AnAssignedNameLeadsToItsDeclarationBeforeItsAssignmentHere()
+    {
+        await WithTab((tab, _) =>
+        {
+            tab.Editor.Text = "hp = hp - 1;\nx = 4;\nscore = 1;\nglobal.score += 1;\nlives = 2;\n";
+            // hp is set by the Create code, x is built in, global.score is the global of the other entry, lives is set only here.
+            Assert.Equal(new NavTarget(NavKind.Code, ResourceTypes.KeyOf("code", Create), "hp"), tab.TargetAt(1));
+            Assert.Equal(NavKind.Builtin, tab.TargetAt(tab.Text.IndexOf("x =", StringComparison.Ordinal))?.Kind);
+            Assert.Equal(new NavTarget(NavKind.Code, ResourceTypes.KeyOf("code", "gml_GlobalScript_defs"), "score"), tab.TargetAt(At(tab, ".score") + 1));
+            Assert.Equal(new NavTarget(NavKind.Local, "", "lives", tab.Text.IndexOf("lives", StringComparison.Ordinal)), tab.TargetAt(At(tab, "lives")));
+            Assert.Null(tab.DeclarationOffset("hp"));
+            Assert.Null(tab.DeclarationOffset("x"));
+            return Task.CompletedTask;
+        }, Step, AddEvents);
+    }
+
+    [Fact]
     public async Task ABareNameDoesNotLeadToAGlobalAssignedElsewhere()
     {
         await WithTab((tab, _) =>

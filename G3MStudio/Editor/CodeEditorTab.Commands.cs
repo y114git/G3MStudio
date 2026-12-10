@@ -94,19 +94,18 @@ public sealed partial class CodeEditorTab
     /// <summary>Puts the caret on the declaration of a name in this text; the caret stays when the text does not declare it.</summary>
     public void GoToDeclaration(string name)
     {
-        if (DeclarationOffset(name) is { } declared) MoveCaret(declared);
+        if ((DeclarationOffset(name) ?? (AssignmentOf(Doc, name) is { } assigned ? Doc.Start(assigned) : null)) is { } declared) MoveCaret(declared);
         else if (Editor.Text.IndexOf('"' + name + '"', StringComparison.Ordinal) is var literal and >= 0) MoveCaret(literal + 1); // a name made by variable_instance_set and the like
     }
 
-    /// <summary>Where a name is declared in this text: a function block or a var, static, global or parameter, else its first assignment (an instance or global variable), as an offset. Null when it is not.</summary>
+    /// <summary>Where a name is declared in this text: a function block or a var, static, global or parameter, or an enum member, as an offset. Null when it is not.</summary>
     public int? DeclarationOffset(string name)
     {
         var doc = Doc;
         if (Outline(doc).FirstOrDefault(o => o.Name == name && o.Kind is "function" or "enum" or "macro") is { } item) return item.Offset;
         var (locals, globals) = DeclarationsOf(doc);
         if (locals.TryGetValue(name, out var local) || globals.TryGetValue(name, out local)) return doc.Start(local);
-        if (GmlSymbols.EnumMemberOf(doc, name) is { } member) return doc.Start(member.Token);
-        return AssignmentOf(doc, name) is { } assigned ? doc.Start(assigned) : null;
+        return GmlSymbols.EnumMemberOf(doc, name) is { } member ? doc.Start(member.Token) : null;
     }
 
     /// <summary>
