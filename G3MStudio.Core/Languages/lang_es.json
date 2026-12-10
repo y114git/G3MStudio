@@ -590,6 +590,7 @@
     "moveAsk": "¿Mover {name}? Cambian los ID de {count} recursos, {name} incluido. Las referencias del archivo de datos siguen el cambio.",
     "moveRefused": "{name} no se movió: el código tiene {count} números que representan ID que el cambio alteraría ({entries}). Primero escribe esos números como nombres (Editar > Reemplazar números por nombres de recursos en todo el código).",
     "moveUnread": "{count} {count:entrada de código no se pudo leer|entradas de código no se pudieron leer}, así que sus números no se comprobaron: {entries}.",
+    "moveBusy": "{name} no se movió: el archivo se está guardando. Muévelo de nuevo cuando termine.",
     "duplicatedMany": "Recursos copiados: {count}.",
     "quick": "Acceso rápido",
     "quickRecent": "Recientes",

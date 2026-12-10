@@ -154,10 +154,20 @@ public partial class MainWindow
         _moving = true;
         try
         {
+            // Text typed in a code tab is applied first, so the scan reads it. While the file is being saved the move would wait in the queue behind edits the scan never saw.
+            bool Ready()
+            {
+                if (!ApplyCodeEditors()) return false;
+                if (!workspace.History.Frozen) return true;
+                Notify(NotificationLevel.Warning, Loc.Current.Format("explorer.moveBusy", ("name", workspace.Nicknames.Both(type, name))));
+                return false;
+            }
+
             // An edit made while the code was scanned or the question was open can change what the move passes: then it is checked again.
             int version;
             do
             {
+                if (!Ready()) return false;
                 version = workspace.History.Version;
                 IReadOnlyList<string> affected;
                 using (workspace.Lock.Read()) affected = ResourceMoveCommand.Affected(workspace.Data, type, name, by, to);
@@ -172,12 +182,12 @@ public partial class MainWindow
                 var text = Loc.Current.Format("explorer.moveAsk", ("name", workspace.Nicknames.Both(type, name)), ("count", affected.Count))
                     + (unread.Count > 0 ? Environment.NewLine + Loc.Current.Format("explorer.moveUnread", ("count", unread.Count), ("entries", EntryList(workspace, unread))) : "");
                 if (!await Confirm(Prompts.MoveResource, Loc.Current["explorer.moveTitle"], text, "common.move")) return false;
-                if (!ReferenceEquals(Workspaces.Current, workspace)) return false; // the file was closed meanwhile
+                if (!ReferenceEquals(Workspaces.Current, workspace) || !Ready()) return false; // the file was closed meanwhile, or is being saved
             }
             while (workspace.History.Version != version);
 
             ResourceMoveCommand command = to.Length > 0 ? ResourceMoveCommand.To(type, name, to) : new(type, name, by);
-            if (!workspace.Edit(command)) Queued();
+            workspace.Edit(command);
             return true;
         }
         finally

@@ -590,6 +590,7 @@
     "moveAsk": "要移動 {name} 嗎？這會變更 {count} 個資源的 ID，包括 {name}。資料檔案中的參照會隨之更新。",
     "moveRefused": "{name} 未移動：程式碼中有 {count} 個數字代表移動會變更的 ID（{entries}）。請先將這些數字寫成名稱（編輯 > 在所有程式碼中將數字取代為資源名稱）。",
     "moveUnread": "有 {count} 個程式碼項目無法讀取，因此未檢查其中的數字：{entries}。",
+    "moveBusy": "{name} 未移動：檔案正在儲存。儲存結束後請再次移動。",
     "duplicatedMany": "已複製 {count} 個資源。",
     "quick": "快速存取",
     "quickRecent": "最近",

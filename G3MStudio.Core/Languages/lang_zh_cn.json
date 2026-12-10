@@ -590,6 +590,7 @@
     "moveAsk": "移动 {name}？这会改变 {count} 个资源的 ID，包括 {name}。数据文件中的引用会随之更新。",
     "moveRefused": "{name} 未移动：代码中有 {count} 个数字表示移动会改变的 ID（{entries}）。请先将这些数字写成名称（编辑 > 在所有代码中将数字替换为资源名称）。",
     "moveUnread": "有 {count} 个代码条目无法读取，因此未检查其中的数字：{entries}。",
+    "moveBusy": "{name} 未移动：文件正在保存。保存结束后请再次移动。",
     "duplicatedMany": "已复制 {count} 个资源。",
     "quick": "快速访问",
     "quickRecent": "最近",

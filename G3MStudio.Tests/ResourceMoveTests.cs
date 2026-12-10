@@ -121,4 +121,37 @@ public sealed class ResourceMoveTests
             finally { window.Close(); }
         });
     }
+
+    [Fact]
+    public async Task AMoveReadsTheTextOfAnOpenCodeTabAndWaitsForNoSave()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir, objects: 3, withCode: true);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            window.Confirmer = (_, _) => Task.FromResult(true);
+            try
+            {
+                await window.OpenAsync(path);
+                var workspace = window.Workspaces.Current!;
+
+                // While the file is being saved the move is refused, not queued behind edits it did not check.
+                workspace.HoldEdits();
+                Assert.False(await window.MoveResourceAsync(workspace, "objects", "obj_0", 1));
+                workspace.ReleaseEdits();
+                Assert.Equal("obj_0,obj_1,obj_2", Order(workspace.Data));
+
+                // Text typed in a code tab and not applied yet holds the ID of obj_1.
+                window.Docking.OpenTab("code", "code:gml_Script_probe", false);
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                var code = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<G3MStudio.Editor.CodeEditorTab>().Single();
+                await code.Ready;
+                code.Editor.Document.Text = "instance_create_layer(0, 0, \"Instances\", 1);";
+                Assert.False(await window.MoveResourceAsync(workspace, "objects", "obj_0", 1));
+                Assert.Equal("obj_0,obj_1,obj_2", Order(workspace.Data));
+            }
+            finally { window.Close(); }
+        });
+    }
 }
