@@ -52,6 +52,15 @@ public static class EditorOptions
         G3MStudio.Theme.TooltipDelay.Apply(HoverDelayMs);
     }
 
+    /// <summary>The click that goes to the definition of a name, whether a resource opens as a preview tab, and the underline of names that can be reached.</summary>
+    public static G3MStudio.Core.Settings.CodeNavigation Navigate { get; private set; } = G3MStudio.Core.Settings.CodeNavigation.CtrlClick;
+
+    public static bool NavigatePreview { get; private set; }
+
+    public static bool NavigateUnderline { get; private set; } = true;
+
+    public static void SetNavigation(G3MStudio.Core.Settings.CodeNavigation mode, bool preview, bool underline) => (Navigate, NavigatePreview, NavigateUnderline) = (mode, preview, underline);
+
     /// <summary>What the editor does with numbers that are assets, and for which asset types.</summary>
     public static G3MStudio.Core.Settings.AssetNumberMode AssetNumbers { get; private set; } = G3MStudio.Core.Settings.AssetNumberMode.Manual;
 

@@ -17,6 +17,8 @@ public sealed partial class MainWindow
         editor.Registry = Registry;
         editor.HighlightMatches(_searchPattern);
         editor.ResourceMenu = FrontResourceMenu;
+        editor.GoToRequested += key => Docking.OpenTab(key.StartsWith("code:", StringComparison.Ordinal) ? "code" : "resource", key, Editor.EditorOptions.NavigatePreview);
+        editor.DefinitionRequested += (key, name) => OpenDefinition(key, name, Editor.EditorOptions.NavigatePreview);
         editor.FindUsagesRequested += name => ShowNameUsagesAsync(workspace, name, editor).Forget();
         editor.RenameResourceRequested += AskRenameResource;
         editor.HelpRequested += word =>
@@ -32,9 +34,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Opens the code a game function is defined in, with the caret on its declaration.</summary>
-    private void OpenDefinition(string key, string name)
+    private void OpenDefinition(string key, string name, bool preview = false)
     {
-        if (Docking.OpenTab("code", key, false) is not { } tab) return;
+        if (Docking.OpenTab("code", key, preview) is not { } tab) return;
         Dispatcher.UIThread.Post(async () =>
         {
             if (!_codeTabs.TryGetValue(tab.Id, out var editor)) return;

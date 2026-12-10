@@ -252,7 +252,6 @@ public sealed partial class MainWindow
         }
 
         var editor = new CodeEditorTab(workspace, entry);
-        editor.GoToRequested += key => Docking.OpenTab(key.StartsWith("code:", StringComparison.Ordinal) ? "code" : "resource", key, false);
         ConnectCodeTab(editor, workspace);
         _codeTabs[tab.Id] = editor;
         Dispatcher.UIThread.Post(UpdateTabContexts, DispatcherPriority.Loaded); // the tab was made after the dock told its listeners, so the menus look again
@@ -275,7 +274,6 @@ public sealed partial class MainWindow
     {
         var editor = new CodeEditorTab(workspace, entry) { MinHeight = 300 };
         ConnectCodeTab(editor, workspace);
-        editor.GoToRequested += key => Docking.OpenTab(key.StartsWith("code:", StringComparison.Ordinal) ? "code" : "resource", key, false);
         editor.Edited += () => Docking.KeepOpen(tabId);
         editor.PendingChanged += () =>
         {

@@ -180,7 +180,7 @@ public sealed partial class CodeEditorTab : IOverlayHost
             menu.Items.Clear();
             foreach (var info in NumberItems(workspace, offset)) menu.Items.Add(info);
             // Groups: what the name is and where it is used, changes to the code, undo and redo, the clipboard.
-            menu.Items.Add(Item("code.menu.goToDefinition", () => Run("code.goToDefinition"), target is not null || local));
+            menu.Items.Add(Item("code.menu.goToDefinition", () => Run("code.goToDefinition"), target is not null || local || TargetAt(offset) is not null));
             menu.Items.Add(Item("code.menu.peekDefinition", () => Run("code.peekDefinition"), target is not null || local));
             menu.Items.Add(Item("code.menu.findUsages", () => FindUsagesRequested?.Invoke(word ?? ""), word is not null));
             menu.Items.Add(Item("code.menu.help", () => Run("code.helpOnWord"), word is not null && GmlNames.Reference.Find(word) is not null));

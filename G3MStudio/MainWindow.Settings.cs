@@ -222,6 +222,7 @@ public partial class MainWindow
         Editor.EditorOptions.Set(s.CodeFontSize, s.CodeWordWrap, s.CodeLineNumbers, s.CodeFontFamily.Length > 0 ? Fonts.Resolve(s.CodeFontFamily) ?? new FontFamily(s.CodeFontFamily) : null, s.CodeAutoComplete, s.CodeIndentGuides);
         Editor.EditorOptions.SetLayout(s.CodeTabWidth, s.CodeBracketColors, s.CodeLigatures, s.CodeLiveCheck);
         Editor.EditorOptions.SetHoverDelay(s.CodeHoverDelayMs);
+        Editor.EditorOptions.SetNavigation(s.CodeNavigate, s.CodeNavigatePreview, s.CodeNavigateUnderline);
         _search.Configure(Math.Clamp(s.SearchContextLines, 0, 3), Math.Max(100, s.SearchMaxResults), s.SearchLive);
         Editor.EditorOptions.SetAssetNumbers(s.CodeAssetNumbers, s.CodeAssetNumberTypes);
         Editor.EditorOptions.SetLintOff(s.CodeLintOff);

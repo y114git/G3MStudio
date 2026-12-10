@@ -370,6 +370,15 @@ public sealed record AppSettings
     /// <summary>Milliseconds the pointer rests on a name before a tooltip or the info card shows; 300 to 3000.</summary>
     public int CodeHoverDelayMs { get; init; } = 400;
 
+    /// <summary>What a click on a name in code does: Ctrl+click goes to its definition (default), a plain click does, or clicking does nothing (F12 still works).</summary>
+    public CodeNavigation CodeNavigate { get; init; } = CodeNavigation.CtrlClick;
+
+    /// <summary>A resource reached from code opens in a preview tab (replaced by the next one) instead of a tab of its own.</summary>
+    public bool CodeNavigatePreview { get; init; }
+
+    /// <summary>Names that can be navigated to are underlined under the pointer while the click would work.</summary>
+    public bool CodeNavigateUnderline { get; init; } = true;
+
     /// <summary>Names of the functions starred in the Function Reference and the completion list.</summary>
     public IReadOnlyList<string> FavouriteFunctions { get; init; } = [];
 

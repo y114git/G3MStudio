@@ -91,27 +91,22 @@ public sealed partial class CodeEditorTab
         Editor.TextArea.Caret.BringCaretToView();
     }
 
-    /// <summary>F12: a local, a parameter or a function declared in this text moves the caret there; a resource or a script opens its tab.</summary>
-    public void GoToDefinition(int offset)
-    {
-        if (GmlNames.WordAt(Editor.Text, offset) is not { } word) return;
-        if (DeclarationOffset(word) is { } declared) MoveCaret(declared);
-        else if (GmlNames.Definitions(_workspace)(word) is { } key) GoToRequested?.Invoke(key);
-    }
-
     /// <summary>Puts the caret on the declaration of a name in this text; the caret stays when the text does not declare it.</summary>
     public void GoToDeclaration(string name)
     {
         if (DeclarationOffset(name) is { } declared) MoveCaret(declared);
+        else if (Editor.Text.IndexOf('"' + name + '"', StringComparison.Ordinal) is var literal and >= 0) MoveCaret(literal + 1); // a name made by variable_instance_set and the like
     }
 
-    /// <summary>Where a name is declared in this text: a function block or a var, static, global or parameter, as an offset. Null when it is not.</summary>
+    /// <summary>Where a name is declared in this text: a function block or a var, static, global or parameter, else its first assignment (an instance or global variable), as an offset. Null when it is not.</summary>
     public int? DeclarationOffset(string name)
     {
         var doc = Doc;
         if (Outline(doc).FirstOrDefault(o => o.Name == name && o.Kind is "function" or "enum" or "macro") is { } item) return item.Offset;
-        if (GmlSymbols.DeclarationOf(doc, name) is var token and >= 0) return doc.Start(token);
-        return GmlSymbols.EnumMemberOf(doc, name) is { } member ? doc.Start(member.Token) : null;
+        var (locals, globals) = DeclarationsOf(doc);
+        if (locals.TryGetValue(name, out var local) || globals.TryGetValue(name, out local)) return doc.Start(local);
+        if (GmlSymbols.EnumMemberOf(doc, name) is { } member) return doc.Start(member.Token);
+        return AssignmentOf(doc, name) is { } assigned ? doc.Start(assigned) : null;
     }
 
     /// <summary>

@@ -5,7 +5,7 @@ using G3MStudio.Core.Workspace;
 
 namespace G3MStudio.Editor;
 
-/// <summary>A name one code entry declares for the whole game: a macro, an enum, a globalvar or a variable made by variable_instance_set and the like.</summary>
+/// <summary>A name one code entry declares for the whole game: a macro, an enum, a globalvar, a global.name assigned, or a variable made by variable_instance_set and the like.</summary>
 /// <param name="Name">The declared name.</param>
 /// <param name="Kind">macro, enum, global or variable.</param>
 /// <param name="Entry">The code entry that declares it.</param>
@@ -197,9 +197,10 @@ public static class GmlProjectSymbols
     public static ProjectSymbol[] Extract(string entry, string text, bool gms2OrLater)
     {
         // Most entries declare nothing: skip the tokenizer for them.
-        if (!text.Contains("#macro", StringComparison.Ordinal) && !text.Contains("enum", StringComparison.Ordinal) && !text.Contains("globalvar", StringComparison.Ordinal) && !text.Contains("_set", StringComparison.Ordinal)) return [];
+        if (!text.Contains("#macro", StringComparison.Ordinal) && !text.Contains("enum", StringComparison.Ordinal) && !text.Contains("globalvar", StringComparison.Ordinal) && !text.Contains("_set", StringComparison.Ordinal) && !text.Contains("global.", StringComparison.Ordinal)) return [];
         var doc = GmlDoc.Parse(text, gms2OrLater);
         var found = new List<ProjectSymbol>();
+        var assigned = new HashSet<string>(StringComparer.Ordinal); // the globals this entry assigns, each once
         var tokens = doc.Tokens;
         string Line(int token)
         {
@@ -223,6 +224,8 @@ public static class GmlProjectSymbols
                 for (var j = i + 1; j < tokens.Count && !doc.IsPunct(j, ';') && GmlHover.LineOf(doc, j) == GmlHover.LineOf(doc, i); j++)
                     if (tokens[j].Kind == GmlTokenKind.Identifier) found.Add(new ProjectSymbol(doc.Slice(j), "global", entry, Line(i)));
             }
+            else if (word == "global" && i + 3 < tokens.Count && doc.IsPunct(i + 1, '.') && tokens[i + 2].Kind == GmlTokenKind.Identifier && doc.IsPunct(i + 3, '=') && !(i + 4 < tokens.Count && doc.IsPunct(i + 4, '=')) && assigned.Add(doc.Slice(i + 2)))
+                found.Add(new ProjectSymbol(doc.Slice(i + 2), "global", entry, Line(i)));
             else if (word is "variable_instance_set" or "variable_struct_set" or "struct_set" or "variable_global_set" && doc.IsPunct(i + 1, '('))
             {
                 // The name is the first argument of variable_global_set and the second of the others, when it is a plain string.

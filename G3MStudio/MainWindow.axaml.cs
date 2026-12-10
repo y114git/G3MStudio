@@ -135,7 +135,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         _reference.InsertRequested += text => ActiveCodeTab?.InsertAtCaret(text);
         _reference.ManualRequested += OpenManual;
         _reference.FindUsagesRequested += name => { if (Workspaces.Current is { } open) ShowNameUsagesAsync(open, name).Forget(); };
-        _reference.DefinitionRequested += OpenDefinition;
+        _reference.DefinitionRequested += (key, name) => OpenDefinition(key, name);
         _reference.CurrentCode = () => ActiveCodeTab?.Text;
         _reference.GameSource = () => Workspaces.Current is { } open ? Editor.GameFunctions.All(open) : [];
         _reference.GameDetail = name => Workspaces.Current is { } open ? Editor.GameFunctions.Find(open, name) : null;

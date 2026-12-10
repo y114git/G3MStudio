@@ -184,26 +184,6 @@ public sealed partial class CodeEditorTab : DockPanel
         return new GmlMemberContext(variables, GmlNames.OwnerObject(Entry, variables));
     }
 
-    private void InstallGoTo()
-    {
-        void GoTo(int offset) => GoToDefinition(offset);
-
-        Editor.TextArea.KeyDown += (_, e) =>
-        {
-            if (e.Key != Avalonia.Input.Key.F12 || e.KeyModifiers != Avalonia.Input.KeyModifiers.None) return;
-            GoTo(Editor.CaretOffset);
-            e.Handled = true;
-        };
-        // Ctrl+click goes to the name under the pointer; the tunnel keeps the editor from moving its caret first.
-        Editor.TextArea.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent, (_, e) =>
-        {
-            if (e.KeyModifiers != Avalonia.Input.KeyModifiers.Control || !e.GetCurrentPoint(Editor.TextArea).Properties.IsLeftButtonPressed) return;
-            if (Editor.GetPositionFromPoint(e.GetPosition(Editor)) is not { } position) return;
-            GoTo(Editor.Document.GetOffset(position.Location));
-            e.Handled = true;
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-    }
-
     public string Entry { get; }
 
     public TextEditor Editor { get; }

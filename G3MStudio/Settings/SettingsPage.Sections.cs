@@ -225,6 +225,20 @@ public sealed partial class SettingsPage
             assetTypes.Children.Add(box);
         }
 
+        var navModes = new[] { CodeNavigation.CtrlClick, CodeNavigation.Click, CodeNavigation.Off };
+        var navigate = new ComboBox
+        {
+            Name = "CodeNavigate",
+            ItemsSource = new[] { Loc.Current["settings.codeNavigateCtrl"], Loc.Current["settings.codeNavigateClick"], Loc.Current["settings.codeNavigateOff"] },
+            SelectedIndex = Math.Max(0, Array.IndexOf(navModes, s.CodeNavigate)),
+            MinWidth = Wide(15),
+        };
+        navigate.SelectionChanged += (_, _) => { if (!_building && navigate.SelectedIndex >= 0) _store.Update(x => x with { CodeNavigate = navModes[navigate.SelectedIndex] }); };
+        var navigatePreview = new CheckBox { Name = "CodeNavigatePreview", Tag = Loc.Current["settings.codeNavigatePreview"], Content = Loc.Current["settings.codeNavigatePreview"], IsChecked = s.CodeNavigatePreview };
+        navigatePreview.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CodeNavigatePreview = navigatePreview.IsChecked == true }); };
+        var navigateUnderline = new CheckBox { Name = "CodeNavigateUnderline", Tag = Loc.Current["settings.codeNavigateUnderline"], Content = Loc.Current["settings.codeNavigateUnderline"], IsChecked = s.CodeNavigateUnderline };
+        navigateUnderline.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CodeNavigateUnderline = navigateUnderline.IsChecked == true }); };
+
         var searchLive = new CheckBox { Name = "SearchLive", Tag = Loc.Current["settings.searchLive"], Content = Loc.Current["settings.searchLive"], IsChecked = s.SearchLive };
         searchLive.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { SearchLive = searchLive.IsChecked == true }); };
 
@@ -248,6 +262,9 @@ public sealed partial class SettingsPage
             Row("settings.codeAssetNumberTypes", assetTypes),
             Row("settings.codeTabWidth", Number("CodeTabWidth", 2, 8, 1, s.CodeTabWidth, (x, n) => x with { CodeTabWidth = n })),
             Row("settings.codeHoverDelay", Number("CodeHoverDelay", Editor.EditorOptions.MinHoverDelayMs, Editor.EditorOptions.MaxHoverDelayMs, 100, s.CodeHoverDelayMs, (x, n) => x with { CodeHoverDelayMs = n }), new TextBlock { Text = Loc.Current["settings.msUnit"], VerticalAlignment = VerticalAlignment.Center }),
+            Row("settings.codeNavigate", navigate),
+            navigatePreview,
+            navigateUnderline,
             searchLive,
             Row("settings.searchContextLines", Number("SearchContextLines", 0, 3, 1, s.SearchContextLines, (x, n) => x with { SearchContextLines = n })),
             Row("settings.searchMaxResults", Number("SearchMaxResults", 500, 100_000, 500, s.SearchMaxResults, (x, n) => x with { SearchMaxResults = n })),

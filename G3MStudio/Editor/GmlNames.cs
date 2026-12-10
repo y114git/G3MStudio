@@ -164,24 +164,51 @@ public static class GmlNames
         if (workspace.Data.GameObjects.FirstOrDefault(o => o?.Name?.Content == name) is not { } obj) return null;
         var context = workspace.DecompileContext();
         var names = new SortedSet<string>(StringComparer.Ordinal);
-        var visited = new HashSet<G3MLib.DataFile.Models.GameMakerGameObject>();
-        for (var o = obj; o is not null && visited.Add(o); o = o.ParentId)
+        foreach (var code in CreateEntries(obj))
         {
-            if (o.Events.Count == 0) continue;
-            foreach (var code in o.Events[0].SelectMany(e => e.Actions).Select(a => a.CodeId?.Name?.Content).OfType<string>())
+            try
             {
-                try
-                {
-                    foreach (var variable in GmlMembers.AssignedNames(CodeText.Decompile(workspace.Data, code, context), workspace.Gms2OrLater)) names.Add(variable);
-                }
-                catch (Exception e) when (e is not OutOfMemoryException)
-                {
-                    // An entry that does not decompile adds nothing.
-                }
+                foreach (var variable in GmlMembers.AssignedNames(CodeText.Decompile(workspace.Data, code, context), workspace.Gms2OrLater)) names.Add(variable);
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                // An entry that does not decompile adds nothing.
             }
         }
 
         return [.. names];
+    }
+
+    // The Create code entries of an object and then of its parents.
+    private static IEnumerable<string> CreateEntries(G3MLib.DataFile.Models.GameMakerGameObject obj)
+    {
+        var visited = new HashSet<G3MLib.DataFile.Models.GameMakerGameObject>();
+        for (var o = obj; o is not null && visited.Add(o); o = o.ParentId)
+        {
+            if (o.Events.Count == 0) continue;
+            foreach (var code in o.Events[0].SelectMany(e => e.Actions).Select(a => a.CodeId?.Name?.Content).OfType<string>()) yield return code;
+        }
+    }
+
+    /// <summary>The Create code entry of the object (or of a parent) that assigns the instance variable, or null. It reads the Create code of one object chain, so call it for a click, not for every pointer move.</summary>
+    public static string? VariableEntry(Workspace workspace, string objectName, string variable)
+    {
+        using var read = workspace.Lock.Read();
+        if (workspace.Data.GameObjects.FirstOrDefault(o => o?.Name?.Content == objectName) is not { } obj) return null;
+        var context = workspace.DecompileContext();
+        foreach (var code in CreateEntries(obj))
+        {
+            try
+            {
+                if (GmlMembers.AssignedNames(CodeText.Decompile(workspace.Data, code, context), workspace.Gms2OrLater).Contains(variable)) return code;
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                // An entry that does not decompile has no answer.
+            }
+        }
+
+        return null;
     }
 
     private static readonly string[] EventWords = ["Create", "Destroy", "Alarm", "Step", "Collision", "Keyboard", "KeyPress", "KeyRelease", "Mouse", "Other", "Draw", "Gesture", "PreCreate", "CleanUp", "Async"];
