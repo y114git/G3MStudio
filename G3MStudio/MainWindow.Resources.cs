@@ -142,28 +142,48 @@ public partial class MainWindow
         MoveResourceAsync(workspace, type, name, by, to).Forget();
     }
 
+    private bool _moving; // a move scans the code and asks first: a second move in that time is dropped, so each one is checked against the order it changes
+
     /// <summary>
     /// Moves a resource in its list as one undo step. The IDs of the resources it passes change, so it asks first, and it refuses while code holds a number that stands for one of them
     /// (that number would then mean another resource). False when nothing moved.
     /// </summary>
     public async Task<bool> MoveResourceAsync(Workspace workspace, string type, string name, int by, string to = "")
     {
-        IReadOnlyList<string> affected;
-        using (workspace.Lock.Read()) affected = ResourceMoveCommand.Affected(workspace.Data, type, name, by, to);
-        if (affected.Count == 0) return false;
-        var (uses, unread) = await AssetNumbersApply.FindIdUsesAsync(workspace, type, affected.ToHashSet(StringComparer.Ordinal));
-        if (uses.Count > 0)
+        if (_moving) return false;
+        _moving = true;
+        try
         {
-            Notify(NotificationLevel.Error, Loc.Current.Format("explorer.moveRefused", ("name", workspace.Nicknames.Both(type, name)), ("count", uses.Sum(u => u.Count)), ("entries", EntryList(workspace, [.. uses.Select(u => u.Entry)]))));
-            return false;
-        }
+            // An edit made while the code was scanned or the question was open can change what the move passes: then it is checked again.
+            int version;
+            do
+            {
+                version = workspace.History.Version;
+                IReadOnlyList<string> affected;
+                using (workspace.Lock.Read()) affected = ResourceMoveCommand.Affected(workspace.Data, type, name, by, to);
+                if (affected.Count == 0) return false;
+                var (uses, unread) = await AssetNumbersApply.FindIdUsesAsync(workspace, type, affected.ToHashSet(StringComparer.Ordinal));
+                if (uses.Count > 0)
+                {
+                    Notify(NotificationLevel.Error, Loc.Current.Format("explorer.moveRefused", ("name", workspace.Nicknames.Both(type, name)), ("count", uses.Sum(u => u.Count)), ("entries", EntryList(workspace, [.. uses.Select(u => u.Entry)]))));
+                    return false;
+                }
 
-        var text = Loc.Current.Format("explorer.moveAsk", ("name", workspace.Nicknames.Both(type, name)), ("count", affected.Count))
-            + (unread.Count > 0 ? Environment.NewLine + Loc.Current.Format("explorer.moveUnread", ("count", unread.Count), ("entries", EntryList(workspace, unread))) : "");
-        if (!await Confirm(Prompts.MoveResource, Loc.Current["explorer.moveTitle"], text, "common.move")) return false;
-        ResourceMoveCommand command = to.Length > 0 ? ResourceMoveCommand.To(type, name, to) : new(type, name, by);
-        if (!workspace.Edit(command)) Queued();
-        return true;
+                var text = Loc.Current.Format("explorer.moveAsk", ("name", workspace.Nicknames.Both(type, name)), ("count", affected.Count))
+                    + (unread.Count > 0 ? Environment.NewLine + Loc.Current.Format("explorer.moveUnread", ("count", unread.Count), ("entries", EntryList(workspace, unread))) : "");
+                if (!await Confirm(Prompts.MoveResource, Loc.Current["explorer.moveTitle"], text, "common.move")) return false;
+                if (!ReferenceEquals(Workspaces.Current, workspace)) return false; // the file was closed meanwhile
+            }
+            while (workspace.History.Version != version);
+
+            ResourceMoveCommand command = to.Length > 0 ? ResourceMoveCommand.To(type, name, to) : new(type, name, by);
+            if (!workspace.Edit(command)) Queued();
+            return true;
+        }
+        finally
+        {
+            _moving = false;
+        }
     }
 
     private static string EntryList(Workspace workspace, IReadOnlyList<string> entries) =>

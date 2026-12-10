@@ -76,4 +76,49 @@ public sealed class ResourceMoveTests
         Assert.Empty(uses);
         Assert.Equal(["gml_Script_broken"], unread);
     }
+
+    [Fact]
+    public async Task ASecondMoveWhileOneAsksIsDroppedAndAnEditMeanwhileChecksAgain()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir, objects: 3);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            var answers = new List<TaskCompletionSource<bool>>();
+            window.Confirmer = (_, _) =>
+            {
+                var answer = new TaskCompletionSource<bool>();
+                answers.Add(answer);
+                return answer.Task;
+            };
+            async Task Asked(int count)
+            {
+                for (var i = 0; i < 300 && answers.Count < count; i++)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(10, TestContext.Current.CancellationToken);
+                }
+
+                Assert.Equal(count, answers.Count);
+            }
+
+            try
+            {
+                await window.OpenAsync(path);
+                var workspace = window.Workspaces.Current!;
+                var first = window.MoveResourceAsync(workspace, "objects", "obj_0", 1);
+                await Asked(1);
+                Assert.False(await window.MoveResourceAsync(workspace, "objects", "obj_0", 1));
+
+                workspace.Edit(new ResourceMoveCommand("objects", "obj_2", -1)); // obj_0,obj_2,obj_1 while the question is open
+                answers[0].SetResult(true);
+                await Asked(2);
+                answers[1].SetResult(true);
+                Assert.True(await first);
+                Assert.Equal("obj_2,obj_0,obj_1", Order(workspace.Data));
+            }
+            finally { window.Close(); }
+        });
+    }
 }
