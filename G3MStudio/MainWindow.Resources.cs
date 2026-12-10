@@ -151,20 +151,23 @@ public partial class MainWindow
         IReadOnlyList<string> affected;
         using (workspace.Lock.Read()) affected = ResourceMoveCommand.Affected(workspace.Data, type, name, by, to);
         if (affected.Count == 0) return false;
-        var uses = await AssetNumbersApply.FindIdUsesAsync(workspace, type, affected.ToHashSet(StringComparer.Ordinal));
+        var (uses, unread) = await AssetNumbersApply.FindIdUsesAsync(workspace, type, affected.ToHashSet(StringComparer.Ordinal));
         if (uses.Count > 0)
         {
-            var entries = string.Join(", ", uses.Take(3).Select(u => workspace.Nicknames.CodeLabel(u.Entry))) + (uses.Count > 3 ? $" (+{uses.Count - 3})" : "");
-            Notify(NotificationLevel.Error, Loc.Current.Format("explorer.moveRefused", ("name", workspace.Nicknames.Both(type, name)), ("count", uses.Sum(u => u.Count)), ("entries", entries)));
+            Notify(NotificationLevel.Error, Loc.Current.Format("explorer.moveRefused", ("name", workspace.Nicknames.Both(type, name)), ("count", uses.Sum(u => u.Count)), ("entries", EntryList(workspace, [.. uses.Select(u => u.Entry)]))));
             return false;
         }
 
-        var text = Loc.Current.Format("explorer.moveAsk", ("name", workspace.Nicknames.Both(type, name)), ("count", affected.Count));
+        var text = Loc.Current.Format("explorer.moveAsk", ("name", workspace.Nicknames.Both(type, name)), ("count", affected.Count))
+            + (unread.Count > 0 ? Environment.NewLine + Loc.Current.Format("explorer.moveUnread", ("count", unread.Count), ("entries", EntryList(workspace, unread))) : "");
         if (!await Confirm(Prompts.MoveResource, Loc.Current["explorer.moveTitle"], text, "common.move")) return false;
         ResourceMoveCommand command = to.Length > 0 ? ResourceMoveCommand.To(type, name, to) : new(type, name, by);
         if (!workspace.Edit(command)) Queued();
         return true;
     }
+
+    private static string EntryList(Workspace workspace, IReadOnlyList<string> entries) =>
+        string.Join(", ", entries.Take(3).Select(workspace.Nicknames.CodeLabel)) + (entries.Count > 3 ? $" (+{entries.Count - 3})" : "");
 
     /// <summary>Deletes every selected resource as one undo step, after one question that lists what uses them.</summary>
     private async Task DeleteManyAsync(Workspace workspace, IReadOnlyList<(string Type, string Name)> items)

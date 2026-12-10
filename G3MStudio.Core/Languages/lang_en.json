@@ -589,6 +589,7 @@
     "moveTitle": "Move resource",
     "moveAsk": "Move {name}? This changes the IDs of {count} resources, {name} included. References in the data file follow the move.",
     "moveRefused": "{name} was not moved: code holds {count} numbers that stand for IDs the move would change ({entries}). Write those numbers as names first (Edit > Replace Numbers with Asset Names in All Code).",
+    "moveUnread": "{count} code {count:entry|entries} could not be read, so the numbers in them were not checked: {entries}.",
     "duplicatedMany": "Resources copied: {count}.",
     "quick": "Quick Access",
     "quickRecent": "Recent",

@@ -61,4 +61,19 @@ public sealed class ResourceMoveTests
         EditCommand.Create(command.Kind, command.Args).Apply(data);
         Assert.Equal("obj_1,obj_2,obj_0,obj_3", Order(data));
     }
+
+    [Fact]
+    public async Task TheIdScanListsTheEntriesItCannotRead()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir, objects: 3, withCode: true);
+        var userData = new UserData(dir.File("user"));
+        using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(path, null, TestContext.Current.CancellationToken);
+        workspace.Edit(new CodeEntryCommand("gml_Script_broken"));
+        workspace.Edit(new EditAssemblyCommand("gml_Script_broken", "dup.v 5\npopz.v")); // the decompiler throws: the stack is empty
+
+        var (uses, unread) = await AssetNumbersApply.FindIdUsesAsync(workspace, "objects", new HashSet<string>(["obj_1"]), TestContext.Current.CancellationToken);
+        Assert.Empty(uses);
+        Assert.Equal(["gml_Script_broken"], unread);
+    }
 }

@@ -105,10 +105,11 @@ public static class AssetNumbersApply
     /// <summary>
     /// The code entries that hold a number standing for one of these assets of a type (draw_sprite(5, ...)), with how many: moving the assets in their list changes those numbers' meaning.
     /// The asset types the editor offers numbers for are covered (<see cref="Settings.AssetNumberTypes.All"/>); a number the table cannot tie to a function is not found.
+    /// Unread lists the entries that could not be decompiled or scanned, whose numbers are unknown.
     /// </summary>
-    public static async Task<IReadOnlyList<(string Entry, int Count)>> FindIdUsesAsync(Workspace workspace, string type, IReadOnlySet<string> assets, CancellationToken cancellationToken = default)
+    public static async Task<(IReadOnlyList<(string Entry, int Count)> Uses, IReadOnlyList<string> Unread)> FindIdUsesAsync(Workspace workspace, string type, IReadOnlySet<string> assets, CancellationToken cancellationToken = default)
     {
-        if (!Settings.AssetNumberTypes.All.Contains(type) || assets.Count == 0) return [];
+        if (!Settings.AssetNumberTypes.All.Contains(type) || assets.Count == 0) return ([], []);
         AssetNames names;
         string[] entries;
         GlobalDecompileContext context;
@@ -121,17 +122,29 @@ public static class AssetNumbersApply
 
         var parameters = ParametersFor(workspace);
         var found = new ConcurrentBag<(string, int)>();
+        var unread = new ConcurrentBag<string>();
         await Parallel.ForEachAsync(entries, new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Environment.ProcessorCount }, (entry, _) =>
         {
-            if (TryDecompile(workspace, entry, context) is { } text)
+            try
             {
-                var count = AssetNumberReplacer.Find(text, names, parameters, workspace.Gms2OrLater, t => t == type).Count(e => assets.Contains(e.Name));
-                if (count > 0) found.Add((entry, count));
+                if (TryDecompile(workspace, entry, context) is { } text)
+                {
+                    var count = AssetNumberReplacer.Find(text, names, parameters, workspace.Gms2OrLater, t => t == type).Count(e => assets.Contains(e.Name));
+                    if (count > 0) found.Add((entry, count));
+                }
+                else
+                {
+                    unread.Add(entry);
+                }
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                unread.Add(entry); // the other entries are still scanned
             }
 
             return ValueTask.CompletedTask;
         });
-        return [.. found.OrderBy(f => f.Item1, StringComparer.Ordinal)];
+        return ([.. found.OrderBy(f => f.Item1, StringComparer.Ordinal)], [.. unread.Order(StringComparer.Ordinal)]);
     }
 
     private static string? TryDecompile(Workspace workspace, string entry, GlobalDecompileContext context)
