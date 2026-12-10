@@ -158,14 +158,25 @@ public sealed partial class MainWindow
     private async Task ExportUsagesAsync(IReadOnlyList<UsageHit> hits)
     {
         if (Workspaces.Current is not { } workspace) return;
-        var rows = new List<string[]>(hits.Count);
-        foreach (var hit in hits)
+        var (title, rows) = await UsageRowsAsync(workspace, hits);
+        if (await ExportResultsAsync("usages", title, rows) is var (text, saved)) Notify(saved ? NotificationLevel.Info : NotificationLevel.Warning, text);
+    }
+
+    /// <summary>The title and rows of an export of the Usages panel. The panel can show another search while the code is read, so the export keeps the search it started from.</summary>
+    internal async Task<(string Title, List<string[]> Rows)> UsageRowsAsync(Workspace workspace, IReadOnlyList<UsageHit> hits)
+    {
+        var (title, subject, shown) = (_usages.Status, _usages.Subject, hits.ToList());
+        var rows = new List<string[]>(shown.Count);
+        var uses = new Dictionary<string, int>(StringComparer.Ordinal); // the hits of each entry so far, as UseIndexOf counts them
+        foreach (var hit in shown)
         {
-            var where = hit.OwnerType == "code" && hit.Where.Contains(" @", StringComparison.Ordinal) && await UsageDetailAsync(hit) is { Length: > 0 } line ? line : hit.Where;
+            var skip = 0;
+            if (hit.OwnerType == "code") uses[hit.OwnerName] = (skip = uses.GetValueOrDefault(hit.OwnerName)) + 1;
+            var where = hit.OwnerType == "code" && hit.Where.Contains(" @", StringComparison.Ordinal) && await UsageDetailAsync(workspace, subject, hit, skip) is { Length: > 0 } line ? line : hit.Where;
             rows.Add(ExportRow(workspace, hit.OwnerType, hit.OwnerName, where));
         }
 
-        if (await ExportResultsAsync("usages", _usages.Status, rows) is var (text, saved)) Notify(saved ? NotificationLevel.Info : NotificationLevel.Warning, text);
+        return (title, rows);
     }
 
     /// <summary>One exported row: the kind of the entry, its name, its ID and where the use is.</summary>
@@ -268,10 +279,14 @@ public sealed partial class MainWindow
     private readonly Dictionary<string, (int Version, Task<string> Text)> _usageTexts = [];
 
     /// <summary>The line and its text for a row that has only an instruction offset, read from the code tab of the entry when one is open, else from the decompiled entry (once per entry, only for rows that show).</summary>
-    internal async Task<string?> UsageDetailAsync(UsageHit hit)
+    internal Task<string?> UsageDetailAsync(UsageHit hit) =>
+        Workspaces.Current is { } workspace ? UsageDetailAsync(workspace, _usages.Subject, hit, UseIndexOf(hit)) : Task.FromResult<string?>(null);
+
+    // The same for the skip-th use of the subject in the entry of the hit.
+    private async Task<string?> UsageDetailAsync(Workspace workspace, string subject, UsageHit hit, int skip)
     {
-        if (Workspaces.Current is not { } workspace || hit.OwnerType != "code" || _usages.Subject.Length == 0) return null;
-        var (name, skip) = (UsageSearch.CodeNameOf(_usages.Subject), UseIndexOf(hit));
+        if (hit.OwnerType != "code" || subject.Length == 0) return null;
+        var name = UsageSearch.CodeNameOf(subject);
         if (_codeTabs.Values.FirstOrDefault(t => t.Entry == hit.OwnerName) is { Text.Length: > 0 } tab) return UsageSearch.Describe(tab.Text, name, skip);
         var version = workspace.History.Version;
         if (_usageTexts.Count > 64) _usageTexts.Clear();
