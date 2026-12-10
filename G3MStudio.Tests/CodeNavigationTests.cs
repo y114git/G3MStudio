@@ -1,3 +1,4 @@
+using G3MLib.DataFile.Compiler;
 using Avalonia.Controls;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
