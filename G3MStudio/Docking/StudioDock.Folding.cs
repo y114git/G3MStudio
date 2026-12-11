@@ -82,7 +82,7 @@ public sealed partial class StudioDock
         else
         {
             _openShare[dock.Id ?? ""] = dock.Proportion;
-            dock.CollapsedProportion = dock.Proportion;
+            dock.CollapsedProportion = FoldedShare;
             dock.Proportion = FoldedShare;
         }
 

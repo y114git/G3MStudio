@@ -497,7 +497,14 @@ public sealed partial class StudioDock
         {
             switch (dockable)
             {
-                case IToolDock side: LimitWidth(side); break;
+                case IToolDock side:
+                    if (side.Proportion <= FoldedShare && side.CollapsedProportion > FoldedShare)
+                    {
+                        if (side.Id is { } sideId) _openShare[sideId] = side.CollapsedProportion;
+                        side.CollapsedProportion = FoldedShare;
+                    }
+                    LimitWidth(side);
+                    break;
                 case Tool tool: tool.Title = PanelTitle(tool.Id); tool.Content = PanelHost(tool.Id, _panel(tool.Id) ?? new TextBlock { Text = tool.Title }); break;
                 case Document { Id: { } id } document when Tabs.Get(id) is { } tab:
                     document.Content = null;

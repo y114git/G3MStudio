@@ -21,6 +21,8 @@ public sealed class DockDefaultTests
                 window.Height = height;
                 window.Workspaces.Settings.Update(x => x with { UiScale = uiScale });
                 await window.OpenAsync(path);
+                window.UpdateLayout();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
                 var bottom = window.Docking.Find<Dock.Model.Controls.IToolDock>("BottomDock");
                 Assert.True(folded == window.Docking.IsFolded("bottom"),
                     $"height {window.Height}, bounds {window.Bounds.Height}, scale {window.Workspaces.Settings.Current.UiScale}, bottom share {bottom?.Proportion}");
