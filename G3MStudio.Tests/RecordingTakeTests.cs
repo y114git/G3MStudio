@@ -194,6 +194,7 @@ public sealed class RecordingTakeTests
         Assert.Equal(CaptureFailure.AccessDenied, OpenAlCaptureSource.OpenFailure(new([], "", CaptureFailure.AccessDenied)));
         Assert.Equal(CaptureFailure.NoDevice, OpenAlCaptureSource.OpenFailure(new([], "", CaptureFailure.NoDevice)));
         Assert.Equal(CaptureFailure.Busy, OpenAlCaptureSource.OpenFailure(new(["Mic"], "Mic")));
+        Assert.True(OpenAlCaptureSource.IsLibraryProblem(new FileNotFoundException()));
     }
 
     [Fact]

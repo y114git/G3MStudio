@@ -23,7 +23,7 @@
 
 ### Fixed
 
-- Fixed the crashes from the crash reports: search matches inside the indent of a line, closing a file while room pictures are cut, Go To previews of functions inside other entries, a cleared frame size in the sheet import, and saving after resources were copied from another data file with masks of another size.
+- Fixed the crashes from the crash reports: search matches inside the indent of a line, closing a file while room pictures are cut, Go To previews of functions inside other entries, a cleared frame size in the sheet import, saving after resources were copied from another data file with masks of another size, missing native OpenAL libraries on audio playback, and GameMaker 2024.6+ sprites with zero collision masks and an inverted bounding box.
 - Studio no longer stops answering while a save holds the file and the memory check packs idle texture pages.
 - Undo and redo of sprite edits that add texture pages, fit pictures to pages or create sprites and fonts bring back exactly what the edit made, so later redo steps no longer point at the wrong pages.
 

@@ -61,7 +61,7 @@ internal sealed unsafe class OpenAlCaptureSource : IAudioCaptureSource
     /// <summary>Why a refused open failed: the privacy block the list reports wins, then no microphone at all, else another program holds it.</summary>
     internal static CaptureFailure OpenFailure(CaptureDevices list) => list.Problem == CaptureFailure.AccessDenied ? CaptureFailure.AccessDenied : list.Names.Count == 0 ? CaptureFailure.NoDevice : CaptureFailure.Busy;
 
-    private static bool IsLibraryProblem(Exception e) => e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or NotSupportedException or InvalidOperationException or Silk.NET.Core.Loader.SymbolLoadingException;
+    internal static bool IsLibraryProblem(Exception e) => e is FileNotFoundException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or NotSupportedException or InvalidOperationException or Silk.NET.Core.Loader.SymbolLoadingException;
 }
 
 internal sealed unsafe class OpenAlCapture : IAudioCapture

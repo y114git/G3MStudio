@@ -52,7 +52,7 @@ internal sealed unsafe class OpenAlOutput : IAudioOutput
             using var alc = ALContext.GetApi(true);
             return ListDevices(alc);
         }
-        catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or NotSupportedException or InvalidOperationException or Silk.NET.Core.Loader.SymbolLoadingException)
+        catch (Exception e) when (e is FileNotFoundException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or NotSupportedException or InvalidOperationException or Silk.NET.Core.Loader.SymbolLoadingException)
         {
             return [];
         }
@@ -101,7 +101,7 @@ internal sealed unsafe class OpenAlOutput : IAudioOutput
             if (context == null || !alc.MakeContextCurrent(context)) return Fail(alc, al, opened, context);
             return new OpenAlOutput(alc, al, opened, context, bufferMs);
         }
-        catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or NotSupportedException or InvalidOperationException or Silk.NET.Core.Loader.SymbolLoadingException)
+        catch (Exception e) when (e is FileNotFoundException or DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or NotSupportedException or InvalidOperationException or Silk.NET.Core.Loader.SymbolLoadingException)
         {
             Fail(alc, al, opened, null);
             return null;
