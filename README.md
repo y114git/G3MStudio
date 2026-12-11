@@ -33,6 +33,10 @@
 </p>
 
 <p align="center">
+  <a href="https://g3m.gitbook.io/g3m-wiki/g3mstudio/comparison">What is the difference between G3MStudio and UndertaleModTool?</a>
+</p>
+
+<p align="center">
   <img src="screenshots/room-editor.png" alt="G3MStudio editing a room" width="900">
   <br>
   <em>The room editor with layers, instances and views, next to the Explorer and the Inspector.</em>
