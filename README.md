@@ -8,7 +8,7 @@
 
 <h1 align="center">G3MStudio</h1>
 <p align="center">
-  Editor for GameMaker data files: sprites, sounds, objects, rooms and code in one window.
+  Cross-platform GameMaker data file editor for Windows, macOS, and Linux: sprites, sounds, objects, rooms, and GML code in one window.
 </p>
 
 <p align="center">
