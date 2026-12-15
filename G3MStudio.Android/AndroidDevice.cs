@@ -12,6 +12,7 @@ internal static class AndroidDevice
 {
     private const string ExternalStorage = "com.android.externalstorage.documents";
     private const string Downloads = "com.android.providers.downloads.documents";
+    private const string Media = "com.android.providers.media.documents";
 
     public static void Use(Activity activity)
     {
@@ -48,7 +49,15 @@ internal static class AndroidDevice
         {
             ExternalStorage when id?.Split(':', 2) is [var volume, var rest] => Path.Combine(volume == "primary" ? global::Android.OS.Environment.ExternalStorageDirectory!.AbsolutePath : "/storage/" + volume, rest),
             Downloads when id?.StartsWith("raw:", StringComparison.Ordinal) == true => id[4..],
+            // Picks from the Downloads, Images, Audio and Documents roots name a MediaStore row ("msf:12", "document:34").
+            Downloads or Media when id?.Split(':', 2) is [_, var number] && long.TryParse(number, out _) => MediaPath(number),
             _ => null,
         };
+    }
+
+    private static string? MediaPath(string id)
+    {
+        using var cursor = global::Android.App.Application.Context.ContentResolver?.Query(global::Android.Provider.MediaStore.Files.GetContentUri("external")!, ["_data"], "_id=?", [id], null);
+        return cursor?.MoveToFirst() == true ? cursor.GetString(0) : null;
     }
 }
