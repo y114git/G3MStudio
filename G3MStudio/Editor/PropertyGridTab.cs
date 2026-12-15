@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -389,7 +390,7 @@ public sealed partial class PropertyGridTab : DockPanel
                 {
                     if (!check.IsEnabled || (check.IsChecked == true ? "True" : "False") == row.Value) return;
                     // Turning the debugger on (clearing "disabled") can make the normal runner hang, so it asks first (UTMT-GEN-05).
-                    if (row.Path.EndsWith("IsDebuggerDisabled", StringComparison.Ordinal) && check.IsChecked == false && TopLevel.GetTopLevel(this) is Window owner
+                    if (row.Path.EndsWith("IsDebuggerDisabled", StringComparison.Ordinal) && check.IsChecked == false && this.FindAncestorOfType<Window>(true) is { } owner
                         && !await (owner is MainWindow main ? main.Confirm(G3MStudio.Core.Settings.Prompts.DebuggerFlag, Loc.Current["warnings.debuggerAskTitle"], Loc.Current["warnings.debuggerAsk"]) : ProjectDialogs.AskConfirmAsync(owner, Loc.Current["warnings.debuggerAskTitle"], Loc.Current["warnings.debuggerAsk"])))
                     {
                         check.IsChecked = true;

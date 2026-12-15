@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using G3MStudio.Theme;
 using Avalonia.Controls;
@@ -120,7 +121,7 @@ public sealed class TimelineStepsView : StackPanel
     // The window asks whether a copy shares the code entries or gets code of its own, and remembers the answer when asked to.
     private void CopyMoment(int index, string target, bool cut)
     {
-        if (TopLevel.GetTopLevel(this) is MainWindow main) main.CopyTimelineMomentAsync(_workspace, TimelineName, index, target, cut).Forget();
+        if (this.FindAncestorOfType<MainWindow>(true) is { } main) main.CopyTimelineMomentAsync(_workspace, TimelineName, index, target, cut).Forget();
         else _workspace.Edit(new TimelineMomentCopyCommand(TimelineName, index, target, cut));
     }
 

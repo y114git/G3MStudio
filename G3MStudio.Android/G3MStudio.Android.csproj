@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Builds the Android app from the sources of G3MStudio: the desktop project stays as it is, and code for phones and tablets is under G3MStudio/Mobile. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <!-- avares://G3MStudio/ links in the shared XAML name the assembly. -->
+    <AssemblyName>G3MStudio</AssemblyName>
+    <RootNamespace>G3MStudio</RootNamespace>
+    <ApplicationId>io.github.y114git.g3mstudio</ApplicationId>
+    <ApplicationTitle>G3MStudio</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <DefineConstants>$(DefineConstants);MOBILE</DefineConstants>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultAvaloniaItems>false</EnableDefaultAvaloniaItems>
+    <!-- Avalonia.Android pulls AndroidX packages whose declared ranges overlap loosely; the resolved versions work together. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1608</WarningsNotAsErrors>
+    <!-- Some shared files need "using Avalonia.Controls" only for the desktop Window. -->
+    <NoWarn>$(NoWarn);IDE0005</NoWarn>
+    <Shared>$(MSBuildThisFileDirectory)..\G3MStudio\</Shared>
+  </PropertyGroup>
+
+  <!-- The Android SDK's implicit usings (Android.Widget.Button, TextView, ...) clash with Avalonia's names in the shared code. -->
+  <ItemGroup>
+    <Using Remove="Android.App" />
+    <Using Remove="Android.Widget" />
+    <Using Remove="Android.OS.Bundle" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="$(Shared)**\*.cs" Exclude="$(Shared)obj\**;$(Shared)bin\**;$(Shared).claude\**;$(Shared)Program.cs" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaXaml Include="$(Shared)**\*.axaml" Exclude="$(Shared)obj\**;$(Shared)bin\**;$(Shared).claude\**;$(Shared)MainWindow.axaml" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaResource Include="$(Shared)Assets\G3MStudio.ico;$(Shared)Assets\G3MStudio_banner.png" Link="Assets\%(Filename)%(Extension)" />
+    <InternalsVisibleTo Include="G3MStudio.Tests" />
+  </ItemGroup>
+
+  <!-- MainWindow.axaml has Avalonia's Window as its root, which phones do not have: the copy compiled here roots it in the stand-in G3MStudio.Window of Mobile/Window.cs. -->
+  <Target Name="MobileMainWindowXaml" BeforeTargets="PrepareForBuild">
+    <PropertyGroup>
+      <MainWindowXaml>$([System.IO.File]::ReadAllText('$(Shared)MainWindow.axaml').Replace('&lt;Window xmlns=', '&lt;g:Window xmlns:g="using:G3MStudio" xmlns=').Replace('&lt;/Window&gt;', '&lt;/g:Window&gt;'))</MainWindowXaml>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)MainWindow.axaml" Lines="$(MainWindowXaml)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <AvaloniaXaml Include="$(IntermediateOutputPath)MainWindow.axaml" Link="MainWindow.axaml" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Android" Version="12.2.1" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.2.1" />
+    <PackageReference Include="Dock.Avalonia" Version="12.2.0" />
+    <PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="12.2.0" />
+    <PackageReference Include="Dock.Model.Avalonia" Version="12.2.0" />
+    <PackageReference Include="Microsoft.Diagnostics.Runtime" Version="4.2.751201" />
+    <PackageReference Include="Sentry" Version="7.1.0" />
+    <PackageReference Include="Silk.NET.OpenAL" Version="2.23.0" />
+    <ProjectReference Include="..\G3MStudio.Core\G3MStudio.Core.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -433,7 +434,7 @@ public sealed partial class SettingsPage
         };
         usage.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { UsageStats = usage.IsChecked == true }); };
         var sent = new Button { Name = "WhatIsSent", Content = Loc.Current["privacy.button"], HorizontalAlignment = HorizontalAlignment.Left };
-        sent.Click += (_, _) => { if (TopLevel.GetTopLevel(this) is Window owner) PrivacyInfoWindow.Open(owner); };
+        sent.Click += (_, _) => { if (this.FindAncestorOfType<Window>(true) is { } owner) PrivacyInfoWindow.Open(owner); };
         var id = new SelectableTextBlock { Name = "InstallId", Text = Loc.Current["settings.installId"] + ": " + s.InstallId, TextWrapping = TextWrapping.Wrap };
         var reset = new Button { Name = "ResetInstallId", Content = Loc.Current["settings.resetInstallId"], HorizontalAlignment = HorizontalAlignment.Left };
         reset.Click += (_, _) =>

@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Localization;
@@ -136,7 +137,7 @@ public sealed partial class ImageEditorView
     /// <summary>The Resize dialog; a session without a whole sprite (the painter window) or a selection keeps the plain number prompts.</summary>
     private async Task<bool> AskResize(bool scale)
     {
-        if (_session.ResizeContext is not { } context || Canvas.State.Selection is not null || TopLevel.GetTopLevel(this) is not Window owner) return false;
+        if (_session.ResizeContext is not { } context || Canvas.State.Selection is not null || this.FindAncestorOfType<Window>(true) is not { } owner) return false;
         var dialog = new ResizeImageWindow((Canvas.Picture.Width, Canvas.Picture.Height), context.Frames, context.Groups, context.Group, scale,
             choice => _session.PlanResize(Frame, choice.Spec, choice.AllFrames, choice.Fit) is { } steps ? FitText.Describe(steps) : null, context.Pages, context.AutomaticMax, context.Box, Frame, context.FrameSizes);
         ResizeOpened?.Invoke(dialog);
@@ -240,7 +241,7 @@ public sealed partial class ImageEditorView
 
     private async Task Ask(string titleKey, (string Label, double Value, double Min, double Max)[] fields, Action<double[]> done)
     {
-        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        if (this.FindAncestorOfType<Window>(true) is not { } owner) return;
         if (await ParameterWindow.AskAsync(owner, Loc.Current[titleKey], [.. fields.Select(f => (Loc.Current[f.Label], f.Value, f.Min, f.Max))]) is { } values) done(values);
     }
 }

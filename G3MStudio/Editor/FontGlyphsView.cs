@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls;
 using G3MLib.DataFile.Models;
@@ -106,7 +107,7 @@ public sealed class FontGlyphsView : StackPanel
         {
             var text = _newCharacter.Text ?? "";
             // A long range is hard to undo by eye, so it is confirmed first.
-            if (MatchingGlyphs(text) > ConfirmAbove && TopLevel.GetTopLevel(this) is Window owner
+            if (MatchingGlyphs(text) > ConfirmAbove && this.FindAncestorOfType<Window>(true) is { } owner
                 && !await ProjectDialogs.AskConfirmAsync(owner, Loc.Current["fonts.deleteRange"], Loc.Current.Format("fonts.deleteRangeConfirm", ("count", MatchingGlyphs(text)), ("font", workspace.Nicknames.Label("fonts", font.Name.Content ?? ""))))) return;
             DeleteRange(text);
         };
@@ -303,7 +304,7 @@ public sealed class FontGlyphsView : StackPanel
     private async Task AddConfirmedAsync(IReadOnlyList<int> codes)
     {
         var count = NewCodes(codes).Count;
-        if (count > ConfirmAbove && TopLevel.GetTopLevel(this) is Window owner
+        if (count > ConfirmAbove && this.FindAncestorOfType<Window>(true) is { } owner
             && !await ProjectDialogs.AskConfirmAsync(owner, Loc.Current["fonts.glyphAdd"], Loc.Current.Format("fonts.glyphAddConfirm", ("count", count), ("font", _workspace?.Nicknames.Label("fonts", _font.Name.Content ?? "") ?? _font.Name.Content ?? "")))) return;
         AddCodes(codes);
     }

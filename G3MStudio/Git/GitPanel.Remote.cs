@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using G3MStudio.Core.Projects;
@@ -61,7 +62,7 @@ public sealed partial class GitPanel
     {
         if (_branches.SelectedItem is not string name || name == _currentBranch) return;
         var dirty = _changes.Items.OfType<GitChange>().Count(c => c.Work != '?');
-        if (dirty > 0 && TopLevel.GetTopLevel(this) is Window owner
+        if (dirty > 0 && this.FindAncestorOfType<Window>(true) is { } owner
             && !await ProjectDialogs.AskConfirmAsync(owner, Loc.Current["git.switchTitle"], Loc.Current.Format("git.switchDirty", ("count", dirty), ("branch", name))))
         {
             _branches.SelectedItem = _currentBranch;

@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
 using G3MStudio.Localization;
@@ -7,7 +8,7 @@ namespace G3MStudio;
 /// <summary>Rename a name in all code (and the strings that equal it) with a preview. Warnings are shown and the rename can still go on.</summary>
 public static class CodeRenameDialog
 {
-    public static Task AskAsync(Avalonia.Controls.Window owner, Workspace workspace, string name)
+    public static Task AskAsync(Window owner, Workspace workspace, string name)
     {
         string? planned = null;
         CodeRenamePlan? plan = null;

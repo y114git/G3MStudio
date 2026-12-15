@@ -20,7 +20,9 @@ public sealed partial class StudioDock
             {
                 ToolMenu.Hook(window, home);
                 window.Closing += (_, _) => home.ReturnPanels(window.Window);
+#if !MOBILE // phones and tablets have no floating windows
                 home.FloatCreated?.Invoke(window);
+#endif
             }
 
             return window;

@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -385,7 +386,7 @@ public sealed partial class CodeEditorTab
 
     private async Task RenameLocalAsync(GmlDoc doc, int offset, string word)
     {
-        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        if (this.FindAncestorOfType<Window>(true) is not { } owner) return;
         await new RenameWindow(word, newName => RenameLocalNow(offset, newName) ? null : Loc.Current["code.rename.none"], Loc.Current["code.rename.title"], options: new RenameOptions(newName => RenamePreview(doc, offset, newName))).AskAsync(owner);
     }
 

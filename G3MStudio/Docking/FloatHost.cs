@@ -16,7 +16,7 @@ internal sealed class FloatHost : HostWindow
 
     // The main window closing asks its floating windows first; the library then closes the panels inside them, and the layout saved a moment later would have none.
     // Only the user closing the floating window itself empties it; the window then goes with the rest of the app and is saved as it was.
-    protected override void OnClosing(WindowClosingEventArgs e)
+    protected override void OnClosing(Avalonia.Controls.WindowClosingEventArgs e)
     {
         if (e.CloseReason is WindowCloseReason.OwnerWindowClosing or WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown)
         {

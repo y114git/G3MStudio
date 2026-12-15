@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -97,7 +98,7 @@ internal static class DialogFrame
             // Not on the grid itself: the interface scale (DialogSizing) turns it into the transform root of a LayoutTransformControl, and the grow animation would wipe that scale.
             Motion.Enter(body, scale: true);
             Motion.Enter(bottom, scale: true);
-            if (TopLevel.GetTopLevel(grid) is Window window && !window.GetValue(FadeHookedProperty))
+            if (grid.FindAncestorOfType<Window>(true) is { } window && !window.GetValue(FadeHookedProperty))
             {
                 window.SetValue(FadeHookedProperty, true);
                 FadeOnClose(window);

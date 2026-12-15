@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using G3MStudio.Localization;
 using G3MStudio.Core.Workspace;
@@ -62,7 +63,7 @@ public sealed partial class CodeEditorTab
 
     private async Task AskLineAsync()
     {
-        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        if (this.FindAncestorOfType<Window>(true) is not { } owner) return;
         var lines = Editor.Document.LineCount;
         var label = Loc.Current.Format("code.goToLine.label", ("max", lines));
         await new RenameWindow(Editor.TextArea.Caret.Line.ToString(CultureInfo.InvariantCulture), text => GoToLineText(text) ? null : Loc.Current.Format("code.goToLine.bad", ("max", lines)), Loc.Current["cmd.code.goToLine"], label, Loc.Current["code.goToLine.ok"]).AskAsync(owner);

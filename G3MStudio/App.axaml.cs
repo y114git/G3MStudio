@@ -19,6 +19,10 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+#if MOBILE
+        if (ApplicationLifetime is IActivityApplicationLifetime activity) activity.MainViewFactory = Mobile.Start.MainView;
+        else if (ApplicationLifetime is ISingleViewApplicationLifetime single) single.MainView = Mobile.Start.MainView();
+#else
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var smoke = desktop.Args?.Contains("--smoke") == true;
@@ -46,9 +50,11 @@ public partial class App : Application
             if (desktop.Args?.Contains("--smoke") == true)
                 DispatcherTimer.RunOnce(() => desktop.Shutdown(window.IsVisible ? 0 : 1), TimeSpan.FromSeconds(2));
         }
+#endif
 
         base.OnFrameworkInitializationCompleted();
     }
+#if !MOBILE
 
     // The start page is ready when the session start (recent files, the last session) is done; a file given on the command line has no start page.
     private static async Task ReadyAsync(MainWindow window, bool givenFile, double shown)
@@ -83,4 +89,5 @@ public partial class App : Application
 
         desktop.Exit += (_, _) => instance.Dispose();
     }
+#endif
 }

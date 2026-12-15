@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -116,7 +117,7 @@ public sealed class SpriteEditorView : ScrollViewer
     /// <summary>The Resize dialog of the image editor for the frame in view, every frame only when chosen in the dialog, as one undoable edit.</summary>
     public async Task ResizeAsync(Workspace workspace, GameMakerSprite sprite)
     {
-        if (sprite.Textures.Count == 0 || sprite.Name.Content is not { } name || TopLevel.GetTopLevel(this) is not Window owner) return;
+        if (sprite.Textures.Count == 0 || sprite.Name.Content is not { } name || this.FindAncestorOfType<Window>(true) is not { } owner) return;
         using var session = new WorkspaceImageSession(workspace, name);
         var frame = Math.Clamp(Frames.SelectedFrame, 0, sprite.Textures.Count - 1);
         if (session.ResizeContext is not { } context || sprite.Textures[frame].Texture is not { } item) return;

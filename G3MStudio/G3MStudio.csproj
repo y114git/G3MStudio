@@ -21,6 +21,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Phone and tablet code, built only by G3MStudio.Android. -->
+    <Compile Remove="Mobile\**" />
     <InternalsVisibleTo Include="G3MStudio.Tests" />
     <!-- The default budget of the youngest generation is about 12 MB; a tab or an edit allocates that much, and each collection then walked a heap of several hundred MB for 20 to 45 ms. -->
   </ItemGroup>

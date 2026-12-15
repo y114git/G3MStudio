@@ -31,7 +31,7 @@ public static class PopupScale
     /// <summary>The interface scale a popup placed against <paramref name="target"/> opens at; a size limit for the popup is the window size divided by this.</summary>
     public static double Of(TopLevel? target) => target switch
     {
-        Window { Content: LayoutTransformControl { LayoutTransform: { } transform } } => transform.Value.M11,
+        Avalonia.Controls.Window { Content: LayoutTransformControl { LayoutTransform: { } transform } } => transform.Value.M11,
         PopupRoot { Transform: { } transform } => transform.Value.M11, // the description of a completion list sits against the list's own window
         _ => 1,
     };

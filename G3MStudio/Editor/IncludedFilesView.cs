@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
@@ -192,7 +193,7 @@ public sealed class IncludedFilesView : Grid
 
     private async Task RenameAsync(IncludedFile? file)
     {
-        if (file is null || TopLevel.GetTopLevel(this) is not Window window) return;
+        if (file is null || this.FindAncestorOfType<Window>(true) is not { } window) return;
         var name = await ProjectDialogs.AskTextAsync(window, Loc.Current["included.rename"], Loc.Current.Format("included.renamePrompt", ("name", file.Name)), file.Name, false);
         if (string.IsNullOrWhiteSpace(name) || name == file.Name) return;
         await ForceAsync((data, force) => _files.Rename(file.Path, name.Trim(), data, force), file.Name);

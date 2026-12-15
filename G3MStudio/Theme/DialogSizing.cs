@@ -19,7 +19,7 @@ public static class DialogSizing
     public static ScreenInfo? ScreenOverride { get; set; }
 
     /// <summary>Tests watch which windows the scale computation reads a screen for.</summary>
-    public static Action<WindowBase>? ScreenProbe { get; set; }
+    public static Action<Window>? ScreenProbe { get; set; }
 
     /// <summary>Tests drop the store of an earlier run, which a leaked window may keep alive, so a new dialog is not scaled by someone else's settings.</summary>
     public static void Unhook() => _store = null;
@@ -33,7 +33,7 @@ public static class DialogSizing
     }
 
     /// <summary>The primary screen of a window as the scale computation reads it; unknown when the window has no screen (headless).</summary>
-    public static ScreenInfo ScreenOf(WindowBase window)
+    public static ScreenInfo ScreenOf(Window window)
     {
         ScreenProbe?.Invoke(window);
         return ScreenOverride ?? ((window.Screens.ScreenFromWindow(window) ?? window.Screens.Primary) is { } screen ? new ScreenInfo(screen.Bounds.Width, screen.Bounds.Height, screen.Scaling) : default);
