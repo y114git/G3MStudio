@@ -68,7 +68,8 @@ public static class GmlMembers
             if (value < 0) return null;
             if (doc.Slice(value) == "new" && value + 1 < doc.Tokens.Count && GmlStructure.Outline(doc).FirstOrDefault(o => o.Kind == "function" && o.Name == doc.Slice(value + 1)) is { } constructor)
             {
-                foreach (var member in Assigned(doc, constructor)) members.Add(member);
+                // What the code sets on the value itself (t.speed = 1) counts with what the constructor declares.
+                foreach (var member in Assigned(doc, constructor).Concat(Members(doc).Where(m => m.Owner == key).Select(m => m.Member))) members.Add(member);
                 return members.Count > 0 ? members : null;
             }
 
@@ -235,13 +236,14 @@ public static class GmlMembers
         }
     }
 
-    // The names assigned (name = ..., self.name = ...) inside the range of the item.
+    // The names assigned (name = ..., self.name = ...) or declared as methods (function name() {}) inside the range of the item.
     private static IEnumerable<string> Assigned(GmlDoc doc, OutlineItem constructor)
     {
         for (var i = 0; i < doc.Tokens.Count - 1; i++)
         {
             if (doc.Start(i) < constructor.Offset || doc.End(i) > constructor.End || doc.Tokens[i].Kind != GmlTokenKind.Identifier) continue;
-            if (!doc.IsPunct(i + 1, '=') || (i + 2 < doc.Tokens.Count && doc.IsPunct(i + 2, '='))) continue;
+            var method = i > 0 && doc.Tokens[i - 1].Kind == GmlTokenKind.Keyword && doc.Slice(i - 1) == "function" && doc.Slice(i) != constructor.Name;
+            if (!method && (!doc.IsPunct(i + 1, '=') || i + 2 < doc.Tokens.Count && doc.IsPunct(i + 2, '='))) continue;
             if (i > 0 && doc.IsPunct(i - 1, '.') && !(i > 1 && doc.Slice(i - 2) == "self")) continue;
             if (i > 0 && doc.Tokens[i - 1].Kind == GmlTokenKind.Keyword && doc.Slice(i - 1) == "var") continue;
             yield return doc.Slice(i);

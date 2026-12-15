@@ -161,6 +161,20 @@ public sealed class CodeNavigationTests
     }
 
     [Fact]
+    public async Task AMethodDeclaredInTheCreateCodeLeadsThereLikeAnAssignedOne()
+    {
+        await WithTab((tab, workspace) =>
+        {
+            workspace.Edit(new EditCodeCommand(Create, "hp = 3;\nfunction foo() {\n}\n"));
+            tab.Editor.Text = "foo();\nobj_0.foo();\n";
+            var create = new NavTarget(NavKind.Code, ResourceTypes.KeyOf("code", Create), "foo");
+            Assert.Equal(create, tab.TargetAt(At(tab, "foo")));
+            Assert.Equal(create, tab.TargetAt(At(tab, ".foo") + 1));
+            return Task.CompletedTask;
+        }, Step, AddEvents);
+    }
+
+    [Fact]
     public async Task ABareNameDoesNotLeadToAGlobalAssignedElsewhere()
     {
         await WithTab((tab, _) =>

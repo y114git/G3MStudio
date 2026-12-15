@@ -20,6 +20,12 @@ public sealed class CodeHelpFinishTests
     }
 
     [Fact]
+    public void AValueOfAConstructorWithOnlyMethodsOffersThemAndWhatTheCodeSetsOnIt()
+    {
+        Assert.Equal(["run", "speed"], Members("function Thing() constructor {\n    function run() {}\n}\nt = new Thing();\nt.speed = 1;\nt.", "t."));
+    }
+
+    [Fact]
     public void LigaturesAndLiveChecksHaveTheirDefaults()
     {
         var settings = new AppSettings();
