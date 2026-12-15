@@ -14,7 +14,7 @@ public static class ApkPackage
 {
     private const string MarkerName = ".g3mapk.json";
 
-    private sealed record Entry(long Size, long Ticks, bool Stored);
+    private sealed record Entry(long Size, long Ticks);
 
     private sealed record Manifest(string Apk, Dictionary<string, Entry> Entries);
 
@@ -62,7 +62,7 @@ public static class ApkPackage
             new FileInfo(target).Directory?.Create();
             entry.ExtractToFile(target, overwrite: true);
             var file = new FileInfo(target);
-            entries[entry.FullName] = new Entry(file.Length, file.LastWriteTimeUtc.Ticks, entry.CompressedLength >= entry.Length);
+            entries[entry.FullName] = new Entry(file.Length, file.LastWriteTimeUtc.Ticks);
             progress?.Report(++done / (double)zip.Entries.Count);
         }
 
@@ -76,31 +76,12 @@ public static class ApkPackage
         var manifest = Read(folder) ?? throw new InvalidOperationException($"{folder} is not an unpacked package.");
         var output = OutputFor(manifest.Apk);
         var temp = output + ".tmp";
-        File.Copy(manifest.Apk, temp, overwrite: true);
         try
         {
+            WriteUnsigned(folder, manifest, temp, cancellationToken);
             await using (var stream = File.Open(temp, FileMode.Open, FileAccess.ReadWrite))
             {
                 var apk = await ApkZip.OpenAsync(stream, cancellationToken);
-                foreach (var name in apk.Entries.Where(IsSignature).ToList()) apk.RemoveFile(name); // the old signature no longer matches
-                var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
-                var onDisk = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
-                    .Select(path => (Path: path, Name: Path.GetRelativePath(root, path).Replace('\\', '/')))
-                    .Where(file => file.Name != MarkerName)
-                    .ToDictionary(file => file.Name, file => file.Path, StringComparer.Ordinal);
-                foreach (var name in manifest.Entries.Keys.Where(name => !onDisk.ContainsKey(name))) apk.RemoveFile(name);
-                foreach (var (name, path) in onDisk)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var file = new FileInfo(path);
-                    var known = manifest.Entries.GetValueOrDefault(name);
-                    if (known is not null && known.Size == file.Length && known.Ticks == file.LastWriteTimeUtc.Ticks) continue;
-                    await using var content = file.OpenRead();
-                    // Files the package kept uncompressed (resources.arsc, media, libraries) have to stay so for Android to map them.
-                    // shortcut: stored entries are aligned to 4 bytes; a replaced .so needs 16 KB pages, add that when libraries get edited.
-                    await apk.AddFileAsync(name, content, known?.Stored == true ? null : CompressionLevel.Optimal, cancellationToken);
-                }
-
                 apk.CertificatePem = certificatePem;
                 await apk.DisposeAsync();
             }
@@ -112,6 +93,30 @@ public static class ApkPackage
         {
             File.Delete(temp);
         }
+    }
+
+    /// <summary>The package in its original order without its old signature: unchanged files copied as they are, changed ones from the folder, new ones at the end.</summary>
+    private static void WriteUnsigned(string folder, Manifest manifest, string temp, CancellationToken cancellationToken)
+    {
+        var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
+        var onDisk = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Select(path => (Path: path, Name: Path.GetRelativePath(root, path).Replace('\\', '/')))
+            .Where(file => file.Name != MarkerName)
+            .ToDictionary(file => file.Name, file => file.Path, StringComparer.Ordinal);
+        using var original = File.OpenRead(manifest.Apk);
+        using var stream = File.Create(temp);
+        var zip = new ZipRewrite(stream);
+        foreach (var entry in ZipRewrite.Read(original))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (IsSignature(entry.Name) || !onDisk.Remove(entry.Name, out var path)) continue; // the old signature, a folder entry or a deleted file
+            var file = new FileInfo(path);
+            if (manifest.Entries.GetValueOrDefault(entry.Name) is { } known && known.Size == file.Length && known.Ticks == file.LastWriteTimeUtc.Ticks) zip.Copy(original, entry);
+            else zip.Add(entry.Name, path, stored: entry.Method == 0); // what Android maps (resources.arsc, media, libraries) stays uncompressed
+        }
+
+        foreach (var (name, path) in onDisk.OrderBy(file => file.Key, StringComparer.Ordinal)) zip.Add(name, path, stored: false);
+        zip.Finish();
     }
 
     /// <summary>The certificate Studio signs packages with, made once and kept in <paramref name="file"/> so a modded game installs over the last one.</summary>

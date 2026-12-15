@@ -24,6 +24,8 @@ public sealed class ApkPackageTests
             Add(zip, "assets/game.droid", "data", CompressionLevel.NoCompression);
             Add(zip, "assets/gone.txt", "gone", CompressionLevel.Optimal);
             Add(zip, "classes.dex", "dex", CompressionLevel.Optimal);
+            Add(zip, "lib/arm64-v8a/libgame.so", "native", CompressionLevel.NoCompression);
+            Add(zip, "assets/big.bin", new string('x', 100_000), CompressionLevel.NoCompression);
             Add(zip, "META-INF/CERT.RSA", "old signature", CompressionLevel.Optimal);
         }
 
@@ -32,6 +34,7 @@ public sealed class ApkPackageTests
         Assert.Equal(Path.Combine(folder, "assets", "game.droid"), data);
         Assert.Equal(folder, ApkPackage.FolderOf(data!));
         File.WriteAllText(data!, "edited");
+        File.WriteAllText(Path.Combine(folder, "assets", "big.bin"), "small now");
         File.Delete(Path.Combine(folder, "assets", "gone.txt"));
         File.WriteAllText(Path.Combine(folder, "assets", "new.txt"), "new");
         return folder;
@@ -47,6 +50,10 @@ public sealed class ApkPackageTests
         Assert.Null(built.GetEntry("assets/gone.txt"));
         Assert.Null(built.GetEntry("META-INF/CERT.RSA"));
         Assert.Contains(built.Entries, e => e.FullName.StartsWith("META-INF/", StringComparison.Ordinal) && e.FullName.EndsWith(".RSA", StringComparison.Ordinal));
+        Assert.Equal("native", Read(built, "lib/arm64-v8a/libgame.so"));
+        Assert.Equal(0, DataOffset(output, "lib/arm64-v8a/libgame.so") % 16384); // Android maps native libraries by page
+        Assert.Equal(0, DataOffset(output, "assets/game.droid") % 4);
+        Assert.True(new FileInfo(output).Length < 20_000 + 16384, "the replaced 100 KB file left no dead space behind");
         using var original = ZipFile.OpenRead(apk);
         Assert.Equal("data", Read(original, "assets/game.droid")); // the original stays as it was
     }
@@ -71,6 +78,16 @@ public sealed class ApkPackageTests
         File.WriteAllText(Path.Combine(dir.File("game_apk"), "mine.txt"), "mine");
         Assert.Throws<IOException>(() => ApkPackage.Unpack(apk, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(File.Exists(Path.Combine(dir.File("game_apk"), "assets", "game.droid")));
+    }
+
+    private static long DataOffset(string apk, string name)
+    {
+        using var file = File.OpenRead(apk);
+        var entry = ZipRewrite.Read(file).Single(e => e.Name == name);
+        var header = new byte[30];
+        file.Seek(entry.HeaderOffset, SeekOrigin.Begin);
+        file.ReadExactly(header);
+        return entry.HeaderOffset + 30 + BitConverter.ToUInt16(header, 26) + BitConverter.ToUInt16(header, 28);
     }
 
     private static void Add(ZipArchive zip, string name, string text, CompressionLevel level)
