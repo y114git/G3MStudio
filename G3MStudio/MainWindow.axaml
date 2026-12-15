@@ -18,7 +18,7 @@
         </StackPanel>
         <Menu Name="MainMenu" />
       </DockPanel>
-      <Border Name="StatusBar" DockPanel.Dock="Bottom" Background="{DynamicResource Bg.Raised}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="0,2,0,0" Padding="8,2">
+      <Border Name="StatusBar" DockPanel.Dock="Bottom" Background="{DynamicResource Bg.Raised}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{DynamicResource Border.Top}" Padding="8,2">
         <DockPanel>
           <!-- The bottom padding lifts the caption 1 px: with the descenders of p, j and the brackets the ink then sits in the middle, not only the capitals. -->
           <Button DockPanel.Dock="Right" Name="ProjectButton" IsVisible="False" Padding="8,0,8,2" MinHeight="28" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="{DynamicResource FontSize.Caption}" />

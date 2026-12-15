@@ -127,6 +127,12 @@
   <Style Selector="dockc|DocumentTabStripItem:selected /template/ ContentPresenter TextBlock, dockc|ToolTabStripItem:selected /template/ ContentPresenter TextBlock"><Setter Property="Foreground" Value="{DynamicResource Text.OnAccent}" /></Style>
   <!-- The library copies the minimum height of a dock to the control inside its chrome, which sits under the header: a low bottom dock then pushed that control over the header and out under the tab strip. The dock keeps its minimum; the inner control does not repeat it. -->
   <Style Selector="dockc|ToolControl"><Setter Property="MinHeight" Value="0" /></Style>
+  <!-- The dock theme draws its panel frames, tab sides and tab strip line 1 px wide; they follow the border width like every other border. -->
+  <Style Selector="dockc|ToolChromeControl /template/ Border#PART_Border"><Setter Property="BorderThickness" Value="{DynamicResource Border.OpenBottom}" /></Style>
+  <Style Selector="dockc|ToolChromeControl:floating /template/ Border#PART_Border"><Setter Property="BorderThickness" Value="0" /></Style>
+  <Style Selector="dockc|ToolControl /template/ Border#PART_Border"><Setter Property="BorderThickness" Value="{DynamicResource Border.Sides}" /></Style>
+  <Style Selector="dockc|ToolTabStripItem:selected"><Setter Property="BorderThickness" Value="{DynamicResource Border.OpenTop}" /></Style>
+  <Style Selector="dockc|ToolTabStrip /template/ Border#PART_BorderLeftFill, dockc|ToolTabStrip /template/ Border#PART_BorderRightFill"><Setter Property="BorderThickness" Value="{DynamicResource Border.Top}" /></Style>
   <!-- The panel title (Explorer, Inspector, History) fills the header height and keeps its text at the top; centred, it lines up with the pin and close icons. -->
   <Style Selector="dockc|ToolChromeControl TextBlock#PART_Title"><Setter Property="VerticalAlignment" Value="Center" /></Style>
   <!-- Panel header buttons: the pin says what a click does (it shows the state by its direction and colour), the three dots open the panel menu, and each has a tooltip. -->
@@ -316,7 +322,7 @@
   <!-- The row a drag would drop onto gets an accent outline. -->
   <Style Selector="ListBoxItem.dropTarget /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="BorderBrush" Value="{DynamicResource Text.Accent}" />
-    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderThickness" Value="{DynamicResource Border.Width}" />
   </Style>
   <!-- A preview tab shows its name in italics (design/shell.md 9.1). -->
   <Style Selector="dockc|DocumentTabStripItem">

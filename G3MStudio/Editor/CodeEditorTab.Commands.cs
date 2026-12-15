@@ -9,6 +9,7 @@ using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Localization;
+using G3MStudio.Theme;
 
 namespace G3MStudio.Editor;
 
@@ -159,7 +160,7 @@ public sealed partial class CodeEditorTab
 
     private static DockPanel PeekWithHeader(string title, Control peek)
     {
-        var header = new Theme.MiddleEllipsisTextBlock { FullText = title, Classes = { "muted" }, Margin = new Thickness(6, 2) };
+        var header = new MiddleEllipsisTextBlock { FullText = title, Classes = { "muted" }, Margin = new Thickness(6, 2) };
         DockPanel.SetDock(header, Avalonia.Controls.Dock.Top);
         return new DockPanel { Children = { header, peek } };
     }
@@ -184,7 +185,7 @@ public sealed partial class CodeEditorTab
         peekColors.Classifier = GmlNames.For(_workspace); // functions and assets get the colours they have in the file itself
         peek.Width = 560;
         peek.Height = 220;
-        var popup = new Popup { PlacementTarget = Editor.TextArea, Placement = PlacementMode.BottomEdgeAlignedLeft, PlacementRect = CaretRect(), IsLightDismissEnabled = true, Child = new Border { Child = title is null ? peek : PeekWithHeader(title, peek), Background = (IBrush?)Application.Current?.FindResource("Bg.Surface"), BorderThickness = new Thickness(2), BorderBrush = (IBrush?)Application.Current?.FindResource("Text.Accent") } };
+        var popup = new Popup { PlacementTarget = Editor.TextArea, Placement = PlacementMode.BottomEdgeAlignedLeft, PlacementRect = CaretRect(), IsLightDismissEnabled = true, Child = new Border { Child = title is null ? peek : PeekWithHeader(title, peek), Background = (IBrush?)Application.Current?.FindResource("Bg.Surface"), BorderBrush = (IBrush?)Application.Current?.FindResource("Text.Accent") }.BindSize(Border.BorderThicknessProperty, "Border.Width") };
         _peek = popup;
         _peekEditor = peek;
         Children.Insert(0, popup); // the editor stays the last child, so it keeps filling the tab

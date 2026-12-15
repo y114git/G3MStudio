@@ -17,7 +17,7 @@
     <ScrollViewer Name="BreadcrumbScroll" DockPanel.Dock="Top" Margin="8,0,8,8" IsVisible="False" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
       <StackPanel Name="Breadcrumb" Orientation="Horizontal" Spacing="2" />
     </ScrollViewer>
-    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Bg.Raised}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="0,2,0,0" Padding="8,2">
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Bg.Raised}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{DynamicResource Border.Top}" Padding="8,2">
       <StackPanel Spacing="4">
         <DockPanel>
           <Button Name="OptionsFold" DockPanel.Dock="Right" Width="24" Height="24" MinWidth="24" MinHeight="24" Padding="0" BorderThickness="0" Background="Transparent" />
@@ -62,7 +62,7 @@
         </ListBox.ItemTemplate>
       </ListBox>
       <!-- The category the top visible row belongs to stays pinned; a click folds or unfolds it. -->
-      <Border Name="Sticky" IsVisible="False" VerticalAlignment="Top" Margin="0" Padding="8,0" Cursor="Hand" Background="{DynamicResource Bg.Raised}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="0,0,0,1">
+      <Border Name="Sticky" IsVisible="False" VerticalAlignment="Top" Margin="0" Padding="8,0" Cursor="Hand" Background="{DynamicResource Bg.Raised}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{DynamicResource Border.Bottom}">
         <Grid ColumnDefinitions="Auto,Auto,*,Auto" VerticalAlignment="Center">
           <TextBlock Name="StickyChevron" Width="16" Classes="muted" VerticalAlignment="Center" />
           <Image Name="StickyThumb" Grid.Column="1" IsVisible="False" Stretch="Uniform" Margin="0,0,8,0" />

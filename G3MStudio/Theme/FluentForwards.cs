@@ -182,6 +182,8 @@ public static class FluentForwards
         ("DockApplicationAccentBrushMed", "Border"),
         ("DockApplicationAccentBrushLow", "Border"),
         ("DockDocumentContentBorderBrush", "Border"),
+        ("DockDocumentContentBorderThickness", "Border.Width"),
+        ("RadioButtonBorderThemeThickness", "Border.Width"),
         ("DockTabActiveIndicatorBrush", "Border"),
         ("DockTabActiveBackgroundBrush", "Selection.Bg"),
         ("DockSplitterHoverBrush", "Border"),
@@ -204,6 +206,8 @@ public static class FluentForwards
         foreach (var (key, token) in Table)
         {
             if (!app.TryGetResource(token, app.ActualThemeVariant, out var value) || value is null) continue;
+            // A key the theme reads as a number (the ring of a radio button) takes the width of a Thickness token.
+            if (value is Thickness width && app.TryGetResource(key, app.ActualThemeVariant, out var own) && own is double) value = width.Left;
             if (resources.TryGetValue(key, out var current) && Equals(current, value)) continue;
             resources[key] = value;
         }

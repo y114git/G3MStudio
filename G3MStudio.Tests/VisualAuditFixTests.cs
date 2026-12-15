@@ -22,7 +22,7 @@ public sealed class VisualAuditFixTests
                 window.Registry.Execute("settings.open");
                 await PanelChromeTests.Settle(window);
                 var swatch = window.GetLogicalDescendants().OfType<Border>().First(b => b.Name?.StartsWith("ColorSwatch_", StringComparison.Ordinal) == true);
-                Assert.Equal(new Thickness(1), swatch.BorderThickness);
+                Assert.Equal(new Thickness(2), swatch.BorderThickness);
                 Assert.NotNull(swatch.BorderBrush);
             }
             finally { window.Close(); }
@@ -48,7 +48,7 @@ public sealed class VisualAuditFixTests
                 Assert.Contains("accent", title.Classes);
                 Assert.True(title.FontSize > label.FontSize, $"title {title.FontSize}, way {label.FontSize}");
                 var rule = heading.GetVisualDescendants().OfType<Border>().First(b => b.Child == title);
-                Assert.Equal(heading == headings[0] ? 0 : 1, rule.BorderThickness.Top);
+                Assert.Equal(heading == headings[0] ? 0 : 2, rule.BorderThickness.Top);
             }
 
             window.Close();

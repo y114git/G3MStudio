@@ -65,6 +65,7 @@ public partial class MainWindow
                 resources[token] = token switch
                 {
                     "Border.Width" or "Panel.Padding" => new Thickness(size),
+                    _ when ThemeSizes.BorderSides.TryGetValue(token, out var sides) => new Thickness(sides.Left * size, sides.Top * size, sides.Right * size, sides.Bottom * size),
                     _ when token.StartsWith("Radius.", StringComparison.Ordinal) => new CornerRadius(size),
                     _ => size,
                 };

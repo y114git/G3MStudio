@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -112,7 +111,7 @@ public sealed partial class SpriteFramesView
         Background = Brushes.Transparent, // an empty box takes the pointer too
         Children =
         {
-            new Border { Width = 64, Height = 64, BorderThickness = new Thickness(2), BorderBrush = CanvasTheme.Muted },
+            new Border { Width = 64, Height = 64, BorderBrush = CanvasTheme.Muted }.BindSize(Border.BorderThicknessProperty, "Border.Width"),
             new TextBlock { Text = index.ToString(System.Globalization.CultureInfo.InvariantCulture), Classes = { "muted" } },
         },
     };

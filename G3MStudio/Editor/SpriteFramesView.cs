@@ -326,7 +326,8 @@ public sealed partial class SpriteFramesView : ScrollViewer
         for (var i = 0; i < _strip.Children.Count; i++)
             if (_strip.Children[i] is StackPanel { Children: [Border cell, ..] })
             {
-                cell.BorderThickness = new Thickness(i == frame ? 2 : 0);
+                if (i == frame) cell.BindSize(Border.BorderThicknessProperty, "Border.Width");
+                else cell.BorderThickness = default;
                 cell.BorderBrush = CanvasTheme.Handle;
                 cell.Background = _selected.Contains(i) ? CanvasTheme.Selection : null;
             }

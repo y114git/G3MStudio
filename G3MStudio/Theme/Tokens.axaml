@@ -66,8 +66,13 @@
   <SolidColorBrush x:Key="Syntax.Bracket2" Color="#C3A6FF" />
   <SolidColorBrush x:Key="Syntax.Bracket3" Color="#6FD3E0" />
 
-  <!-- Every border is exactly 2 px. -->
+  <!-- Every border is exactly 2 px; the side tokens draw that width on some sides only (ThemeSizes.BorderSides). -->
   <Thickness x:Key="Border.Width">2</Thickness>
+  <Thickness x:Key="Border.Top">0,2,0,0</Thickness>
+  <Thickness x:Key="Border.Bottom">0,0,0,2</Thickness>
+  <Thickness x:Key="Border.Sides">2,0,2,0</Thickness>
+  <Thickness x:Key="Border.OpenBottom">2,2,2,0</Thickness>
+  <Thickness x:Key="Border.OpenTop">2,0,2,2</Thickness>
   <CornerRadius x:Key="Radius.Control">4</CornerRadius>
   <CornerRadius x:Key="Radius.Panel">6</CornerRadius>
   <CornerRadius x:Key="Radius.Window">7</CornerRadius>

@@ -95,9 +95,9 @@ public sealed partial class SettingsPage : UserControl
 
     private static Border SubHeading(string key)
     {
-        var rule = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, ModsUi.Space(2), 0, 0), Margin = new Thickness(0, 8, 0, 0), Child = new TextBlock { Text = Loc.Current[key], FontWeight = Avalonia.Media.FontWeight.SemiBold } };
+        var rule = new Border { Padding = new Thickness(0, ModsUi.Space(2), 0, 0), Margin = new Thickness(0, 8, 0, 0), Child = new TextBlock { Text = Loc.Current[key], FontWeight = Avalonia.Media.FontWeight.SemiBold } };
         rule.Bind(Border.BorderBrushProperty, rule.GetResourceObservable("Border.Subtle"));
-        return rule;
+        return rule.BindSize(Border.BorderThicknessProperty, "Border.Top");
     }
 
     private static StackPanel Row(string labelKey, params Control[] controls)

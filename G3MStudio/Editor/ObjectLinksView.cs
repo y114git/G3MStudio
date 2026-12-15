@@ -21,7 +21,7 @@ public sealed class ObjectLinksView : Grid
     private readonly Workspace _workspace;
     private readonly Action<string> _open, _editImage;
     private readonly StackPanel _rows = new() { Spacing = 6 };
-    private readonly Border _preview = new() { Name = "ObjectPreview", MinWidth = 64, MinHeight = 64, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top };
+    private readonly Border _preview = new Border { Name = "ObjectPreview", MinWidth = 64, MinHeight = 64, VerticalAlignment = VerticalAlignment.Top }.BindSize(Border.BorderThicknessProperty, "Border.Width");
     private readonly ColumnDefinition _previewColumn = new(150, GridUnitType.Pixel) { MinWidth = 64 };
     private readonly SpritePreviewPlayer _player;
     private readonly StackPanel _previewBox = new() { Name = "ObjectPreviewBox", Spacing = 4, VerticalAlignment = VerticalAlignment.Top };

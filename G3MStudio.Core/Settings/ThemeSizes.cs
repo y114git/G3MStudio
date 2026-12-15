@@ -39,10 +39,23 @@ public static class ThemeSizes
     /// <summary>True when the size is the theme's own (no override and the density does not move it), so the token can fall back to Tokens.axaml.</summary>
     public static bool IsDefault(IReadOnlyDictionary<string, int> sizes, string density, string key) => Value(sizes, density, key) == All.First(a => a.Key == key).Default;
 
-    /// <summary>The theme tokens a size sets. The body font size moves the other text sizes with it, so the type scale keeps its steps.</summary>
-    public static IEnumerable<(string Token, double Value)> Expand(string key, double value) => key == "FontSize.Body"
-        ? [("FontSize.Caption", value - 2), ("FontSize.Small", value - 1), ("FontSize.Body", value), ("FontSize.Title", value + 3), ("FontSize.Display", value + 7)]
-        : [(key, value)];
+    /// <summary>The border tokens that draw only some sides of a box: each side is the border width (1) or none (0), as left, top, right, bottom.</summary>
+    public static readonly Dictionary<string, (int Left, int Top, int Right, int Bottom)> BorderSides = new()
+    {
+        ["Border.Top"] = (0, 1, 0, 0),
+        ["Border.Bottom"] = (0, 0, 0, 1),
+        ["Border.Sides"] = (1, 0, 1, 0),
+        ["Border.OpenBottom"] = (1, 1, 1, 0),
+        ["Border.OpenTop"] = (1, 0, 1, 1),
+    };
+
+    /// <summary>The theme tokens a size sets. The body font size moves the other text sizes with it, so the type scale keeps its steps; the border width moves the borders of some sides with it.</summary>
+    public static IEnumerable<(string Token, double Value)> Expand(string key, double value) => key switch
+    {
+        "FontSize.Body" => [("FontSize.Caption", value - 2), ("FontSize.Small", value - 1), ("FontSize.Body", value), ("FontSize.Title", value + 3), ("FontSize.Display", value + 7)],
+        "Border.Width" => [(key, value), .. BorderSides.Keys.Select(token => (token, value))],
+        _ => [(key, value)],
+    };
 
     public static Dictionary<string, int> Clamp(IReadOnlyDictionary<string, int>? sizes) =>
         (sizes ?? new Dictionary<string, int>()).Where(p => All.Any(a => a.Key == p.Key)).ToDictionary(p => p.Key, p =>
