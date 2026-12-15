@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Avalonia.Media;
 using AvaloniaEdit;
+using G3MStudio.Core.Settings;
 
 namespace G3MStudio.Editor;
 
@@ -53,18 +54,18 @@ public static class EditorOptions
     }
 
     /// <summary>The click that goes to the definition of a name, whether a resource opens as a preview tab, and the underline of names that can be reached.</summary>
-    public static G3MStudio.Core.Settings.CodeNavigation Navigate { get; private set; } = G3MStudio.Core.Settings.CodeNavigation.CtrlClick;
+    public static CodeNavigation Navigate { get; private set; } = CodeNavigation.CtrlClick;
 
     public static bool NavigatePreview { get; private set; }
 
     public static bool NavigateUnderline { get; private set; } = true;
 
-    public static void SetNavigation(G3MStudio.Core.Settings.CodeNavigation mode, bool preview, bool underline) => (Navigate, NavigatePreview, NavigateUnderline) = (mode, preview, underline);
+    public static void SetNavigation(CodeNavigation mode, bool preview, bool underline) => (Navigate, NavigatePreview, NavigateUnderline) = (mode, preview, underline);
 
     /// <summary>What the editor does with numbers that are assets, and for which asset types.</summary>
-    public static G3MStudio.Core.Settings.AssetNumberMode AssetNumbers { get; private set; } = G3MStudio.Core.Settings.AssetNumberMode.Manual;
+    public static AssetNumberMode AssetNumbers { get; private set; } = AssetNumberMode.Manual;
 
-    public static IReadOnlyList<string> AssetNumberTypes { get; private set; } = G3MStudio.Core.Settings.AssetNumberTypes.All;
+    public static IReadOnlyList<string> AssetNumberTypes { get; private set; } = Core.Settings.AssetNumberTypes.All;
 
     /// <summary>The code checks (lint rule codes) the user turned off; their findings are not shown.</summary>
     public static IReadOnlySet<string> LintOff { get; private set; } = new HashSet<string>(StringComparer.Ordinal);
@@ -80,7 +81,7 @@ public static class EditorOptions
         LintChanged?.Invoke();
     }
 
-    public static void SetAssetNumbers(G3MStudio.Core.Settings.AssetNumberMode mode, IReadOnlyList<string> types) => (AssetNumbers, AssetNumberTypes) = (mode, types);
+    public static void SetAssetNumbers(AssetNumberMode mode, IReadOnlyList<string> types) => (AssetNumbers, AssetNumberTypes) = (mode, types);
 
     private static List<string> _favourites = [];
 

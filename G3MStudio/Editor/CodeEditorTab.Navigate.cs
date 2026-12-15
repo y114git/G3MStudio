@@ -87,7 +87,7 @@ public sealed partial class CodeEditorTab
     {
         foreach (var i in doc.Named(name))
         {
-            if (i + 1 >= doc.Tokens.Count || !doc.IsPunct(i + 1, '=') || (i + 2 < doc.Tokens.Count && doc.IsPunct(i + 2, '='))) continue;
+            if (i + 1 >= doc.Tokens.Count || !doc.IsPunct(i + 1, '=') || i + 2 < doc.Tokens.Count && doc.IsPunct(i + 2, '=')) continue;
             var owner = i > 0 && doc.IsPunct(i - 1, '.') ? (i > 1 ? doc.Slice(i - 2) : "") : null;
             if (owner is not (null or "self" or "global") || global == true && owner != "global" || global == false && owner == "global") continue;
             if (i > 0 && doc.Tokens[i - 1].Kind == GmlTokenKind.Keyword && doc.Slice(i - 1) == "var") continue;

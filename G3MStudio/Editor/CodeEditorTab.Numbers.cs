@@ -27,10 +27,10 @@ public sealed partial class CodeEditorTab
     }
 
     // A plugin action returns the whole new text; it is written as one change (one undo step).
-    private void RunPluginAction(Func<G3MStudio.Core.Plugins.CodeRequest, string?> run)
+    private void RunPluginAction(Func<Core.Plugins.CodeRequest, string?> run)
     {
         var text = Editor.Text;
-        if (run(new G3MStudio.Core.Plugins.CodeRequest(Entry, text, Editor.SelectionStart, Editor.SelectionLength)) is not { } changed || changed == text) return;
+        if (run(new Core.Plugins.CodeRequest(Entry, text, Editor.SelectionStart, Editor.SelectionLength)) is not { } changed || changed == text) return;
         var document = Editor.Document;
         document.BeginUpdate();
         try

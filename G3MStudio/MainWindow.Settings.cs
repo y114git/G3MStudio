@@ -64,7 +64,7 @@ public partial class MainWindow
         ApplyCrashReports();
         Closed += (_, _) => Workspaces.Settings.Changed -= ApplyCrashReports;
         // The transparency colours of Settings > Image also colour the grid behind pictures in the resource tabs.
-        static Avalonia.Media.IBrush? Paint(string text) => Core.Workspace.Rgba.Parse(text) is { } c ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(c.A, c.R, c.G, c.B)) : null;
+        static IBrush? Paint(string text) => Core.Workspace.Rgba.Parse(text) is { } c ? new SolidColorBrush(Avalonia.Media.Color.FromArgb(c.A, c.R, c.G, c.B)) : null;
         void ApplyChequer()
         {
             var image = Workspaces.Settings.Current.Image;
@@ -266,7 +266,7 @@ public partial class MainWindow
 
     public void ShowSettings() => ShowSettings(0);
 
-    /// <summary>Opens Settings on a page (an index of <see cref="G3MStudio.Core.Commands.AppCommands.SettingsPages"/>).</summary>
+    /// <summary>Opens Settings on a page (an index of <see cref="Core.Commands.AppCommands.SettingsPages"/>).</summary>
     public void ShowSettings(int section)
     {
         SettingsHost.Child = new SettingsPage(Workspaces.Settings, Workspaces.Projects.Registry, Registry, Fonts, CloseSettings, () => DialogSizing.ScreenOf(this)) { Name = "SettingsPage", DataFile = () => Workspaces.Current?.Path };

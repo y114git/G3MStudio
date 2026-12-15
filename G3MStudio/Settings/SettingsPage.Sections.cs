@@ -42,11 +42,11 @@ public sealed partial class SettingsPage
         var animations = new ComboBox { Name = "Animations", ItemsSource = levels.Select(l => Loc.Current["settings.animationsName." + l]).Prepend($"{Loc.Current["settings.animationsName.System"]} ({Loc.Current["settings.animationsName." + Core.Settings.MotionPolicy.Resolve("", Motion.OsReducesMotion())]})").ToList(), SelectedIndex = s.ChosenAnimations.Length == 0 ? 0 : Array.IndexOf(levels, s.ChosenAnimations) + 1, MinWidth = Wide(15) };
         animations.SelectionChanged += (_, _) => { if (!_building && animations.SelectedIndex >= 0) _store.Update(x => x with { Animations = animations.SelectedIndex == 0 ? "" : levels[animations.SelectedIndex - 1], ReduceMotion = false }); };
 
-        var places = Enum.GetValues<Core.Settings.TabButtonsPlace>();
+        var places = Enum.GetValues<TabButtonsPlace>();
         var tabButtons = new ComboBox { Name = "TabButtons", ItemsSource = places.Select(p => Loc.Current["settings.tabButtonsName." + p]).ToList(), SelectedIndex = Array.IndexOf(places, s.TabButtons), MinWidth = Wide(15) };
         tabButtons.SelectionChanged += (_, _) => { if (!_building && tabButtons.SelectedIndex >= 0) _store.Update(x => x with { TabButtons = places[tabButtons.SelectedIndex] }); };
 
-        var tabPlaces = Enum.GetValues<Core.Settings.EditorTabsPlace>();
+        var tabPlaces = Enum.GetValues<EditorTabsPlace>();
         var editorTabs = new ComboBox { Name = "EditorTabs", ItemsSource = tabPlaces.Select(p => Loc.Current["settings.editorTabsName." + p]).ToList(), SelectedIndex = Array.IndexOf(tabPlaces, s.EditorTabs), MinWidth = Wide(15) };
         editorTabs.SelectionChanged += (_, _) => { if (!_building && editorTabs.SelectedIndex >= 0) _store.Update(x => x with { EditorTabs = tabPlaces[editorTabs.SelectedIndex] }); };
 
@@ -56,7 +56,7 @@ public sealed partial class SettingsPage
         var hideTabs = new CheckBox { Name = "HideEditorTabs", Tag = Loc.Current["settings.hideEditorTabs"], Content = Loc.Current["settings.hideEditorTabs"], IsChecked = s.HideEditorTabs };
         hideTabs.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { HideEditorTabs = hideTabs.IsChecked == true }); };
 
-        var helpLevels = Enum.GetValues<Core.Settings.HelpLevel>();
+        var helpLevels = Enum.GetValues<HelpLevel>();
         var helpText = new ComboBox { Name = "HelpText", ItemsSource = helpLevels.Select(l => Loc.Current["settings.helpTextName." + l]).ToList(), SelectedIndex = Array.IndexOf(helpLevels, s.HelpLevel), MinWidth = Wide(15) };
         ToolTip.SetTip(helpText, Loc.Current["settings.helpTextTip"]);
         helpText.SelectionChanged += (_, _) => { if (!_building && helpText.SelectedIndex >= 0) _store.Update(x => x with { HelpLevel = helpLevels[helpText.SelectedIndex] }); };
@@ -284,7 +284,7 @@ public sealed partial class SettingsPage
             Heading("settings.autoTile"),
             AutoTileCheck("AutoTileOutside", "settings.autoTileOutside", s.AutoTile.OutsideIsTerrain, (o, v) => o with { OutsideIsTerrain = v }),
             AutoTileCheck("AutoTileStart", "settings.autoTileStart", s.AutoTile.StartOn, (o, v) => o with { StartOn = v }),
-            Row("settings.autoTileLayout", Number("AutoTileLayoutDefault", 0, 2, 1, (int)s.AutoTile.DefaultLayout, (x, n) => x with { AutoTile = x.AutoTile with { DefaultLayout = (G3MStudio.Core.Workspace.AutoTileLayout)n } })),
+            Row("settings.autoTileLayout", Number("AutoTileLayoutDefault", 0, 2, 1, (int)s.AutoTile.DefaultLayout, (x, n) => x with { AutoTile = x.AutoTile with { DefaultLayout = (Core.Workspace.AutoTileLayout)n } })),
         ];
     }
 
