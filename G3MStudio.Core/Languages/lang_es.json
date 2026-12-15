@@ -4947,5 +4947,11 @@
     "destNotEmpty": "\"{path}\" no está vacía. Elige una carpeta nueva o vacía.",
     "dataInside": "El archivo de datos está dentro de la carpeta del proyecto nuevo. Elige otra carpeta.",
     "noSpace": "No hay espacio libre suficiente en la unidad de \"{path}\": se necesitan unos {needed} MB y hay {free} MB libres. Libera espacio o elige otra carpeta."
+  },
+  "mobile": {
+    "storageTitle": "Permite el acceso a los archivos",
+    "storageMessage": "G3MStudio abre y guarda juegos, proyectos y mods en sus propias carpetas, junto a sus sonidos y demás archivos. Para ello Android pide una vez permiso para administrar todos los archivos. Sin él, los archivos del dispositivo no se pueden abrir ni guardar.",
+    "storageAllow": "Abrir ajustes",
+    "storageLater": "Ahora no"
   }
 }

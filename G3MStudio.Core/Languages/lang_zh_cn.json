@@ -4947,5 +4947,11 @@
     "destNotEmpty": "\"{path}\" 不是空的。请选择新文件夹或空文件夹。",
     "dataInside": "数据文件位于新项目文件夹内。请选择其他文件夹。",
     "noSpace": "\"{path}\" 所在驱动器的可用空间不足: 约需 {needed} MB，可用 {free} MB。请释放空间或选择其他文件夹。"
+  },
+  "mobile": {
+    "storageTitle": "允许访问文件",
+    "storageMessage": "G3MStudio 在游戏、项目和模组原本所在的文件夹中打开和保存它们，与音频等其他文件放在一起。为此 Android 会请求一次“管理所有文件”的权限。没有该权限，就无法打开或保存设备上的文件。",
+    "storageAllow": "打开设置",
+    "storageLater": "暂不"
   }
 }

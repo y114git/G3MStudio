@@ -25,11 +25,6 @@ public sealed class Shell : Panel
 
     internal void Add(Window window)
     {
-        // Sizes made for a desktop window do not fit a phone: the page takes the screen.
-        window.ClearValue(WidthProperty);
-        window.ClearValue(HeightProperty);
-        window.ClearValue(MinWidthProperty);
-        window.ClearValue(MinHeightProperty);
         _pages.Add(window);
         Children.Add(_pages.Count == 1 ? window : new Frame(window));
         ShowTopOnly();

@@ -1,0 +1,14 @@
+namespace G3MStudio.Mobile;
+
+/// <summary>What the shared code needs from the phone or tablet it runs on; each platform head fills these in at start.</summary>
+public static class Device
+{
+    /// <summary>The file path behind a picked item's link (Android gives content links); null when it has none.</summary>
+    public static Func<Uri, string?> LocalPath { get; set; } = _ => null;
+
+    /// <summary>Whether the app may read and write files in their own folders.</summary>
+    public static Func<bool> HasFileAccess { get; set; } = () => true;
+
+    /// <summary>Asks the system for that access (Android shows its own settings page).</summary>
+    public static Action RequestFileAccess { get; set; } = () => { };
+}

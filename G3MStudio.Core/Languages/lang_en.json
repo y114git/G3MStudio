@@ -4947,5 +4947,11 @@
     "destNotEmpty": "\"{path}\" is not empty. Choose a new or empty folder.",
     "dataInside": "The data file is inside the new project folder. Choose another folder.",
     "noSpace": "Not enough free space on the drive of \"{path}\": about {needed} MB are needed, {free} MB are free. Free some space or choose another folder."
+  },
+  "mobile": {
+    "storageTitle": "Allow access to files",
+    "storageMessage": "G3MStudio opens and saves games, projects and mods in their own folders, next to their sounds and other files. Android asks once for permission to manage all files for that. Without it, files picked from the device cannot be opened or saved.",
+    "storageAllow": "Open settings",
+    "storageLater": "Not now"
   }
 }

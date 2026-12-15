@@ -4947,5 +4947,11 @@
     "destNotEmpty": "\"{path}\" 不是空的。請選擇新資料夾或空資料夾。",
     "dataInside": "資料檔案位於新專案資料夾內。請選擇其他資料夾。",
     "noSpace": "\"{path}\" 所在磁碟機的可用空間不足: 約需 {needed} MB，可用 {free} MB。請釋放空間或選擇其他資料夾。"
+  },
+  "mobile": {
+    "storageTitle": "允許存取檔案",
+    "storageMessage": "G3MStudio 在遊戲、專案和模組原本所在的資料夾中開啟和儲存它們，與音訊等其他檔案放在一起。為此 Android 會請求一次「管理所有檔案」的權限。沒有該權限，就無法開啟或儲存裝置上的檔案。",
+    "storageAllow": "開啟設定",
+    "storageLater": "暫不"
   }
 }

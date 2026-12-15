@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using G3MStudio.Core.Workspace;
+using G3MStudio.Localization;
 
 namespace G3MStudio.Mobile;
 
@@ -23,8 +24,16 @@ public static class Start
         {
             window.RunFirstLaunch();
             window.StartSessionAsync().Forget();
+            AskFileAccessAsync(window).Forget();
         };
         _shell = new Shell(window);
         return _shell;
+    }
+
+    // Games, projects and mods are opened where they are, so the app asks for file access at start until it has it.
+    private static async Task AskFileAccessAsync(Window owner)
+    {
+        if (Device.HasFileAccess()) return;
+        if (await ProjectDialogs.AskEitherAsync(owner, Loc.Current["mobile.storageTitle"], Loc.Current["mobile.storageMessage"], "mobile.storageAllow", "mobile.storageLater")) Device.RequestFileAccess();
     }
 }

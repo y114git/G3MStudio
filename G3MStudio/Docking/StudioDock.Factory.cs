@@ -12,6 +12,7 @@ public sealed partial class StudioDock
     {
         public StudioDock? Home { get; init; }
 
+#if !MOBILE
         // The menu of a floated panel needs the same preparation as a docked one.
         private FloatHost FloatWindow()
         {
@@ -20,13 +21,12 @@ public sealed partial class StudioDock
             {
                 ToolMenu.Hook(window, home);
                 window.Closing += (_, _) => home.ReturnPanels(window.Window);
-#if !MOBILE // phones and tablets have no floating windows
                 home.FloatCreated?.Invoke(window);
-#endif
             }
 
             return window;
         }
+#endif
 
         public override IRootDock CreateLayout() => Build("studio");
 
@@ -80,7 +80,12 @@ public sealed partial class StudioDock
 
         public override void InitLayout(IDockable layout)
         {
+#if MOBILE
+            // Phones and tablets have no windows: a floated panel is drawn inside the app.
+            if (layout is IRootDock root) root.FloatingWindowHostMode = DockFloatingWindowHostMode.Managed;
+#else
             HostWindowLocator = new Dictionary<string, Func<IHostWindow?>> { [nameof(IDockWindow)] = FloatWindow };
+#endif
             base.InitLayout(layout);
         }
     }

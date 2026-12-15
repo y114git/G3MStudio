@@ -160,6 +160,9 @@ public sealed partial class StudioDock
     /// <summary>Shows the layout in the control; later Restore and Reset swap the layout of the same control.</summary>
     public void Attach(DockControl control)
     {
+#if MOBILE
+        control.EnableManagedWindowLayer = true;
+#endif
         _control = control;
         Docks.AddOrUpdate(control, this);
         control.Factory = Factory;

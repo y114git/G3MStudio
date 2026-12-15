@@ -28,6 +28,15 @@ public class Window : ContentControl
 
     private TaskCompletionSource<object?>? _result;
 
+    // A page takes the screen: the sizes the desktop code gives a window (840 x 460 for the main window) would push the page past a phone's height.
+    static Window()
+    {
+        WidthProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => double.NaN));
+        HeightProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => double.NaN));
+        MinWidthProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => 0));
+        MinHeightProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => 0));
+    }
+
     public string? Title { get => GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
     public WindowIcon? Icon { get => GetValue(IconProperty); set => SetValue(IconProperty, value); }
     public SizeToContent SizeToContent { get => GetValue(SizeToContentProperty); set => SetValue(SizeToContentProperty, value); }

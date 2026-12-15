@@ -17,6 +17,10 @@ internal static class Pick
     public static async Task<IReadOnlyList<IStorageFile>> FilesAsync(IStorageProvider storage, FilePickerOpenOptions options)
     {
         options.SuggestedStartLocation ??= await StartAsync(storage);
+#if MOBILE
+        // Phone pickers filter by MIME type, and data.win, .yymps or .g3mpack have none: a filter would hide them all.
+        options.FileTypeFilter = null;
+#endif
         var files = await storage.OpenFilePickerAsync(options);
         if (files.Count > 0) _last?.Remember(files[0].TryGetLocalPath());
         return files;

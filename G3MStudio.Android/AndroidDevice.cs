@@ -1,0 +1,54 @@
+using Android;
+using Android.App;
+using Android.Content;
+using Android.Content.PM;
+using AndroidX.Core.App;
+using AndroidX.Core.Content;
+
+namespace G3MStudio;
+
+/// <summary>The Android side of <see cref="Mobile.Device"/>. Files stay in their own folders: the app asks once for access to all files (it is not sold through a store, so that is allowed).</summary>
+internal static class AndroidDevice
+{
+    private const string ExternalStorage = "com.android.externalstorage.documents";
+    private const string Downloads = "com.android.providers.downloads.documents";
+
+    public static void Use(Activity activity)
+    {
+        Mobile.Device.LocalPath = LocalPath;
+        Mobile.Device.HasFileAccess = () => HasFileAccess(activity);
+        Mobile.Device.RequestFileAccess = () => RequestFileAccess(activity);
+    }
+
+    private static bool HasFileAccess(Activity activity) => OperatingSystem.IsAndroidVersionAtLeast(30)
+        ? global::Android.OS.Environment.IsExternalStorageManager
+        : ContextCompat.CheckSelfPermission(activity, Manifest.Permission.WriteExternalStorage) == Permission.Granted;
+
+    private static void RequestFileAccess(Activity activity)
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+        {
+            using var intent = new Intent(global::Android.Provider.Settings.ActionManageAppAllFilesAccessPermission, global::Android.Net.Uri.Parse("package:" + activity.PackageName));
+            activity.StartActivity(intent);
+        }
+        else
+            ActivityCompat.RequestPermissions(activity, [Manifest.Permission.ReadExternalStorage, Manifest.Permission.WriteExternalStorage], 1);
+    }
+
+    /// <summary>The path of a document or folder of the device's own storage (internal or a memory card, and Downloads); null for cloud providers.</summary>
+    internal static string? LocalPath(Uri uri)
+    {
+        if (uri.IsFile) return uri.LocalPath;
+        if (uri.Scheme != "content") return null;
+        var link = global::Android.Net.Uri.Parse(uri.OriginalString)!;
+        var id = global::Android.Provider.DocumentsContract.IsTreeUri(link)
+            ? uri.OriginalString.Contains("/document/", StringComparison.Ordinal) ? global::Android.Provider.DocumentsContract.GetDocumentId(link) : global::Android.Provider.DocumentsContract.GetTreeDocumentId(link)
+            : global::Android.Provider.DocumentsContract.IsDocumentUri(global::Android.App.Application.Context, link) ? global::Android.Provider.DocumentsContract.GetDocumentId(link) : null;
+        return link.Authority switch
+        {
+            ExternalStorage when id?.Split(':', 2) is [var volume, var rest] => Path.Combine(volume == "primary" ? global::Android.OS.Environment.ExternalStorageDirectory!.AbsolutePath : "/storage/" + volume, rest),
+            Downloads when id?.StartsWith("raw:", StringComparison.Ordinal) == true => id[4..],
+            _ => null,
+        };
+    }
+}
