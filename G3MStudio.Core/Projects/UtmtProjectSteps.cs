@@ -41,7 +41,7 @@ public sealed partial class UtmtProjectImporter
         while (folder is not null && !Directory.Exists(folder)) folder = Path.GetDirectoryName(folder); // the new folder does not exist yet: its drive is the nearest folder that does
         if (folder is null) return;
         long? free;
-        try { free = freeSpace?.Invoke(folder) ?? new DriveInfo(Path.GetPathRoot(Path.GetFullPath(folder)) ?? "").AvailableFreeSpace; }
+        try { free = freeSpace?.Invoke(folder) ?? DiskFull.FreeSpace(folder); }
         catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { return; } // a path without a drive (a share): no check
         var needed = new FileInfo(baseFile).Length * (git ? 4 : 3);
         if (free < needed) throw new UtmtImportException(Localizer.Current.Format("utmtText.noSpace", ("path", destination), ("needed", needed / (1024 * 1024)), ("free", free / (1024 * 1024))));
