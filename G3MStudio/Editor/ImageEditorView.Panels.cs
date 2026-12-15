@@ -76,7 +76,7 @@ public sealed partial class ImageEditorView
         Children.Add(top);
         Children.Add(bottom);
         // Both side columns are dragged wider or narrower behind a splitter; the size is kept for the session. The canvas keeps over half of the width.
-        Children.Add(G3MStudio.Theme.SideSplit.Around(Canvas, 0.55, new G3MStudio.Theme.SideColumn(_framesSlot, "image.frames", 150, 110, true), new G3MStudio.Theme.SideColumn(_sideSlot, "imageSide", 232, 150)));
+        Children.Add(G3MStudio.Theme.SideSplit.Around(Canvas, 0.55, new SideColumn(_framesSlot, "image.frames", 150, 110, true), new SideColumn(_sideSlot, "imageSide", 232, 150)));
         SizeChanged += (_, _) => FitToArea();
     }
 

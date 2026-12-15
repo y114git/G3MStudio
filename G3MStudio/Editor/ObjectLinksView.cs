@@ -58,7 +58,7 @@ public sealed class ObjectLinksView : Grid
         var narrow = false;
         SizeChanged += (_, e) =>
         {
-            if ((e.NewSize.Width < 520) == narrow) return;
+            if (e.NewSize.Width < 520 == narrow) return;
             narrow = !narrow;
             if (narrow) kept = _previewColumn.ActualWidth > 0 ? _previewColumn.ActualWidth : kept;
             (_previewColumn.Width, _previewColumn.MinWidth) = narrow ? (new GridLength(0), 0) : (new GridLength(kept), 64);
@@ -144,7 +144,7 @@ public sealed class ObjectLinksView : Grid
         if (key is not null)
         {
             row.Children.Add(LinkThumb.Make(key, "ObjectThumb_" + kind));
-            var link = new Button { Name = "ObjectOpen_" + kind, Content = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = _workspace.Nicknames.Label(key) }, Classes = { "link" }, MaxWidth = 200 };
+            var link = new Button { Name = "ObjectOpen_" + kind, Content = new MiddleEllipsisTextBlock { FullText = _workspace.Nicknames.Label(key) }, Classes = { "link" }, MaxWidth = 200 };
             HoverCards.Attach(link, key, key);
             link.Click += (_, _) => _open(key);
             row.Children.Add(link);

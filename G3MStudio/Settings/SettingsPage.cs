@@ -69,7 +69,7 @@ public sealed partial class SettingsPage : UserControl
     // A long category name in another language is cut with an ellipsis and carries its full text as a tip, so the list never grows past its cap.
     private static readonly Avalonia.Controls.Templates.FuncDataTemplate<string> NavLabel = new((name, _) =>
     {
-        var label = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = name };
+        var label = new MiddleEllipsisTextBlock { FullText = name };
         ToolTip.SetTip(label, name);
         return label;
     });

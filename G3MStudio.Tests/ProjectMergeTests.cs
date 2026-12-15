@@ -37,7 +37,7 @@ public sealed class ProjectMergeTests
         await link.SaveToProjectAsync();
         session.Service.Close();
 
-        using (var theirs = (await GameMakerIO.ReadAsync(new MemoryStream((await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken))), cancellationToken: TestContext.Current.CancellationToken)))
+        using (var theirs = await GameMakerIO.ReadAsync(new MemoryStream(await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken)), cancellationToken: TestContext.Current.CancellationToken))
         {
             theirs.GameObjects.ByName("obj_1").Depth = 25;
             var group = new CodeImportGroup(theirs);

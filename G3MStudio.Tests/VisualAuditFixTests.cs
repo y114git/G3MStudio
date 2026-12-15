@@ -88,7 +88,7 @@ public sealed class VisualAuditFixTests
                 window.Show();
                 await PanelChromeTests.Settle(main);
                 var text = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "StringText");
-                var parent = Assert.IsAssignableFrom<Panel>(text.GetVisualParent());
+                var parent = Assert.IsType<Panel>(text.GetVisualParent(), exactMatch: false);
                 var label = Assert.IsType<TextBlock>(parent.Children[parent.Children.IndexOf(text) - 1]);
                 Assert.Equal(Loc.Current["strings.text"], label.Text);
                 Assert.True(text.MinHeight <= 60 && text.MaxHeight <= 160);
@@ -111,7 +111,7 @@ public sealed class VisualAuditFixTests
                 await PanelChromeTests.Settle(window);
                 var nav = window.GetVisualDescendants().OfType<ListBox>().First(l => l.Name == "SettingsNav");
                 Assert.True(nav.Bounds.Width <= nav.MaxWidth + 0.5 && nav.MaxWidth < 220, $"nav is {nav.Bounds.Width:0} wide");
-                var label = nav.GetVisualDescendants().OfType<G3MStudio.Theme.MiddleEllipsisTextBlock>().OrderByDescending(t => t.FullText?.Length ?? 0).First();
+                var label = nav.GetVisualDescendants().OfType<MiddleEllipsisTextBlock>().OrderByDescending(t => t.FullText?.Length ?? 0).First();
                 Assert.True(label.Bounds.Width <= nav.Bounds.Width + 0.5, "a long name is fitted into the capped navigation");
                 if (label.Text != label.FullText) Assert.NotNull(ToolTip.GetTip(label)); // a cut name carries the whole name as its tip
             }

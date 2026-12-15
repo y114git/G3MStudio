@@ -97,7 +97,7 @@ public sealed class WorkspaceTests
         Assert.Equal(3, workspace.Data.GameObjects.Count);
         Assert.Equal(new FileInfo(path).Length, workspace.Identity.Size);
 #pragma warning disable CA5351 // the identity uses MD5 as a file fingerprint, not for security
-        Assert.Equal(Convert.ToHexStringLower(MD5.HashData((await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken)))), workspace.Identity.Md5);
+        Assert.Equal(Convert.ToHexStringLower(MD5.HashData(await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken))), workspace.Identity.Md5);
 #pragma warning restore CA5351
         Assert.Equal(Path.GetFullPath(path), workspace.Identity.Path);
         Assert.NotEmpty(progress.Items);

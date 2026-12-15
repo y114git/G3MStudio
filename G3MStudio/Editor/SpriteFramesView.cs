@@ -290,7 +290,7 @@ public sealed partial class SpriteFramesView : ScrollViewer
         if (!drag.Moving && Math.Abs(at.X - drag.From.X) < DragStart) return;
         _drag = drag with { Moving = true };
         var drop = DropIndex(at);
-        var x = drop < _strip.Children.Count ? _strip.Children[drop].Bounds.Left - (_strip.Spacing / 2) : _strip.Children.LastOrDefault()?.Bounds.Right ?? 0;
+        var x = drop < _strip.Children.Count ? _strip.Children[drop].Bounds.Left - _strip.Spacing / 2 : _strip.Children.LastOrDefault()?.Bounds.Right ?? 0;
         _dropMark.Margin = new Thickness(_strip.Margin.Left + x - 1, _strip.Margin.Top, 0, 0);
         _dropMark.Height = _strip.Children.FirstOrDefault()?.Bounds.Height ?? MaxSide;
         _dropMark.IsVisible = true;

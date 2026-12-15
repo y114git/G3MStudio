@@ -159,7 +159,7 @@ public sealed partial class CodeEditorTab
 
     private static DockPanel PeekWithHeader(string title, Control peek)
     {
-        var header = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = title, Classes = { "muted" }, Margin = new Thickness(6, 2) };
+        var header = new Theme.MiddleEllipsisTextBlock { FullText = title, Classes = { "muted" }, Margin = new Thickness(6, 2) };
         DockPanel.SetDock(header, Avalonia.Controls.Dock.Top);
         return new DockPanel { Children = { header, peek } };
     }
@@ -288,7 +288,7 @@ public sealed partial class CodeEditorTab
 
     private sealed class SnippetEntry(Snippet snippet) : ICompletionData
     {
-        public Avalonia.Media.IImage? Image => null;
+        public IImage? Image => null;
 
         public string Text => snippet.Name;
 
