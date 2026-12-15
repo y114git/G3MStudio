@@ -3003,7 +3003,8 @@
       "kind": {
         "added": "Added",
         "removed": "Removed",
-        "changed": "Changed"
+        "changed": "Changed",
+        "unchecked": "Not compared"
       },
       "tab": {
         "properties": "Properties",
@@ -3021,6 +3022,12 @@
       "differing": "{count} {count:pixel differs|pixels differ}.",
       "noPicture": "There is no picture to compare.",
       "noChanges": "The two files have no differences.",
+      "summaryUnchecked": "{count} not fully compared.",
+      "bothFiles": "both files",
+      "unread": {
+        "pictures": "Its pictures could not be read in {file}, so they were not compared: the texture page files are not next to that data file, or a frame lies outside its page.",
+        "audio": "Its audio could not be read in {file}, so it was not compared: the audio group file or streamed sound file is not next to that data file, or does not hold this sound."
+      },
       "propRow": "{path}: {left} > {right}",
       "none": "(none)",
       "instance": "{kind}: instance {id} of {object} {detail}",

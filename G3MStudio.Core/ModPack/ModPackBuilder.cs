@@ -45,6 +45,13 @@ public static class ModPackBuilder
         var change = new PackChange(item.Type, item.Name, item.Kind switch { ChangeKind.Added => "add", ChangeKind.Removed => "remove", _ => "replace" }, item.LeftHash, item.RightHash);
         if (item.Type == "code") return CodeEntry(left, right, item, change, out warning);
         if (item.Kind == ChangeKind.Removed) return new PackEntry(change);
+        // Its pictures or audio in the changed file are stand-ins for files that are not there, and must not be copied as its content.
+        if (item.Unread is { Right: true } unread)
+        {
+            warning = $"{item.Type} {item.Name}: its {unread.Part} cannot be read in the changed file, so it was left out";
+            return null;
+        }
+
         try
         {
             return new PackEntry(change, Payload(right, item, cancellationToken));

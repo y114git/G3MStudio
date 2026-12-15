@@ -112,11 +112,15 @@ public static class DeltaProject
         return result;
     }
 
-    /// <summary>The resources that differ between the original and the model, by project type (added or changed ones; removed ones are <see cref="Deleted"/>).</summary>
+    /// <summary>
+    /// The resources that differ between the original and the model, by project type (added or changed ones; removed ones are <see cref="Deleted"/>).
+    /// One whose pictures or audio could be read in neither file is left out: nothing tells it changed, and its export could not carry that content either.
+    /// One that could be read in only one file is kept, so a change there is never lost.
+    /// </summary>
     public static ProjectNames Changed(GameMakerData original, GameMakerData current, string? originalPath, string? currentPath, CancellationToken cancellationToken = default)
     {
         var names = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        foreach (var item in DataDiff.Compare(original, current, originalPath, currentPath, cancellationToken).Items.Where(i => i.Kind != ChangeKind.Removed))
+        foreach (var item in DataDiff.Compare(original, current, originalPath, currentPath, cancellationToken).Items.Where(i => i.Kind != ChangeKind.Removed && !(i.Kind == ChangeKind.Unchecked && i.Unread is { Left: true, Right: true })))
         {
             if (ResourceTypes.Find(current, ResourceTypes.KeyOf(item.Type, item.Name)) is not { } found || RenameResourceCommand.ProjectTypes(found) is not { } types) continue;
             foreach (var type in types)

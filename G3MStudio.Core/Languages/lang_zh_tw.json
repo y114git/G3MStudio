@@ -3003,7 +3003,8 @@
       "kind": {
         "added": "新增",
         "removed": "刪除",
-        "changed": "變更"
+        "changed": "變更",
+        "unchecked": "未比較"
       },
       "tab": {
         "properties": "屬性",
@@ -3021,6 +3022,12 @@
       "differing": "{count} 個像素不同。",
       "noPicture": "沒有可比較的圖片。",
       "noChanges": "兩個檔案沒有差異。",
+      "summaryUnchecked": "{count} 項未能完整比較。",
+      "bothFiles": "兩個檔案",
+      "unread": {
+        "pictures": "無法在{file}中讀取其圖片，因此未比較：紋理頁檔案不在該資料檔旁邊，或某格超出了其紋理頁。",
+        "audio": "無法在{file}中讀取其音訊，因此未比較：音訊群組檔案或串流聲音檔案不在該資料檔旁邊，或其中沒有此聲音。"
+      },
       "propRow": "{path}：{left} > {right}",
       "none": "(無)",
       "instance": "{kind}：{object} 的實例 {id} {detail}",

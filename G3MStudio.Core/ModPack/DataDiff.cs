@@ -4,13 +4,19 @@ using G3MStudio.Core.Workspace;
 
 namespace G3MStudio.Core.ModPack;
 
-/// <summary>What happened to a resource going from the left file to the right file.</summary>
-public enum ChangeKind { Added, Removed, Changed }
+/// <summary>What happened to a resource going from the left file to the right file. Unchecked: it is in both, everything that could be read matches, and its pictures or audio could not be read, so whether they changed is not known.</summary>
+public enum ChangeKind { Added, Removed, Changed, Unchecked }
+
+/// <summary>The content of a resource in both files that could not be read: <see cref="Fingerprinter.Pictures"/> or <see cref="Fingerprinter.Audio"/>, and in which file.</summary>
+public sealed record UnreadContent(string Part, bool Left, bool Right);
 
 /// <summary>One resource that differs. Type is the Explorer type key (sprites, objects, code...); a hash is the content hash in that file, null when it is not there.</summary>
 public sealed record DiffItem(string Type, string Name, ChangeKind Kind, string? LeftHash, string? RightHash)
 {
     public string Key => ResourceTypes.KeyOf(Type, Name);
+
+    /// <summary>Content that was not compared because it could not be read; null when all of it was.</summary>
+    public UnreadContent? Unread { get; init; }
 }
 
 /// <summary>One property whose value differs; a side that lacks the property has null.</summary>
@@ -41,7 +47,10 @@ public static class DataDiff
     /// <summary>Hold the read locks of both files when called off the UI thread.</summary>
     public static DiffResult Compare(GameMakerData left, GameMakerData right, CancellationToken cancellationToken = default) => Compare(left, right, null, null, cancellationToken);
 
-    /// <summary>Compares two data files by content. A path lets the hash read sounds kept in audio group files beside that file; with null such sounds are left out.</summary>
+    /// <summary>
+    /// Compares two data files by content. A path lets the comparison read what is kept beside that file (audio group files, streamed sounds); with null, or when such a file
+    /// or an external texture page is not there, the resource is compared without that content: Changed when the rest differs, else Unchecked. Nothing that could not be read is called unchanged.
+    /// </summary>
     public static DiffResult Compare(GameMakerData left, GameMakerData right, string? leftPath, string? rightPath, CancellationToken cancellationToken = default)
     {
         using var l = new Fingerprinter(left, leftPath);
@@ -54,12 +63,41 @@ public static class DataDiff
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var (hashLeft, hashRight) = (a.Contains(name) ? l.Of(type, name) : null, b.Contains(name) ? r.Of(type, name) : null);
-                if (hashLeft == hashRight) continue;
-                items.Add(new DiffItem(type, name, hashLeft is null ? ChangeKind.Added : hashRight is null ? ChangeKind.Removed : ChangeKind.Changed, hashLeft, hashRight));
+                if (hashLeft is null || hashRight is null)
+                {
+                    if (hashLeft != hashRight) items.Add(new DiffItem(type, name, hashLeft is null ? ChangeKind.Added : ChangeKind.Removed, hashLeft, hashRight));
+                    continue;
+                }
+
+                var (unreadLeft, unreadRight) = (l.Unread(type, name), r.Unread(type, name));
+                if (unreadLeft is null && unreadRight is null)
+                {
+                    // Equal library hashes settle it, unless one side has a sound whose audio the library cannot see; different ones are checked by content (a renumbered sound entry is not a change).
+                    if (hashLeft == hashRight && !l.NeedsContent(type, name) && !r.NeedsContent(type, name)) continue;
+                    var (contentLeft, contentRight) = (l.Content(type, name), r.Content(type, name));
+                    if (contentLeft is null || contentRight is null) items.Add(Unread(l, r, new DiffItem(type, name, ChangeKind.Unchecked, hashLeft, hashRight) { Unread = new UnreadContent(Fingerprinter.Audio, contentLeft is null, contentRight is null) }));
+                    else if (contentLeft != contentRight) items.Add(new DiffItem(type, name, ChangeKind.Changed, hashLeft, hashRight));
+                }
+                else
+                {
+                    items.Add(Unread(l, r, new DiffItem(type, name, ChangeKind.Unchecked, hashLeft, hashRight) { Unread = new UnreadContent(unreadLeft ?? unreadRight ?? "", unreadLeft is not null, unreadRight is not null) }));
+                }
             }
         }
 
         return new DiffResult(items);
+    }
+
+    // An item whose content could not all be read: Changed when what could be read differs, else it stays Unchecked.
+    private static DiffItem Unread(Fingerprinter left, Fingerprinter right, DiffItem item) =>
+        left.Shape(item.Type, item.Name) != right.Shape(item.Type, item.Name) || FramesDiffer(left, right, item.Type, item.Name) ? item with { Kind = ChangeKind.Changed } : item;
+
+    // A frame both files can read that differs, so a picture change is not hidden by another frame that cannot be read.
+    private static bool FramesDiffer(Fingerprinter left, Fingerprinter right, string type, string name)
+    {
+        if (type is not ("sprites" or "tileSets" or "fonts")) return false;
+        var (a, b) = (left.Frames(type, name), right.Frames(type, name));
+        return a.Zip(b).Any(f => f.First is not null && f.Second is not null && f.First != f.Second);
     }
 
     private static HashSet<string> Names(GameMakerData data, string type) =>

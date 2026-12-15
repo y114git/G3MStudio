@@ -23,12 +23,14 @@ internal static class ModsUi
     /// <summary>The same colour, faint, as the background of a row.</summary>
     public static IBrush Tint(ChangeKind kind) => new SolidColorBrush(ColorOf(KindToken(kind)), 0.28);
 
-    private static string KindToken(ChangeKind kind) => kind switch { ChangeKind.Added => "Diff.Added", ChangeKind.Removed => "Diff.Removed", _ => "Diff.Changed" };
+    // Not compared is not a change, so it takes the muted text colour.
+    private static string KindToken(ChangeKind kind) => kind switch { ChangeKind.Added => "Diff.Added", ChangeKind.Removed => "Diff.Removed", ChangeKind.Unchecked => "Text.Muted", _ => "Diff.Changed" };
 
     public static string KindName(ChangeKind kind) => kind switch
     {
         ChangeKind.Added => Loc.Current["mods.diff.kind.added"],
         ChangeKind.Removed => Loc.Current["mods.diff.kind.removed"],
+        ChangeKind.Unchecked => Loc.Current["mods.diff.kind.unchecked"],
         _ => Loc.Current["mods.diff.kind.changed"],
     };
 
