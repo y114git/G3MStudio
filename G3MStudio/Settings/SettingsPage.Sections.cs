@@ -238,6 +238,17 @@ public sealed partial class SettingsPage
         navigatePreview.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CodeNavigatePreview = navigatePreview.IsChecked == true }); };
         var navigateUnderline = new CheckBox { Name = "CodeNavigateUnderline", Tag = Loc.Current["settings.codeNavigateUnderline"], Content = Loc.Current["settings.codeNavigateUnderline"], IsChecked = s.CodeNavigateUnderline };
         navigateUnderline.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CodeNavigateUnderline = navigateUnderline.IsChecked == true }); };
+        var navigateStrings = new CheckBox { Name = "CodeNavigateStrings", Tag = Loc.Current["settings.codeNavigateStrings"], Content = Loc.Current["settings.codeNavigateStrings"], IsChecked = s.CodeNavigateStrings };
+        navigateStrings.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CodeNavigateStrings = navigateStrings.IsChecked == true }); };
+        var numberModes = new[] { NumberNavigation.Any, NumberNavigation.Expected, NumberNavigation.Off };
+        var navigateNumbers = new ComboBox
+        {
+            Name = "CodeNavigateNumbers",
+            ItemsSource = new[] { Loc.Current["settings.codeNavigateNumbersAny"], Loc.Current["settings.codeNavigateNumbersExpected"], Loc.Current["settings.codeNavigateNumbersOff"] },
+            SelectedIndex = Math.Max(0, Array.IndexOf(numberModes, s.CodeNavigateNumbers)),
+            MinWidth = Wide(15),
+        };
+        navigateNumbers.SelectionChanged += (_, _) => { if (!_building && navigateNumbers.SelectedIndex >= 0) _store.Update(x => x with { CodeNavigateNumbers = numberModes[navigateNumbers.SelectedIndex] }); };
 
         var searchLive = new CheckBox { Name = "SearchLive", Tag = Loc.Current["settings.searchLive"], Content = Loc.Current["settings.searchLive"], IsChecked = s.SearchLive };
         searchLive.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { SearchLive = searchLive.IsChecked == true }); };
@@ -265,6 +276,8 @@ public sealed partial class SettingsPage
             Row("settings.codeNavigate", navigate),
             navigatePreview,
             navigateUnderline,
+            navigateStrings,
+            Row("settings.codeNavigateNumbers", navigateNumbers),
             searchLive,
             Row("settings.searchContextLines", Number("SearchContextLines", 0, 3, 1, s.SearchContextLines, (x, n) => x with { SearchContextLines = n })),
             Row("settings.searchMaxResults", Number("SearchMaxResults", 500, 100_000, 500, s.SearchMaxResults, (x, n) => x with { SearchMaxResults = n })),

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using AvaloniaEdit.Rendering;
@@ -9,12 +10,12 @@ using G3MStudio.Core.Workspace;
 namespace G3MStudio.Editor;
 
 /// <summary>What a name in code leads to: a place in this text, a resource tab, a declaration in another code entry, or a built-in name of the Function Reference.</summary>
-public enum NavKind { Local, Resource, Code, Builtin }
+public enum NavKind { Local, Resource, Code, Builtin, Choice }
 
 /// <param name="Kind">What the name leads to.</param>
 /// <param name="Key">The Explorer key of the resource or code entry; empty for a local place and a built-in name.</param>
 /// <param name="Name">The name that was asked for.</param>
-/// <param name="Offset">For <see cref="NavKind.Local"/>: the offset in this text.</param>
+/// <param name="Offset">For <see cref="NavKind.Local"/>: the offset in this text. For <see cref="NavKind.Choice"/>: the index that resources of several types share.</param>
 public readonly record struct NavTarget(NavKind Kind, string Key, string Name, int Offset = -1);
 
 // Go to Definition for every kind of name: F12, Ctrl+click or a plain click (Settings > Code editor) and the underline of names that can be reached.
@@ -24,6 +25,7 @@ public sealed partial class CodeEditorTab
     public event Action<string, string>? DefinitionRequested;
 
     private (GmlDoc Doc, Dictionary<string, int> Locals, Dictionary<string, int> Globals)? _declarations;
+    private (GmlDoc Doc, IReadOnlyList<AssetNumberEdit> Edits)? _assetNumbers;
     private int _clickOffset = -1;
     private LinkRenderer _link;
 
@@ -39,11 +41,16 @@ public sealed partial class CodeEditorTab
     }
 
     /// <summary>Where the name at an offset leads, or null when it leads nowhere. Reads the cached tables and the project symbol index only, so the underline can ask on every pointer move.</summary>
-    public NavTarget? TargetAt(int offset)
+    /// <param name="offset">The offset of the name, number or string in the text.</param>
+    /// <param name="plainClick">A plain click (Settings > Code editor > Click) takes only numbers where the code expects a resource, so a click can still put the caret in any other number.</param>
+    public NavTarget? TargetAt(int offset, bool plainClick = false)
     {
         var doc = Doc;
         var token = doc.TokenAt(offset);
-        if (token < 0 || doc.Tokens[token].Kind != GmlTokenKind.Identifier) return null;
+        if (token < 0) return null;
+        if (doc.Tokens[token].Kind == GmlTokenKind.String) return EditorOptions.NavigateStrings ? NamedIn(doc, token) : null;
+        if (doc.Tokens[token].Kind == GmlTokenKind.Number) return NumberTarget(doc, token, plainClick);
+        if (doc.Tokens[token].Kind != GmlTokenKind.Identifier) return null;
         var word = doc.Slice(token);
         var member = token > 0 && doc.IsPunct(token - 1, '.');
         var owner = member && token > 1 && doc.Tokens[token - 2].Kind == GmlTokenKind.Identifier ? doc.Slice(token - 2) : "";
@@ -68,6 +75,59 @@ public sealed partial class CodeEditorTab
         if (Builtin(word) is { } builtin) return builtin;
         // Last, the first assignment in this text: a variable that nothing above declares (in a script, or an instance variable the Create code does not set).
         return instanceName && AssignmentOf(doc, word, global: false) is { } at ? new NavTarget(NavKind.Local, "", word, doc.Start(at)) : null;
+    }
+
+    // A string that is the whole name of a resource or a script ("spr_player"), as asset_get_index and the like take it.
+    private NavTarget? NamedIn(GmlDoc doc, int token)
+    {
+        var (start, end) = StringContent(doc, token);
+        var name = doc.Text[start..end];
+        if (name.Length == 0 || !name.All(c => char.IsLetterOrDigit(c) || c == '_') || GmlNames.Definitions(_workspace)(name) is not { } key) return null;
+        return key.StartsWith("code:", StringComparison.Ordinal) ? new NavTarget(NavKind.Code, key, name) : new NavTarget(NavKind.Resource, key, name);
+    }
+
+    // The text between the quotes of a string token ("...", '...' or @"...").
+    private static (int Start, int End) StringContent(GmlDoc doc, int token)
+    {
+        var (start, end) = (doc.Start(token), doc.End(token));
+        if (start < end && doc.Text[start] == '@') start++;
+        return end - start >= 2 ? (start + 1, end - 1) : (start, start);
+    }
+
+    // A number where the code expects a resource leads to it; any other number, when the settings allow, leads to the one resource with that index or to a menu of all of them.
+    private NavTarget? NumberTarget(GmlDoc doc, int token, bool plainClick)
+    {
+        if (EditorOptions.NavigateNumbers == NumberNavigation.Off) return null;
+        // -1 and the like are no index: no resource has a negative one. The minus of a - 1 is a subtraction, not a sign.
+        var start = doc.Start(token);
+        var sign = token > 0 && doc.IsPunct(token - 1, '-') && (token < 2 || doc.Tokens[token - 2].Kind is GmlTokenKind.Operator or GmlTokenKind.Separator or GmlTokenKind.Keyword && !doc.IsPunct(token - 2, ')') && !doc.IsPunct(token - 2, ']'));
+        if (sign || NumberAssets.LiteralAt(doc.Text, start) is not { Hex: false, Value: <= int.MaxValue } literal) return null;
+        var found = ResourcesNumbered((int)literal.Value);
+        // The type is read from the cache and the name now, so a resource renamed since the text last changed is still found.
+        if (AssetNumbersOf(doc).FirstOrDefault(e => e.Start == start) is { } edit)
+            return found.FirstOrDefault(f => f.Type == edit.Type) is { Name: not null } typed ? new NavTarget(NavKind.Resource, ResourceTypes.KeyOf(typed.Type, typed.Name), typed.Name) : null;
+        if (EditorOptions.NavigateNumbers != NumberNavigation.Any || plainClick) return null;
+        return found.Count switch
+        {
+            0 => null,
+            1 => new NavTarget(NavKind.Resource, ResourceTypes.KeyOf(found[0].Type, found[0].Name), found[0].Name),
+            _ => new NavTarget(NavKind.Choice, "", doc.Slice(token), (int)literal.Value),
+        };
+    }
+
+    private IReadOnlyList<(string Type, string Name)> ResourcesNumbered(int index)
+    {
+        using (_workspace.Lock.Read()) return NumberAssets.Find(_workspace.Data, index);
+    }
+
+    // The numbers of the text that stand where a resource goes, for every asset type; read once per text, since the underline asks on every pointer move.
+    private IReadOnlyList<AssetNumberEdit> AssetNumbersOf(GmlDoc doc)
+    {
+        if (_assetNumbers is { } known && ReferenceEquals(known.Doc, doc)) return known.Edits;
+        IReadOnlyList<AssetNumberEdit> edits;
+        using (_workspace.Lock.Read()) edits = AssetNumberReplacer.Find(doc.Text, new AssetNames(_workspace.Data), AssetNumbersApply.ParametersFor(_workspace), _workspace.Gms2OrLater);
+        _assetNumbers = (doc, edits);
+        return edits;
     }
 
     private bool IsObjectName(string name) => name.Length > 0 && GmlNames.ObjectVariables(_workspace)(name) is not null;
@@ -98,15 +158,19 @@ public sealed partial class CodeEditorTab
     }
 
     /// <summary>F12 and the click: a name in this text moves the caret there, a resource opens its tab, a declaration in another entry opens that entry at the line, a built-in name shows the Function Reference.</summary>
-    public void GoToDefinition(int offset)
+    public void GoToDefinition(int offset, bool plainClick = false)
     {
-        if (TargetAt(offset) is not { } target) return;
+        if (TargetAt(offset, plainClick) is not { } target) return;
         switch (target.Kind)
         {
             case NavKind.Local: MoveCaret(target.Offset); break;
             case NavKind.Resource: GoToRequested?.Invoke(target.Key); break;
             case NavKind.Code when target.Key == ResourceTypes.KeyOf("code", Target): GoToDeclaration(target.Name); break;
             case NavKind.Code: DefinitionRequested?.Invoke(target.Key, target.Name); break;
+            case NavKind.Choice:
+                Editor.CaretOffset = offset; // the menu opens under the number, for a click and for F12 alike
+                new ContextMenu { ItemsSource = NumberResourceItems(target.Offset), Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft, PlacementRect = CaretRect() }.Open(Editor.TextArea);
+                break;
             default: HelpRequested?.Invoke(target.Name); break;
         }
     }
@@ -141,7 +205,7 @@ public sealed partial class CodeEditorTab
         {
             var started = _clickOffset;
             _clickOffset = -1;
-            if (started >= 0 && Editor.SelectionLength == 0 && NameOffset(e.GetPosition(Editor)) is { } offset && offset == started) GoToDefinition(offset);
+            if (started >= 0 && Editor.SelectionLength == 0 && NameOffset(e.GetPosition(Editor)) is { } offset && offset == started) GoToDefinition(offset, plainClick: true);
         }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         // The underline follows the pointer while a click would go: Ctrl held for Ctrl+click, always for a plain click.
         Editor.TextArea.PointerMoved += (_, e) => ShowLink(e.KeyModifiers, e.GetPosition(Editor));
@@ -157,7 +221,7 @@ public sealed partial class CodeEditorTab
     private void ShowLink(KeyModifiers modifiers, Point? point)
     {
         var wanted = EditorOptions.NavigateUnderline && (EditorOptions.Navigate == CodeNavigation.Click && modifiers == KeyModifiers.None || EditorOptions.Navigate == CodeNavigation.CtrlClick && modifiers == KeyModifiers.Control);
-        var span = wanted && point is { } at ? NameSpan(at) : null;
+        var span = wanted && point is { } at ? NameSpan(at, EditorOptions.Navigate == CodeNavigation.Click) : null;
         if (_link.Span == span) return;
         _link.Span = span;
         // Cleared, not set to null: a local null would hide the I-beam the editor theme gives the text area.
@@ -167,12 +231,12 @@ public sealed partial class CodeEditorTab
     }
 
     // The span of the name under the point when a click on it would go somewhere.
-    private (int Start, int End)? NameSpan(Point point)
+    private (int Start, int End)? NameSpan(Point point, bool plainClick)
     {
-        if (NameOffset(point) is not { } offset || TargetAt(offset) is null) return null;
+        if (NameOffset(point) is not { } offset || TargetAt(offset, plainClick) is null) return null;
         var doc = Doc;
         var token = doc.TokenAt(offset);
-        return (doc.Start(token), doc.End(token));
+        return doc.Tokens[token].Kind == GmlTokenKind.String ? StringContent(doc, token) : (doc.Start(token), doc.End(token));
     }
 
     /// <summary>The span underlined now, for tests.</summary>

@@ -1,4 +1,6 @@
+using G3MLib.DataFile;
 using G3MLib.DataFile.Compiler;
+using G3MLib.DataFile.Models;
 using Avalonia.Controls;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
@@ -39,6 +41,14 @@ public sealed class CodeNavigationTests
             }
             finally { window.Close(); }
         });
+    }
+
+    // Two sprites, so index 1 is a sprite and an object of the sample file.
+    private static void AddSprites(Workspace workspace)
+    {
+#pragma warning disable CA2000 // the data model owns what is added to it
+        for (var i = 0; i < 2; i++) workspace.Data.Sprites.Add(new GameMakerSprite { Name = workspace.Data.Strings.MakeString($"spr_{i}") });
+#pragma warning restore CA2000
     }
 
     private static readonly string[] Declared = ["LIMIT", "Mode", "score", "helper"];
@@ -201,11 +211,69 @@ public sealed class CodeNavigationTests
     }
 
     [Fact]
+    public async Task AResourceOrScriptNamedInAStringLeadsToItUnlessTheSettingIsOff()
+    {
+        await WithTab((tab, workspace) =>
+        {
+            string sprite;
+            using (workspace.Lock.Read()) sprite = ResourceTypes.NameOf(workspace.Data.Sprites[0]);
+            tab.Editor.Text = $"a = asset_get_index(\"{sprite}\");\nb = \"helper\";\nc = \"no such name\";\n";
+            try
+            {
+                Assert.Equal(new NavTarget(NavKind.Resource, ResourceTypes.KeyOf("sprites", sprite), sprite), tab.TargetAt(At(tab, sprite)));
+                Assert.Equal(NavKind.Code, tab.TargetAt(At(tab, "helper\""))?.Kind);
+                Assert.Null(tab.TargetAt(At(tab, "such")));
+                EditorOptions.SetNavigation(Core.Settings.CodeNavigation.CtrlClick, false, true, false, Core.Settings.NumberNavigation.Any);
+                Assert.Null(tab.TargetAt(At(tab, sprite)));
+            }
+            finally { EditorOptions.SetNavigation(Core.Settings.CodeNavigation.CtrlClick, false, true, true, Core.Settings.NumberNavigation.Any); }
+
+            return Task.CompletedTask;
+        }, setup: AddSprites);
+    }
+
+    [Fact]
+    public async Task ANumberLeadsToItsResourceByWhereItStandsOrToAMenuOfTheTypesThatHaveIt()
+    {
+        await WithTab((tab, workspace) =>
+        {
+            string sprite;
+            using (workspace.Lock.Read()) sprite = ResourceTypes.NameOf(workspace.Data.Sprites[1]);
+            tab.Editor.Text = "draw_sprite(1, 0, 0, 0);\nn = 1;\nm = -1;\nk = n - 1;\n";
+            var spriteTarget = new NavTarget(NavKind.Resource, ResourceTypes.KeyOf("sprites", sprite), sprite);
+            var plain = At(tab, "1;");
+            try
+            {
+                // The argument of draw_sprite is a sprite; a bare 1 is the index of a resource of each type of the sample file.
+                Assert.Equal(spriteTarget, tab.TargetAt(At(tab, "1,")));
+                Assert.Equal(new NavTarget(NavKind.Choice, "", "1", 1), tab.TargetAt(plain));
+                // A plain click keeps to numbers where a resource goes, so it can still put the caret in any other number.
+                Assert.Equal(spriteTarget, tab.TargetAt(At(tab, "1,"), plainClick: true));
+                Assert.Null(tab.TargetAt(plain, plainClick: true));
+                // -1 is no index, and a sprite renamed since the text changed is reached by its new name.
+                Assert.Null(tab.TargetAt(At(tab, "-1") + 1));
+                Assert.Equal(NavKind.Choice, tab.TargetAt(At(tab, "- 1") + 2)?.Kind);
+                using (workspace.Lock.Write()) workspace.Data.Sprites[1].Name = workspace.Data.Strings.MakeString("spr_hero");
+                Assert.Equal(new NavTarget(NavKind.Resource, ResourceTypes.KeyOf("sprites", "spr_hero"), "spr_hero"), tab.TargetAt(At(tab, "1,")));
+                using (workspace.Lock.Write()) workspace.Data.Sprites[1].Name = workspace.Data.Strings.MakeString(sprite);
+                EditorOptions.SetNavigation(Core.Settings.CodeNavigation.CtrlClick, false, true, true, Core.Settings.NumberNavigation.Expected);
+                Assert.Equal(spriteTarget, tab.TargetAt(At(tab, "1,")));
+                Assert.Null(tab.TargetAt(plain));
+                EditorOptions.SetNavigation(Core.Settings.CodeNavigation.CtrlClick, false, true, true, Core.Settings.NumberNavigation.Off);
+                Assert.Null(tab.TargetAt(At(tab, "1,")));
+            }
+            finally { EditorOptions.SetNavigation(Core.Settings.CodeNavigation.CtrlClick, false, true, true, Core.Settings.NumberNavigation.Any); }
+
+            return Task.CompletedTask;
+        }, setup: AddSprites);
+    }
+
+    [Fact]
     public async Task TheTextAreaGetsItsOwnCursorBackWhenTheUnderlineGoes()
     {
         await WithTab((tab, _) =>
         {
-            EditorOptions.SetNavigation(Core.Settings.CodeNavigation.CtrlClick, false, true);
+            EditorOptions.SetNavigation(Core.Settings.CodeNavigation.CtrlClick, false, true, true, Core.Settings.NumberNavigation.Any);
             tab.Editor.Text = "helper(1);\n";
             tab.UpdateLayout();
             var area = tab.Editor.TextArea;

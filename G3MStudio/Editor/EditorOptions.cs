@@ -60,7 +60,12 @@ public static class EditorOptions
 
     public static bool NavigateUnderline { get; private set; } = true;
 
-    public static void SetNavigation(CodeNavigation mode, bool preview, bool underline) => (Navigate, NavigatePreview, NavigateUnderline) = (mode, preview, underline);
+    public static bool NavigateStrings { get; private set; } = true;
+
+    public static NumberNavigation NavigateNumbers { get; private set; } = NumberNavigation.Any;
+
+    public static void SetNavigation(CodeNavigation mode, bool preview, bool underline, bool strings, NumberNavigation numbers) =>
+        (Navigate, NavigatePreview, NavigateUnderline, NavigateStrings, NavigateNumbers) = (mode, preview, underline, strings, numbers);
 
     /// <summary>What the editor does with numbers that are assets, and for which asset types.</summary>
     public static AssetNumberMode AssetNumbers { get; private set; } = AssetNumberMode.Manual;
