@@ -30,8 +30,9 @@ public sealed class TransferWindow : Window
         {
             // A group title in the accent color and a size up, with a line above it, so it does not read as one more description.
             var title = new TextBlock { Text = Loc.Current[titleKey], FontWeight = FontWeight.SemiBold, Classes = { "accent" } }.TextSize("FontSize.Title");
-            var rule = new Border { Child = title, BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0), Padding = new Thickness(0, first ? 0 : 10, 0, 2), Margin = new Thickness(0, first ? 0 : 8, 0, 0) };
+            var rule = new Border { Child = title, Padding = new Thickness(0, first ? 0 : 10, 0, 2), Margin = new Thickness(0, first ? 0 : 8, 0, 0) };
             rule.Bind(Border.BorderBrushProperty, rule.GetResourceObservable("Border.Subtle"));
+            if (!first) rule.BindSize(Border.BorderThicknessProperty, "Border.Top");
             first = false;
             _modes.Items.Add(new ListBoxItem { IsHitTestVisible = false, Focusable = false, Content = rule });
             foreach (var id in ids)

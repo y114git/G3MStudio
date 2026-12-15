@@ -290,7 +290,7 @@ public sealed partial class SpriteFramesView : ScrollViewer
         if (!drag.Moving && Math.Abs(at.X - drag.From.X) < DragStart) return;
         _drag = drag with { Moving = true };
         var drop = DropIndex(at);
-        var x = drop < _strip.Children.Count ? _strip.Children[drop].Bounds.Left - (_strip.Spacing / 2) : _strip.Children.LastOrDefault()?.Bounds.Right ?? 0;
+        var x = drop < _strip.Children.Count ? _strip.Children[drop].Bounds.Left - _strip.Spacing / 2 : _strip.Children.LastOrDefault()?.Bounds.Right ?? 0;
         _dropMark.Margin = new Thickness(_strip.Margin.Left + x - 1, _strip.Margin.Top, 0, 0);
         _dropMark.Height = _strip.Children.FirstOrDefault()?.Bounds.Height ?? MaxSide;
         _dropMark.IsVisible = true;
@@ -326,7 +326,8 @@ public sealed partial class SpriteFramesView : ScrollViewer
         for (var i = 0; i < _strip.Children.Count; i++)
             if (_strip.Children[i] is StackPanel { Children: [Border cell, ..] })
             {
-                cell.BorderThickness = new Thickness(i == frame ? 2 : 0);
+                if (i == frame) cell.BindSize(Border.BorderThicknessProperty, "Border.Width");
+                else cell.BorderThickness = default;
                 cell.BorderBrush = CanvasTheme.Handle;
                 cell.Background = _selected.Contains(i) ? CanvasTheme.Selection : null;
             }

@@ -7,6 +7,7 @@ using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Fonts;
 using G3MStudio.Localization;
+using G3MStudio.Theme;
 
 namespace G3MStudio.Settings;
 
@@ -79,7 +80,7 @@ public sealed partial class SettingsPage
             {
                 var label = Loc.Current["colors." + key];
                 labels.Add(label);
-                var swatch = new Border { Name = "ColorSwatch_" + key, Width = 24, Height = 24, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1) };
+                var swatch = new Border { Name = "ColorSwatch_" + key, Width = 24, Height = 24, CornerRadius = new CornerRadius(4) }.BindSize(Border.BorderThicknessProperty, "Border.Width");
                 swatch.Bind(Border.BorderBrushProperty, swatch.GetResourceObservable("Border.Subtle"));
                 var view = new ColorView { Name = "ColorView_" + key, IsAlphaEnabled = true, IsAlphaVisible = true, IsColorPaletteVisible = false, IsHexInputVisible = true, HexInputAlphaPosition = AlphaComponentPosition.Leading };
                 var open = new Button { Name = "ColorOpen_" + key, Content = swatch, Padding = new Thickness(3), Flyout = new Flyout { Content = view, Placement = PlacementMode.BottomEdgeAlignedLeft } };

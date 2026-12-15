@@ -93,10 +93,9 @@ public sealed class ToastHost : StackPanel
             Padding = new Thickness(10, 8),
             Background = (IBrush?)Application.Current?.FindResource("Bg.Raised"),
             BorderBrush = accent,
-            BorderThickness = new Thickness(2),
             Child = grid,
             Tag = item.Level,
-        };
+        }.BindSize(Border.BorderThicknessProperty, "Border.Width");
         toast.PointerEntered += (_, _) => _hovered = true;
         toast.PointerExited += (_, _) => _hovered = false;
         Avalonia.Automation.AutomationProperties.SetLiveSetting(toast, Avalonia.Automation.AutomationLiveSetting.Polite);

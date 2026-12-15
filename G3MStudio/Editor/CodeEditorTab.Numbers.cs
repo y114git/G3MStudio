@@ -27,10 +27,10 @@ public sealed partial class CodeEditorTab
     }
 
     // A plugin action returns the whole new text; it is written as one change (one undo step).
-    private void RunPluginAction(Func<G3MStudio.Core.Plugins.CodeRequest, string?> run)
+    private void RunPluginAction(Func<Core.Plugins.CodeRequest, string?> run)
     {
         var text = Editor.Text;
-        if (run(new G3MStudio.Core.Plugins.CodeRequest(Entry, text, Editor.SelectionStart, Editor.SelectionLength)) is not { } changed || changed == text) return;
+        if (run(new Core.Plugins.CodeRequest(Entry, text, Editor.SelectionStart, Editor.SelectionLength)) is not { } changed || changed == text) return;
         var document = Editor.Document;
         document.BeginUpdate();
         try
@@ -67,6 +67,17 @@ public sealed partial class CodeEditorTab
 
     private const int MaxConstantItems = 6;
 
+    // One item for each resource with the index: a click opens it.
+    private List<MenuItem> NumberResourceItems(int index) =>
+    [
+        .. ResourcesNumbered(index).Select(found =>
+        {
+            var item = new MenuItem { Header = Loc.Current["explorer.type." + found.Type] + ": " + found.Name };
+            item.Click += (_, _) => GoToRequested?.Invoke(ResourceTypes.KeyOf(found.Type, found.Name));
+            return item;
+        }),
+    ];
+
     // Writes a name in place of the number literal at the offset, as one undo step.
     private void ReplaceNumber(int offset, string name)
     {
@@ -91,13 +102,7 @@ public sealed partial class CodeEditorTab
             items.Add(replace);
         }
 
-        if (literal.Value <= int.MaxValue)
-            foreach (var (type, name) in NumberAssets.Find(workspace.Data, (int)literal.Value))
-            {
-                var item = new MenuItem { Header = Loc.Current["explorer.type." + type] + ": " + name };
-                item.Click += (_, _) => GoToRequested?.Invoke(ResourceTypes.KeyOf(type, name));
-                items.Add(item);
-            }
+        if (literal.Value <= int.MaxValue) items.AddRange(NumberResourceItems((int)literal.Value));
 
         // A decimal number is a colour only when it is a named one (16777215 is c_white); six hex digits are always a colour.
         var colour = literal.Value <= 0xFFFFFF ? GmlColors.NameOf(literal.Value) : null;

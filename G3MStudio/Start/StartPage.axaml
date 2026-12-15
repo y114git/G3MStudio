@@ -52,7 +52,7 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <Border Name="DropBox" Focusable="True" Cursor="Hand" AutomationProperties.Name="{loc:Tr start.dropOpen}" Margin="0,16,0,0" Padding="24" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="2" CornerRadius="{DynamicResource Radius.Panel}">
+      <Border Name="DropBox" Focusable="True" Cursor="Hand" AutomationProperties.Name="{loc:Tr start.dropOpen}" Margin="0,16,0,0" Padding="24" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{DynamicResource Border.Width}" CornerRadius="{DynamicResource Radius.Panel}">
         <TextBlock Text="{loc:Tr start.drop}" HorizontalAlignment="Center" />
       </Border>
     </StackPanel>

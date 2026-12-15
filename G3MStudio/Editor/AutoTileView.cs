@@ -221,9 +221,10 @@ public sealed class AutoTileView : StackPanel
             Name = "AutoTileSlot" + slot.ToString(CultureInfo.InvariantCulture),
             Width = 56,
             Margin = new Thickness(2),
-            BorderThickness = new Thickness(slot == SelectedSlot ? 2 : 0),
+            BorderThickness = default,
             Content = new StackPanel { Children = { new TextBlock { Text = Pattern(rules.Layout, slot), FontFamily = new FontFamily("Consolas, Menlo, monospace") }.TextSize("FontSize.Caption"), new TextBlock { Text = tile?.ToString(CultureInfo.InvariantCulture) ?? "-" } } },
         };
+        if (slot == SelectedSlot) button.BindSize(Avalonia.Controls.Primitives.TemplatedControl.BorderThicknessProperty, "Border.Width");
         ToolTip.SetTip(button, Loc.Current.Format("autoTile.slotTip", ("slot", slot)));
         button.Click += (_, _) =>
         {

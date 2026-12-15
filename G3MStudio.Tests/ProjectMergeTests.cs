@@ -17,8 +17,8 @@ public sealed class ProjectMergeTests
 
         public async Task<Workspace> Open(string path)
         {
-            Service?.Close();
-            Service = new WorkspaceService(UserData, RecentFiles.Load(UserData));
+            // One service, as a window has: it waits for the journal of the file it closed before reopening it.
+            Service ??= new WorkspaceService(UserData, RecentFiles.Load(UserData));
             return await Service.OpenAsync(path);
         }
     }
@@ -37,7 +37,7 @@ public sealed class ProjectMergeTests
         await link.SaveToProjectAsync();
         session.Service.Close();
 
-        using (var theirs = (await GameMakerIO.ReadAsync(new MemoryStream((await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken))), cancellationToken: TestContext.Current.CancellationToken)))
+        using (var theirs = await GameMakerIO.ReadAsync(new MemoryStream(await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken)), cancellationToken: TestContext.Current.CancellationToken))
         {
             theirs.GameObjects.ByName("obj_1").Depth = 25;
             var group = new CodeImportGroup(theirs);

@@ -65,6 +65,7 @@ public partial class MainWindow
                 resources[token] = token switch
                 {
                     "Border.Width" or "Panel.Padding" => new Thickness(size),
+                    _ when ThemeSizes.BorderSides.TryGetValue(token, out var sides) => new Thickness(sides.Left * size, sides.Top * size, sides.Right * size, sides.Bottom * size),
                     _ when token.StartsWith("Radius.", StringComparison.Ordinal) => new CornerRadius(size),
                     _ => size,
                 };
@@ -104,7 +105,7 @@ public partial class MainWindow
 
     /// <summary>Puts the advanced overrides of settings.json over the theme and takes back the ones that are gone (see ThemeOverrides).</summary>
     /// <summary>A CJK language gets its own body font unless the user overrides Font.Body; any other language gets the theme's again.</summary>
-    private void ApplyBodyFont(Core.Settings.AppSettings s)
+    private void ApplyBodyFont(AppSettings s)
     {
         if (Application.Current is not { } app) return;
         // The chosen font and weight go into the tokens too: popups, menus and tooltips read the tokens, as they do not inherit from this window.

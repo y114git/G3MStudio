@@ -18,7 +18,7 @@ public sealed partial class PropertyGridTab
     {
         var (r, g, b) = PropertyModel.Rgb(color);
         var sliders = new[] { r, g, b }.Select((v, n) => new Slider { Minimum = 0, Maximum = 255, Value = v, Width = 220, Name = $"Color{"RGB"[n]}_{row.Path}" }.Labeled("organize.colour." + ColourNames[n])).ToArray();
-        var swatch = new Border { Width = 40, Height = 22, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), BorderBrush = (Avalonia.Media.IBrush?)Application.Current?.FindResource("Border.Subtle") };
+        var swatch = new Border { Width = 40, Height = 22, CornerRadius = new CornerRadius(3), BorderBrush = (Avalonia.Media.IBrush?)Application.Current?.FindResource("Border.Subtle") }.BindSize(Border.BorderThicknessProperty, "Border.Width");
         Avalonia.Media.IBrush Brush() => new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromRgb((byte)sliders[0].Value, (byte)sliders[1].Value, (byte)sliders[2].Value));
         swatch.Background = Brush();
         foreach (var slider in sliders) slider.ValueChanged += (_, _) => swatch.Background = Brush();

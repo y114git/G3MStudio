@@ -30,10 +30,10 @@ public sealed partial class ImageEditorView
     private WrapPanel _originalGroup = new();
     private MenuItem _saveFrameItem = new(), _saveAllItem = new();
     private readonly TextBlock _pendingMark = new() { Name = "ImagePending", Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Border _primary = new() { Name = "PrimarySwatch", Width = 40, Height = 40, BorderThickness = new Thickness(2) };
-    private readonly Border _secondary = new() { Name = "SecondarySwatch", Width = 40, Height = 40, BorderThickness = new Thickness(2) };
-    private readonly Border _outlineSwatch = new() { Name = "OutlineSwatch", Width = 16, Height = 16, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
-    private readonly Border _fillSwatch = new() { Name = "FillSwatch", Width = 16, Height = 16, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _primary = new Border { Name = "PrimarySwatch", Width = 40, Height = 40 }.BindSize(Border.BorderThicknessProperty, "Border.Width");
+    private readonly Border _secondary = new Border { Name = "SecondarySwatch", Width = 40, Height = 40 }.BindSize(Border.BorderThicknessProperty, "Border.Width");
+    private readonly Border _outlineSwatch = new Border { Name = "OutlineSwatch", Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center }.BindSize(Border.BorderThicknessProperty, "Border.Width");
+    private readonly Border _fillSwatch = new Border { Name = "FillSwatch", Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center }.BindSize(Border.BorderThicknessProperty, "Border.Width");
     private StackPanel _outlineKey = new(), _fillKey = new();
     private readonly TextBox _hex = new() { Name = "ImageColour", Width = 100 };
     private readonly WrapPanel _recentPanel = new() { MaxWidth = 200, MinHeight = 26 }; // recent colours sit above the palette so the tall palette never pushes them out of view
@@ -76,7 +76,7 @@ public sealed partial class ImageEditorView
         Children.Add(top);
         Children.Add(bottom);
         // Both side columns are dragged wider or narrower behind a splitter; the size is kept for the session. The canvas keeps over half of the width.
-        Children.Add(G3MStudio.Theme.SideSplit.Around(Canvas, 0.55, new G3MStudio.Theme.SideColumn(_framesSlot, "image.frames", 150, 110, true), new G3MStudio.Theme.SideColumn(_sideSlot, "imageSide", 232, 150)));
+        Children.Add(G3MStudio.Theme.SideSplit.Around(Canvas, 0.55, new SideColumn(_framesSlot, "image.frames", 150, 110, true), new SideColumn(_sideSlot, "imageSide", 232, 150)));
         SizeChanged += (_, _) => FitToArea();
     }
 

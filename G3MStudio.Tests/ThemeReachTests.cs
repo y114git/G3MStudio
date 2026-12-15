@@ -49,6 +49,8 @@ public sealed class ThemeReachTests
                 Assert.Equal(paddingBefore.Left * 2, Padding(host).Left);
                 Assert.Contains("selectedRow=Red checkFill=Red", after, StringComparison.Ordinal);
                 Assert.Contains("textBorder=4,4,4,4 textBg=#ff102030 textFg=Lime", after, StringComparison.Ordinal);
+                // A border drawn on one side only (the status bar's top line) follows the width too.
+                Assert.Equal(new Avalonia.Thickness(0, 4, 0, 0), Assert.IsType<Border>(window.FindControl<Border>("StatusBar")).BorderThickness);
                 // A color chosen for the selected row wins over the accent.
                 window.Workspaces.Settings.Update(x => x with { Colors = new Dictionary<string, string> { ["Accent"] = "#FF0000", ["Selection.Bg"] = "#112233" } });
                 await Task.Delay(200);

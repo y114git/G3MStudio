@@ -237,7 +237,8 @@ public sealed class ReplaceAudioTests
                 await window.OpenAsync(file);
                 var workspace = window.Workspaces.Current!;
                 var sound = workspace.Data.Sounds.First(x => x.AudioFile is { Data.Length: > 100 });
-                sound.AudioFile!.Data = AudioCodec.Encode(new PcmAudio([.. Enumerable.Range(0, 22050).Select(i => (float)(Math.Sin(i * 0.1) * 0.4))], 1, 22050), "wav");
+                // 30 seconds: a decode of a short sound can end before the request returns, and the editor would open before the project closes.
+                sound.AudioFile!.Data = AudioCodec.Encode(new PcmAudio([.. Enumerable.Range(0, 22050 * 30).Select(i => (float)(Math.Sin(i * 0.1) * 0.4))], 1, 22050), "wav");
                 window.Explorer.Select(ResourceTypes.KeyOf("sounds", sound.Name.Content!));
                 var opened = new List<AudioEditorWindow>();
                 window.AudioEditorOpened += opened.Add;
@@ -246,8 +247,7 @@ public sealed class ReplaceAudioTests
                 await AudioPlaybackTests.Until(() => opened.Count > 0);
                 await Task.Delay(100);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                Assert.Single(opened);
-                opened[0].Close();
+                Assert.Single(opened).Close();
                 opened.Clear();
 
                 Assert.True(window.Registry.Execute("edit.editAudio"));

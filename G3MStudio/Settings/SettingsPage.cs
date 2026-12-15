@@ -69,7 +69,7 @@ public sealed partial class SettingsPage : UserControl
     // A long category name in another language is cut with an ellipsis and carries its full text as a tip, so the list never grows past its cap.
     private static readonly Avalonia.Controls.Templates.FuncDataTemplate<string> NavLabel = new((name, _) =>
     {
-        var label = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = name };
+        var label = new MiddleEllipsisTextBlock { FullText = name };
         ToolTip.SetTip(label, name);
         return label;
     });
@@ -95,9 +95,9 @@ public sealed partial class SettingsPage : UserControl
 
     private static Border SubHeading(string key)
     {
-        var rule = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, ModsUi.Space(2), 0, 0), Margin = new Thickness(0, 8, 0, 0), Child = new TextBlock { Text = Loc.Current[key], FontWeight = Avalonia.Media.FontWeight.SemiBold } };
+        var rule = new Border { Padding = new Thickness(0, ModsUi.Space(2), 0, 0), Margin = new Thickness(0, 8, 0, 0), Child = new TextBlock { Text = Loc.Current[key], FontWeight = Avalonia.Media.FontWeight.SemiBold } };
         rule.Bind(Border.BorderBrushProperty, rule.GetResourceObservable("Border.Subtle"));
-        return rule;
+        return rule.BindSize(Border.BorderThicknessProperty, "Border.Top");
     }
 
     private static StackPanel Row(string labelKey, params Control[] controls)
@@ -184,7 +184,7 @@ public sealed partial class SettingsPage : UserControl
         [
             x => x with { UiScale = d.UiScale, FontFamily = d.FontFamily, FontWeight = d.FontWeight, Density = d.Density, HelpLevel = d.HelpLevel, ReduceMotion = d.ReduceMotion, Animations = d.Animations, ShowNullEntries = d.ShowNullEntries, HoverPreviews = d.HoverPreviews, EditorTabs = d.EditorTabs, EditorTabListWidth = d.EditorTabListWidth, EditorTabIcons = d.EditorTabIcons, HideEditorTabs = d.HideEditorTabs, Sizes = d.Sizes, ExplorerFolderView = d.ExplorerFolderView, ExplorerShowCounts = d.ExplorerShowCounts, ExplorerFoldersOpen = d.ExplorerFoldersOpen, ExplorerTypesFolded = d.ExplorerTypesFolded, ExplorerHideUndecompilable = d.ExplorerHideUndecompilable, ExplorerHideBroken = d.ExplorerHideBroken, ExplorerAnonymousFunctions = d.ExplorerAnonymousFunctions, ExplorerStructConstructors = d.ExplorerStructConstructors, ExplorerInnerFunctions = d.ExplorerInnerFunctions, ExplorerOpenDataOnSearch = d.ExplorerOpenDataOnSearch, ExplorerHideData = d.ExplorerHideData, ExplorerAllowReorder = d.ExplorerAllowReorder, ExplorerSortOrder = d.ExplorerSortOrder, SpritePreviewFirstVisible = d.SpritePreviewFirstVisible },
             x => x with { Colors = d.Colors },
-            x => x with { CodeFontSize = d.CodeFontSize, CodeFontFamily = d.CodeFontFamily, NewScriptGlobal = d.NewScriptGlobal, CodeWordWrap = d.CodeWordWrap, CodeLineNumbers = d.CodeLineNumbers, CodeAutoComplete = d.CodeAutoComplete, CodeIndentGuides = d.CodeIndentGuides, CodeTabWidth = d.CodeTabWidth, CodeBracketColors = d.CodeBracketColors, CodeLigatures = d.CodeLigatures, CodeLiveCheck = d.CodeLiveCheck, CodeAnalyzeOnOpen = d.CodeAnalyzeOnOpen, CodeLintOff = d.CodeLintOff, CodeAssetNumbers = d.CodeAssetNumbers, CodeAssetNumbersGameFunctions = d.CodeAssetNumbersGameFunctions, CodeAssetNumberTypes = d.CodeAssetNumberTypes, CodeHoverDelayMs = d.CodeHoverDelayMs, CodeNavigate = d.CodeNavigate, CodeNavigatePreview = d.CodeNavigatePreview, CodeNavigateUnderline = d.CodeNavigateUnderline, SearchLive = d.SearchLive, SearchContextLines = d.SearchContextLines, SearchMaxResults = d.SearchMaxResults },
+            x => x with { CodeFontSize = d.CodeFontSize, CodeFontFamily = d.CodeFontFamily, NewScriptGlobal = d.NewScriptGlobal, CodeWordWrap = d.CodeWordWrap, CodeLineNumbers = d.CodeLineNumbers, CodeAutoComplete = d.CodeAutoComplete, CodeIndentGuides = d.CodeIndentGuides, CodeTabWidth = d.CodeTabWidth, CodeBracketColors = d.CodeBracketColors, CodeLigatures = d.CodeLigatures, CodeLiveCheck = d.CodeLiveCheck, CodeAnalyzeOnOpen = d.CodeAnalyzeOnOpen, CodeLintOff = d.CodeLintOff, CodeAssetNumbers = d.CodeAssetNumbers, CodeAssetNumbersGameFunctions = d.CodeAssetNumbersGameFunctions, CodeAssetNumberTypes = d.CodeAssetNumberTypes, CodeHoverDelayMs = d.CodeHoverDelayMs, CodeNavigate = d.CodeNavigate, CodeNavigatePreview = d.CodeNavigatePreview, CodeNavigateUnderline = d.CodeNavigateUnderline, CodeNavigateStrings = d.CodeNavigateStrings, CodeNavigateNumbers = d.CodeNavigateNumbers, SearchLive = d.SearchLive, SearchContextLines = d.SearchContextLines, SearchMaxResults = d.SearchMaxResults },
             x => x with { Image = d.Image },
             x => x with { Audio = d.Audio },
             x => x with { Diff = d.Diff },

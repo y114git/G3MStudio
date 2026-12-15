@@ -382,6 +382,12 @@ public sealed record AppSettings
     /// <summary>Names that can be navigated to are underlined under the pointer while the click would work.</summary>
     public bool CodeNavigateUnderline { get; init; } = true;
 
+    /// <summary>A string that is the name of a resource ("spr_player") leads to it like the bare name.</summary>
+    public bool CodeNavigateStrings { get; init; } = true;
+
+    /// <summary>Which numbers lead to the resource with that index.</summary>
+    public NumberNavigation CodeNavigateNumbers { get; init; } = NumberNavigation.Any;
+
     /// <summary>Names of the functions starred in the Function Reference and the completion list.</summary>
     public IReadOnlyList<string> FavouriteFunctions { get; init; } = [];
 

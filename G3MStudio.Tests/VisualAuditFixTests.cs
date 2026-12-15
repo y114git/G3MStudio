@@ -22,7 +22,7 @@ public sealed class VisualAuditFixTests
                 window.Registry.Execute("settings.open");
                 await PanelChromeTests.Settle(window);
                 var swatch = window.GetLogicalDescendants().OfType<Border>().First(b => b.Name?.StartsWith("ColorSwatch_", StringComparison.Ordinal) == true);
-                Assert.Equal(new Thickness(1), swatch.BorderThickness);
+                Assert.Equal(new Thickness(2), swatch.BorderThickness);
                 Assert.NotNull(swatch.BorderBrush);
             }
             finally { window.Close(); }
@@ -48,7 +48,7 @@ public sealed class VisualAuditFixTests
                 Assert.Contains("accent", title.Classes);
                 Assert.True(title.FontSize > label.FontSize, $"title {title.FontSize}, way {label.FontSize}");
                 var rule = heading.GetVisualDescendants().OfType<Border>().First(b => b.Child == title);
-                Assert.Equal(heading == headings[0] ? 0 : 1, rule.BorderThickness.Top);
+                Assert.Equal(heading == headings[0] ? 0 : 2, rule.BorderThickness.Top);
             }
 
             window.Close();
@@ -88,7 +88,7 @@ public sealed class VisualAuditFixTests
                 window.Show();
                 await PanelChromeTests.Settle(main);
                 var text = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "StringText");
-                var parent = Assert.IsAssignableFrom<Panel>(text.GetVisualParent());
+                var parent = Assert.IsType<Panel>(text.GetVisualParent(), exactMatch: false);
                 var label = Assert.IsType<TextBlock>(parent.Children[parent.Children.IndexOf(text) - 1]);
                 Assert.Equal(Loc.Current["strings.text"], label.Text);
                 Assert.True(text.MinHeight <= 60 && text.MaxHeight <= 160);
@@ -111,7 +111,7 @@ public sealed class VisualAuditFixTests
                 await PanelChromeTests.Settle(window);
                 var nav = window.GetVisualDescendants().OfType<ListBox>().First(l => l.Name == "SettingsNav");
                 Assert.True(nav.Bounds.Width <= nav.MaxWidth + 0.5 && nav.MaxWidth < 220, $"nav is {nav.Bounds.Width:0} wide");
-                var label = nav.GetVisualDescendants().OfType<G3MStudio.Theme.MiddleEllipsisTextBlock>().OrderByDescending(t => t.FullText?.Length ?? 0).First();
+                var label = nav.GetVisualDescendants().OfType<MiddleEllipsisTextBlock>().OrderByDescending(t => t.FullText?.Length ?? 0).First();
                 Assert.True(label.Bounds.Width <= nav.Bounds.Width + 0.5, "a long name is fitted into the capped navigation");
                 if (label.Text != label.FullText) Assert.NotNull(ToolTip.GetTip(label)); // a cut name carries the whole name as its tip
             }

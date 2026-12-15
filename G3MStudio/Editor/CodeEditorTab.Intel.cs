@@ -176,11 +176,13 @@ public sealed partial class CodeEditorTab : IOverlayHost
             var word = GmlNames.WordAt(Editor.Text, offset);
             var target = word is null ? null : definitions(word);
             var local = word is not null && DeclarationOffset(word) is not null; // the same test Go to Definition and Peek use, so a function block of this file enables them
-            if (word is not null) Editor.CaretOffset = offset;
+            var reachable = TargetAt(offset) is not null;
+            // Go to Definition acts at the caret: it moves to the name, the number or the string that was right-clicked.
+            if (word is not null || reachable) Editor.CaretOffset = offset;
             menu.Items.Clear();
             foreach (var info in NumberItems(workspace, offset)) menu.Items.Add(info);
             // Groups: what the name is and where it is used, changes to the code, undo and redo, the clipboard.
-            menu.Items.Add(Item("code.menu.goToDefinition", () => Run("code.goToDefinition"), target is not null || local || TargetAt(offset) is not null));
+            menu.Items.Add(Item("code.menu.goToDefinition", () => Run("code.goToDefinition"), target is not null || local || reachable));
             menu.Items.Add(Item("code.menu.peekDefinition", () => Run("code.peekDefinition"), target is not null || local));
             menu.Items.Add(Item("code.menu.findUsages", () => FindUsagesRequested?.Invoke(word ?? ""), word is not null));
             menu.Items.Add(Item("code.menu.help", () => Run("code.helpOnWord"), word is not null && GmlNames.Reference.Find(word) is not null));

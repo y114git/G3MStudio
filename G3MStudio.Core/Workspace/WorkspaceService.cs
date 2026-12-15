@@ -21,6 +21,11 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
 
     public Workspace? Current { get; private set; }
 
+    private static readonly StringComparer PathComparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+
+    // The closed files whose journal a background job still holds, for every window of this process.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task> Releasing = new(PathComparer);
+
     public event Action<Workspace?>? CurrentChanged;
 
     /// <summary>Raised while the open file is still the current one, before it is closed or replaced: the last moment its state can be written.</summary>
@@ -42,10 +47,16 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
 
         // Closed first: the same file reopened would find its own journal still held. Any other file must have a free journal before the current one closes.
         var previous = Current;
-        var reopen = previous is not null && string.Equals(previous.Path, full, OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+        var reopen = previous is not null && PathComparer.Equals(previous.Path, full);
+        // A background job of a closed file keeps its journal until the job ends, whichever window closed it.
+        var released = reopen ? previous?.Released : Releasing.GetValueOrDefault(full);
         if (!reopen)
         {
-            try { Journal.EnsureFree(UserData, full); }
+            try
+            {
+                if (released is not null) await released.WaitAsync(cancellationToken);
+                Journal.EnsureFree(UserData, full);
+            }
             catch
             {
                 data.Dispose();
@@ -53,13 +64,16 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
             }
         }
         Close();
-        if (reopen && previous is not null)
+        if (released is not null)
         {
-            try { await previous.Released.WaitAsync(cancellationToken); } // a background job of the closed file keeps its journal until the job ends
-            catch
+            if (reopen)
             {
-                data.Dispose();
-                throw;
+                try { await released.WaitAsync(cancellationToken); }
+                catch
+                {
+                    data.Dispose();
+                    throw;
+                }
             }
 
             // A save of the closed file finished during the wait: what was read is the file before it, so read the saved one
@@ -100,6 +114,8 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         if (old is null) return;
         CurrentChanging?.Invoke();
         Current = null;
+        Releasing[old.Path] = old.Released;
+        _ = old.Released.ContinueWith(_ => Releasing.TryRemove(new KeyValuePair<string, Task>(old.Path, old.Released)), TaskScheduler.Default);
         old.Dispose();
         CurrentChanged?.Invoke(null);
     }

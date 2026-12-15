@@ -64,7 +64,7 @@ public partial class MainWindow
         ApplyCrashReports();
         Closed += (_, _) => Workspaces.Settings.Changed -= ApplyCrashReports;
         // The transparency colours of Settings > Image also colour the grid behind pictures in the resource tabs.
-        static Avalonia.Media.IBrush? Paint(string text) => Core.Workspace.Rgba.Parse(text) is { } c ? new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(c.A, c.R, c.G, c.B)) : null;
+        static IBrush? Paint(string text) => Core.Workspace.Rgba.Parse(text) is { } c ? new SolidColorBrush(Avalonia.Media.Color.FromArgb(c.A, c.R, c.G, c.B)) : null;
         void ApplyChequer()
         {
             var image = Workspaces.Settings.Current.Image;
@@ -222,7 +222,7 @@ public partial class MainWindow
         Editor.EditorOptions.Set(s.CodeFontSize, s.CodeWordWrap, s.CodeLineNumbers, s.CodeFontFamily.Length > 0 ? Fonts.Resolve(s.CodeFontFamily) ?? new FontFamily(s.CodeFontFamily) : null, s.CodeAutoComplete, s.CodeIndentGuides);
         Editor.EditorOptions.SetLayout(s.CodeTabWidth, s.CodeBracketColors, s.CodeLigatures, s.CodeLiveCheck);
         Editor.EditorOptions.SetHoverDelay(s.CodeHoverDelayMs);
-        Editor.EditorOptions.SetNavigation(s.CodeNavigate, s.CodeNavigatePreview, s.CodeNavigateUnderline);
+        Editor.EditorOptions.SetNavigation(s.CodeNavigate, s.CodeNavigatePreview, s.CodeNavigateUnderline, s.CodeNavigateStrings, s.CodeNavigateNumbers);
         Explorer.AllowReorder = s.ExplorerAllowReorder;
         _search.Configure(Math.Clamp(s.SearchContextLines, 0, 3), Math.Max(100, s.SearchMaxResults), s.SearchLive);
         Editor.EditorOptions.SetAssetNumbers(s.CodeAssetNumbers, s.CodeAssetNumberTypes);
@@ -266,7 +266,7 @@ public partial class MainWindow
 
     public void ShowSettings() => ShowSettings(0);
 
-    /// <summary>Opens Settings on a page (an index of <see cref="G3MStudio.Core.Commands.AppCommands.SettingsPages"/>).</summary>
+    /// <summary>Opens Settings on a page (an index of <see cref="Core.Commands.AppCommands.SettingsPages"/>).</summary>
     public void ShowSettings(int section)
     {
         SettingsHost.Child = new SettingsPage(Workspaces.Settings, Workspaces.Projects.Registry, Registry, Fonts, CloseSettings, () => DialogSizing.ScreenOf(this)) { Name = "SettingsPage", DataFile = () => Workspaces.Current?.Path };

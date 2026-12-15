@@ -176,6 +176,10 @@ public sealed class RoomViewFixTests
             using var textures = new TextureBitmaps();
             var palette = new TilePalette(new GameMakerBackground { GMS2TileCount = 0, GMS2TileWidth = 16, GMS2TileHeight = 16 }, textures);
             Assert.Equal(0, palette.SelectedIndex);
+            // A wider border setting moves the marker out with it, so no pixel of the tile is covered.
+            var marker = (Border)typeof(TilePalette).GetField("_marker", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(palette)!;
+            marker.BorderThickness = new Thickness(4);
+            Assert.Equal(24, marker.Width);
 
             var inspector = new InstanceInspector(workspace, "none");
             var box = inspector.GetLogicalDescendants().OfType<ComboBox>().Single();

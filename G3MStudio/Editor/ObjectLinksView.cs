@@ -21,7 +21,7 @@ public sealed class ObjectLinksView : Grid
     private readonly Workspace _workspace;
     private readonly Action<string> _open, _editImage;
     private readonly StackPanel _rows = new() { Spacing = 6 };
-    private readonly Border _preview = new() { Name = "ObjectPreview", MinWidth = 64, MinHeight = 64, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top };
+    private readonly Border _preview = new Border { Name = "ObjectPreview", MinWidth = 64, MinHeight = 64, VerticalAlignment = VerticalAlignment.Top }.BindSize(Border.BorderThicknessProperty, "Border.Width");
     private readonly ColumnDefinition _previewColumn = new(150, GridUnitType.Pixel) { MinWidth = 64 };
     private readonly SpritePreviewPlayer _player;
     private readonly StackPanel _previewBox = new() { Name = "ObjectPreviewBox", Spacing = 4, VerticalAlignment = VerticalAlignment.Top };
@@ -58,7 +58,7 @@ public sealed class ObjectLinksView : Grid
         var narrow = false;
         SizeChanged += (_, e) =>
         {
-            if ((e.NewSize.Width < 520) == narrow) return;
+            if (e.NewSize.Width < 520 == narrow) return;
             narrow = !narrow;
             if (narrow) kept = _previewColumn.ActualWidth > 0 ? _previewColumn.ActualWidth : kept;
             (_previewColumn.Width, _previewColumn.MinWidth) = narrow ? (new GridLength(0), 0) : (new GridLength(kept), 64);
@@ -144,7 +144,7 @@ public sealed class ObjectLinksView : Grid
         if (key is not null)
         {
             row.Children.Add(LinkThumb.Make(key, "ObjectThumb_" + kind));
-            var link = new Button { Name = "ObjectOpen_" + kind, Content = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = _workspace.Nicknames.Label(key) }, Classes = { "link" }, MaxWidth = 200 };
+            var link = new Button { Name = "ObjectOpen_" + kind, Content = new MiddleEllipsisTextBlock { FullText = _workspace.Nicknames.Label(key) }, Classes = { "link" }, MaxWidth = 200 };
             HoverCards.Attach(link, key, key);
             link.Click += (_, _) => _open(key);
             row.Children.Add(link);

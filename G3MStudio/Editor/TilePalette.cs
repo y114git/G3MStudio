@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -6,6 +5,7 @@ using Avalonia.Media.Imaging;
 using G3MLib.DataFile.Models;
 using G3MStudio.Localization;
 using G3MStudio.Rooms;
+using G3MStudio.Theme;
 
 namespace G3MStudio.Editor;
 
@@ -19,7 +19,7 @@ public sealed class TilePalette : ScrollViewer
     private readonly Canvas _canvas = new();
     private static readonly double[] Levels = ZoomSteps.Levels(1, 2, 3, 4, 5, 6, 7, 8);
     private readonly ScaleTransform _scale = new(1, 1);
-    private readonly Border _marker = new() { BorderBrush = G3MStudio.Theme.CanvasTheme.Line, BorderThickness = new Thickness(2), IsHitTestVisible = false };
+    private readonly Border _marker = new Border { BorderBrush = G3MStudio.Theme.CanvasTheme.Line, IsHitTestVisible = false }.BindSize(Border.BorderThicknessProperty, "Border.Width");
 
     public TilePalette(GameMakerBackground set, TextureBitmaps textures)
     {
@@ -28,6 +28,8 @@ public sealed class TilePalette : ScrollViewer
         HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
         RenderOptions.SetBitmapInterpolationMode(_canvas, BitmapInterpolationMode.None);
         Content = new LayoutTransformControl { Child = _canvas, LayoutTransform = _scale };
+        // A new border width moves the marker out by the new width.
+        _marker.PropertyChanged += (_, e) => { if (e.Property == Border.BorderThicknessProperty) Select(SelectedIndex); };
         // Ctrl+wheel zooms and the pan button drags, like the other sheets.
         ZoomWheel.Attach(this, by =>
         {
