@@ -4961,7 +4961,7 @@
   },
   "apk": {
     "noData": "此安装包中没有 GameMaker 数据文件 (assets/game.droid)。",
-    "built": "已生成 {name}。它的签名是新的：安装前请先卸载原版游戏。",
+    "built": "已生成 {name}。它的签名是新的：请先备份游戏存档，再卸载原版游戏后安装。",
     "buildFailed": "无法生成安装包：{reason}",
     "fileType": "Android 安装包"
   }

@@ -106,7 +106,12 @@ public sealed partial class MainWindow
         try
         {
             // A package opens through the folder it is unpacked into; Save builds it again from there.
-            if (ApkPackage.IsApk(path)) path = await Task.Run(() => ApkPackage.DataFile(ApkPackage.Unpack(path, new Progress<double>(f => { _openingFraction = f; ShowProgress(); }), source.Token)), source.Token) ?? throw new FileNotFoundException(Loc.Current["apk.noData"]);
+            if (ApkPackage.IsApk(path))
+            {
+                var unpacking = new Progress<double>(f => { _openingFraction = f; ShowProgress(); }); // made here so its reports come back to the UI thread
+                var apk = path;
+                path = await Task.Run(() => ApkPackage.DataFile(ApkPackage.Unpack(apk, unpacking, source.Token)), source.Token) ?? throw new FileNotFoundException(Loc.Current["apk.noData"]);
+            }
             await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(path, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token), Memory.Relieve);
             if (Workspaces.Current is { } opened)
             {
@@ -229,7 +234,7 @@ public sealed partial class MainWindow
             var writesData = workspace.Project is not { } project || (sync ?? project.Settings.AutoSync == G3MStudio.Core.Projects.Trigger.OnSave);
             if (writesData && Workspaces.Settings.Current.CheckBeforeSave && !await CheckBeforeSaveAsync(workspace, source.Token)) return false;
             var saved = await SaveOrSyncAsync(workspace, async () => workspace.Project is { } link ? await link.SaveAsync(Pipeline, sync, null, source.Token) : await workspace.SaveAsync(Pipeline, null, source.Token));
-            if (saved && ApkPackage.FolderOf(workspace.Path) is { } package) await BuildApkAsync(package, source.Token);
+            if (saved && writesData && ApkPackage.FolderOf(workspace.Path) is { } package) await BuildApkAsync(package, source.Token);
             return saved;
         }
         finally

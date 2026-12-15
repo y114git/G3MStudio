@@ -61,6 +61,18 @@ public sealed class ApkPackageTests
         Assert.False(File.Exists(dir.File("escape.txt")));
     }
 
+    [Fact]
+    public void AFolderStudioDidNotMakeIsLeftAlone()
+    {
+        using var dir = new TempDir();
+        var apk = dir.File("game.apk");
+        using (var zip = ZipFile.Open(apk, ZipArchiveMode.Create)) Add(zip, "assets/game.droid", "data", CompressionLevel.Optimal);
+        Directory.CreateDirectory(dir.File("game_apk"));
+        File.WriteAllText(Path.Combine(dir.File("game_apk"), "mine.txt"), "mine");
+        Assert.Throws<IOException>(() => ApkPackage.Unpack(apk, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.False(File.Exists(Path.Combine(dir.File("game_apk"), "assets", "game.droid")));
+    }
+
     private static void Add(ZipArchive zip, string name, string text, CompressionLevel level)
     {
         using var writer = new StreamWriter(zip.CreateEntry(name, level).Open());

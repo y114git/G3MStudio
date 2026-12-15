@@ -4961,7 +4961,7 @@
   },
   "apk": {
     "noData": "This package has no GameMaker data file (assets/game.droid).",
-    "built": "Built {name}. Its signature is new: uninstall the original game before you install it.",
+    "built": "Built {name}. Its signature is new: back up the game's saves, then uninstall the original game before you install it.",
     "buildFailed": "Could not build the package: {reason}",
     "fileType": "Android package"
   }

@@ -47,6 +47,7 @@ public static class ApkPackage
         apk = Path.GetFullPath(apk);
         var folder = FolderFor(apk);
         if (Read(folder) is { } earlier && string.Equals(earlier.Apk, apk, StringComparison.OrdinalIgnoreCase)) return folder;
+        if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) throw new IOException($"{folder} already exists and was not unpacked by G3MStudio.");
         var root = Directory.CreateDirectory(folder).FullName + Path.DirectorySeparatorChar;
         var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         using var zip = ZipFile.OpenRead(apk);
@@ -56,7 +57,8 @@ public static class ApkPackage
             cancellationToken.ThrowIfCancellationRequested();
             if (entry.FullName.EndsWith('/') || IsSignature(entry.FullName)) continue;
             var target = Path.GetFullPath(Path.Combine(root, entry.FullName));
-            if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"{entry.FullName} points outside the package.");
+            // Exact comparison: on case-sensitive systems a sibling folder may differ only in case.
+            if (!target.StartsWith(root, StringComparison.Ordinal)) throw new InvalidDataException($"{entry.FullName} points outside the package.");
             new FileInfo(target).Directory?.Create();
             entry.ExtractToFile(target, overwrite: true);
             var file = new FileInfo(target);

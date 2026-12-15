@@ -4961,7 +4961,7 @@
   },
   "apk": {
     "noData": "此安裝包中沒有 GameMaker 資料檔案 (assets/game.droid)。",
-    "built": "已建置 {name}。它的簽章是新的：安裝前請先解除安裝原版遊戲。",
+    "built": "已建置 {name}。它的簽章是新的：請先備份遊戲存檔，再解除安裝原版遊戲後安裝。",
     "buildFailed": "無法建置安裝包：{reason}",
     "fileType": "Android 安裝包"
   }

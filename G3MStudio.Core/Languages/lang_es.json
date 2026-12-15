@@ -4961,7 +4961,7 @@
   },
   "apk": {
     "noData": "Este paquete no tiene archivo de datos de GameMaker (assets/game.droid).",
-    "built": "Se creó {name}. Su firma es nueva: desinstala el juego original antes de instalarlo.",
+    "built": "Se creó {name}. Su firma es nueva: haz una copia de seguridad de las partidas guardadas y desinstala el juego original antes de instalarlo.",
     "buildFailed": "No se pudo crear el paquete: {reason}",
     "fileType": "Paquete de Android"
   }
