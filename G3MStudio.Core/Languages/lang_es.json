@@ -4951,7 +4951,13 @@
   "mobile": {
     "storageTitle": "Permite el acceso a los archivos",
     "storageMessage": "G3MStudio abre y guarda juegos, proyectos y mods en sus propias carpetas, junto a sus sonidos y demás archivos. Para ello Android pide una vez permiso para administrar todos los archivos. Sin él, los archivos del dispositivo no se pueden abrir ni guardar.",
-    "storageAllow": "Abrir ajustes",
+    "storageAllow": "Abrir configuración",
     "storageLater": "Ahora no"
+  },
+  "apk": {
+    "noData": "Este paquete no tiene archivo de datos de GameMaker (assets/game.droid).",
+    "built": "Se creó {name}. Su firma es nueva: desinstala el juego original antes de instalarlo.",
+    "buildFailed": "No se pudo crear el paquete: {reason}",
+    "fileType": "Paquete de Android"
   }
 }

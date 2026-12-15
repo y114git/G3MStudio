@@ -1,0 +1,142 @@
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+using QuestPatcher.Zip;
+
+namespace G3MStudio.Core.Packages;
+
+/// <summary>
+/// An Android package opened for editing: its files are unpacked into a folder next to it, the data file in there opens like any other,
+/// and a build writes "name-modded.apk" from the untouched original with every file changed, added or deleted in the folder, signed again.
+/// </summary>
+public static class ApkPackage
+{
+    private const string MarkerName = ".g3mapk.json";
+
+    private sealed record Entry(long Size, long Ticks, bool Stored);
+
+    private sealed record Manifest(string Apk, Dictionary<string, Entry> Entries);
+
+    public static bool IsApk(string path) => path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase);
+
+    public static string FolderFor(string apk) => Path.Join(Path.GetDirectoryName(Path.GetFullPath(apk)), Path.GetFileNameWithoutExtension(apk) + "_apk");
+
+    public static string OutputFor(string apk) => Path.Join(Path.GetDirectoryName(Path.GetFullPath(apk)), Path.GetFileNameWithoutExtension(apk) + "-modded.apk");
+
+    /// <summary>The unpacked folder a file lies in, or null when it is not inside one.</summary>
+    public static string? FolderOf(string path)
+    {
+        for (var dir = Path.GetDirectoryName(Path.GetFullPath(path)); dir is not null; dir = Path.GetDirectoryName(dir))
+            if (File.Exists(Path.Combine(dir, MarkerName))) return dir;
+        return null;
+    }
+
+    /// <summary>The GameMaker data file of an unpacked folder: assets/game.droid in an Android build.</summary>
+    public static string? DataFile(string folder)
+    {
+        var assets = Path.Combine(folder, "assets");
+        if (!Directory.Exists(assets)) return null;
+        var main = Path.Combine(assets, "game.droid");
+        return File.Exists(main) ? main : Directory.EnumerateFiles(assets, "*.droid").Concat(Directory.EnumerateFiles(assets, "data.win")).FirstOrDefault();
+    }
+
+    /// <summary>Unpacks the package, or keeps the folder of an earlier unpack of it so its edits stay.</summary>
+    public static string Unpack(string apk, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+    {
+        apk = Path.GetFullPath(apk);
+        var folder = FolderFor(apk);
+        if (Read(folder) is { } earlier && string.Equals(earlier.Apk, apk, StringComparison.OrdinalIgnoreCase)) return folder;
+        var root = Directory.CreateDirectory(folder).FullName + Path.DirectorySeparatorChar;
+        var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        using var zip = ZipFile.OpenRead(apk);
+        var done = 0;
+        foreach (var entry in zip.Entries)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.FullName.EndsWith('/') || IsSignature(entry.FullName)) continue;
+            var target = Path.GetFullPath(Path.Combine(root, entry.FullName));
+            if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"{entry.FullName} points outside the package.");
+            new FileInfo(target).Directory?.Create();
+            entry.ExtractToFile(target, overwrite: true);
+            var file = new FileInfo(target);
+            entries[entry.FullName] = new Entry(file.Length, file.LastWriteTimeUtc.Ticks, entry.CompressedLength >= entry.Length);
+            progress?.Report(++done / (double)zip.Entries.Count);
+        }
+
+        File.WriteAllText(Path.Combine(folder, MarkerName), JsonSerializer.Serialize(new Manifest(apk, entries)));
+        return folder;
+    }
+
+    /// <summary>Writes the modded package and returns its path. <paramref name="certificatePem"/> holds the certificate and its RSA key.</summary>
+    public static async Task<string> BuildAsync(string folder, string certificatePem, CancellationToken cancellationToken = default)
+    {
+        var manifest = Read(folder) ?? throw new InvalidOperationException($"{folder} is not an unpacked package.");
+        var output = OutputFor(manifest.Apk);
+        var temp = output + ".tmp";
+        File.Copy(manifest.Apk, temp, overwrite: true);
+        try
+        {
+            await using (var stream = File.Open(temp, FileMode.Open, FileAccess.ReadWrite))
+            {
+                var apk = await ApkZip.OpenAsync(stream, cancellationToken);
+                foreach (var name in apk.Entries.Where(IsSignature).ToList()) apk.RemoveFile(name); // the old signature no longer matches
+                var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
+                var onDisk = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                    .Select(path => (Path: path, Name: Path.GetRelativePath(root, path).Replace('\\', '/')))
+                    .Where(file => file.Name != MarkerName)
+                    .ToDictionary(file => file.Name, file => file.Path, StringComparer.Ordinal);
+                foreach (var name in manifest.Entries.Keys.Where(name => !onDisk.ContainsKey(name))) apk.RemoveFile(name);
+                foreach (var (name, path) in onDisk)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var file = new FileInfo(path);
+                    var known = manifest.Entries.GetValueOrDefault(name);
+                    if (known is not null && known.Size == file.Length && known.Ticks == file.LastWriteTimeUtc.Ticks) continue;
+                    await using var content = file.OpenRead();
+                    // Files the package kept uncompressed (resources.arsc, media, libraries) have to stay so for Android to map them.
+                    // shortcut: stored entries are aligned to 4 bytes; a replaced .so needs 16 KB pages, add that when libraries get edited.
+                    await apk.AddFileAsync(name, content, known?.Stored == true ? null : CompressionLevel.Optimal, cancellationToken);
+                }
+
+                apk.CertificatePem = certificatePem;
+                await apk.DisposeAsync();
+            }
+
+            File.Move(temp, output, overwrite: true);
+            return output;
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+    }
+
+    /// <summary>The certificate Studio signs packages with, made once and kept in <paramref name="file"/> so a modded game installs over the last one.</summary>
+    public static string SigningPem(string file)
+    {
+        if (File.Exists(file)) return File.ReadAllText(file);
+        using var rsa = RSA.Create(3072);
+        var request = new CertificateRequest("CN=G3MStudio", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(30));
+        var pem = certificate.ExportCertificatePem() + "\n" + rsa.ExportRSAPrivateKeyPem(); // the signer reads PKCS#1 keys only
+        new FileInfo(file).Directory?.Create();
+        // The private key: owner-only where the system has modes; on Windows the per-user profile folder already keeps others out.
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        using var writer = new StreamWriter(new FileStream(file, options));
+        writer.Write(pem);
+        return pem;
+    }
+
+    private static bool IsSignature(string name) =>
+        name.StartsWith("META-INF/", StringComparison.Ordinal) && name.IndexOf('/', 9) < 0
+        && (name.EndsWith(".SF", StringComparison.Ordinal) || name.EndsWith(".RSA", StringComparison.Ordinal) || name.EndsWith(".DSA", StringComparison.Ordinal)
+            || name.EndsWith(".EC", StringComparison.Ordinal) || name == "META-INF/MANIFEST.MF");
+
+    private static Manifest? Read(string folder)
+    {
+        var marker = Path.Combine(folder, MarkerName);
+        return File.Exists(marker) ? JsonSerializer.Deserialize<Manifest>(File.ReadAllText(marker)) : null;
+    }
+}

@@ -4953,5 +4953,11 @@
     "storageMessage": "G3MStudio はゲーム、プロジェクト、MOD を、サウンドなどのファイルと同じ元のフォルダーで開いて保存します。そのため Android は一度だけ「すべてのファイルの管理」の許可を求めます。許可しないと、端末のファイルを開くことも保存することもできません。",
     "storageAllow": "設定を開く",
     "storageLater": "後で"
+  },
+  "apk": {
+    "noData": "このパッケージには GameMaker のデータファイル (assets/game.droid) がありません。",
+    "built": "{name} をビルドしました。署名が新しいため、インストールする前に元のゲームをアンインストールしてください。",
+    "buildFailed": "パッケージをビルドできませんでした: {reason}",
+    "fileType": "Android パッケージ"
   }
 }

@@ -4953,5 +4953,11 @@
     "storageMessage": "G3MStudio 在遊戲、專案和模組原本所在的資料夾中開啟和儲存它們，與音訊等其他檔案放在一起。為此 Android 會請求一次「管理所有檔案」的權限。沒有該權限，就無法開啟或儲存裝置上的檔案。",
     "storageAllow": "開啟設定",
     "storageLater": "暫不"
+  },
+  "apk": {
+    "noData": "此安裝包中沒有 GameMaker 資料檔案 (assets/game.droid)。",
+    "built": "已建置 {name}。它的簽章是新的：安裝前請先解除安裝原版遊戲。",
+    "buildFailed": "無法建置安裝包：{reason}",
+    "fileType": "Android 安裝包"
   }
 }
