@@ -33,6 +33,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="*.cs" />
     <Compile Include="$(Shared)**\*.cs" Exclude="$(Shared)obj\**;$(Shared)bin\**;$(Shared).claude\**;$(Shared)Program.cs" Link="%(RecursiveDir)%(Filename)%(Extension)" />
     <AvaloniaXaml Include="$(Shared)**\*.axaml" Exclude="$(Shared)obj\**;$(Shared)bin\**;$(Shared).claude\**;$(Shared)MainWindow.axaml" Link="%(RecursiveDir)%(Filename)%(Extension)" />
     <AvaloniaResource Include="$(Shared)Assets\G3MStudio.ico;$(Shared)Assets\G3MStudio_banner.png" Link="Assets\%(Filename)%(Extension)" />

@@ -74,8 +74,17 @@ public sealed class Shell : Panel
         root.BackRequested -= OnBack;
         root.BackRequested += OnBack;
         if (root.InsetsManager is not { } insets) return;
-        Margin = insets.SafeAreaPadding;
-        insets.SafeAreaChanged += (_, e) => Margin = e.SafeAreaPadding;
+        // A landscape phone is short: the system bars stay hidden until swiped in, which leaves the camera cutout as the safe area.
+        insets.IsSystemBarVisible = false;
+        // Android reports the safe area in device pixels, and before the first layout the scale is still 1: both changes recompute it.
+        void Apply()
+        {
+            var (padding, scale) = (insets.SafeAreaPadding, root.RenderScaling);
+            Margin = new Thickness(padding.Left / scale, padding.Top / scale, padding.Right / scale, padding.Bottom / scale);
+        }
+        Apply();
+        insets.SafeAreaChanged += (_, _) => Apply();
+        root.ScalingChanged += (_, _) => Apply();
     }
 
     private void OnBack(object? sender, RoutedEventArgs e) => e.Handled = Back();
