@@ -17,8 +17,8 @@ public sealed class ProjectMergeTests
 
         public async Task<Workspace> Open(string path)
         {
-            Service?.Close();
-            Service = new WorkspaceService(UserData, RecentFiles.Load(UserData));
+            // One service, as a window has: it waits for the journal of the file it closed before reopening it.
+            Service ??= new WorkspaceService(UserData, RecentFiles.Load(UserData));
             return await Service.OpenAsync(path);
         }
     }

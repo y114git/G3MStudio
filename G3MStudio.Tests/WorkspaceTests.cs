@@ -52,6 +52,35 @@ public sealed class WorkspaceTests
     }
 
     [Fact]
+    public async Task AFileClosedDuringABackgroundJobOpensAgainOnceTheJobEndsAfterAnotherFileWasOpen()
+    {
+        using var dir = new TempDir();
+        var session = new ProjectMergeTests.Session(dir);
+        var first = TestData.WriteSample(dir);
+        var second = TestData.WriteSample(dir, "other.win");
+        var workspace = await session.Open(first);
+        using var started = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var read = workspace.ReadInBackground(data =>
+        {
+            started.Set();
+            go.Wait(TestContext.Current.CancellationToken);
+            return data.Sprites.Count;
+        }, TestContext.Current.CancellationToken);
+        started.Wait(TestContext.Current.CancellationToken);
+
+        await session.Open(second); // closes the first file while its job still holds the journal
+        var again = session.Open(first);
+        // The small file reads in milliseconds; the open must then wait for the job instead of reporting the file as open elsewhere.
+        await Task.WhenAny(again, Task.Delay(1000, TestContext.Current.CancellationToken));
+        Assert.False(again.IsCompleted);
+        go.Set();
+        await read;
+        Assert.Equal(Path.GetFullPath(first), (await again).Path);
+        session.Service.Close();
+    }
+
+    [Fact]
     public async Task AReopenWaitingForAJobOfTheClosedFileReadsTheFileThatJobSaved()
     {
         using var dir = new TempDir();
