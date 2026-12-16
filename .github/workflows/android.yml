@@ -1,0 +1,58 @@
+name: Build G3MStudio Android
+
+on:
+  push:
+    paths:
+      - "G3MStudio/**"
+      - "G3MStudio.Core/**"
+      - "G3MStudio.Android/**"
+      - "Directory.*.props"
+      - "Directory.*.targets"
+      - "global.json"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "G3MStudio/**"
+      - "G3MStudio.Core/**"
+      - "G3MStudio.Android/**"
+      - "Directory.*.props"
+      - "Directory.*.targets"
+      - "global.json"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_VERSION: "10.0.x"
+
+jobs:
+  build:
+    name: Android apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # The Android build runs the Java compiler and the Android SDK tools.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install the Android workload
+        run: dotnet workload install android
+
+      # The project already sets the apk package format; Release builds are signed with the debug key unless a keystore is given.
+      - name: Build
+        run: dotnet build G3MStudio.Android/G3MStudio.Android.csproj -c Release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: G3MStudio-Android
+          path: G3MStudio.Android/bin/Release/net10.0-android/**/*.apk
+          if-no-files-found: error
