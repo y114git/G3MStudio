@@ -17,6 +17,31 @@ public sealed class ApkPackageTests
         CheckBuilt(output, dir.File("game.apk"));
     }
 
+    [Fact]
+    public void AnOwnKeyIsReadFromAKeystoreAJavaKeystoreOrAPemFile()
+    {
+        using var dir = new TempDir();
+        using var rsa = System.Security.Cryptography.RSA.Create(2048);
+        using var certificate = new System.Security.Cryptography.X509Certificates.CertificateRequest("CN=Mine", rsa, System.Security.Cryptography.HashAlgorithmName.SHA256, System.Security.Cryptography.RSASignaturePadding.Pkcs1)
+            .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(1));
+        File.WriteAllBytes(dir.File("mine.p12"), certificate.Export(System.Security.Cryptography.X509Certificates.X509ContentType.Pkcs12, "pw"));
+        File.WriteAllText(dir.File("mine.pem"), certificate.ExportCertificatePem() + "\n" + rsa.ExportEncryptedPkcs8PrivateKeyPem("pw",
+            new System.Security.Cryptography.PbeParameters(System.Security.Cryptography.PbeEncryptionAlgorithm.Aes256Cbc, System.Security.Cryptography.HashAlgorithmName.SHA256, 1000)));
+        var jks = new Org.BouncyCastle.Security.JksStore();
+        jks.SetKeyEntry("mine", Org.BouncyCastle.Security.PrivateKeyFactory.CreateKey(rsa.ExportPkcs8PrivateKey()), "pw".ToCharArray(), [new Org.BouncyCastle.X509.X509Certificate(certificate.RawData)]);
+        using (var stream = File.Create(dir.File("mine.jks"))) jks.Save(stream, "pw".ToCharArray());
+
+        foreach (var file in new[] { "mine.p12", "mine.jks", "mine.pem" })
+        {
+            var pem = ApkPackage.KeyPem(dir.File(file), "pw");
+            using var loaded = System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(pem, pem);
+            Assert.Equal(certificate.Thumbprint, loaded.Thumbprint);
+            Assert.True(loaded.HasPrivateKey, file);
+        }
+
+        Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => ApkPackage.KeyPem(dir.File("mine.p12"), "wrong"));
+    }
+
     private static string UnpackAndEdit(string apk)
     {
         using (var zip = ZipFile.Open(apk, ZipArchiveMode.Create))

@@ -126,7 +126,7 @@ public static class ApkPackage
         using var rsa = RSA.Create(3072);
         var request = new CertificateRequest("CN=G3MStudio", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(30));
-        var pem = certificate.ExportCertificatePem() + "\n" + rsa.ExportRSAPrivateKeyPem(); // the signer reads PKCS#1 keys only
+        var pem = Pem(certificate, rsa);
         new FileInfo(file).Directory?.Create();
         // The private key: owner-only where the system has modes; on Windows the per-user profile folder already keeps others out.
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
@@ -135,6 +135,45 @@ public static class ApkPackage
         writer.Write(pem);
         return pem;
     }
+
+    /// <summary>
+    /// The user's own signing key, so a build can update an app signed with it: a PKCS#12 keystore (.p12, .pfx, or keytool's default .jks/.keystore since Java 9),
+    /// an older JKS keystore, or a PEM file with the certificate and the private key (encrypted when a password is given). The first key entry is used.
+    /// </summary>
+    public static string KeyPem(string file, string? password)
+    {
+        if (Path.GetExtension(file).Equals(".pem", StringComparison.OrdinalIgnoreCase))
+        {
+            using var fromPem = string.IsNullOrEmpty(password) ? X509Certificate2.CreateFromPemFile(file) : X509Certificate2.CreateFromEncryptedPemFile(file, password);
+            return Pem(fromPem);
+        }
+
+        var store = new Org.BouncyCastle.Security.JksStore();
+        bool jks;
+        using (var probe = File.OpenRead(file)) jks = store.Probe(probe); // the probe closes the stream it reads
+        if (jks)
+        {
+            using (var stream = File.OpenRead(file)) store.Load(stream, (password ?? "").ToCharArray());
+            var alias = store.Aliases.FirstOrDefault(store.IsKeyEntry) ?? throw new CryptographicException("The keystore holds no private key.");
+            if (store.GetKey(alias, (password ?? "").ToCharArray()) is not Org.BouncyCastle.Crypto.Parameters.RsaKeyParameters key)
+                throw new CryptographicException("Only RSA keys can sign the package.");
+            using var certificate = X509CertificateLoader.LoadCertificate(store.GetCertificate(alias).GetEncoded());
+            using var rsa = RSA.Create();
+            rsa.ImportPkcs8PrivateKey(Org.BouncyCastle.Pkcs.PrivateKeyInfoFactory.CreatePrivateKeyInfo(key).GetEncoded(), out _);
+            return Pem(certificate, rsa);
+        }
+
+        using var fromStore = X509CertificateLoader.LoadPkcs12FromFile(file, password, X509KeyStorageFlags.Exportable);
+        return Pem(fromStore);
+    }
+
+    private static string Pem(X509Certificate2 certificate)
+    {
+        using var rsa = certificate.GetRSAPrivateKey() ?? throw new CryptographicException("Only RSA keys can sign the package.");
+        return Pem(certificate, rsa);
+    }
+
+    private static string Pem(X509Certificate2 certificate, RSA rsa) => certificate.ExportCertificatePem() + "\n" + rsa.ExportRSAPrivateKeyPem(); // the signer reads PKCS#1 keys only
 
     private static bool IsSignature(string name) =>
         name.StartsWith("META-INF/", StringComparison.Ordinal) && name.IndexOf('/', 9) < 0
