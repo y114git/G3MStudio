@@ -43,6 +43,8 @@ public static partial class AppCommands
         foreach (var (id, shortcut) in ImageCommands) registry.Add(new Command(id, shortcut, () => shell.ImageCommand(id), ImageTab, Aliases: ImageAliases.GetValueOrDefault(id)));
         if (macOS)
             foreach (var (id, (shortcut, aliases)) in MacDefaults) registry.SetDefaults(id, shortcut, aliases);
+        if (Mobile)
+            foreach (var id in DesktopOnly) registry.Remove(id);
         return registry;
     }
 

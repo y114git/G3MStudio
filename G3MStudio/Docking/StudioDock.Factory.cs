@@ -46,6 +46,7 @@ public sealed partial class StudioDock
         {
             var (left, right, bottom) = Shares(preset);
             var bottomPanels = preset == "code" ? new[] { "Problems", "Output", "Usages", "Reference", "History", "Git" } : ["History", "Git", "Problems", "Output", "Usages", "Reference"];
+            bottomPanels = [.. bottomPanels.Where(Core.Commands.AppCommands.Panels.Contains)];
             Tool Panel(string id) => new() { Id = id, Title = PanelTitle(id) };
             ToolDock Tools(string id, Alignment side, double size, params Tool[] tools) =>
                 new() { Id = id, Alignment = side, Proportion = size, VisibleDockables = CreateList<IDockable>(tools), ActiveDockable = tools[0] };

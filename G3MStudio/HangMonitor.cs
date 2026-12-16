@@ -221,6 +221,9 @@ public sealed class HangMonitor : IDisposable
     /// <summary>The managed stack of the UI thread, read from a snapshot of this process (Windows). Elsewhere, or when the snapshot fails, the reason instead of a stack.</summary>
     private static (string Text, uint OsThread) Stack(int managedThreadId)
     {
+#if MOBILE
+        return ("(the stack can be read on Windows only)", 0);
+#else
         if (!OperatingSystem.IsWindows()) return ("(the stack can be read on Windows only)", 0);
         try
         {
@@ -237,6 +240,7 @@ public sealed class HangMonitor : IDisposable
         {
             return ($"(the stack could not be read: {e.GetType().Name})", 0);
         }
+#endif
     }
 
     public void Dispose()

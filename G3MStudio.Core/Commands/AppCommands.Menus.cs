@@ -68,7 +68,13 @@ public static partial class AppCommands
     public static readonly string[] SettingsPages = ["appearance", "colors", "editor", "image", "sound", "diff", "rooms", "autoTile", "decompiler", "files", "projects", "run", "advanced", "privacy", "prompts", "mods", "modBase", "shortcuts"];
 
     /// <summary>The panels that can be shown again from View > Panels after they were closed. The key is the dock panel id.</summary>
-    public static readonly string[] Panels = ["Explorer", "Search", "Inspector", "Problems", "Output", "Usages", "Reference", "History", "Git", "OpenEditors"];
+    public static readonly string[] Panels = [.. new[] { "Explorer", "Search", "Inspector", "Problems", "Output", "Usages", "Reference", "History", "Git", "OpenEditors" }.Where(p => !Mobile || p != "Git")];
+
+    /// <summary>True on phones and tablets, which cannot start other programs (the game, git, xdelta, the updater, a file manager) or compile C#.</summary>
+    public static bool Mobile => OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+
+    /// <summary>The commands left out on <see cref="Mobile"/>: each starts a program or compiles C#.</summary>
+    public static readonly string[] DesktopOnly = ["run.game", "run.restart", "run.withRuntime", "run.stop", "run.migrateOptions", "mods.applyXDelta", "mods.createXDelta", "tools.runScript", "tools.runCommand", "tools.plugins", "help.checkUpdates", "help.openDataFolder", "help.openLogsFolder", "view.panel.git"];
 
     /// <summary>The first command of each group of the Code menu: a separator comes before it.</summary>
     private static readonly HashSet<string> CodeGroupStarts = ["code.parameterHints", "code.toggleComment", "code.toggleBookmark", "code.outline", "code.goToLine", "code.deleteLine"];

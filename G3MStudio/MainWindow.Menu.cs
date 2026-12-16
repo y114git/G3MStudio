@@ -29,11 +29,11 @@ public sealed partial class MainWindow
             {
                 if (id == "-")
                 {
-                    menu.Items.Add(new Separator());
+                    if (menu.Items.Count > 0 && menu.Items[^1] is not Separator) menu.Items.Add(new Separator());
                     continue;
                 }
 
-                var command = Registry.Get(id);
+                if (Registry.Find(id) is not { } command) continue; // left out on this system (AppCommands.DesktopOnly)
                 var item = new MenuItem { Command = new RegistryCommand(Registry, command), InputGesture = Shortcuts.Parse(command.Shortcut) };
                 _menuItems[id] = item;
                 AutomationProperties.SetAutomationId(item, id);
@@ -56,7 +56,8 @@ public sealed partial class MainWindow
                 submenu.Items.Add(item);
             }
 
-            Bar.Add(menu);
+            if (menu.Items.Count > 0 && menu.Items[^1] is Separator) menu.Items.RemoveAt(menu.Items.Count - 1);
+            if (menu.Items.Count > 0) Bar.Add(menu);
         }
 
         Registry.ContextChanged += ShowContextMenus;

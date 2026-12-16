@@ -372,7 +372,8 @@ public sealed partial class StudioDock
     {
         var seen = new HashSet<string>();
         foreach (var tool in All(Layout).Where(d => d is Tool or Document).ToList())
-            if (tool.Id is { } id && !seen.Add(id)) Factory.RemoveDockable(tool, false);
+            // A panel this system leaves out (AppCommands.DesktopOnly) goes too, when a saved layout still has it.
+            if (tool.Id is { } id && (!seen.Add(id) || (tool is Tool && !Panels.Contains(id)))) Factory.RemoveDockable(tool, false);
     }
 
     /// <summary>A resource was renamed: its tabs follow it and show the editor again, because the old one is bound to the old name.</summary>
