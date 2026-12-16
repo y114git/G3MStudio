@@ -19,6 +19,7 @@ internal static class AndroidDevice
         Mobile.Device.LocalPath = LocalPath;
         Mobile.Device.HasFileAccess = () => HasFileAccess(activity);
         Mobile.Device.RequestFileAccess = () => RequestFileAccess(activity);
+        Mobile.Device.Leave = () => activity.MoveTaskToBack(true);
     }
 
     private static bool HasFileAccess(Activity activity) => OperatingSystem.IsAndroidVersionAtLeast(30)

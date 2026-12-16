@@ -274,7 +274,7 @@ public partial class MainWindow
         SettingsHost.IsVisible = true;
     }
 
-    private void CloseSettings()
+    internal void CloseSettings()
     {
         SettingsHost.IsVisible = false;
         SettingsHost.Child = null;

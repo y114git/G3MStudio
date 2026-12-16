@@ -53,11 +53,15 @@ public sealed class Shell : Panel
         ShowTopOnly();
     }
 
-    /// <summary>The back key or gesture closes the page on top; on the main window it is left to the system.</summary>
+    /// <summary>The back key or gesture closes the page on top, then Settings; false when there is nothing left to close.</summary>
     public bool Back()
     {
-        if (_pages.Count < 2) return false;
-        _pages[^1].Close();
+        if (_pages.Count > 1)
+            _pages[^1].Close();
+        else if (_pages.Count == 1 && _pages[0] is MainWindow { OpenSettings: not null } main)
+            main.CloseSettings();
+        else
+            return false;
         return true;
     }
 
@@ -88,7 +92,12 @@ public sealed class Shell : Panel
         root.ScalingChanged += (_, _) => Apply();
     }
 
-    private void OnBack(object? sender, RoutedEventArgs e) => e.Handled = Back();
+    // Closing the activity on the main window would end the session the next launch then shows again half attached: it goes to the background instead.
+    private void OnBack(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (!Back()) Device.Leave();
+    }
 
     private static Control Host(Window window) => window.FindLogicalAncestorOfType<Frame>() ?? (Control)window;
 
