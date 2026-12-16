@@ -3003,7 +3003,8 @@
       "kind": {
         "added": "Añadido",
         "removed": "Eliminado",
-        "changed": "Cambiado"
+        "changed": "Cambiado",
+        "unchecked": "Sin comparar"
       },
       "tab": {
         "properties": "Propiedades",
@@ -3021,6 +3022,12 @@
       "differing": "{count} {count:píxel difiere|píxeles difieren}.",
       "noPicture": "No hay imagen que comparar.",
       "noChanges": "Los dos archivos no tienen diferencias.",
+      "summaryUnchecked": "Sin comparar del todo: {count}.",
+      "bothFiles": "ambos archivos",
+      "unread": {
+        "pictures": "No se pudieron leer sus imágenes en {file}, así que no se compararon: los archivos de las páginas de texturas no están junto a ese archivo de datos, o un fotograma queda fuera de su página.",
+        "audio": "No se pudo leer su audio en {file}, así que no se comparó: el archivo de grupo de audio o del sonido en streaming no está junto a ese archivo de datos, o no contiene este sonido."
+      },
       "propRow": "{path}: {left} > {right}",
       "none": "(ninguno)",
       "instance": "{kind}: instancia {id} de {object} {detail}",

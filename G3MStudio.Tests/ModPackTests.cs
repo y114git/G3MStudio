@@ -144,6 +144,29 @@ public sealed class ModPackTests : IDisposable
     }
 
     [Fact]
+    public async Task AResourceWhosePicturesCannotBeReadInTheTargetIsAConflictThatKeepsMine()
+    {
+        using var left = await Open("a.win", Base());
+        using var right = await Open("b.win", Modded());
+        using var target = await Open("t.win", Base());
+        ChangeDetectionTests.OnMissingPage(target.Data);
+        var item = Assert.Single(ModPackApplier.Plan(Pack(left, right), target.Data, Token).Items, i => i.Key == "sprites:spr_a");
+        Assert.Equal((PackState.Conflict, "cannot tell if it changed here: its pictures cannot be read here"), (item.State, item.Note));
+        Assert.Equal(Resolution.KeepMine, ModPackApplier.ChoiceOf(item, null));
+    }
+
+    [Fact]
+    public async Task APackLeavesOutAResourceWhosePicturesCannotBeReadInTheChangedFile()
+    {
+        using var left = await Open("a.win", Base());
+        using var right = await Open("b.win", Modded());
+        ChangeDetectionTests.OnMissingPage(right.Data);
+        var build = ModPackBuilder.Build(Of(left), Of(right), Diff(left, right).Items, new PackInfo("Test mod", "1.2.0", ["me"]), Token);
+        Assert.DoesNotContain(build.Pack.Entries, e => e.Change.Key == "sprites:spr_a");
+        Assert.Contains("sprites spr_a: its pictures cannot be read in the changed file, so it was left out", build.Warnings);
+    }
+
+    [Fact]
     public async Task ACodeChangedOnBothSidesIsAConflictAndKeepMineLeavesIt()
     {
         using var left = await Open("a.win", Base());

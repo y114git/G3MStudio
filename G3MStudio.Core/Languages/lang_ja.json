@@ -3003,7 +3003,8 @@
       "kind": {
         "added": "追加",
         "removed": "削除",
-        "changed": "変更"
+        "changed": "変更",
+        "unchecked": "未比較"
       },
       "tab": {
         "properties": "プロパティ",
@@ -3021,6 +3022,12 @@
       "differing": "{count} ピクセルが異なります。",
       "noPicture": "比較する画像がありません。",
       "noChanges": "2 つのファイルに違いはありません。",
+      "summaryUnchecked": "{count} 件は完全には比較できませんでした。",
+      "bothFiles": "両方のファイル",
+      "unread": {
+        "pictures": "{file} で画像を読み込めなかったため、比較していません。テクスチャページのファイルがそのデータファイルの隣にないか、フレームがページの外にあります。",
+        "audio": "{file} で音声を読み込めなかったため、比較していません。オーディオグループファイルかストリーミング音声のファイルがそのデータファイルの隣にないか、このサウンドが含まれていません。"
+      },
       "propRow": "{path}: {left} > {right}",
       "none": "(なし)",
       "instance": "{kind}: {object} のインスタンス {id} {detail}",

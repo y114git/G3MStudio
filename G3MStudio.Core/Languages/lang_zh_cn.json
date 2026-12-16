@@ -3003,7 +3003,8 @@
       "kind": {
         "added": "新增",
         "removed": "删除",
-        "changed": "更改"
+        "changed": "更改",
+        "unchecked": "未比较"
       },
       "tab": {
         "properties": "属性",
@@ -3021,6 +3022,12 @@
       "differing": "{count} 个像素不同。",
       "noPicture": "没有可比较的图片。",
       "noChanges": "两个文件没有差异。",
+      "summaryUnchecked": "{count} 项未能完整比较。",
+      "bothFiles": "两个文件",
+      "unread": {
+        "pictures": "无法在{file}中读取其图片，因此未比较：纹理页文件不在该数据文件旁边，或某帧超出了其纹理页。",
+        "audio": "无法在{file}中读取其音频，因此未比较：音频组文件或流式声音文件不在该数据文件旁边，或其中没有此声音。"
+      },
       "propRow": "{path}：{left} > {right}",
       "none": "(无)",
       "instance": "{kind}：{object} 的实例 {id} {detail}",

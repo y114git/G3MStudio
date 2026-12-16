@@ -66,15 +66,24 @@ public sealed class ExternalAudio : IDisposable
     public const string RunPrefix = "g3mstudio_run_";
 
     /// <summary>Where the audio of a sound that has none in the data file is, or null when the sound keeps its audio inside the data file or has no audio to look for.</summary>
-    public ExternalSource? Locate(GameMakerSound sound)
+    public ExternalSource? Locate(GameMakerSound sound) => Path.GetDirectoryName(_workspace.Path) is { } folder && Locate(_workspace.Data, folder, sound) is { Path.Length: > 0 } source ? source : null;
+
+    /// <summary>
+    /// Where the audio of a sound of <paramref name="data"/> is when the data file does not hold it, or null when it does or the sound has no audio to look for.
+    /// With no <paramref name="folder"/> (a model not read from disk), or a name that leads outside the folder, such a sound gets a source with no path that is not there.
+    /// </summary>
+    internal static ExternalSource? Locate(GameMakerData data, string? folder, GameMakerSound sound)
     {
-        if (sound.AudioFile?.Data is { Length: > 0 } || Path.GetDirectoryName(_workspace.Path) is not { } folder) return null;
+        if (sound.AudioFile?.Data is { Length: > 0 }) return null;
         if (sound.GroupID > 0 && sound.AudioID >= 0)
         {
-            return Beside(folder, GroupFileName(sound.GroupID)) is { } group ? new ExternalSource(ExternalKind.Group, group, File.Exists(group)) : null;
+            if (folder is null) return new ExternalSource(ExternalKind.Group, "", false);
+            return Beside(folder, GroupFileName(data, sound.GroupID)) is { } group ? new ExternalSource(ExternalKind.Group, group, File.Exists(group)) : new ExternalSource(ExternalKind.Group, "", false);
         }
 
-        if (sound.File?.Content is not { Length: > 0 } file || Beside(folder, file) is not { } streamed) return null;
+        if (sound.File?.Content is not { Length: > 0 } file) return null;
+        if (folder is null) return new ExternalSource(ExternalKind.Streamed, "", false);
+        if (Beside(folder, file) is not { } streamed) return new ExternalSource(ExternalKind.Streamed, "", false);
         if (!File.Exists(streamed) && Path.GetExtension(file).Length == 0 && File.Exists(streamed + ".ogg")) streamed += ".ogg"; // a streamed sound can be named without its ending
         return new ExternalSource(ExternalKind.Streamed, streamed, File.Exists(streamed));
     }
@@ -111,9 +120,19 @@ public sealed class ExternalAudio : IDisposable
     }
 
     // The data file names its group files only from GameMaker 2024 on; older games load audiogroupN.dat.
-    private string? StoredGroupPath(int group) => _workspace.Data.AudioGroups is { } groups && group < groups.Count && groups[group]?.Path?.Content is { Length: > 0 } path ? path : null;
+    private static string? StoredGroupPath(GameMakerData data, int group) => data.AudioGroups is { } groups && group < groups.Count && groups[group]?.Path?.Content is { Length: > 0 } path ? path : null;
 
-    private string GroupFileName(int group) => StoredGroupPath(group) ?? $"audiogroup{group}.dat";
+    private string? StoredGroupPath(int group) => StoredGroupPath(_workspace.Data, group);
+
+    private static string GroupFileName(GameMakerData data, int group) => StoredGroupPath(data, group) ?? $"audiogroup{group}.dat";
+
+    private string GroupFileName(int group) => GroupFileName(_workspace.Data, group);
+
+    /// <summary>The audio held for the entry of a sound until the next save, or null when none is held.</summary>
+    internal byte[]? Held(GameMakerSound sound)
+    {
+        lock (_gate) return _edits.TryGetValue(sound.GroupID, out var edit) && edit.Replaced.TryGetValue(sound.AudioID, out var held) ? held : null;
+    }
 
     /// <summary>
     /// True when replaced audio waits in a group file the data file does not name. A game loads such a file by its fixed name, so a run copy cannot point at a changed one,

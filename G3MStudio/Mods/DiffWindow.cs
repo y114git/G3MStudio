@@ -113,10 +113,15 @@ public sealed partial class DiffWindow : Window
         }
 
         _summary.Text = _diff.Items.Count == 0 ? Loc.Current["mods.diff.noChanges"]
-            : Loc.Current.Format("mods.diff.summary", ("added", _diff.Count(ChangeKind.Added)), ("removed", _diff.Count(ChangeKind.Removed)), ("changed", _diff.Count(ChangeKind.Changed)), ("shown", shown.Count));
+            : Loc.Current.Format("mods.diff.summary", ("added", _diff.Count(ChangeKind.Added)), ("removed", _diff.Count(ChangeKind.Removed)), ("changed", _diff.Count(ChangeKind.Changed)), ("shown", shown.Count))
+                + (_diff.Count(ChangeKind.Unchecked) is > 0 and var notCompared ? " " + Loc.Current.Format("mods.diff.summaryUnchecked", ("count", notCompared)) : "");
     }
 
-    private static string Marker(ChangeKind kind) => kind switch { ChangeKind.Added => "+ ", ChangeKind.Removed => "- ", _ => "~ " };
+    private static string Marker(ChangeKind kind) => kind switch { ChangeKind.Added => "+ ", ChangeKind.Removed => "- ", ChangeKind.Unchecked => "? ", _ => "~ " };
+
+    /// <summary>Why part of an item was not compared: what could not be read, and in which file. Empty when all of it was.</summary>
+    private string UnreadNote(DiffItem item) => item.Unread is not { } unread ? ""
+        : Loc.Current.Format(unread.Part == Fingerprinter.Audio ? "mods.diff.unread.audio" : "mods.diff.unread.pictures", ("file", unread is { Left: true, Right: true } ? Loc.Current["mods.diff.bothFiles"] : unread.Left ? _left.Name : _right.Name));
 
     private async Task RefreshAsync()
     {

@@ -62,24 +62,29 @@ public static class ModPackApplier
         return new ReapplyPlan(pack, [.. pack.Entries.Select(e =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return Match(e, print.Of(e.Change.Type, e.Change.Name), target, pack.Manifest.FormatVersion < ModPackFile.LibraryHashVersion);
+            return Match(e, print.Of(e.Change.Type, e.Change.Name), print.Unread(e.Change.Type, e.Change.Name), target, pack.Manifest.FormatVersion < ModPackFile.LibraryHashVersion);
         })], null);
     }
 
-    private static PackItemPlan Match(PackEntry entry, string? now, GameMakerData target, bool legacy)
+    // unread: what of the resource cannot be read in the target (its pictures or audio are in files that are not there), so a hash that does not match proves nothing.
+    private static PackItemPlan Match(PackEntry entry, string? now, string? unread, GameMakerData target, bool legacy)
     {
         var c = entry.Change;
         PackItemPlan Make(PackState state, string note, MergeResult? merge = null) => new(entry, state, note, merge, now is not null);
+        var unknown = $"cannot tell if it changed here: its {unread} cannot be read here";
         if (c.Op == "remove")
         {
             if (now is null) return Make(PackState.AlreadyApplied, "already gone");
             if (legacy) return MatchLegacy(entry, target, Make);
+            if (unread is not null) return Make(PackState.Conflict, unknown);
             return now == c.BaseHash ? Make(PackState.Apply, "will be removed") : Make(PackState.Conflict, "changed here, removed by the pack");
         }
 
         if (now is null) return c.Op == "code" ? Make(PackState.Missing, "the code entry does not exist here") : Make(PackState.Apply, "will be added");
         if (legacy) return MatchLegacy(entry, target, Make);
         if (now == c.NewHash) return Make(PackState.AlreadyApplied, "already as the pack has it");
+        // A hash that matches without the content that cannot be read proves nothing either, so the owner decides and keeping the target is the default.
+        if (unread is not null) return Make(PackState.Conflict, unknown);
         if (now == c.BaseHash) return Make(PackState.Apply, c.Op == "code" ? "code will change" : "will be replaced");
         if (c.Op != "code") return Make(PackState.Conflict, c.Op == "add" ? "exists here with other content" : "changed here and in the pack");
         var merge = TextMerge.Merge(entry.BaseCode ?? "", DataDiff.CodeOf(target, c.Name) ?? "", entry.NewCode ?? "");

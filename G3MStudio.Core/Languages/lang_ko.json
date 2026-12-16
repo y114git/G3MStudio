@@ -3003,7 +3003,8 @@
       "kind": {
         "added": "추가됨",
         "removed": "삭제됨",
-        "changed": "변경됨"
+        "changed": "변경됨",
+        "unchecked": "비교 안 됨"
       },
       "tab": {
         "properties": "속성",
@@ -3021,6 +3022,12 @@
       "differing": "{count}개 픽셀이 다릅니다.",
       "noPicture": "비교할 그림이 없습니다.",
       "noChanges": "두 파일에 차이가 없습니다.",
+      "summaryUnchecked": "{count}개는 완전히 비교하지 못했습니다.",
+      "bothFiles": "두 파일 모두",
+      "unread": {
+        "pictures": "{file}에서 그림을 읽을 수 없어 비교하지 않았습니다. 텍스처 페이지 파일이 그 데이터 파일 옆에 없거나 프레임이 페이지 밖에 있습니다.",
+        "audio": "{file}에서 오디오를 읽을 수 없어 비교하지 않았습니다. 오디오 그룹 파일이나 스트리밍 사운드 파일이 그 데이터 파일 옆에 없거나 이 사운드가 들어 있지 않습니다."
+      },
       "propRow": "{path}: {left} > {right}",
       "none": "(없음)",
       "instance": "{kind}: {object}의 인스턴스 {id} {detail}",

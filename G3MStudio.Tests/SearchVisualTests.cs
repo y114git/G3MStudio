@@ -195,17 +195,23 @@ public sealed class SearchVisualTests
                 var scope = Named<ComboBox>("SearchScope");
                 scope.SelectedItem = scope.Items.OfType<ComboBoxItem>().Single(i => (string?)i.Tag == "selected");
                 Named<TextBox>("SearchQuery").Text = "foo";
+                async Task Settled(int hits)
+                {
+                    for (var i = 0; i < 200 && panel.Hits.Count != hits; i++)
+                    {
+                        await Task.Delay(50);
+                        Dispatcher.UIThread.RunJobs();
+                    }
+                }
+
                 await panel.RunAsync();
+                // The query's text change reaches the panel through the dispatcher after this run began and searches again after the live pause; on a slow runner that search replaces this one before it ends.
+                await Settled(1);
                 Assert.Equal(["gml_Script_a"], panel.Hits.Select(h => h.Entry));
 
                 selected = ["gml_Script_b", "gml_Script_c"];
                 panel.SelectionChanged();
-                for (var i = 0; i < 60 && panel.Hits.Count != 2; i++)
-                {
-                    await Task.Delay(50);
-                    Dispatcher.UIThread.RunJobs();
-                }
-
+                await Settled(2);
                 Assert.Equal(["gml_Script_b", "gml_Script_c"], panel.Hits.Select(h => h.Entry).Order());
             }
             finally { window.Close(); }

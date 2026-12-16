@@ -90,6 +90,7 @@ public sealed partial class DiffWindow
         var detail = await Task.Run(() => Read(item));
         if (_selected != item) return;
         _detail = detail;
+        _status.Text = UnreadNote(item);
         _changes = detail.Properties;
         _props.ItemsSource = detail.Properties.Select(p => new TextBlock { Text = Loc.Current.Format("mods.diff.propRow", ("path", p.Path), ("left", p.Left ?? Loc.Current["mods.diff.none"]), ("right", p.Right ?? Loc.Current["mods.diff.none"])), Foreground = ModsUi.Ink(Kind(p)) }).ToList();
         var isCode = item.Type == "code";

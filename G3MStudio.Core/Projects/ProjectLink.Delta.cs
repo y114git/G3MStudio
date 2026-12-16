@@ -49,7 +49,7 @@ public sealed partial class ProjectLink
         var deleted = DeltaProject.Deleted(_userData, Record.Id, _workspace.Data);
         if (!full) return G3MProjectService.Update(_workspace.Data, Folder, null, UpdateOptions(touches, deleted), null, cancellationToken);
         var origin = original ?? throw new InvalidOperationException("The original data file was not read.");
-        // The kept original sits in a scratch folder with no audio group files, so sounds in groups are compared the same way (not at all) on both sides.
+        // No paths: the kept original sits in a scratch folder with no audio group files, so sounds in groups can be read in neither file and DeltaProject.Changed leaves them out.
         var only = DeltaProject.Changed(origin.Data, _workspace.Data, ProjectTypes(), null, null, cancellationToken);
         var result = G3MProjectService.Export(_workspace.Data, Folder, _workspace.Path, DeltaOptions(only, deleted), null, cancellationToken);
         DeltaProject.RecordBase(_workspace.Data, Folder, Record.Name, origin.Path);
