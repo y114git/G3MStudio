@@ -1188,6 +1188,8 @@
     }
   },
   "settings": {
+    "apkKey": "Signing key for built packages",
+    "apkKeyTip": "A .p12, .pfx, .jks, .keystore or .pem file. A package signed with the key of an installed app updates it without uninstalling. Leave empty to use G3MStudio's own key. The password is asked at each build and never saved.",
     "nothing": "Nothing found.",
     "nothingHint": "Clear the search box to see all settings.",
     "diff": "Data file comparison",
@@ -4968,6 +4970,9 @@
     "storageLater": "Not now"
   },
   "apk": {
+    "passwordTitle": "Signing key password",
+    "passwordLabel": "Password of {name} (leave empty if it has none):",
+    "builtOwnKey": "Built {name}, signed with your key. It installs over the app signed with the same key.",
     "noData": "This package has no GameMaker data file (assets/game.droid).",
     "built": "Built {name}. Its signature is new: back up the game's saves, then uninstall the original game before you install it.",
     "buildFailed": "Could not build the package: {reason}",

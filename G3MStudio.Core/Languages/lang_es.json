@@ -1188,6 +1188,8 @@
     }
   },
   "settings": {
+    "apkKey": "Clave de firma para los paquetes creados",
+    "apkKeyTip": "Un archivo .p12, .pfx, .jks, .keystore o .pem. Un paquete firmado con la clave de una aplicación instalada la actualiza sin desinstalarla. Déjalo vacío para usar la clave propia de G3MStudio. La contraseña se pide en cada compilación y nunca se guarda.",
     "nothing": "No se encontró nada.",
     "nothingHint": "Borra la búsqueda para ver toda la Configuración.",
     "diff": "Comparación de archivos de datos",
@@ -4968,6 +4970,9 @@
     "storageLater": "Ahora no"
   },
   "apk": {
+    "passwordTitle": "Contraseña de la clave de firma",
+    "passwordLabel": "Contraseña de {name} (déjala vacía si no tiene):",
+    "builtOwnKey": "Se creó {name}, firmado con tu clave. Se instala sobre la aplicación firmada con la misma clave.",
     "noData": "Este paquete no tiene archivo de datos de GameMaker (assets/game.droid).",
     "built": "Se creó {name}. Su firma es nueva: haz una copia de seguridad de las partidas guardadas y desinstala el juego original antes de instalarlo.",
     "buildFailed": "No se pudo crear el paquete: {reason}",

@@ -374,6 +374,16 @@ public sealed partial class SettingsPage
         ToolTip.SetTip(sizeAnchor, Loc.Current["replaceSize.anchorTip"]);
         var backups = Number("Backups", 1, AppSettings.MaxBackups, 1, s.BackupCount, (x, n) => x with { BackupCount = n });
         ToolTip.SetTip(backups, Loc.Current["settings.backupsTip"]);
+        var apkKey = new TextBox { Name = "ApkKeyPath", Text = s.ApkKeyPath, MinWidth = Wide(22.5) };
+        apkKey.TextChanged += (_, _) => { if (!_building) _store.Update(x => x with { ApkKeyPath = (apkKey.Text ?? "").Trim() }); };
+        ToolTip.SetTip(apkKey, Loc.Current["settings.apkKeyTip"]);
+        var apkKeyBrowse = new Button { Name = "ApkKeyBrowse", Content = Loc.Current["compat.browse"] };
+        apkKeyBrowse.Click += async (_, _) =>
+        {
+            if (TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+            var picked = await Pick.FilesAsync(storage, new FilePickerOpenOptions { AllowMultiple = false });
+            if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } path) apkKey.Text = path;
+        };
         var checkBeforeSave = new CheckBox { Name = "CheckBeforeSave", Tag = Loc.Current["settings.checkBeforeSave"], Content = Loc.Current["settings.checkBeforeSave"], IsChecked = s.CheckBeforeSave };
         checkBeforeSave.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CheckBeforeSave = checkBeforeSave.IsChecked == true }); };
 
@@ -395,6 +405,7 @@ public sealed partial class SettingsPage
             lostForget,
             new StackPanel { Spacing = 4, Tag = Loc.Current["settings.assocUse"], Children = { new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { useStudio, dropStudio } }, assocState } },
             Row("settings.location", location, browse),
+            Row("settings.apkKey", apkKey, apkKeyBrowse),
         ];
     }
 

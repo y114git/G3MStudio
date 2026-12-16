@@ -1188,6 +1188,8 @@
     }
   },
   "settings": {
+    "apkKey": "构建的软件包所用的签名密钥",
+    "apkKeyTip": ".p12、.pfx、.jks、.keystore 或 .pem 文件。用已安装应用的密钥签名的软件包可直接更新该应用，无需卸载。留空则使用 G3MStudio 自己的密钥。每次构建都会询问密码，且从不保存。",
     "nothing": "未找到任何内容。",
     "nothingHint": "清空搜索框以查看所有设置。",
     "diff": "数据文件比较",
@@ -4968,6 +4970,9 @@
     "storageLater": "暂不"
   },
   "apk": {
+    "passwordTitle": "签名密钥密码",
+    "passwordLabel": "{name} 的密码（没有则留空）：",
+    "builtOwnKey": "已构建 {name}，并用你的密钥签名。它可覆盖安装在用同一密钥签名的应用上。",
     "noData": "此安装包中没有 GameMaker 数据文件 (assets/game.droid)。",
     "built": "已生成 {name}。它的签名是新的：请先备份游戏存档，再卸载原版游戏后安装。",
     "buildFailed": "无法生成安装包：{reason}",
