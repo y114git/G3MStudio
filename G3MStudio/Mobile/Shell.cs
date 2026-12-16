@@ -92,6 +92,11 @@ public sealed class Shell : Panel
         root.ScalingChanged += (_, _) => Apply();
     }
 
+    // A paused app's view is laid out at 0 x 0, and the dock would squeeze its middle column to nothing and keep it that way: skip that pass.
+    protected override Size MeasureOverride(Size availableSize) => availableSize.Width < 1 || availableSize.Height < 1 ? availableSize : base.MeasureOverride(availableSize);
+
+    protected override Size ArrangeOverride(Size finalSize) => finalSize.Width < 1 || finalSize.Height < 1 ? finalSize : base.ArrangeOverride(finalSize);
+
     // Closing the activity on the main window would end the session the next launch then shows again half attached: it goes to the background instead.
     private void OnBack(object? sender, RoutedEventArgs e)
     {
