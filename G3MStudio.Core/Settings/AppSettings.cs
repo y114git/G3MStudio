@@ -296,8 +296,8 @@ public sealed record AppSettings
     /// <summary>Every type heading and the data group start folded when a file opens; one opened by hand stays open for the session.</summary>
     public bool ExplorerTypesFolded { get; init; }
 
-    /// <summary>The bar under the Explorer list (count, thumbnails, zoom) is folded to a strip.</summary>
-    public bool ExplorerOptionsFolded { get; init; }
+    /// <summary>The bar under the Explorer list (count, thumbnails, zoom) is folded to a strip; folded at first on a phone or tablet, whose short screen needs the rows.</summary>
+    public bool ExplorerOptionsFolded { get; init; } = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
 
     /// <summary>The size in pixels of a row's picture in the Explorer at 100 percent zoom (16 to 96); the zoom slider under the list scales it with the text. A settings file from before the option gets the default.</summary>
     public int ExplorerThumbnailSize { get; init; } = DefaultThumbnailSize;
