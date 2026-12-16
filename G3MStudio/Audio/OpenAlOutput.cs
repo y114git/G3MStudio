@@ -117,7 +117,7 @@ internal sealed unsafe class OpenAlOutput : IAudioOutput
             using var alc = ALContext.GetApi(true);
             return true;
         }
-        catch (Exception e) when (e is DllNotFoundException or BadImageFormatException or EntryPointNotFoundException or NotSupportedException or Silk.NET.Core.Loader.SymbolLoadingException)
+        catch (Exception e) when (OpenAlCaptureSource.IsLibraryProblem(e))
         {
             return false;
         }
