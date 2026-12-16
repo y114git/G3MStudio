@@ -1497,7 +1497,7 @@
     "soundVolume": "Start volume of the player (percent)",
     "soundBuffer": "Buffer size (milliseconds)",
     "soundBackend": "Sound backend",
-    "backend": { "openal": "OpenAL Soft (in the program)", "system": "System player", "off": "Off (no sound)" },
+    "backend": { "openal": "OpenAL Soft (in the program)", "android": "Android audio (in the program)", "system": "System player", "off": "Off (no sound)" },
     "imageApplyNow": "Apply image edits immediately",
     "imageLayerAutosave": "Save layers to disk after every edit",
     "imageHandle": "Handle size (pixels)",

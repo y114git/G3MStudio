@@ -1497,7 +1497,7 @@
     "soundVolume": "Volumen inicial del reproductor (porcentaje)",
     "soundBuffer": "Tamaño del búfer (milisegundos)",
     "soundBackend": "Motor de sonido",
-    "backend": { "openal": "OpenAL Soft (en el programa)", "system": "Reproductor del sistema", "off": "Desactivado (sin sonido)" },
+    "backend": { "openal": "OpenAL Soft (en el programa)", "android": "Audio de Android (en el programa)", "system": "Reproductor del sistema", "off": "Desactivado (sin sonido)" },
     "imageApplyNow": "Aplicar las ediciones de imagen de inmediato",
     "imageLayerAutosave": "Guardar las capas en disco tras cada edición",
     "imageHandle": "Tamaño de los tiradores (píxeles)",

@@ -12,7 +12,7 @@ namespace G3MStudio.Tests;
 
 public sealed partial class LocalizationTests
 {
-    private static readonly string[] SourceFolders = ["G3MStudio", "G3MStudio.Core"];
+    private static readonly string[] SourceFolders = ["G3MStudio", "G3MStudio.Core", "G3MStudio.Android"];
 
     [Fact]
     public void SettingTheLanguageInUseWakesNoBinding()

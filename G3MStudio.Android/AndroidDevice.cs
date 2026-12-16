@@ -4,6 +4,8 @@ using Android.Content;
 using Android.Content.PM;
 using AndroidX.Core.App;
 using AndroidX.Core.Content;
+using G3MStudio.Audio;
+using G3MStudio.Core.Settings;
 
 namespace G3MStudio;
 
@@ -20,6 +22,9 @@ internal static class AndroidDevice
         Mobile.Device.HasFileAccess = () => HasFileAccess(activity);
         Mobile.Device.RequestFileAccess = () => RequestFileAccess(activity);
         Mobile.Device.Leave = () => activity.MoveTaskToBack(true);
+        // OpenAL Soft has no Android build: the AudioTrack output takes its place, and a saved "openal" setting falls back to the first backend.
+        AudioDevices.Backends.RemoveAll(b => b.Id == AudioOptions.OpenAl);
+        AudioDevices.Backends.Insert(0, new AudioBackend("android", "settings.backend.android", (_, ms) => AndroidAudioOutput.TryOpen("", ms), () => [], () => true));
     }
 
     private static bool HasFileAccess(Activity activity) => OperatingSystem.IsAndroidVersionAtLeast(30)

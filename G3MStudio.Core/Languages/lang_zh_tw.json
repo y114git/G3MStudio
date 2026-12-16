@@ -1497,7 +1497,7 @@
     "soundVolume": "播放器初始音量(百分比)",
     "soundBuffer": "緩衝區大小(毫秒)",
     "soundBackend": "聲音後端",
-    "backend": { "openal": "OpenAL Soft（程式內）", "system": "系統播放器", "off": "關閉（無聲）" },
+    "backend": { "openal": "OpenAL Soft（程式內）", "android": "Android 音訊（程式內）", "system": "系統播放器", "off": "關閉（無聲）" },
     "imageApplyNow": "立即套用圖像編輯",
     "imageLayerAutosave": "每次編輯後將圖層儲存到磁碟",
     "imageHandle": "控制點大小 (像素)",

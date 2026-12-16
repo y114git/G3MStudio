@@ -1497,7 +1497,7 @@
     "soundVolume": "プレーヤーの初期音量(パーセント)",
     "soundBuffer": "バッファサイズ(ミリ秒)",
     "soundBackend": "サウンドバックエンド",
-    "backend": { "openal": "OpenAL Soft（プログラム内）", "system": "システムプレーヤー", "off": "オフ（無音）" },
+    "backend": { "openal": "OpenAL Soft（プログラム内）", "android": "Android オーディオ（プログラム内）", "system": "システムプレーヤー", "off": "オフ（無音）" },
     "imageApplyNow": "画像の編集をすぐに適用する",
     "imageLayerAutosave": "編集のたびにレイヤーをディスクに保存",
     "imageHandle": "ハンドルのサイズ (ピクセル)",

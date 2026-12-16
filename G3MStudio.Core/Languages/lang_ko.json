@@ -1497,7 +1497,7 @@
     "soundVolume": "플레이어 시작 볼륨(퍼센트)",
     "soundBuffer": "버퍼 크기(밀리초)",
     "soundBackend": "사운드 백엔드",
-    "backend": { "openal": "OpenAL Soft(프로그램 내장)", "system": "시스템 플레이어", "off": "끄기(소리 없음)" },
+    "backend": { "openal": "OpenAL Soft(프로그램 내장)", "android": "Android 오디오(프로그램 내장)", "system": "시스템 플레이어", "off": "끄기(소리 없음)" },
     "imageApplyNow": "이미지 편집을 즉시 적용",
     "imageLayerAutosave": "편집할 때마다 레이어를 디스크에 저장",
     "imageHandle": "핸들 크기 (픽셀)",
