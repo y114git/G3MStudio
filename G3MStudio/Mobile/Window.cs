@@ -28,10 +28,17 @@ public class Window : ContentControl
 
     private TaskCompletionSource<object?>? _result;
 
+    internal double CardWidth { get; private set; } = 560;
+
     // A page takes the screen: the sizes the desktop code gives a window (840 x 460 for the main window) would push the page past a phone's height.
     static Window()
     {
-        WidthProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => double.NaN));
+        // The width a dialog asks for still bounds its card (Shell): a confirmation stays compact on a tablet.
+        WidthProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (o, v) =>
+        {
+            if (o is Window window && double.IsFinite(v)) window.CardWidth = v;
+            return double.NaN;
+        }));
         HeightProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => double.NaN));
         MinWidthProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => 0));
         MinHeightProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => 0));

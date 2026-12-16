@@ -2,10 +2,14 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 
 namespace G3MStudio.Mobile;
 
-/// <summary>The single view of the phone and tablet app: the main window at the bottom and every window opened after it as a full-screen page on top, kept inside the safe area.</summary>
+/// <summary>
+/// The single view of the phone and tablet app: the main window at the bottom and every window opened after it on top, kept inside the safe area.
+/// A window that sizes to its content (a confirmation, a question) is a card over the dimmed page under it; any other is a full-screen page.
+/// </summary>
 public sealed class Shell : Panel
 {
     private readonly List<Window> _pages = [];
@@ -26,7 +30,7 @@ public sealed class Shell : Panel
     internal void Add(Window window)
     {
         _pages.Add(window);
-        Children.Add(_pages.Count == 1 ? window : new Frame(window));
+        Children.Add(_pages.Count == 1 ? window : new Frame(window, window.SizeToContent != SizeToContent.Manual));
         ShowTopOnly();
     }
 
@@ -35,7 +39,7 @@ public sealed class Shell : Panel
         if (!_pages.Remove(window)) return;
         var host = Host(window);
         Children.Remove(host);
-        if (host is Frame frame) frame.Child = null;
+        (host as Frame)?.Release();
         ShowTopOnly();
     }
 
@@ -57,10 +61,12 @@ public sealed class Shell : Panel
         return true;
     }
 
-    // Pages under the top one stay out of layout and rendering.
+    // Pages under the top one stay out of layout and rendering, except the page a card is shown over.
     private void ShowTopOnly()
     {
-        for (var i = 0; i < Children.Count; i++) Children[i].IsVisible = i == Children.Count - 1;
+        var shown = Children.Count - 1;
+        while (shown > 0 && Children[shown] is Frame { IsCard: true }) shown--;
+        for (var i = 0; i < Children.Count; i++) Children[i].IsVisible = i >= shown;
     }
 
     private void FollowSafeArea()
@@ -84,34 +90,56 @@ public sealed class Shell : Panel
 
     private void OnBack(object? sender, RoutedEventArgs e) => e.Handled = Back();
 
-    private static Control Host(Window window) => window.Parent as Frame ?? (Control)window;
+    private static Control Host(Window window) => window.FindLogicalAncestorOfType<Frame>() ?? (Control)window;
 
-    /// <summary>A page: a bar with the back button and the title over the window's content.</summary>
-    private sealed class Frame : DockPanel
+    /// <summary>A page or a card: a bar with the back button and the title over the window's content.</summary>
+    private sealed class Frame : Panel
     {
-        public Frame(Window window)
+        private readonly ContentControl _slot = new();
+
+        public Frame(Window window, bool card)
         {
+            IsCard = card;
             var back = new Button { Content = "←", MinWidth = 48, MinHeight = 44, VerticalAlignment = VerticalAlignment.Center };
             back.Click += (_, _) => window.Close();
             var title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0), TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
             title.Bind(TextBlock.TextProperty, window.GetObservable(Window.TitleProperty));
             var bar = new DockPanel { Children = { back, title } };
             DockPanel.SetDock(back, Avalonia.Controls.Dock.Left);
-            SetDock(bar, Avalonia.Controls.Dock.Top);
+            DockPanel.SetDock(bar, Avalonia.Controls.Dock.Top);
             bar.Classes.Add("mobile-page-bar");
-            Children.Add(bar);
-            Child = window;
+            _slot.Content = card ? new ScrollViewer { Content = window } : window;
+            var page = new DockPanel { Children = { bar, _slot } };
+            if (!card)
+            {
+                Children.Add(page);
+                return;
+            }
+
+            // The dim keeps taps off the page under it: a dialog waits for its answer.
+            Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Colors.Black, 0.55);
+            var box = new Border
+            {
+                Child = page,
+                MaxWidth = window.CardWidth,
+                Margin = new Thickness(16),
+                Padding = new Thickness(4, 0, 4, 8),
+                CornerRadius = new CornerRadius(8),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            box.Bind(Border.BackgroundProperty, box.GetResourceObservable("SystemControlBackgroundAltHighBrush"));
+            box.Bind(Border.BorderBrushProperty, box.GetResourceObservable("SystemControlForegroundBaseLowBrush"));
+            box.BorderThickness = new Thickness(1);
+            Children.Add(box);
         }
 
-        public Window? Child
+        public bool IsCard { get; }
+
+        public void Release()
         {
-            get;
-            set
-            {
-                if (field is not null) Children.Remove(field);
-                field = value;
-                if (value is not null) Children.Add(value);
-            }
+            if (_slot.Content is ScrollViewer scroll) scroll.Content = null;
+            _slot.Content = null;
         }
     }
 }
