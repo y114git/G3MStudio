@@ -4,6 +4,7 @@ using Android.Runtime;
 using Avalonia.Android;
 
 [assembly: UsesPermission(global::Android.Manifest.Permission.ManageExternalStorage)]
+[assembly: UsesPermission(global::Android.Manifest.Permission.RecordAudio)]
 [assembly: UsesPermission(global::Android.Manifest.Permission.ReadExternalStorage, MaxSdkVersion = 32)]
 [assembly: UsesPermission(global::Android.Manifest.Permission.WriteExternalStorage, MaxSdkVersion = 29)]
 
@@ -19,6 +20,12 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         AndroidDevice.Use(this);
         base.OnCreate(savedInstanceState);
+    }
+
+    public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
+    {
+        base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == AndroidCaptureSource.AskCode) AndroidCaptureSource.Answered();
     }
 
     // Android shows the system bars again after the app comes back from the background; a swipe still brings them in for a moment.

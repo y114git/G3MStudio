@@ -24,6 +24,7 @@ internal static class AndroidDevice
         Mobile.Device.Leave = () => activity.MoveTaskToBack(true);
         // OpenAL Soft has no Android build: the AudioTrack output takes its place, and a saved "openal" setting falls back to the first backend.
         AudioDevices.Backends.RemoveAll(b => b.Id == AudioOptions.OpenAl);
+        AudioCaptureDevices.Source = new AndroidCaptureSource(activity);
         AudioDevices.Backends.Insert(0, new AudioBackend("android", "settings.backend.android", (_, ms) => AndroidAudioOutput.TryOpen("", ms), () => [], () => true));
     }
 
