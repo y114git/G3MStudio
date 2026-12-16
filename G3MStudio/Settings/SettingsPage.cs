@@ -226,7 +226,11 @@ public sealed partial class SettingsPage : UserControl
     }
 
     // A category builds its controls when it is chosen (or a search needs them), not up front: all of them together take half a second.
+    // Phones and tablets cannot start the game, so the Run page goes with the Run commands.
     private (string[] Headings, Func<IEnumerable<Control>> Build)[] Builders(AppSettings s) =>
+        Core.Commands.AppCommands.Mobile ? [.. AllBuilders(s).Where(b => b.Headings[0] != "settings.run")] : AllBuilders(s);
+
+    private (string[] Headings, Func<IEnumerable<Control>> Build)[] AllBuilders(AppSettings s) =>
         [
         (["settings.appearance"], () => AppearanceSection(s)), (["settings.colors"], ColorsSection), (["settings.editor"], () => EditorSection(s)),
         (["settings.image"], () => ImageSection(s)), (["settings.sound"], () => SoundSection(s)), (["settings.diff"], () => DiffSection(s)),
