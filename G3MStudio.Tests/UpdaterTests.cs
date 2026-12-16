@@ -63,6 +63,13 @@ public sealed class UpdaterTests
     }
 
     [Fact]
+    public void OnAndroidTheProgramFolderIsInTheSharedDocumentsFolder()
+    {
+        Assert.Equal("/storage/emulated/0/Documents/G3MStudio/", G3MStudio.Core.ProgramFolder.OnAndroid("/storage/emulated/0"));
+        Assert.Equal("/sdcard/Documents/G3MStudio/", G3MStudio.Core.ProgramFolder.OnAndroid(null));
+    }
+
+    [Fact]
     public async Task CheckReadsTheFeedOverHttp()
     {
         using var temp = new TempDir();
