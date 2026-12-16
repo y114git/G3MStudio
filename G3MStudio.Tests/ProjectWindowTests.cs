@@ -273,7 +273,10 @@ public sealed class ProjectWindowTests
                 Assert.Equal("code/gml_Script_probe", side.Tag);
                 side.SelectedIndex = 1;
                 Click(dialog, "Ok");
-                await Settle(() => window.Workspaces.Current is { } now && !ReferenceEquals(now, first));
+                // A failed merge only notifies and keeps the file: stop on it and show its text instead of waiting out the limit.
+                string[] Errors() => [.. window.Notifications.Active.Where(m => m.Level == G3MStudio.Core.Notifications.NotificationLevel.Error).Select(m => m.Text)];
+                await Settle(() => Errors().Length > 0 || window.Workspaces.Current is { } now && !ReferenceEquals(now, first));
+                Assert.Empty(Errors());
 
                 var merged = window.Workspaces.Current!;
                 Assert.False(merged.Project!.DataFileChanged);
