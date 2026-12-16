@@ -103,13 +103,17 @@ public partial class ExplorerView
 
     private void WireClicks()
     {
-        List.AddHandler(PointerPressedEvent, (_, e) =>
+        void Menu(Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (!e.GetCurrentPoint(List).Properties.IsRightButtonPressed || e.Source is not Control { DataContext: ExplorerRow row } source) return;
+            if (e.Source is not Control { DataContext: ExplorerRow row } source) return;
             if ((row.IsItem || row.IsHeader) && List.SelectedItems?.Contains(row) != true) List.SelectedItem = row;
             MenuRequested?.Invoke(row, source);
             e.Handled = true;
-        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        }
+
+        List.AddHandler(PointerPressedEvent, (_, e) => { if (e.GetCurrentPoint(List).Properties.IsRightButtonPressed) Menu(e); }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // A long press is the right click of a touch screen; a mouse does not raise it.
+        List.AddHandler(HoldingEvent, (_, e) => { if (e.HoldingState == HoldingState.Started) Menu(e); }, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
         // A middle click opens the entry in a tab of its own, like a double click (UTMT-TREE-02).
         List.AddHandler(PointerPressedEvent, (_, e) =>
         {
