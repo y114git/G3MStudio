@@ -313,6 +313,12 @@ internal static partial class ProjectDialogs
         string? answer = null;
         var caption = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap };
         var box = new TextBox { Name = "ScriptText", Text = current, AcceptsReturn = multiline, TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap, MinHeight = multiline ? 140 : 0, PasswordChar = secret ? '\u2022' : default }.LabeledBy(caption);
+        if (secret)
+        {
+            // A touch keyboard otherwise shows the typed password in its suggestions and may learn it.
+            Avalonia.Input.TextInput.TextInputOptions.SetContentType(box, Avalonia.Input.TextInput.TextInputContentType.Password);
+            Avalonia.Input.TextInput.TextInputOptions.SetIsSensitive(box, true);
+        }
         Frame(window, new StackPanel
         {
             Spacing = 12,
