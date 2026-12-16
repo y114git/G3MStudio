@@ -1,5 +1,6 @@
 using Avalonia.Platform.Storage;
 using G3MStudio.Core.Workspace;
+using G3MStudio.Localization;
 
 namespace G3MStudio;
 
@@ -7,9 +8,16 @@ namespace G3MStudio;
 internal static class Pick
 {
     private static LastFolder? _last;
+    private static WeakReference<MainWindow>? _window; // weak: a static must not keep a closed window and its language bindings alive
 
     /// <summary>The window that owns the user data calls this once; until then (and in tests without a window) the pickers start in their default place.</summary>
-    public static void Use(LastFolder last) => _last = last;
+    public static void Use(LastFolder last, MainWindow? window = null) => (_last, _window) = (last, window is null ? null : new(window));
+
+    // A phone picker can hand over a file of a cloud or app storage that has no path; every caller then stops, so one message here says why.
+    private static void Check(IEnumerable<IStorageItem> items)
+    {
+        if (items.Any(i => i.TryGetLocalPath() is null) && _window?.TryGetTarget(out var window) == true) window.Notify(Core.Notifications.NotificationLevel.Warning, Loc.Current["app.pickNotLocal"]);
+    }
 
     private static async Task<IStorageFolder?> StartAsync(IStorageProvider storage) =>
         _last?.Current is { } folder ? await storage.TryGetFolderFromPathAsync(folder) : null;
@@ -22,6 +30,7 @@ internal static class Pick
         options.FileTypeFilter = null;
 #endif
         var files = await storage.OpenFilePickerAsync(options);
+        Check(files);
         if (files.Count > 0) _last?.Remember(files[0].TryGetLocalPath());
         return files;
     }
@@ -30,6 +39,7 @@ internal static class Pick
     {
         options.SuggestedStartLocation ??= await StartAsync(storage);
         var file = await storage.SaveFilePickerAsync(options);
+        if (file is not null) Check([file]);
         if (file is not null) _last?.Remember(file.TryGetLocalPath());
         return file;
     }
@@ -44,6 +54,7 @@ internal static class Pick
     {
         options.SuggestedStartLocation ??= await StartAsync(storage);
         var folders = await storage.OpenFolderPickerAsync(options);
+        Check(folders);
         if (folders.Count > 0) _last?.Remember(folders[0].TryGetLocalPath());
         return folders;
     }

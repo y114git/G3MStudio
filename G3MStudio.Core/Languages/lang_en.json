@@ -23,6 +23,7 @@
     "openFailed": "Could not open '{name}': {reason}",
     "inUse": "'{name}' is in use by another G3MStudio window. Finish there first.",
     "dropNotLocal": "Only files from this computer can be opened. Drop a data file from a folder.",
+    "pickNotLocal": "Only files on this device can be used. Copy the file to the device storage and pick it again.",
     "recovered": "Unsaved edits recovered: {count}",
     "recoveryPartial": "Some unsaved edits could not be restored and were left out: {reason}. A copy of the original journal was kept.",
     "recoveryPartialNoCopy": "Some unsaved edits could not be restored and were left out: {reason}."

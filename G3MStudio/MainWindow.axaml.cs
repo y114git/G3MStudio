@@ -46,7 +46,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
     {
         InitializeComponent();
         Workspaces = workspaces;
-        Pick.Use(workspaces.LastFolder);
+        Pick.Use(workspaces.LastFolder, this);
         _views = new ViewStateStore(workspaces.UserData);
         if (workspaces.UserData.Problem is { } problem) Avalonia.Threading.Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Warning, Loc.Current.Format("project.dataWriteFailed", ("reason", problem))));
         _views.LayersDamaged += kept => Avalonia.Threading.Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Warning, Loc.Current.Format("view.layersDamaged", ("file", kept))));
