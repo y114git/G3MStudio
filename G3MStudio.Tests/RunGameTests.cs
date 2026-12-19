@@ -105,27 +105,31 @@ public sealed class RunGameTests
         });
     }
 
+    // Inside the headless session like the other UI tests: controls built off it take the dispatcher thread for the tests that run after
     [Fact]
-    public void TheOutputPanelFiltersClearsAndOpensLocations()
+    public async Task TheOutputPanelFiltersClearsAndOpensLocations()
     {
-        var log = new RunLog();
-        var center = new G3MStudio.Core.Notifications.NotificationCenter();
-        var panel = new OutputPanel();
-        panel.Bind(center, log);
-        log.Add("hello", false);
-        log.Add("at gml_Script_a (line 4)", true);
-        Dispatcher.UIThread.RunJobs();
-        Assert.Equal(2, panel.Rows.Count);
-        panel.SetFilter("HELLO");
-        Assert.Equal(["hello"], panel.Rows.Select(r => r.Text));
-        panel.SetFilter("");
-        GmlLocation? opened = null;
-        panel.LocationRequested += l => opened = l;
-        panel.Open(panel.Rows[1]);
-        Assert.Equal(new GmlLocation("gml_Script_a", 4), opened);
-        panel.Clear();
-        Dispatcher.UIThread.RunJobs();
-        Assert.Empty(panel.Rows);
+        await HeadlessApp.Run(() =>
+        {
+            var log = new RunLog();
+            var center = new G3MStudio.Core.Notifications.NotificationCenter();
+            var panel = new OutputPanel();
+            panel.Bind(center, log);
+            log.Add("hello", false);
+            log.Add("at gml_Script_a (line 4)", true);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2, panel.Rows.Count);
+            panel.SetFilter("HELLO");
+            Assert.Equal(["hello"], panel.Rows.Select(r => r.Text));
+            panel.SetFilter("");
+            GmlLocation? opened = null;
+            panel.LocationRequested += l => opened = l;
+            panel.Open(panel.Rows[1]);
+            Assert.Equal(new GmlLocation("gml_Script_a", 4), opened);
+            panel.Clear();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(panel.Rows);
+        });
     }
 
     [Fact]
