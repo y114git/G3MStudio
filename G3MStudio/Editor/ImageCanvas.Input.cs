@@ -16,6 +16,7 @@ public sealed partial class ImageCanvas
     private (int X, int Y)? _strokeEnd;
     private readonly List<(int X, int Y)> _points = [];
     private SmoothBrush? _brush;
+    private PointerPressedEventArgs? _touchPress;
 
     private Rgba Colour => _secondary ? Secondary : Primary;
 
@@ -25,6 +26,19 @@ public sealed partial class ImageCanvas
     {
         base.OnPointerPressed(e);
         Focus();
+        // A finger waits until it moves or lifts: a second finger landing first makes a pinch, and nothing is drawn.
+        if (e.Pointer.Type == PointerType.Touch && !_space && Tool != ImageTool.Hand && !ResizeOn && !_drawing)
+        {
+            _touchPress = e;
+            e.Pointer.Capture(this);
+            return;
+        }
+
+        Press(e);
+    }
+
+    private void Press(PointerPressedEventArgs e)
+    {
         var properties = e.GetCurrentPoint(this).Properties;
         // The pan button, Space with the left button and the hand tool all move the view and never touch the picture.
         if (SheetNav.IsPan(e) || ((_space || Tool == ImageTool.Hand) && properties.IsLeftButtonPressed))
@@ -43,6 +57,25 @@ public sealed partial class ImageCanvas
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && Tool != ImageTool.Picker) PickAt(cell);
         else Begin(cell, e.ClickCount);
         if (_drawing) e.Pointer.Capture(this);
+    }
+
+    private const double TouchSlop = 6;
+
+    private void PressHeld()
+    {
+        if (_touchPress is not { } held) return;
+        _touchPress = null;
+        Press(held);
+    }
+
+    /// <summary>Drops what a finger began: the held press, a drag or a stroke (whose pixels stay).</summary>
+    private void DropTouch()
+    {
+        _touchPress = null;
+        CancelResize();
+        _free?.Drag = null;
+        _panFrom = null;
+        if (_drawing) CancelPoints();
     }
 
     // The picker takes the colour on show: with layers that is the flat result, not the active layer alone (which can be empty or hidden there).
@@ -120,6 +153,7 @@ public sealed partial class ImageCanvas
     {
         base.OnPointerMoved(e);
         var at = e.GetPosition(this);
+        if (_touchPress is { } held && Point.Distance(held.GetPosition(this), at) >= TouchSlop) PressHeld();
         if (_panFrom is { } from)
         {
             PanBy(at - from);
@@ -149,6 +183,7 @@ public sealed partial class ImageCanvas
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        PressHeld();
         if (ReleaseFree(e)) return;
         if (ResizeOn)
         {
@@ -302,6 +337,7 @@ public sealed partial class ImageCanvas
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
+        _touchPress = null;
         CancelResize();
         _free?.Drag = null;
         // Another window took the pointer mid-gesture: no button is down any more, so the stroke ends (a pencil stroke is kept) and the view stops following the mouse.

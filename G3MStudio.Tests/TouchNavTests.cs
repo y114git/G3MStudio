@@ -1,0 +1,58 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using G3MStudio.Core.Workspace;
+using G3MStudio.Editor;
+
+namespace G3MStudio.Tests;
+
+public sealed class TouchNavTests
+{
+    [Fact]
+    public async Task TwoFingersZoomAndPanTheCanvasAndTheFirstFingerDrawsNothing()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            var canvas = new ImageCanvas(new ImageState(new PixelBuffer(64, 64))) { Tool = ImageTool.Pencil, Primary = new Rgba(255, 0, 0, 255) };
+            var window = new Window { Content = canvas, Width = 600, Height = 400 };
+            window.Show();
+            var edits = 0;
+            canvas.Edited += _ => edits++;
+            var zoom = canvas.Zoom;
+
+            var first = window.TouchBegin(new Point(250, 200));
+            var second = window.TouchBegin(new Point(350, 200));
+            var middle = canvas.ToPicture(canvas.TranslatePoint(new Point(300, 200), window)!.Value);
+            window.TouchMove(first, new Point(200, 200));
+            window.TouchMove(second, new Point(400, 200));
+            Assert.Equal(zoom * 2, canvas.Zoom, 3);
+            Assert.Equal(middle, canvas.ToPicture(canvas.TranslatePoint(new Point(300, 200), window)!.Value));
+
+            var origin = canvas.Origin;
+            window.TouchMove(first, new Point(220, 230));
+            window.TouchMove(second, new Point(420, 230));
+            Assert.Equal(origin + new Vector(20, 30), canvas.Origin);
+
+            window.TouchEnd(second, new Point(420, 230));
+            window.TouchEnd(first, new Point(220, 230));
+            Assert.Equal(0, edits);
+            Assert.All(Enumerable.Range(0, 64 * 64), i => Assert.Equal(0, canvas.Picture.Get(i % 64, i / 64).A));
+        });
+    }
+
+    [Fact]
+    public async Task OneFingerStillDraws()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            var canvas = new ImageCanvas(new ImageState(new PixelBuffer(64, 64))) { Tool = ImageTool.Pencil, Primary = new Rgba(255, 0, 0, 255) };
+            var window = new Window { Content = canvas, Width = 600, Height = 400 };
+            window.Show();
+            var edits = 0;
+            canvas.Edited += _ => edits++;
+            var at = canvas.TranslatePoint(new Point(canvas.Origin.X + 10.5 * canvas.Zoom, canvas.Origin.Y + 10.5 * canvas.Zoom), window)!.Value;
+            window.TouchEnd(window.TouchBegin(at), at);
+            Assert.Equal(1, edits);
+        });
+    }
+}

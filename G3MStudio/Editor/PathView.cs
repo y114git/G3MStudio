@@ -25,6 +25,7 @@ public sealed class PathView : Control
     public PathView(GameMakerPath path, Workspace? workspace = null)
     {
         (_path, _workspace) = (path, workspace);
+        TouchNav.Attach(this, (scale, at) => { ZoomAt(at, scale); InvalidateVisual(); }, by => { _pan += by; InvalidateVisual(); });
         Name = "PathView";
         Classes.Add(SheetNav.PanClass);
         Height = 320;
@@ -214,6 +215,13 @@ public sealed class PathView : Control
         InvalidateVisual();
     }
 
+    private void ZoomAt(Point at, double factor)
+    {
+        var before = ToPath(at);
+        _zoom = Math.Clamp(_zoom * factor, 0.1, 64);
+        _pan += at - ToScreen(before); // keep the point under the pointer where it was
+    }
+
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
@@ -223,10 +231,7 @@ public sealed class PathView : Control
         if (side != 0) _pan += new Vector(side * WheelPan.Step, 0);
         if (e.Delta.Y != 0 && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
         {
-            var before = ToPath(at);
-            _zoom = Math.Clamp(_zoom * (e.Delta.Y > 0 ? 1.25 : 0.8), 0.1, 64);
-            var after = ToScreen(before);
-            _pan += at - after; // keep the point under the pointer where it was
+            ZoomAt(at, e.Delta.Y > 0 ? 1.25 : 0.8);
         }
         InvalidateVisual();
         e.Handled = true;
