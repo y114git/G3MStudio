@@ -383,7 +383,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
                 }
                 else
                 {
-                    var scale = 100.0 / UiSizing.Effective(Workspaces.Settings.Current.UiScale, G3MStudio.Theme.DialogSizing.ScreenOf(this));
+                    var scale = 1 / ZoomFactor;
                     Docking.FoldBottomForHeight((double.IsNaN(Height) || Height <= 0 ? Bounds.Height : Height) * scale);
                     if (AppCommands.Mobile) Docking.FoldRightForWidth((double.IsNaN(Width) || Width <= 0 ? Bounds.Width : Width) * scale);
                 }
