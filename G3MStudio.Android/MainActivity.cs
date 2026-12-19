@@ -38,5 +38,6 @@ public sealed class MainActivity : AvaloniaMainActivity
     }
 }
 
-[Application(Icon = "@mipmap/icon")]
+// Android 10 keeps plain file paths only with legacy storage; from 11 on the all-files permission gives them.
+[Application(Icon = "@mipmap/icon", RequestLegacyExternalStorage = true)]
 public sealed class StudioApplication(IntPtr javaReference, JniHandleOwnership transfer) : AvaloniaAndroidApplication<App>(javaReference, transfer);

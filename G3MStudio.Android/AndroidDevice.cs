@@ -18,7 +18,8 @@ internal static class AndroidDevice
 
     public static void Use(Activity activity)
     {
-        Mobile.Device.LocalPath = LocalPath;
+        // Without all-files access a path cannot be opened: the pick then goes through a copy in the cache.
+        Mobile.Device.LocalPath = uri => uri.IsFile || HasFileAccess(activity) ? LocalPath(uri) : null;
         Mobile.Device.HasFileAccess = () => HasFileAccess(activity);
         Mobile.Device.RequestFileAccess = () => RequestFileAccess(activity);
         Mobile.Device.Leave = () => activity.MoveTaskToBack(true);
@@ -53,8 +54,19 @@ internal static class AndroidDevice
     {
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
-            using var intent = new Intent(global::Android.Provider.Settings.ActionManageAppAllFilesAccessPermission, global::Android.Net.Uri.Parse("package:" + activity.PackageName));
-            activity.StartActivity(intent);
+            using var app = global::Android.Net.Uri.Parse("package:" + activity.PackageName);
+            using var intent = new Intent(global::Android.Provider.Settings.ActionManageAppAllFilesAccessPermission, app);
+            try
+            {
+                activity.StartActivity(intent);
+            }
+            catch (ActivityNotFoundException)
+            {
+                // Some builds (Android Go, TV) have no page for one app, only the list of all of them.
+                using var list = new Intent(global::Android.Provider.Settings.ActionManageAllFilesAccessPermission);
+                try { activity.StartActivity(list); }
+                catch (ActivityNotFoundException) { }
+            }
         }
         else
             ActivityCompat.RequestPermissions(activity, [Manifest.Permission.ReadExternalStorage, Manifest.Permission.WriteExternalStorage], 1);
@@ -81,7 +93,14 @@ internal static class AndroidDevice
 
     private static string? MediaPath(string id)
     {
-        using var cursor = global::Android.App.Application.Context.ContentResolver?.Query(global::Android.Provider.MediaStore.Files.GetContentUri("external")!, ["_data"], "_id=?", [id], null);
-        return cursor?.MoveToFirst() == true ? cursor.GetString(0) : null;
+        try
+        {
+            using var cursor = global::Android.App.Application.Context.ContentResolver?.Query(global::Android.Provider.MediaStore.Files.GetContentUri("external")!, ["_data"], "_id=?", [id], null);
+            return cursor?.MoveToFirst() == true && cursor.GetString(0) is { Length: > 0 } path ? path : null;
+        }
+        catch (Java.Lang.Exception)
+        {
+            return null; // a provider that refuses the query: the pick goes through a copy instead
+        }
     }
 }
