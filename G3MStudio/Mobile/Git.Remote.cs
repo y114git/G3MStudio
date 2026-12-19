@@ -172,7 +172,7 @@ internal static partial class Git
                 // Like git, match against the heads the remote has now, not the last fetch
                 if (repo.Network.Remotes[targetRemoteName] is { } listed)
                 {
-                    var heads = repo.Network.ListReferences(listed, CredentialsFromUrl).Select(r => r.CanonicalName).ToHashSet(StringComparer.Ordinal);
+                    var heads = repo.Network.ListReferences(listed.PushUrl ?? listed.Url, CredentialsFromUrl).Select(r => r.CanonicalName).ToHashSet(StringComparer.Ordinal);
                     matching = [.. repo.Branches.Where(b => !b.IsRemote && b.Tip is not null && heads.Contains(b.CanonicalName))];
                     if (matching.Count == 0)
                         return new GitResult(0, "", "No refs in common and none specified; doing nothing.\nPerhaps you should specify a branch.\n");
