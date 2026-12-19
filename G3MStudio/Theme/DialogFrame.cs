@@ -79,6 +79,8 @@ internal static class DialogFrame
                 Content = content,
                 HorizontalScrollBarVisibility = scroll == DialogScroll.Both ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                // On touch the floating bar stays shown and covers the right edge of the content; a fixed one takes its own strip.
+                AllowAutoHide = !Core.Commands.AppCommands.Mobile,
             };
         }
 
