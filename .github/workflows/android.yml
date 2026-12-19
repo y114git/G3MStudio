@@ -54,6 +54,10 @@ jobs:
           ref: android
           path: G3MLib
 
+      # Outside the Studio folder, so the G3MLib build does not pick up Studio's Directory.Build files
+      - name: Move G3MLib next to the Studio folder
+        run: mv G3MLib ../G3MLib
+
       # LibGit2Sharp has no Android build of libgit2; the runner image has the NDK and cmake.
       - name: Build libgit2
         run: |
@@ -62,7 +66,7 @@ jobs:
 
       # The project already sets the apk package format; Release builds are signed with the debug key unless a keystore is given.
       - name: Build
-        run: dotnet build G3MStudio.Android/G3MStudio.Android.csproj -c Release -p:G3MLibProject=${{ github.workspace }}/G3MLib/G3MLib/G3MLib.csproj
+        run: dotnet build G3MStudio.Android/G3MStudio.Android.csproj -c Release -p:G3MLibProject=${{ github.workspace }}/../G3MLib/G3MLib/G3MLib.csproj
 
       - uses: actions/upload-artifact@v7
         with:
