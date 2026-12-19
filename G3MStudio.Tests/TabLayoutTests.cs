@@ -102,6 +102,8 @@ public sealed class TabLayoutTests
         foreach (var visual in window.GetVisualDescendants().OfType<Control>())
         {
             if (!Targets.Any(t => t.IsInstanceOfType(visual)) || !visual.IsEffectivelyVisible || visual.Bounds.Width < 1 || visual.Bounds.Height < 1) continue;
+            // A folded dock hides its chrome on purpose; it comes back with the dock.
+            if (visual.GetVisualAncestors().Any(a => a is StyledElement { DataContext: Dock.Model.Controls.IToolDock { Proportion: <= G3MStudio.Docking.StudioDock.FoldedShare } })) continue;
             var rect = Where(visual, window);
             var inside = client;
             var scrollers = new List<ScrollViewer>();
@@ -111,8 +113,7 @@ public sealed class TabLayoutTests
                 if (ancestor is ScrollViewer || ancestor.ClipToBounds && ancestor is not Window) inside = inside.Intersect(Where(ancestor, window).Inflate(1));
             }
 
-            // A strip of a few px is a folded dock: its chrome is hidden on purpose and comes back with the dock.
-            if (inside.Height <= 3 || inside.Width <= 3 || inside.Contains(rect) || scrollers.Any(s => CanScroll(s, rect, Where(s, window)))) continue;
+            if (inside.Contains(rect) || scrollers.Any(s => CanScroll(s, rect, Where(s, window)))) continue;
             yield return $"{visual.GetType().Name} '{visual.Name}' at {rect} is outside {inside} and nothing scrolls to it [{string.Join("; ", scrollers.Select(x => $"{x.GetType().Name} {x.Name} ext {x.Extent} view {x.Viewport} v={x.VerticalScrollBarVisibility}"))}]";
         }
     }

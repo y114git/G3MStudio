@@ -70,7 +70,7 @@ public sealed partial class StudioDock
     /// <summary>The default layout of a short window: the bottom dock starts folded so the editors keep the height. A layout the user saved is not passed through here.</summary>
     public void FoldBottomForHeight(double layoutHeight)
     {
-        if (layoutHeight < UiSizing.FoldBottomBelow && SideOf("bottom") is { } dock && dock.Proportion > FoldedShare) Apply(dock);
+        if (layoutHeight > 0 && layoutHeight < UiSizing.FoldBottomBelow && SideOf("bottom") is { } dock && dock.Proportion > FoldedShare) Apply(dock);
     }
 
     private void Apply(IToolDock dock)
