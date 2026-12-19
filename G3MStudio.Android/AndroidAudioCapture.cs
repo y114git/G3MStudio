@@ -48,16 +48,23 @@ internal sealed class AndroidAudioCapture : IAudioCapture
         _record = new AudioRecord(AudioSource.Mic, IAudioCapture.SampleRate, ChannelIn.Mono, Encoding.Pcm16bit, Math.Max(size, IAudioCapture.SampleRate));
         if (_record.State == State.Initialized) return;
         _record.Release();
+        _record.Dispose();
         throw new CaptureException(CaptureFailure.Busy);
     }
 
     public bool IsCapturing => !_disposed && _record.RecordingState == RecordState.Recording;
 
-    public void Start() => _record.StartRecording();
+    // Another app holding the microphone makes Android throw its own exception, which the recorder would not catch.
+    public void Start()
+    {
+        try { _record.StartRecording(); }
+        catch (Java.Lang.IllegalStateException) { throw new CaptureException(CaptureFailure.Busy); }
+    }
 
     public void Stop()
     {
-        if (!_disposed) _record.Stop();
+        try { if (!_disposed) _record.Stop(); }
+        catch (Java.Lang.IllegalStateException) { } // never started, so there is nothing to stop
     }
 
     public int Read(Span<short> buffer)
