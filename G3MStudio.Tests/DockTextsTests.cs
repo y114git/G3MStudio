@@ -23,6 +23,9 @@ public sealed class DockTextsTests
                 Loc.Current.SetLanguage("ru");
                 Assert.True(Application.Current!.TryGetResource("DocumentTabStripItemCloseAllTabsString", Application.Current.ActualThemeVariant, out var text));
                 Assert.Equal("Закрыть все вкладки", text);
+                // The tool tab menu (Float, Dock, Auto hide...) is translated too
+                Assert.True(Application.Current.TryGetResource("ToolTabStripItemFloatString", Application.Current.ActualThemeVariant, out var tool));
+                Assert.Equal("Открепить", tool);
                 var strip = window.GetVisualDescendants().OfType<Dock.Avalonia.Controls.DocumentTabStripItem>().FirstOrDefault();
                 if (strip?.ContextMenu is { } menu)
                 {
@@ -33,7 +36,7 @@ public sealed class DockTextsTests
                 Loc.Current.SetLanguage("en");
                 Application.Current.TryGetResource("DocumentTabStripItemCloseAllTabsString", Application.Current.ActualThemeVariant, out text);
                 Assert.Equal("Close all tabs", text);
-                Assert.Equal(29, DockTexts.Keys.Length);
+                Assert.Equal(41, DockTexts.Keys.Length);
             }
             finally
             {
