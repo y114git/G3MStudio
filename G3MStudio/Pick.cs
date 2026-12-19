@@ -11,12 +11,34 @@ internal static class Pick
     private static WeakReference<MainWindow>? _window; // weak: a static must not keep a closed window and its language bindings alive
 
     /// <summary>The window that owns the user data calls this once; until then (and in tests without a window) the pickers start in their default place.</summary>
-    public static void Use(LastFolder last, MainWindow? window = null) => (_last, _window) = (last, window is null ? null : new(window));
+    public static void Use(LastFolder last, MainWindow? window = null)
+    {
+        (_last, _window) = (last, window is null ? null : new(window));
+#if MOBILE
+        Mobile.PickedCopies.WriteBackFailed = copy => Avalonia.Threading.Dispatcher.UIThread.Post(() => Tell(Core.Notifications.NotificationLevel.Error, Loc.Current.Format("app.pickWriteBackFailed", ("path", copy))));
+#endif
+    }
+
+    private static void Tell(Core.Notifications.NotificationLevel level, string text)
+    {
+        if (_window?.TryGetTarget(out var window) == true) window.Notify(level, text);
+    }
+
+#if MOBILE
+    // Files of a cloud drive or another app have no path: they are used through a copy that is sent back when written.
+    private static async Task<IReadOnlyList<IStorageFile>> LocalAsync(IStorageProvider storage, IReadOnlyList<IStorageFile> files, bool read)
+    {
+        if (files.All(f => f.TryGetLocalPath() is not null)) return files;
+        var local = await Task.WhenAll(files.Select(f => Mobile.PickedCopies.LocalAsync(storage, f, read)));
+        if (local.Any(f => f.TryGetLocalPath() is not null && !files.Contains(f))) Tell(Core.Notifications.NotificationLevel.Info, Loc.Current["app.pickCopied"]);
+        return local;
+    }
+#endif
 
     // A phone picker can hand over a file of a cloud or app storage that has no path; every caller then stops, so one message here says why.
     private static void Check(IEnumerable<IStorageItem> items)
     {
-        if (items.Any(i => i.TryGetLocalPath() is null) && _window?.TryGetTarget(out var window) == true) window.Notify(Core.Notifications.NotificationLevel.Warning, Loc.Current["app.pickNotLocal"]);
+        if (items.Any(i => i.TryGetLocalPath() is null)) Tell(Core.Notifications.NotificationLevel.Warning, Loc.Current["app.pickNotLocal"]);
     }
 
     private static async Task<IStorageFolder?> StartAsync(IStorageProvider storage) =>
@@ -30,6 +52,9 @@ internal static class Pick
         options.FileTypeFilter = null;
 #endif
         var files = await storage.OpenFilePickerAsync(options);
+#if MOBILE
+        files = await LocalAsync(storage, files, read: true);
+#endif
         Check(files);
         if (files.Count > 0) _last?.Remember(files[0].TryGetLocalPath());
         return files;
@@ -39,6 +64,9 @@ internal static class Pick
     {
         options.SuggestedStartLocation ??= await StartAsync(storage);
         var file = await storage.SaveFilePickerAsync(options);
+#if MOBILE
+        if (file is not null) file = (await LocalAsync(storage, [file], read: false))[0];
+#endif
         if (file is not null) Check([file]);
         if (file is not null) _last?.Remember(file.TryGetLocalPath());
         return file;
