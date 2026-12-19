@@ -83,7 +83,12 @@ public sealed partial class StudioDock
         {
 #if MOBILE
             // Phones and tablets have no windows: a floated panel is drawn inside the app.
-            if (layout is IRootDock root) root.FloatingWindowHostMode = DockFloatingWindowHostMode.Managed;
+            if (layout is IRootDock root)
+            {
+                root.FloatingWindowHostMode = DockFloatingWindowHostMode.Managed;
+                // A short screen needs every row: the tab strip under a panel names it, and the side handles and the Layout menu fold or show it.
+                foreach (var dock in All(root).OfType<IToolDock>()) dock.GripMode = GripMode.Hidden;
+            }
 #else
             HostWindowLocator = new Dictionary<string, Func<IHostWindow?>> { [nameof(IDockWindow)] = FloatWindow };
 #endif

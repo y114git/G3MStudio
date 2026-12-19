@@ -50,6 +50,7 @@ public sealed class DockDefaultTests
                 window.Docking.FoldRightForWidth(layoutWidth);
                 Assert.Equal(folded, window.Docking.IsFolded("right"));
                 Assert.False(window.Docking.IsFolded("left"));
+                Assert.Equal(folded ? Core.Settings.UiSizing.NarrowExplorerShare : Core.Settings.UiSizing.ExplorerShare, window.Docking.Find<Dock.Model.Controls.IToolDock>("LeftDock")!.Proportion, 3);
             }
             finally { window.Close(); }
         });

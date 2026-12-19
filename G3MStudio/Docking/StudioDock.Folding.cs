@@ -76,7 +76,12 @@ public sealed partial class StudioDock
     /// <summary>The default layout of a narrow touch screen: the Inspector starts folded so the editor keeps the width; it opens from its edge button.</summary>
     public void FoldRightForWidth(double layoutWidth)
     {
-        if (layoutWidth > 0 && layoutWidth < UiSizing.FoldInspectorBelow && SideOf("right") is { } dock && dock.Proportion > FoldedShare) Apply(dock);
+        if (layoutWidth <= 0 || layoutWidth >= UiSizing.FoldInspectorBelow || SideOf("right") is not { } dock || dock.Proportion <= FoldedShare) return;
+        Apply(dock);
+        // The Explorer takes some of the room, so its toolbar keeps touch-sized buttons on one line.
+        if (SideOf("left") is not { } left || left.Proportion <= FoldedShare) return;
+        left.Proportion = left.CollapsedProportion = UiSizing.NarrowExplorerShare;
+        Balance();
     }
 
     private void Apply(IToolDock dock)

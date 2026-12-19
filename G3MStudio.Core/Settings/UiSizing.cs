@@ -28,8 +28,9 @@ public static class UiSizing
     public const string Compact = "Compact";
     public const string Comfortable = "Comfortable";
     public const string Spacious = "Spacious";
+    public const string Touch = "Touch";
 
-    public static readonly string[] Densities = [Compact, Comfortable, Spacious];
+    public static readonly string[] Densities = [Compact, Comfortable, Spacious, Touch];
 
     public static string NormalDensity(string? density) => Densities.FirstOrDefault(d => d == density) ?? Comfortable;
 
@@ -64,6 +65,7 @@ public static class UiSizing
     public const double WindowShare = 0.85;
     public const double ExplorerShare = 0.19;
     public const double InspectorShare = 0.19;
+    public const double NarrowExplorerShare = 0.27;
     public const double BottomShare = 0.18;
 
     /// <summary>A window shorter than this (in layout px, after the interface scale) starts with the bottom dock folded; its panels open from the View menu.</summary>
