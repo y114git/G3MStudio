@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using G3MStudio.Commands;
 using G3MStudio.Core.Commands;
 using G3MStudio.Core.Notifications;
 using G3MStudio.Core.Settings;
@@ -105,7 +104,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         Telemetry.KnowCommands(Registry.All.Select(c => c.Id));
         BuildMenu();
         InitPlugins();
-        Registry.ShortcutChanged += id => { if (_menuItems.TryGetValue(id, out var item)) item.InputGesture = Shortcuts.Parse(Registry.Get(id).Shortcut); };
+        Registry.ShortcutChanged += id => { if (_menuItems.TryGetValue(id, out var item)) item.InputGesture = MenuGesture(Registry.Get(id).Shortcut); };
         Start.Bind(workspaces.Recent);
         workspaces.Recent.Changed += RefreshRecentMenu;
         RefreshRecentMenu();

@@ -23,7 +23,7 @@ public sealed partial class MainWindow
     {
         var command = Registry.Get(id);
         var title = Loc.Current[AppCommands.TitleKey(id)];
-        var item = new MenuItem { Header = title, InputGesture = Shortcuts.Parse(command.Shortcut), Command = new RegistryCommand(Registry, command) };
+        var item = new MenuItem { Header = title, InputGesture = MenuGesture(command.Shortcut), Command = new RegistryCommand(Registry, command) };
         ToolTip.SetTip(item, KeyTips.For(Registry, id, title));
         return item;
     }

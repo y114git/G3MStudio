@@ -15,6 +15,9 @@ public sealed partial class MainWindow
 
     internal MenuOverflow Bar => field ??= new MenuOverflow(MainMenu);
 
+    // Only the label: a phone has no keys to press, and the column of shortcuts costs menu width. The bindings keep working with a hardware keyboard.
+    private static Avalonia.Input.KeyGesture? MenuGesture(string? shortcut) => AppCommands.Mobile ? null : Shortcuts.Parse(shortcut);
+
     private void BuildMenu()
     {
         foreach (var (titleKey, ids) in AppCommands.Menus)
@@ -34,7 +37,7 @@ public sealed partial class MainWindow
                 }
 
                 if (Registry.Find(id) is not { } command) continue; // not on this system
-                var item = new MenuItem { Command = new RegistryCommand(Registry, command), InputGesture = Shortcuts.Parse(command.Shortcut) };
+                var item = new MenuItem { Command = new RegistryCommand(Registry, command), InputGesture = MenuGesture(command.Shortcut) };
                 _menuItems[id] = item;
                 AutomationProperties.SetAutomationId(item, id);
                 item.Bind(MenuItem.HeaderProperty, Tr(AppCommands.TitleKey(id)));
