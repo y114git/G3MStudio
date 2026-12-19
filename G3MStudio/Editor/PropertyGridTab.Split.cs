@@ -16,7 +16,7 @@ public sealed partial class PropertyGridTab
         var split = new Grid { RowDefinitions = { top, new RowDefinition(GridLength.Auto), bottom } };
         var splitter = new GridSplitter { Name = "PropertySplitter", Height = 5, HorizontalAlignment = HorizontalAlignment.Stretch, ResizeDirection = GridResizeDirection.Rows };
         ToolTip.SetTip(splitter, Loc.Current["fonts.dragResize"]);
-        // A header that is not tall takes the room its content needs, at most 60% of the tab, and scrolls beyond that, until the user drags the splitter (a sound player is short: no cap).
+        // A header that is not tall takes the room its content needs, at most 60% of the tab, and scrolls beyond that, until the user drags the splitter (a sound player is short: no cap, except on a phone, where it is not).
         // The cap is also set on the scroller itself: a row limit alone leaves the scroller measured at its full height with nothing to scroll.
         // It never scrolls sideways (the content wraps or ends in an ellipsis instead of being cut), and the right padding keeps the overlay scroll bar off the content.
         Control? stacked = header is RoomPreview or SpriteEditorView or TexturePagePreview or TextureItemView or PathEditor or CurveEditor ? null : new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 14, 0), Content = header };
@@ -24,7 +24,7 @@ public sealed partial class PropertyGridTab
         // The property list keeps the height the user gave it and the header takes what is left; the height is kept per editor type.
         var (key, sized) = ("properties." + type, false);
         // Below the room the rows need, the whole tab scrolls instead of cutting the lower part (the header and the list keep their minimum height).
-        double Needed() => tall || sized ? top.MinHeight + 5 + bottom.MinHeight : header is SoundPlayerView ? header.DesiredSize.Height + 5 + bottom.MinHeight : bottom.MinHeight / 0.4;
+        double Needed() => tall || sized ? top.MinHeight + 5 + bottom.MinHeight : header is SoundPlayerView && !Core.Commands.AppCommands.Mobile ? header.DesiredSize.Height + 5 + bottom.MinHeight : bottom.MinHeight / 0.4;
         void Fit() => split.Height = Math.Max(page.Bounds.Height, Needed());
         void Give(double height)
         {
@@ -46,7 +46,7 @@ public sealed partial class PropertyGridTab
         split.SizeChanged += (_, e) =>
         {
             if (sized) bottom.MaxHeight = Math.Max(bottom.MinHeight, e.NewSize.Height - top.MinHeight - 5);
-            else if (!tall && header is not SoundPlayerView) top.MaxHeight = (stacked ?? header).MaxHeight = e.NewSize.Height * 0.6;
+            else if (!tall && (header is not SoundPlayerView || Core.Commands.AppCommands.Mobile)) top.MaxHeight = (stacked ?? header).MaxHeight = e.NewSize.Height * 0.6;
         };
         // The room's toolbar wraps onto more rows in a narrow tab: its row keeps the room the toolbar and a usable canvas need, and the tab scrolls beyond that.
         if (header is RoomPreview room)

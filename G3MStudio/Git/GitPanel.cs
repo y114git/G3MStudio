@@ -33,10 +33,21 @@ public sealed partial class GitPanel : UserControl
     {
         _environment = environment;
         var buttons = new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Children = { _stage, _unstage, _refresh, _commit } };
-        // The message box and the buttons stay at the bottom of the panel while the changes and the log scroll above them.
-        var actions = new StackPanel { Margin = new Avalonia.Thickness(8, 0, 8, 8), Spacing = 6, Children = { _message, buttons } };
-        DockPanel.SetDock(actions, Avalonia.Controls.Dock.Bottom);
-        Content = new DockPanel { Children = { actions, new ScrollViewer { Content = new StackPanel { Margin = new Avalonia.Thickness(8), Spacing = 6, Children = { _info, _init, BuildRemoteBars(), _changes, _diff, _log } } } } };
+        var body = new StackPanel { Margin = new Avalonia.Thickness(8), Spacing = 6, Children = { _info, _init, BuildRemoteBars(), _changes, _diff, _log } };
+        var actions = new StackPanel { Spacing = 6, Children = { _message, buttons } };
+        // A landscape phone leaves the bottom dock too short for fixed actions, so they scroll with the rest, right under the changes
+        if (Core.Commands.AppCommands.Mobile)
+        {
+            body.Children.Insert(body.Children.IndexOf(_changes) + 1, actions);
+            Content = new ScrollViewer { Content = body };
+        }
+        else
+        {
+            // The message box and the buttons stay at the bottom of the panel while the changes and the log scroll above them.
+            actions.Margin = new Avalonia.Thickness(8, 0, 8, 8);
+            DockPanel.SetDock(actions, Avalonia.Controls.Dock.Bottom);
+            Content = new DockPanel { Children = { actions, new ScrollViewer { Content = body } } };
+        }
         _init.Click += async (_, _) => await RunAsync(g => g.InitAsync());
         _stage.Click += async (_, _) => await RunAsync(g => g.StageAllAsync());
         _unstage.Click += async (_, _) => await RunAsync(g => g.UnstageAllAsync());
