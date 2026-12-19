@@ -21,9 +21,9 @@ public sealed partial class MainWindow
 
     private Task<string?> PickPatchFile(string title, bool save, string? extension = null) => FilePicker?.Invoke(title, save) ?? PickFileCoreAsync(title, save, extension ?? PatchExtension);
 
-    // Android's picker shows no title, so the name is the only hint of what gets saved. The open file's own name is never offered, so one tap cannot overwrite it.
+    // Android's picker shows no title, so the name is the only hint of what gets saved. The pickers add the extension themselves. The open file's own name is never offered, so one tap cannot overwrite it.
     internal static string? SuggestedName(string? openPath, string extension) =>
-        openPath is { } path && !Path.GetExtension(path).Equals(extension, StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(path) + extension : null;
+        openPath is { } path && !Path.GetExtension(path).Equals(extension, StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(path) : null;
 
     private async Task<string?> PickFileCoreAsync(string title, bool save, string extension)
     {
