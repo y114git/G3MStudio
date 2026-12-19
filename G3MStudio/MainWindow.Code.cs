@@ -13,7 +13,8 @@ public sealed partial class MainWindow
 
     public void CodeCommand(string id) => ActiveCodeTab?.Run(id);
 
-    public void DesktopOnly(string id) => Notify(NotificationLevel.Warning, Loc.Current.Format("app.desktopOnly", ("command", Loc.Current[Core.Commands.AppCommands.TitleKey(id)])));
+    // The menu title's "..." does not belong in the middle of the sentence.
+    public void DesktopOnly(string id) => Notify(NotificationLevel.Warning, Loc.Current.Format("app.desktopOnly", ("command", Loc.Current[Core.Commands.AppCommands.TitleKey(id)].TrimEnd('.', '…'))));
 
     /// <summary>Wires the window-level requests of a code editor: opening, find usages, rename and hover pictures.</summary>
     private void ConnectCodeTab(CodeEditorTab editor, Workspace workspace)
