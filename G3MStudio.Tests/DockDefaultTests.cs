@@ -1,6 +1,6 @@
 namespace G3MStudio.Tests;
 
-/// <summary>The default dock layout keeps the editors tall: a smaller bottom dock, folded in a window shorter than 700 layout px.</summary>
+/// <summary>The default dock layout keeps the editors tall: a smaller bottom dock, folded in a window shorter than 700 layout px (0 is the automatic scale).</summary>
 public sealed class DockDefaultTests
 {
     [Theory]
@@ -8,6 +8,7 @@ public sealed class DockDefaultTests
     [InlineData(125, 1536, 864, true)]
     [InlineData(150, 1280, 720, true)]
     [InlineData(200, 960, 540, true)]
+    [InlineData(0, 960, 540, true)]
     public async Task TheBottomDockStartsFoldedOnlyInAShortWindow(int uiScale, int width, int height, bool folded)
     {
         using var dir = new TempDir();

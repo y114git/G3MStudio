@@ -111,7 +111,8 @@ public sealed class TabLayoutTests
                 if (ancestor is ScrollViewer || ancestor.ClipToBounds && ancestor is not Window) inside = inside.Intersect(Where(ancestor, window).Inflate(1));
             }
 
-            if (inside.Contains(rect) || scrollers.Any(s => CanScroll(s, rect, Where(s, window)))) continue;
+            // A strip of a few px is a folded dock: its chrome is hidden on purpose and comes back with the dock.
+            if (inside.Height <= 3 || inside.Width <= 3 || inside.Contains(rect) || scrollers.Any(s => CanScroll(s, rect, Where(s, window)))) continue;
             yield return $"{visual.GetType().Name} '{visual.Name}' at {rect} is outside {inside} and nothing scrolls to it [{string.Join("; ", scrollers.Select(x => $"{x.GetType().Name} {x.Name} ext {x.Extent} view {x.Viewport} v={x.VerticalScrollBarVisibility}"))}]";
         }
     }
