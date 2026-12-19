@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using G3MStudio.Core.Localization;
 using QuestPatcher.Zip;
 
 namespace G3MStudio.Core.Packages;
@@ -26,11 +27,11 @@ internal sealed class ZipRewrite
         zip.ReadExactly(tail);
         var end = tail.Length - 22;
         while (end >= 0 && BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end)) != 0x06054b50) end--;
-        if (end < 0) throw new InvalidDataException("The package is not a ZIP file.");
+        if (end < 0) throw new InvalidDataException(Localizer.Current["apkText.notZip"]);
         var count = BinaryPrimitives.ReadUInt16LittleEndian(tail.AsSpan(end + 10));
         var size = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 12));
         var offset = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 16));
-        if (count == ushort.MaxValue || offset == uint.MaxValue) throw new InvalidDataException("ZIP64 packages are not supported.");
+        if (count == ushort.MaxValue || offset == uint.MaxValue) throw new InvalidDataException(Localizer.Current["apkText.largeZipUnsupported"]);
         var directory = new byte[size];
         zip.Seek(offset, SeekOrigin.Begin);
         zip.ReadExactly(directory);
@@ -38,7 +39,7 @@ internal sealed class ZipRewrite
         for (var at = 0; entries.Count < count;)
         {
             var d = directory.AsSpan(at);
-            if (BinaryPrimitives.ReadUInt32LittleEndian(d) != 0x02014b50) throw new InvalidDataException("The package directory is damaged.");
+            if (BinaryPrimitives.ReadUInt32LittleEndian(d) != 0x02014b50) throw new InvalidDataException(Localizer.Current["apkText.directoryDamaged"]);
             var nameLength = BinaryPrimitives.ReadUInt16LittleEndian(d[28..]);
             entries.Add(new Entry(Encoding.UTF8.GetString(d.Slice(46, nameLength)), BinaryPrimitives.ReadUInt16LittleEndian(d[10..]), BinaryPrimitives.ReadUInt16LittleEndian(d[12..]),
                 BinaryPrimitives.ReadUInt16LittleEndian(d[14..]), BinaryPrimitives.ReadUInt32LittleEndian(d[16..]), BinaryPrimitives.ReadUInt32LittleEndian(d[20..]),
@@ -108,7 +109,7 @@ internal sealed class ZipRewrite
             _output.Write(name);
         }
 
-        if (_written.Count >= ushort.MaxValue) throw new IOException("The package has too many files for a ZIP file without ZIP64.");
+        if (_written.Count >= ushort.MaxValue) throw new IOException(Localizer.Current["apkText.tooManyFiles"]);
         var e = new byte[22];
         BinaryPrimitives.WriteUInt32LittleEndian(e, 0x06054b50);
         BinaryPrimitives.WriteUInt16LittleEndian(e.AsSpan(8), (ushort)_written.Count);
@@ -155,7 +156,7 @@ internal sealed class ZipRewrite
         BinaryPrimitives.WriteUInt32LittleEndian(span[8..], Checked(entry.Size));
     }
 
-    private static uint Checked(long value) => value <= uint.MaxValue ? (uint)value : throw new IOException("The package is larger than 4 GB, which needs ZIP64.");
+    private static uint Checked(long value) => value <= uint.MaxValue ? (uint)value : throw new IOException(Localizer.Current["apkText.tooLarge"]);
 
     private static void CopyBytes(Stream from, Stream to, long count)
     {
@@ -163,7 +164,7 @@ internal sealed class ZipRewrite
         while (count > 0)
         {
             var read = from.Read(buffer, 0, (int)Math.Min(buffer.Length, count));
-            if (read == 0) throw new EndOfStreamException("The package ends inside a file.");
+            if (read == 0) throw new EndOfStreamException(Localizer.Current["apkText.truncated"]);
             to.Write(buffer, 0, read);
             count -= read;
         }

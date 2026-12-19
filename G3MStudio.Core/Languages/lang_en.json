@@ -4998,5 +4998,18 @@
     "built": "Built {name}. Its signature is new: back up the game's saves, then uninstall the original game before you install it.",
     "buildFailed": "Could not build the package: {reason}",
     "fileType": "Android package"
+  },
+  "apkText": {
+    "folderExists": "{folder} already exists and was not unpacked by G3MStudio.",
+    "entryOutside": "{entry} points outside the package.",
+    "notUnpacked": "{folder} is not an unpacked package.",
+    "noPrivateKey": "The keystore holds no private key.",
+    "rsaOnly": "Only RSA keys can sign the package.",
+    "notZip": "The package is not a ZIP file.",
+    "largeZipUnsupported": "ZIP64 packages are not supported.",
+    "directoryDamaged": "The package directory is damaged.",
+    "tooManyFiles": "The package has too many files for a ZIP file without ZIP64.",
+    "tooLarge": "The package is larger than 4 GB, which needs ZIP64.",
+    "truncated": "The package ends inside a file."
   }
 }

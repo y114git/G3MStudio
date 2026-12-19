@@ -4998,5 +4998,18 @@
     "built": "已生成 {name}。它的签名是新的：请先备份游戏存档，再卸载原版游戏后安装。",
     "buildFailed": "无法生成安装包：{reason}",
     "fileType": "Android 安装包"
+  },
+  "apkText": {
+    "folderExists": "{folder} 已存在，且不是由 G3MStudio 解包的。",
+    "entryOutside": "{entry} 指向安装包之外。",
+    "notUnpacked": "{folder} 不是已解包的安装包。",
+    "noPrivateKey": "密钥库中没有私钥。",
+    "rsaOnly": "只有 RSA 密钥才能为安装包签名。",
+    "notZip": "该安装包不是 ZIP 文件。",
+    "largeZipUnsupported": "不支持 ZIP64 安装包。",
+    "directoryDamaged": "安装包目录已损坏。",
+    "tooManyFiles": "该安装包中的文件过多，超出不含 ZIP64 的 ZIP 文件限制。",
+    "tooLarge": "该安装包大于 4 GB，需要使用 ZIP64。",
+    "truncated": "安装包在某个文件中间结束。"
   }
 }

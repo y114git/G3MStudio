@@ -4998,5 +4998,18 @@
     "built": "Se creó {name}. Su firma es nueva: haz una copia de seguridad de las partidas guardadas y desinstala el juego original antes de instalarlo.",
     "buildFailed": "No se pudo crear el paquete: {reason}",
     "fileType": "Paquete de Android"
+  },
+  "apkText": {
+    "folderExists": "{folder} ya existe y no fue desempaquetada por G3MStudio.",
+    "entryOutside": "{entry} apunta fuera del paquete.",
+    "notUnpacked": "{folder} no es un paquete desempaquetado.",
+    "noPrivateKey": "El almacén de claves no contiene ninguna clave privada.",
+    "rsaOnly": "Solo las claves RSA pueden firmar el paquete.",
+    "notZip": "El paquete no es un archivo ZIP.",
+    "largeZipUnsupported": "No se admiten paquetes ZIP64.",
+    "directoryDamaged": "El directorio del paquete está dañado.",
+    "tooManyFiles": "El paquete tiene demasiados archivos para un archivo ZIP sin ZIP64.",
+    "tooLarge": "El paquete supera los 4 GB, lo que requiere ZIP64.",
+    "truncated": "El paquete termina dentro de un archivo."
   }
 }

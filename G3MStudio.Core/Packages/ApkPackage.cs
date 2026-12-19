@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using G3MStudio.Core.Localization;
 using QuestPatcher.Zip;
 
 namespace G3MStudio.Core.Packages;
@@ -47,7 +48,7 @@ public static class ApkPackage
         apk = Path.GetFullPath(apk);
         var folder = FolderFor(apk);
         if (Read(folder) is { } earlier && string.Equals(earlier.Apk, apk, StringComparison.OrdinalIgnoreCase)) return folder;
-        if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) throw new IOException($"{folder} already exists and was not unpacked by G3MStudio.");
+        if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) throw new IOException(Localizer.Current.Format("apkText.folderExists", ("folder", folder)));
         var root = Directory.CreateDirectory(folder).FullName + Path.DirectorySeparatorChar;
         var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
         using var zip = ZipFile.OpenRead(apk);
@@ -58,7 +59,7 @@ public static class ApkPackage
             if (entry.FullName.EndsWith('/') || IsSignature(entry.FullName)) continue;
             var target = Path.GetFullPath(Path.Combine(root, entry.FullName));
             // Exact comparison: on case-sensitive systems a sibling folder may differ only in case.
-            if (!target.StartsWith(root, StringComparison.Ordinal)) throw new InvalidDataException($"{entry.FullName} points outside the package.");
+            if (!target.StartsWith(root, StringComparison.Ordinal)) throw new InvalidDataException(Localizer.Current.Format("apkText.entryOutside", ("entry", entry.FullName)));
             new FileInfo(target).Directory?.Create();
             entry.ExtractToFile(target, overwrite: true);
             var file = new FileInfo(target);
@@ -73,7 +74,7 @@ public static class ApkPackage
     /// <summary>Writes the modded package and returns its path. <paramref name="certificatePem"/> holds the certificate and its RSA key.</summary>
     public static async Task<string> BuildAsync(string folder, string certificatePem, CancellationToken cancellationToken = default)
     {
-        var manifest = Read(folder) ?? throw new InvalidOperationException($"{folder} is not an unpacked package.");
+        var manifest = Read(folder) ?? throw new InvalidOperationException(Localizer.Current.Format("apkText.notUnpacked", ("folder", folder)));
         var output = OutputFor(manifest.Apk);
         var temp = output + ".tmp";
         try
@@ -154,9 +155,9 @@ public static class ApkPackage
         if (jks)
         {
             using (var stream = File.OpenRead(file)) store.Load(stream, (password ?? "").ToCharArray());
-            var alias = store.Aliases.FirstOrDefault(store.IsKeyEntry) ?? throw new CryptographicException("The keystore holds no private key.");
+            var alias = store.Aliases.FirstOrDefault(store.IsKeyEntry) ?? throw new CryptographicException(Localizer.Current["apkText.noPrivateKey"]);
             if (store.GetKey(alias, (password ?? "").ToCharArray()) is not Org.BouncyCastle.Crypto.Parameters.RsaKeyParameters key)
-                throw new CryptographicException("Only RSA keys can sign the package.");
+                throw new CryptographicException(Localizer.Current["apkText.rsaOnly"]);
             using var certificate = X509CertificateLoader.LoadCertificate(store.GetCertificate(alias).GetEncoded());
             using var rsa = RSA.Create();
             rsa.ImportPkcs8PrivateKey(Org.BouncyCastle.Pkcs.PrivateKeyInfoFactory.CreatePrivateKeyInfo(key).GetEncoded(), out _);
@@ -169,7 +170,7 @@ public static class ApkPackage
 
     private static string Pem(X509Certificate2 certificate)
     {
-        using var rsa = certificate.GetRSAPrivateKey() ?? throw new CryptographicException("Only RSA keys can sign the package.");
+        using var rsa = certificate.GetRSAPrivateKey() ?? throw new CryptographicException(Localizer.Current["apkText.rsaOnly"]);
         return Pem(certificate, rsa);
     }
 

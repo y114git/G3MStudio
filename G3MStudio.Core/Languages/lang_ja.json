@@ -4998,5 +4998,18 @@
     "built": "{name} をビルドしました。署名が新しいため、ゲームのセーブデータをバックアップしてから、インストールする前に元のゲームをアンインストールしてください。",
     "buildFailed": "パッケージをビルドできませんでした: {reason}",
     "fileType": "Android パッケージ"
+  },
+  "apkText": {
+    "folderExists": "{folder} は既に存在し、G3MStudio で展開されたものではありません。",
+    "entryOutside": "{entry} はパッケージの外を指しています。",
+    "notUnpacked": "{folder} は展開されたパッケージではありません。",
+    "noPrivateKey": "キーストアに秘密キーが含まれていません。",
+    "rsaOnly": "パッケージに署名できるのは RSA キーだけです。",
+    "notZip": "このパッケージは ZIP ファイルではありません。",
+    "largeZipUnsupported": "ZIP64 パッケージには対応していません。",
+    "directoryDamaged": "パッケージのディレクトリが破損しています。",
+    "tooManyFiles": "ZIP64 なしの ZIP ファイルとしては、パッケージ内のファイル数が多すぎます。",
+    "tooLarge": "パッケージが 4 GB を超えているため、ZIP64 が必要です。",
+    "truncated": "パッケージがファイルの途中で終わっています。"
   }
 }

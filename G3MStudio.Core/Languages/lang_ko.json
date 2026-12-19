@@ -4998,5 +4998,18 @@
     "built": "{name}을(를) 빌드했습니다. 서명이 새로 바뀌었으므로 게임 저장 데이터를 백업한 뒤, 설치하기 전에 원래 게임을 제거하세요.",
     "buildFailed": "패키지를 빌드하지 못했습니다: {reason}",
     "fileType": "Android 패키지"
+  },
+  "apkText": {
+    "folderExists": "{folder}은(는) 이미 존재하며 G3MStudio에서 압축을 푼 폴더가 아닙니다.",
+    "entryOutside": "{entry}은(는) 패키지 바깥을 가리킵니다.",
+    "notUnpacked": "{folder}은(는) 압축을 푼 패키지가 아닙니다.",
+    "noPrivateKey": "키스토어에 개인 키가 없습니다.",
+    "rsaOnly": "RSA 키로만 패키지에 서명할 수 있습니다.",
+    "notZip": "패키지가 ZIP 파일이 아닙니다.",
+    "largeZipUnsupported": "ZIP64 패키지는 지원하지 않습니다.",
+    "directoryDamaged": "패키지 디렉터리가 손상되었습니다.",
+    "tooManyFiles": "ZIP64 없는 ZIP 파일에 담기에는 패키지의 파일이 너무 많습니다.",
+    "tooLarge": "패키지가 4 GB보다 커서 ZIP64가 필요합니다.",
+    "truncated": "패키지가 파일 중간에서 끝납니다."
   }
 }
