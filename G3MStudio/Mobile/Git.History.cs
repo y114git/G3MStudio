@@ -55,17 +55,22 @@ internal static partial class Git
             ? when.ToString("yyyy-MM-ddTHH:mm:ss'Z'", CultureInfo.InvariantCulture)
             : when.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
 
-    // Git's %s joins lines of the first paragraph (up to the first blank line) with spaces.
+    // Git's %s joins lines of the first non-blank paragraph (up to the first whitespace-only line) with spaces, trimming trailing whitespace.
     private static string Subject(string message)
     {
         if (string.IsNullOrEmpty(message)) return "";
-        var normalized = message.Replace("\r\n", "\n", StringComparison.Ordinal).TrimStart('\n');
-        var lines = normalized.Split('\n');
+        var lines = message.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
         var paragraph = new List<string>();
         foreach (var line in lines)
         {
-            if (line.Length == 0) break;
-            paragraph.Add(line);
+            var trimmed = line.TrimEnd();
+            if (trimmed.Length == 0)
+            {
+                if (paragraph.Count > 0) break;
+                continue;
+            }
+
+            paragraph.Add(trimmed);
         }
 
         return string.Join(' ', paragraph);

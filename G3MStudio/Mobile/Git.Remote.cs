@@ -121,14 +121,54 @@ internal static partial class Git
         }
         else
         {
+            var configuredDefault = repo.Config.Get<string>("push.default", ConfigurationLevel.Local)?.Value;
+            var pushDefault = configuredDefault ?? "simple";
+            if (pushDefault == "nothing")
+                return new GitResult(128, "", "fatal: You didn't specify any refspecs to push, and push.default is \"nothing\".");
+
             if (repo.Info.IsHeadUnborn || repo.Head.Tip is null)
                 return new GitResult(1, "", $"error: src refspec {HeadShortName(repo)} does not match any");
-            if (repo.Info.IsHeadDetached || !repo.Head.IsTracking || repo.Head.RemoteName is null)
-                return new GitResult(128, "", $"fatal: The current branch {HeadShortName(repo)} has no upstream branch.");
 
-            branch = repo.Head;
-            targetRemoteName = branch.RemoteName;
-            destinationRef = branch.UpstreamBranchCanonicalName ?? branch.CanonicalName;
+            if (pushDefault == "current")
+            {
+                if (repo.Info.IsHeadDetached)
+                    return new GitResult(128, "", "fatal: You are not currently on a branch.");
+
+                branch = repo.Head;
+                targetRemoteName = branch.RemoteName ?? "origin";
+                destinationRef = branch.CanonicalName;
+            }
+            else if (pushDefault is "simple" or "upstream" or "tracking")
+            {
+                if (repo.Info.IsHeadDetached || !repo.Head.IsTracking || repo.Head.RemoteName is null)
+                    return new GitResult(128, "", $"fatal: The current branch {HeadShortName(repo)} has no upstream branch.");
+
+                branch = repo.Head;
+                targetRemoteName = branch.RemoteName;
+                destinationRef = branch.UpstreamBranchCanonicalName ?? branch.CanonicalName;
+                if (pushDefault == "simple" && !string.Equals(destinationRef, branch.CanonicalName, StringComparison.Ordinal))
+                {
+                    var chooseLine = configuredDefault is null
+                        ? "\n\nTo choose either option permanently, see push.default in 'git help config'."
+                        : "";
+                    return new GitResult(128, "",
+                        "fatal: The upstream branch of your current branch does not match\n" +
+                        "the name of your current branch.  To push to the upstream branch\n" +
+                        "on the remote, use\n\n" +
+                        $"    git push {targetRemoteName} HEAD:{ShortRefName(destinationRef)}\n\n" +
+                        "To push to the branch of the same name on the remote, use\n\n" +
+                        $"    git push {targetRemoteName} HEAD{chooseLine}\n\n" +
+                        "To avoid automatically configuring an upstream branch when its name\n" +
+                        "won't match the local branch, see option 'simple' of branch.autoSetupMerge\n" +
+                        "in 'git help config'.");
+                }
+            }
+            else
+            {
+                return new GitResult(128, "",
+                    $"error: malformed value for push.default: {pushDefault}\n" +
+                    "error: must be one of nothing, matching, simple, upstream or current");
+            }
         }
 
         var remote = repo.Network.Remotes[targetRemoteName];

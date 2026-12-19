@@ -156,31 +156,56 @@ internal static partial class Git
         return new GitResult(0, "", "");
     }
 
-    private static GitResult RmCached(string folder, string path, bool recursive)
+    private static GitResult RmCached(string folder, string path, bool recursive, bool force = false)
     {
         using var repo = new Repository(folder);
-        if (path == ".")
-        {
-            if (!recursive)
-                return new GitResult(128, "", "fatal: not removing '.' recursively without -r");
-            repo.Index.Clear();
-            repo.Index.Write();
-            return new GitResult(0, "", "");
-        }
+        if (path == "." && !recursive)
+            return new GitResult(128, "", "fatal: not removing '.' recursively without -r");
 
-        var normalized = NormalizePath(path).TrimEnd('/');
+        var normalized = path == "." ? "." : NormalizePath(path).TrimEnd('/');
         List<string> matches = [.. repo.Index
-            .Where(e => string.Equals(e.Path, normalized, StringComparison.Ordinal)
+            .Where(e => path == "."
+                || string.Equals(e.Path, normalized, StringComparison.Ordinal)
                 || (recursive && e.Path.StartsWith(normalized + "/", StringComparison.Ordinal)))
-            .Select(e => e.Path)];
-        if (matches.Count > 0)
+            .Select(e => e.Path)
+            .Distinct(StringComparer.Ordinal)];
+        if (matches.Count == 0)
+            return new GitResult(0, "", "");
+
+        if (!force)
         {
-            foreach (var match in matches) repo.Index.Remove(match);
-            repo.Index.Write();
+            var matchSet = new HashSet<string>(matches, StringComparer.Ordinal);
+            var status = repo.RetrieveStatus(new StatusOptions
+            {
+                Show = StatusShowOption.IndexAndWorkDir,
+                IncludeUntracked = false,
+                IncludeIgnored = false,
+                DetectRenamesInIndex = false,
+                DetectRenamesInWorkDir = false,
+            });
+            List<string> blocked = [.. status
+                .Where(e => HasStagedContentDifferentFromBoth(e.State) && matchSet.Contains(NormalizePath(e.FilePath)))
+                .Select(e => NormalizePath(e.FilePath))
+                .Order(StringComparer.Ordinal)];
+            if (blocked.Count > 0)
+            {
+                var header = blocked.Count == 1
+                    ? "error: the following file has staged content different from both the\nfile and the HEAD:"
+                    : "error: the following files have staged content different from both the\nfile and the HEAD:";
+                var list = string.Join('\n', blocked.Select(p => "    " + p));
+                return new GitResult(1, "", $"{header}\n{list}\n(use -f to force removal)");
+            }
         }
 
+        if (path == ".") repo.Index.Clear();
+        else foreach (var match in matches) repo.Index.Remove(match);
+        repo.Index.Write();
         return new GitResult(0, "", "");
     }
+
+    private static bool HasStagedContentDifferentFromBoth(FileStatus state) =>
+        (state & (FileStatus.NewInIndex | FileStatus.ModifiedInIndex | FileStatus.TypeChangeInIndex)) != 0
+        && (state & (FileStatus.ModifiedInWorkdir | FileStatus.TypeChangeInWorkdir)) != 0;
 
     private static GitResult Commit(string folder, string message, IReadOnlyDictionary<string, string>? environment)
     {
