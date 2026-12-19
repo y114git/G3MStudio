@@ -20,6 +20,7 @@ public sealed class TabLayoutTests
     [Theory]
     [InlineData(1100, 700)]
     [InlineData(800, 520)]
+    [InlineData(1140, 510)] // a phone in landscape at the automatic scale
     public async Task EveryTabAndPanelIsReachableInASmallWindow(int width, int height)
     {
         using var dir = new TempDir();
