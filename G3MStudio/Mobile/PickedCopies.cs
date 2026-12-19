@@ -83,14 +83,15 @@ internal static class PickedCopies
     private static void Soon(string path)
     {
         lock (Originals) if (!Originals.ContainsKey(path)) return;
-        CancellationTokenSource wait;
+        CancellationToken token;
         lock (Waiting)
         {
             if (Waiting.Remove(path, out var earlier)) { earlier.Cancel(); earlier.Dispose(); }
-            Waiting[path] = wait = new CancellationTokenSource();
+            // Taken inside the lock: the next change event may dispose this source as soon as the lock is free.
+            token = (Waiting[path] = new CancellationTokenSource()).Token;
         }
 
-        _ = Task.Delay(1500, wait.Token).ContinueWith(_ => WriteBackAsync(path), wait.Token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default).Unwrap();
+        _ = Task.Delay(1500, token).ContinueWith(_ => WriteBackAsync(path), token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default).Unwrap();
     }
 
     private static (long Length, DateTime LastWriteUtc) Stamp(string path)
