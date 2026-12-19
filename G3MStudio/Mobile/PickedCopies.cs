@@ -94,6 +94,25 @@ internal static class PickedCopies
         _ = Task.Delay(1500, token).ContinueWith(_ => WriteBackAsync(path), token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default).Unwrap();
     }
 
+    /// <summary>Sends every waiting copy back now: Android may end a backgrounded app before the delay runs out.</summary>
+    public static void Flush()
+    {
+        string[] paths;
+        lock (Waiting)
+        {
+            paths = [.. Waiting.Keys];
+            foreach (var wait in Waiting.Values)
+            {
+                wait.Cancel();
+                wait.Dispose();
+            }
+
+            Waiting.Clear();
+        }
+
+        foreach (var path in paths) _ = WriteBackAsync(path);
+    }
+
     private static (long Length, DateTime LastWriteUtc) Stamp(string path)
     {
         var info = new FileInfo(path);
