@@ -109,6 +109,7 @@ internal static partial class Git
         Branch branch;
         string targetRemoteName;
         string destinationRef;
+        List<Branch>? matching = null;
 
         if (remoteName is not null && branchName is not null)
         {
@@ -163,6 +164,16 @@ internal static partial class Git
                         "in 'git help config'.");
                 }
             }
+            else if (pushDefault == "matching")
+            {
+                branch = repo.Head;
+                targetRemoteName = branch.RemoteName ?? "origin";
+                destinationRef = branch.CanonicalName;
+                // shortcut: matches the remote-tracking refs of the last fetch instead of listing the remote, fine while Studio fetches before it pushes
+                matching = [.. repo.Branches.Where(b => !b.IsRemote && b.Tip is not null && repo.Refs[$"refs/remotes/{targetRemoteName}/{b.FriendlyName}"] is not null)];
+                if (matching.Count == 0)
+                    return new GitResult(0, "", "No refs in common and none specified; doing nothing.\nPerhaps you should specify a branch.\n");
+            }
             else
             {
                 return new GitResult(128, "",
@@ -182,7 +193,8 @@ internal static partial class Git
             OnPushStatusError = err => pushErrors.Add($"! [rejected] {err.Reference} ({err.Message})"),
         };
 
-        repo.Network.Push(remote, $"{branch.CanonicalName}:{destinationRef}", pushOptions);
+        var pushed = matching?.Select(b => (Branch: b, Ref: b.CanonicalName)).ToList() ?? [(branch, destinationRef)];
+        repo.Network.Push(remote, pushed.Select(p => $"{p.Branch.CanonicalName}:{p.Ref}"), pushOptions);
         if (pushErrors.Count > 0)
             return new GitResult(1, "", string.Join('\n', pushErrors));
 
@@ -194,9 +206,9 @@ internal static partial class Git
         }
 
         // Update the local remote-tracking ref so rev-parse @{upstream} and rev-list see the pushed commit right away.
-        var trackingRef = TrackingRefFor(remote, destinationRef);
-        if (trackingRef is not null)
-            repo.Refs.Add(trackingRef, branch.Tip.Id, allowOverwrite: true);
+        foreach (var (pushedBranch, pushedRef) in pushed)
+            if (TrackingRefFor(remote, pushedRef) is { } trackingRef)
+                repo.Refs.Add(trackingRef, pushedBranch.Tip.Id, allowOverwrite: true);
 
         return new GitResult(0, "", "");
     }

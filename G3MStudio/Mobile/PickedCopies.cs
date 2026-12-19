@@ -116,11 +116,15 @@ internal static class PickedCopies
             var current = Stamp(path);
             lock (Originals) if (Stamps.TryGetValue(path, out var last) && last == current) return;
 
-            await using var from = File.OpenRead(path);
-            await using var to = await target.OpenWriteAsync();
-            await from.CopyToAsync(to);
-            // Some providers open for writing without cutting the old content off.
-            if (to.CanSeek) to.SetLength(from.Length);
+            // Providers may only finish writing when the stream closes, so the stamp waits for the close
+            await using (var from = File.OpenRead(path))
+            await using (var to = await target.OpenWriteAsync())
+            {
+                await from.CopyToAsync(to);
+                // Some providers open for writing without cutting the old content off.
+                if (to.CanSeek) to.SetLength(from.Length);
+            }
+
             lock (Originals) Stamps[path] = current;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
