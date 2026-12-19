@@ -60,7 +60,7 @@ internal static partial class ProjectDialogs
         var sync = Combo("AutoSync", current.AutoSync);
         var syncSeconds = Seconds("AutoSyncSeconds", current.AutoSyncSeconds);
         ProjectSettings? answer = null;
-        var ok = Btn(window, "rename.ok", "Ok", () =>
+        var ok = Btn(window, "common.ok", "Ok", () =>
         {
             answer = new ProjectSettings(triggers[save.SelectedIndex], (int)(saveSeconds.Value ?? current.AutoSaveSeconds), triggers[sync.SelectedIndex], (int)(syncSeconds.Value ?? current.AutoSyncSeconds));
             window.Close();
