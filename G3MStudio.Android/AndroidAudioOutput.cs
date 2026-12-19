@@ -170,7 +170,15 @@ internal sealed class AndroidAudioOutput : IAudioOutput
     {
         lock (_gate)
         {
-            if (_disposed || _feeder is null || _track is null) return;
+            if (_disposed || _feeder is null) return;
+            if (_track is null)
+            {
+                // A track that failed was released: this play makes a new one.
+                _track = Create(_rate, _channels, _bufferMs);
+                _track?.SetVolume((float)Volume);
+                if (_track is null) return;
+            }
+
             Halt();
             _feeder.Begin(start, end);
             Start();
@@ -324,10 +332,33 @@ internal sealed class AndroidAudioOutput : IAudioOutput
             }
 
             var written = _track.Write(_block, _pendingOffset, _pendingShorts, WriteMode.NonBlocking);
-            if (written < 0) throw new InvalidOperationException($"AudioTrack.Write returned {written}"); // a dead track: headphones gone, audio server restarted
+            if (written < 0)
+            {
+                Fail();
+                return;
+            }
+
             if (written == 0) break; // the buffer is full
             _pendingOffset += written;
             _pendingShorts -= written;
+        }
+    }
+
+    // Called with the lock held. A dead track (headphones gone, audio server restarted) ends the sound; the next play makes a new track.
+    private void Fail()
+    {
+        _pump.Change(Timeout.Infinite, Timeout.Infinite);
+        _active = _paused = _drained = false;
+        _queued.Clear();
+        _pendingOffset = _pendingShorts = 0;
+        try
+        {
+            Release();
+        }
+        catch (Java.Lang.Exception e)
+        {
+            _track = null;
+            Telemetry.Log(SentryLogLevel.Warning, "audio track release failed", ("error", e.GetType().Name));
         }
     }
 
@@ -341,22 +372,18 @@ internal sealed class AndroidAudioOutput : IAudioOutput
             {
                 Trim();
                 Fill();
-                if (_drained && _queued.Count == 0)
+                if (!_active) ended = true; // the track failed
+                else if (_drained && _queued.Count == 0)
                 {
                     Halt();
                     ended = true;
                 }
                 else if (_track.PlayState != PlayState.Playing) _track.Play(); // the device ran dry before the refill
             }
-            catch (Exception e) when (e is Java.Lang.Exception or InvalidOperationException)
+            catch (Java.Lang.Exception)
             {
-                // An exception on the timer thread would end the app; the sound ends instead, on a new track for the next play.
-                _pump.Change(Timeout.Infinite, Timeout.Infinite);
-                _active = _paused = false;
-                try { Release(); }
-                catch (Java.Lang.Exception) { _track = null; }
-                _track = Create(_rate, _channels, _bufferMs);
-                _track?.SetVolume((float)Volume);
+                // An exception on the timer thread would end the app; the sound ends instead.
+                Fail();
                 ended = true;
             }
         }
