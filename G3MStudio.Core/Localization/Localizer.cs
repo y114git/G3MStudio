@@ -36,7 +36,12 @@ public sealed partial class Localizer : INotifyPropertyChanged
 
     public IReadOnlyDictionary<string, string> Languages => _names;
 
-    public string this[string key] => _current.TryGetValue(key, out var text) || _strings[FallbackLanguage].TryGetValue(key, out text) ? text : key;
+    /// <summary>On a touch screen a key "x" reads "xTouch" where that exists: hints that name keys or mouse buttons have a twin for fingers.</summary>
+    public bool Touch { get; init; } = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+
+    public string this[string key] => (Touch ? Lookup(key + "Touch") : null) ?? Lookup(key) ?? key;
+
+    private string? Lookup(string key) => _current.TryGetValue(key, out var text) || _strings[FallbackLanguage].TryGetValue(key, out text) ? text : null;
 
     /// <summary>Whether the current language or English has this key; the indexer returns the key itself when it has not.</summary>
     public bool Has(string key) => _current.ContainsKey(key) || _strings[FallbackLanguage].ContainsKey(key);

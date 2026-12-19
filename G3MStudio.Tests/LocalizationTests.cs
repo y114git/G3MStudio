@@ -116,9 +116,18 @@ public sealed partial class LocalizationTests
         var lintRules = G3MStudio.Editor.GmlLint.Rules.Select(r => "settings.lintRule." + r);
         var definitions = english.Where(k => k.StartsWith("settings.define.", StringComparison.Ordinal)); // read as a group by the settings page
         var used = literals.Concat(definitions).Concat(lintRules).Concat(organizeKeys).Concat(uiKeys).Concat(derived).Concat(submenus).Concat(triggers).Concat(types).Concat(kinds).Concat(labels).Concat(tools).Concat(painterKeys).Concat(searchKeys).Concat(dockKeys).Concat(layerKeys).ToHashSet();
+        used.UnionWith(english.Where(k => k.EndsWith("Touch", StringComparison.Ordinal) && used.Contains(k[..^5]))); // read in place of their base key on a touch screen
 
         Assert.True(english.IsSubsetOf(used), $"unused keys: {string.Join(", ", english.Except(used))}");
         Assert.True(used.All(english.Contains), $"unknown keys: {string.Join(", ", used.Except(english))}");
+    }
+
+    [Fact]
+    public void ATouchScreenReadsTheTouchTwinOfAKeyWhenThereIsOne()
+    {
+        static Localizer Load(bool touch) => new([("en", new MemoryStream("{\"a\":{\"hint\":\"Click\",\"hintTouch\":\"Tap\",\"plain\":\"Same\"}}"u8.ToArray()))]) { Touch = touch };
+        Assert.Equal(("Tap", "Same"), (Load(true)["a.hint"], Load(true)["a.plain"]));
+        Assert.Equal("Click", Load(false)["a.hint"]);
     }
 
     private static readonly string[] OutlineKinds = ["function", "enum", "macro", "region"];
