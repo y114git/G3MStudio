@@ -25,7 +25,24 @@ internal static class AndroidDevice
         // OpenAL Soft has no Android build: the AudioTrack output takes its place, and a saved "openal" setting falls back to the first backend.
         AudioDevices.Backends.RemoveAll(b => b.Id == AudioOptions.OpenAl);
         AudioCaptureDevices.Source = new AndroidCaptureSource(activity);
+        MainWindow.UrlOpener = target => OpenWeb(activity, target);
         AudioDevices.Backends.Insert(0, new AudioBackend("android", "settings.backend.android", (_, ms) => AndroidAudioOutput.TryOpen("", ms), () => [], () => true));
+    }
+
+    // Web pages open in the browser. A folder cannot: Android has no common file manager to hand a path to.
+    private static bool OpenWeb(Activity activity, string target)
+    {
+        if (!Uri.TryCreate(target, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return false;
+        try
+        {
+            using var intent = new Intent(Intent.ActionView, global::Android.Net.Uri.Parse(uri.AbsoluteUri));
+            activity.StartActivity(intent);
+            return true;
+        }
+        catch (ActivityNotFoundException)
+        {
+            return false;
+        }
     }
 
     private static bool HasFileAccess(Activity activity) => OperatingSystem.IsAndroidVersionAtLeast(30)

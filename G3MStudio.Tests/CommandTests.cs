@@ -13,6 +13,7 @@ namespace G3MStudio.Tests;
 internal sealed class FakeShell : IShell
 {
     public void ShowPalette() { }
+    public void DesktopOnly(string id) { }
     public void GoToObject() { }
     public void GoToSprite() { }
     public void ToggleFullscreen() { }
@@ -305,6 +306,20 @@ public sealed class CommandTests
         window.GoToBox?.Close();
         Loc.Current.SetLanguage("en");
         window.Close();
+    }
+
+    [Fact]
+    public void SetRunSwapsTheActionAndKeepsKeysAndPlace()
+    {
+        var registry = NewRegistry();
+        var order = registry.All.Select(c => c.Id).ToList();
+        var before = registry.Get("file.save");
+        var ran = false;
+        registry.SetRun("file.save", () => ran = true);
+        registry.Get("file.save").Run();
+        Assert.True(ran);
+        Assert.Equal(before.Shortcut, registry.Get("file.save").Shortcut);
+        Assert.Equal(order, registry.All.Select(c => c.Id));
     }
 
     [Fact]

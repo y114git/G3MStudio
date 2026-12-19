@@ -55,6 +55,9 @@ public sealed class CommandRegistry
         _defaultAliases[id] = aliases;
     }
 
+    /// <summary>Gives a command another action; its keys and place in the list stay.</summary>
+    public void SetRun(string id, Action run) => _commands[id] = _commands[id] with { Run = run };
+
     public void Remove(string id)
     {
         if (!_commands.Remove(id)) return;

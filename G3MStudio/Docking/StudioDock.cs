@@ -372,7 +372,7 @@ public sealed partial class StudioDock
     {
         var seen = new HashSet<string>();
         foreach (var tool in All(Layout).Where(d => d is Tool or Document).ToList())
-            // A panel this system leaves out (AppCommands.DesktopOnly) goes too, when a saved layout still has it.
+            // A panel this system leaves out (not in AppCommands.Panels) goes too, when a saved layout still has it.
             if (tool.Id is { } id && (!seen.Add(id) || (tool is Tool && !Panels.Contains(id)))) Factory.RemoveDockable(tool, false);
     }
 

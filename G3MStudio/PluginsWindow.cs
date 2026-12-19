@@ -30,7 +30,8 @@ public sealed class PluginsWindow : Window
         MinWidth = 420;
         MinHeight = 520;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        _empty.Text = Loc.Current.Format("plugins.empty", ("folder", host.Folder));
+        // A phone keeps the plugin folder private to the app, so only the install buttons can fill it there.
+        _empty.Text = Core.Commands.AppCommands.Mobile ? Loc.Current["plugins.emptyMobile"] : Loc.Current.Format("plugins.empty", ("folder", host.Folder));
         Button Tool(string name, string key, Action run, bool needsSelection = false)
         {
             var button = new Button { Name = name, Content = Loc.Current[key] };
@@ -236,10 +237,9 @@ public sealed class PluginsWindow : Window
         }
     }
 
-    private static void OpenFolder(string folder)
+    private void OpenFolder(string folder)
     {
-        // No file manager on this system: the path is in the list details.
-        _ = MainWindow.UrlOpener(folder);
+        if (!MainWindow.UrlOpener(folder)) _details.Text = Loc.Current.Format("plugins.noFileManager", ("folder", folder));
     }
 
     private void Refresh()

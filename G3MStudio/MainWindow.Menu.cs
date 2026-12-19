@@ -33,7 +33,7 @@ public sealed partial class MainWindow
                     continue;
                 }
 
-                if (Registry.Find(id) is not { } command) continue; // left out on this system (AppCommands.DesktopOnly)
+                if (Registry.Find(id) is not { } command) continue; // not on this system
                 var item = new MenuItem { Command = new RegistryCommand(Registry, command), InputGesture = Shortcuts.Parse(command.Shortcut) };
                 _menuItems[id] = item;
                 AutomationProperties.SetAutomationId(item, id);

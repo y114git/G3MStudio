@@ -23,7 +23,8 @@
     "openFailed": "No se pudo abrir «{name}»: {reason}",
     "inUse": "«{name}» está en uso en otra ventana de G3MStudio. Termina allí primero.",
     "dropNotLocal": "Solo se pueden abrir archivos de este equipo. Suelta un archivo de datos desde una carpeta.",
-    "pickNotLocal": "Solo se pueden usar archivos de este dispositivo. Copia el archivo al almacenamiento del dispositivo y vuelve a elegirlo.",
+    "desktopOnly": "«{command}» necesita la versión de escritorio de G3MStudio: los teléfonos y las tabletas no pueden iniciar otros programas.",
+    "pickCopied": "Este archivo no está en el dispositivo, así que G3MStudio trabaja con una copia y le devuelve tus cambios. Los archivos que están junto a él (grupos de audio, archivos incluidos) no se copian.", "pickNotLocal": "Aquí solo se pueden usar archivos y carpetas de este dispositivo. Cópialo al almacenamiento del dispositivo y vuelve a elegirlo.", "pickWriteBackFailed": "No se pudieron devolver tus cambios al archivo elegido. Se guardan en {path}.",
     "recovered": "Ediciones sin guardar recuperadas: {count}",
     "recoveryPartial": "No se pudieron restaurar algunas ediciones sin guardar y se omitieron: {reason}. Se conservó una copia del diario original.",
     "recoveryPartialNoCopy": "No se pudieron restaurar algunas ediciones sin guardar y se omitieron: {reason}."
@@ -1399,6 +1400,11 @@
     "projectsNote": "Son los valores predeterminados de los proyectos nuevos; cambiarlos también cambia el proyecto abierto.",
     "projectKind": "Tipo de proyecto nuevo",
     "projectKindAsk": "Preguntar cada vez",
+    "gitIdentity": "Identidad de Git",
+    "gitName": "Nombre del autor de commits",
+    "gitNameTip": "Nombre que se usa en los commits de Git cuando el repositorio no define user.name.",
+    "gitEmail": "Correo del autor de commits",
+    "gitEmailTip": "Correo electrónico que se usa en los commits de Git cuando el repositorio no define user.email.",
     "advanced": "Avanzado",
     "advancedNote": "Configuración avanzada: cualquier token del tema se puede fijar en settings.json, en \"overrides\", por ejemplo \"Bg.Overlay\": \"#E61B1B1B\" o \"Radius.Window\": \"10\". El archivo se recarga en cuanto lo guardas.",
     "openFile": "Abrir el archivo de Configuración",
@@ -1635,7 +1641,8 @@
     "newFile": "Archivo nuevo, aún sin seguimiento.",
     "switchBranch": "Cambiar de rama",
     "switchTitle": "Cambiar de rama",
-    "switchDirty": "Hay {count} {count:cambio|cambios} sin confirmar. ¿Cambiar a '{branch}' de todos modos?"
+    "switchDirty": "Hay {count} {count:cambio|cambios} sin confirmar. ¿Cambiar a '{branch}' de todos modos?",
+    "identityMissing": "Define primero tu nombre y correo de commit en Configuración > Proyectos."
   },
   "events": {
     "type": {
@@ -3581,6 +3588,8 @@
     "openFolder": "Abrir carpeta",
     "enabled": "Activo",
     "empty": "Aún no hay complementos. Pon una carpeta de complemento en {folder} o crea uno con Nuevo complemento.",
+    "emptyMobile": "Aún no hay complementos. Instala uno desde un archivo ZIP, una carpeta o GitHub, o crea uno con Nuevo complemento.",
+    "noFileManager": "Aquí ningún administrador de archivos puede abrir carpetas. La carpeta es {folder}.",
     "permissions": "Permisos",
     "options": "Opciones",
     "error": "Error",

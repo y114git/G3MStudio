@@ -23,7 +23,8 @@
     "openFailed": "'{name}'을(를) 열 수 없습니다: {reason}",
     "inUse": "'{name}'은(는) 다른 G3MStudio 창에서 사용 중입니다. 먼저 그곳에서 작업을 끝내세요.",
     "dropNotLocal": "이 컴퓨터의 파일만 열 수 있습니다. 폴더에서 데이터 파일을 끌어다 놓으세요.",
-    "pickNotLocal": "이 기기에 있는 파일만 사용할 수 있습니다. 파일을 기기 저장소에 복사한 뒤 다시 선택하세요.",
+    "desktopOnly": "\"{command}\"에는 데스크톱용 G3MStudio가 필요합니다. 휴대폰과 태블릿에서는 다른 프로그램을 실행할 수 없습니다.",
+    "pickCopied": "이 파일은 기기에 없으므로 G3MStudio가 사본으로 작업하고 변경 내용을 원본에 다시 보냅니다. 옆에 있는 파일(오디오 그룹, 포함 파일)은 복사되지 않습니다.", "pickNotLocal": "여기서는 이 기기에 있는 파일과 폴더만 사용할 수 있습니다. 기기 저장소에 복사한 뒤 다시 선택하세요.", "pickWriteBackFailed": "변경 내용을 선택한 파일에 다시 보내지 못했습니다. 변경 내용은 {path}에 보관되어 있습니다.",
     "recovered": "저장되지 않은 편집 {count}개를 복구했습니다",
     "recoveryPartial": "저장되지 않은 일부 편집을 복구하지 못해 제외했습니다: {reason}. 원본 저널의 사본은 보관되어 있습니다.",
     "recoveryPartialNoCopy": "저장되지 않은 일부 편집을 복구하지 못해 제외했습니다: {reason}."
@@ -1399,6 +1400,11 @@
     "projectsNote": "새 프로젝트의 기본값입니다. 변경하면 열려 있는 프로젝트에도 적용됩니다.",
     "projectKind": "새 프로젝트 종류",
     "projectKindAsk": "매번 묻기",
+    "gitIdentity": "Git 작성자 정보",
+    "gitName": "커밋 작성자 이름",
+    "gitNameTip": "저장소에 user.name이 없을 때 Git 커밋에 기록할 이름입니다.",
+    "gitEmail": "커밋 작성자 이메일",
+    "gitEmailTip": "저장소에 user.email이 없을 때 Git 커밋에 기록할 이메일 주소입니다.",
     "advanced": "고급",
     "advancedNote": "테마의 모든 토큰은 settings.json의 \"overrides\"에서 설정할 수 있습니다. 예: \"Bg.Overlay\": \"#E61B1B1B\", \"Radius.Window\": \"10\". 파일은 저장하는 즉시 다시 불러옵니다.",
     "openFile": "설정 파일 열기",
@@ -1635,7 +1641,8 @@
     "newFile": "새 파일이며 아직 추적되지 않습니다.",
     "switchBranch": "브랜치 전환",
     "switchTitle": "브랜치 전환",
-    "switchDirty": "커밋되지 않은 변경 사항이 {count}개 있습니다. 그래도 '{branch}'(으)로 전환할까요?"
+    "switchDirty": "커밋되지 않은 변경 사항이 {count}개 있습니다. 그래도 '{branch}'(으)로 전환할까요?",
+    "identityMissing": "먼저 설정 > 프로젝트에서 커밋 작성자 이름과 이메일을 입력하세요."
   },
   "events": {
     "type": {
@@ -3581,6 +3588,8 @@
     "openFolder": "폴더 열기",
     "enabled": "켜짐",
     "empty": "아직 플러그인이 없습니다. 플러그인 폴더를 {folder}에 넣거나 새 플러그인으로 만드세요.",
+    "emptyMobile": "아직 플러그인이 없습니다. ZIP 파일, 폴더 또는 GitHub에서 설치하거나 새 플러그인으로 만드세요.",
+    "noFileManager": "여기에는 폴더를 열 수 있는 파일 관리자가 없습니다. 폴더: {folder}",
     "permissions": "권한",
     "options": "옵션",
     "error": "오류",

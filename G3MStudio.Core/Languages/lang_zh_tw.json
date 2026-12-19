@@ -23,7 +23,8 @@
     "openFailed": "無法開啟「{name}」：{reason}",
     "inUse": "「{name}」正被另一個 G3MStudio 視窗使用。請先在那裡完成。",
     "dropNotLocal": "只能開啟本機上的檔案。請從資料夾拖入資料檔。",
-    "pickNotLocal": "只能使用本裝置上的檔案。請將檔案複製到裝置儲存空間後重新選擇。",
+    "desktopOnly": "「{command}」需要桌面版 G3MStudio：手機和平板電腦無法啟動其他程式。",
+    "pickCopied": "此檔案不在本裝置上，因此 G3MStudio 使用副本工作，並將變更寫回原檔案。旁邊的檔案（音訊群組、包含檔案）不會被複製。", "pickNotLocal": "此處只能使用本裝置上的檔案和資料夾。請將其複製到裝置儲存空間後重新選擇。", "pickWriteBackFailed": "無法將變更寫回所選檔案。變更保存在 {path}。",
     "recovered": "已復原 {count} 項未儲存的編輯",
     "recoveryPartial": "部分未儲存的編輯無法復原，已被略過: {reason}。已保留原始日誌的副本。",
     "recoveryPartialNoCopy": "部分未儲存的編輯無法復原，已被略過: {reason}。"
@@ -1399,6 +1400,11 @@
     "projectsNote": "這是新專案的預設值；變更它們也會變更已開啟的專案。",
     "projectKind": "新專案類型",
     "projectKindAsk": "每次詢問",
+    "gitIdentity": "Git 身分",
+    "gitName": "提交作者名稱",
+    "gitNameTip": "當儲存庫未指定 user.name 時，寫入 Git 提交的作者名稱。",
+    "gitEmail": "提交作者電子郵件",
+    "gitEmailTip": "當儲存庫未指定 user.email 時，寫入 Git 提交的作者電子郵件。",
     "advanced": "進階",
     "advancedNote": "主題中的任何權杖都可以在 settings.json 的 \"overrides\" 中設定，例如 \"Bg.Overlay\": \"#E61B1B1B\" 或 \"Radius.Window\": \"10\"。儲存檔案後會立即重新載入。",
     "openFile": "開啟設定檔案",
@@ -1635,7 +1641,8 @@
     "newFile": "新檔案，尚未追蹤。",
     "switchBranch": "切換分支",
     "switchTitle": "切換分支",
-    "switchDirty": "有 {count} 項未提交的變更。仍要切換到「{branch}」嗎？"
+    "switchDirty": "有 {count} 項未提交的變更。仍要切換到「{branch}」嗎？",
+    "identityMissing": "請先在「設定 > 專案」中填寫提交作者名稱和電子郵件。"
   },
   "events": {
     "type": {
@@ -3581,6 +3588,8 @@
     "openFolder": "開啟資料夾",
     "enabled": "啟用",
     "empty": "目前沒有外掛。請把外掛資料夾放到 {folder}，或用「新增外掛」建立一個。",
+    "emptyMobile": "目前沒有外掛。從 ZIP 檔案、資料夾或 GitHub 安裝，或用「新增外掛」建立一個。",
+    "noFileManager": "這裡沒有可以開啟資料夾的檔案管理員。資料夾：{folder}",
     "permissions": "權限",
     "options": "選項",
     "error": "錯誤",

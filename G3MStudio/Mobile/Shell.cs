@@ -17,6 +17,7 @@ public sealed class Shell : Panel
     public Shell(Window main)
     {
         Current = this;
+        MenuTouch.Use();
         main.Show();
         AttachedToVisualTree += (_, _) => FollowSafeArea();
     }

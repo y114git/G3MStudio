@@ -436,4 +436,7 @@ public interface IShell : IOrganizeShell
 
     /// <summary>Runs an image editor command (an id of <see cref="AppCommands.ImageCommands"/>) on the image tab in front.</summary>
     void ImageCommand(string id);
+
+    /// <summary>Tells the user that a command (an id of <see cref="AppCommands.DesktopOnly"/>) needs the desktop version.</summary>
+    void DesktopOnly(string id);
 }

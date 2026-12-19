@@ -1,6 +1,8 @@
 using Avalonia.Threading;
+using G3MStudio.Core.Notifications;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
+using G3MStudio.Localization;
 
 namespace G3MStudio;
 
@@ -10,6 +12,8 @@ public sealed partial class MainWindow
     private CodeEditorTab? ActiveCodeTab => Docking.ActiveTabId is { } id && _codeTabs.TryGetValue(id, out var tab) ? tab : null;
 
     public void CodeCommand(string id) => ActiveCodeTab?.Run(id);
+
+    public void DesktopOnly(string id) => Notify(NotificationLevel.Warning, Loc.Current.Format("app.desktopOnly", ("command", Loc.Current[Core.Commands.AppCommands.TitleKey(id)])));
 
     /// <summary>Wires the window-level requests of a code editor: opening, find usages, rename and hover pictures.</summary>
     private void ConnectCodeTab(CodeEditorTab editor, Workspace workspace)

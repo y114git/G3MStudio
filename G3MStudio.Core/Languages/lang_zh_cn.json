@@ -23,7 +23,8 @@
     "openFailed": "无法打开“{name}”：{reason}",
     "inUse": "“{name}”正被另一个 G3MStudio 窗口使用。请先在那里完成。",
     "dropNotLocal": "只能打开本机上的文件。请从文件夹中拖入数据文件。",
-    "pickNotLocal": "只能使用本设备上的文件。请将文件复制到设备存储后重新选择。",
+    "desktopOnly": "“{command}”需要桌面版 G3MStudio：手机和平板电脑无法启动其他程序。",
+    "pickCopied": "此文件不在本设备上，因此 G3MStudio 使用副本工作，并将更改写回原文件。旁边的文件（音频组、包含文件）不会被复制。", "pickNotLocal": "此处只能使用本设备上的文件和文件夹。请将其复制到设备存储后重新选择。", "pickWriteBackFailed": "无法将更改写回所选文件。更改保存在 {path}。",
     "recovered": "已恢复 {count} 项未保存的编辑",
     "recoveryPartial": "部分未保存的编辑无法恢复，已被跳过: {reason}。已保留原始日志的副本。",
     "recoveryPartialNoCopy": "部分未保存的编辑无法恢复，已被跳过: {reason}。"
@@ -1399,6 +1400,11 @@
     "projectsNote": "这是新项目的默认值；更改它们也会更改已打开的项目。",
     "projectKind": "新项目类型",
     "projectKindAsk": "每次询问",
+    "gitIdentity": "Git 身份",
+    "gitName": "提交作者名称",
+    "gitNameTip": "当仓库未指定 user.name 时，写入 Git 提交的作者名称。",
+    "gitEmail": "提交作者邮箱",
+    "gitEmailTip": "当仓库未指定 user.email 时，写入 Git 提交的作者邮箱。",
     "advanced": "高级",
     "advancedNote": "主题中的任何令牌都可以在 settings.json 的 \"overrides\" 中设置，例如 \"Bg.Overlay\": \"#E61B1B1B\" 或 \"Radius.Window\": \"10\"。保存文件后会立即重新加载。",
     "openFile": "打开设置文件",
@@ -1635,7 +1641,8 @@
     "newFile": "新文件，尚未跟踪。",
     "switchBranch": "切换分支",
     "switchTitle": "切换分支",
-    "switchDirty": "有 {count} 项未提交的更改。仍要切换到“{branch}”吗？"
+    "switchDirty": "有 {count} 项未提交的更改。仍要切换到“{branch}”吗？",
+    "identityMissing": "请先在“设置 > 项目”中填写提交作者名称和邮箱。"
   },
   "events": {
     "type": {
@@ -3581,6 +3588,8 @@
     "openFolder": "打开文件夹",
     "enabled": "启用",
     "empty": "还没有插件。请把插件文件夹放到 {folder}，或用“新建插件”创建一个。",
+    "emptyMobile": "还没有插件。从 ZIP 文件、文件夹或 GitHub 安装，或用“新建插件”创建一个。",
+    "noFileManager": "这里没有可以打开文件夹的文件管理器。文件夹：{folder}",
     "permissions": "权限",
     "options": "选项",
     "error": "错误",

@@ -23,7 +23,8 @@
     "openFailed": "Could not open '{name}': {reason}",
     "inUse": "'{name}' is in use by another G3MStudio window. Finish there first.",
     "dropNotLocal": "Only files from this computer can be opened. Drop a data file from a folder.",
-    "pickNotLocal": "Only files on this device can be used. Copy the file to the device storage and pick it again.",
+    "desktopOnly": "{command} needs the desktop version of G3MStudio: phones and tablets cannot start other programs.",
+    "pickCopied": "This file is not on the device, so G3MStudio works on a copy and sends your changes back to it. Files next to it (audio groups, included files) are not copied.", "pickNotLocal": "Only files and folders on this device can be used here. Copy it to the device storage and pick it again.", "pickWriteBackFailed": "Your changes could not be sent back to the picked file. They are kept in {path}.",
     "recovered": "Unsaved edits recovered: {count}",
     "recoveryPartial": "Some unsaved edits could not be restored and were left out: {reason}. A copy of the original journal was kept.",
     "recoveryPartialNoCopy": "Some unsaved edits could not be restored and were left out: {reason}."
@@ -1399,6 +1400,11 @@
     "projectsNote": "These are the defaults for new projects; changing them also changes the open project.",
     "projectKind": "New project type",
     "projectKindAsk": "Ask each time",
+    "gitIdentity": "Git identity",
+    "gitName": "Commit author name",
+    "gitNameTip": "Name written on Git commits when the repository does not set user.name.",
+    "gitEmail": "Commit author email",
+    "gitEmailTip": "Email written on Git commits when the repository does not set user.email.",
     "advanced": "Advanced",
     "advancedNote": "Any token of the theme can be set in settings.json under \"overrides\", for example \"Bg.Overlay\": \"#E61B1B1B\" or \"Radius.Window\": \"10\". The file reloads as soon as you save it.",
     "openFile": "Open settings file",
@@ -1635,7 +1641,8 @@
     "newFile": "New file, not tracked yet.",
     "switchBranch": "Switch Branch",
     "switchTitle": "Switch branch",
-    "switchDirty": "There {count:is|are} {count} uncommitted {count:change|changes}. Switch to '{branch}' anyway?"
+    "switchDirty": "There {count:is|are} {count} uncommitted {count:change|changes}. Switch to '{branch}' anyway?",
+    "identityMissing": "Set your commit name and email in Settings > Projects first."
   },
   "events": {
     "type": {
@@ -3581,6 +3588,8 @@
     "openFolder": "Open Folder",
     "enabled": "On",
     "empty": "No plugins yet. Put a plugin folder in {folder}, or create one with New Plugin.",
+    "emptyMobile": "No plugins yet. Install one from a ZIP file, a folder or GitHub, or create one with New Plugin.",
+    "noFileManager": "No file manager can open folders here. The folder is {folder}.",
     "permissions": "Permissions",
     "options": "Options",
     "error": "Error",
