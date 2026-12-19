@@ -17,6 +17,8 @@
   </Style>
   <!-- Top-level menus sit tight so all of them fit at the window minimum beside the tab buttons. -->
   <Style Selector="Menu > MenuItem"><Setter Property="Padding" Value="6,0" /></Style>
+  <!-- A menu row is a list row: the Touch density makes it as tall as a finger needs. -->
+  <Style Selector="MenuItem"><Setter Property="MinHeight" Value="{DynamicResource Row.Height}" /></Style>
   <!-- One keyboard focus ring for every control: 2 px Select, drawn inside the control so no parent clips it (ux-standards section 3 rule 2). The adorner shows for keyboard focus only. -->
   <Style Selector=":is(Control)">
     <Setter Property="FocusAdorner">

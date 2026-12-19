@@ -1279,7 +1279,7 @@
     "scaleAuto": "自動",
     "scaleInfo": "目前：{percent}%",
     "density": "密度",
-    "densityName": { "Compact": "緊湊", "Comfortable": "舒適", "Spacious": "寬鬆" },
+    "densityName": { "Compact": "緊湊", "Comfortable": "舒適", "Spacious": "寬鬆", "Touch": "觸控" },
     "fontFamily": "字型家族（留空則使用主題字型）",
     "fontWeight": "字重",
     "fontWeightName": { "Normal": "標準", "Medium": "中等", "SemiBold": "半粗體", "Bold": "粗體" },

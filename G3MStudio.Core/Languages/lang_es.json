@@ -1279,7 +1279,7 @@
     "scaleAuto": "Auto",
     "scaleInfo": "En uso: {percent}%",
     "density": "Densidad",
-    "densityName": { "Compact": "Compacta", "Comfortable": "Cómoda", "Spacious": "Espaciosa" },
+    "densityName": { "Compact": "Compacta", "Comfortable": "Cómoda", "Spacious": "Espaciosa", "Touch": "Táctil" },
     "fontFamily": "Familia de fuente (vacío usa la del tema)",
     "fontWeight": "Grosor de la fuente",
     "fontWeightName": { "Normal": "Regular", "Medium": "Media", "SemiBold": "Seminegrita", "Bold": "Negrita" },

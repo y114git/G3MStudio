@@ -1279,7 +1279,7 @@
     "scaleAuto": "自動",
     "scaleInfo": "使用中: {percent}%",
     "density": "密度",
-    "densityName": { "Compact": "コンパクト", "Comfortable": "標準", "Spacious": "ゆったり" },
+    "densityName": { "Compact": "コンパクト", "Comfortable": "標準", "Spacious": "ゆったり", "Touch": "タッチ" },
     "fontFamily": "フォントファミリー (空欄ならテーマのフォント)",
     "fontWeight": "フォントの太さ",
     "fontWeightName": { "Normal": "標準", "Medium": "中太", "SemiBold": "やや太字", "Bold": "太字" },

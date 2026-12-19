@@ -1279,7 +1279,7 @@
     "scaleAuto": "자동",
     "scaleInfo": "사용 중: {percent}%",
     "density": "밀도",
-    "densityName": { "Compact": "촘촘하게", "Comfortable": "보통", "Spacious": "넓게" },
+    "densityName": { "Compact": "촘촘하게", "Comfortable": "보통", "Spacious": "넓게", "Touch": "터치" },
     "fontFamily": "글꼴 모음(비워 두면 테마 글꼴)",
     "fontWeight": "글꼴 두께",
     "fontWeightName": { "Normal": "보통", "Medium": "중간", "SemiBold": "약간 굵게", "Bold": "굵게" },

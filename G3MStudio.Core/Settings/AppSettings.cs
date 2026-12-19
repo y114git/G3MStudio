@@ -196,7 +196,8 @@ public sealed record AppSettings
     public IReadOnlyDictionary<string, string[]> ShortcutAliases { get; init; } = new Dictionary<string, string[]>();
 
     /// <summary>Compact, Comfortable or Spacious: sets the control, row and tab heights, spacing and text sizes together; own sizes win over it.</summary>
-    public string Density { get; init; } = UiSizing.Comfortable;
+    // A finger needs bigger targets than a mouse pointer.
+    public string Density { get; init; } = Commands.AppCommands.Mobile ? UiSizing.Touch : UiSizing.Comfortable;
 
     /// <summary>Layouts the user saved, name to the dock layout as JSON (Window > Layout > Saved Layouts).</summary>
     public IReadOnlyDictionary<string, string> SavedLayouts { get; init; } = new Dictionary<string, string>();

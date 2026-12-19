@@ -1279,7 +1279,7 @@
     "scaleAuto": "Авто",
     "scaleInfo": "Сейчас: {percent}%",
     "density": "Плотность",
-    "densityName": { "Compact": "Компактная", "Comfortable": "Обычная", "Spacious": "Просторная" },
+    "densityName": { "Compact": "Компактная", "Comfortable": "Обычная", "Spacious": "Просторная", "Touch": "Сенсорная" },
     "fontFamily": "Семейство шрифта (пусто: шрифт темы)",
     "fontWeight": "Начертание шрифта",
     "fontWeightName": { "Normal": "Обычный", "Medium": "Средний", "SemiBold": "Полужирный", "Bold": "Жирный" },

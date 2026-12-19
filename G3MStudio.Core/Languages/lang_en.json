@@ -1279,7 +1279,7 @@
     "scaleAuto": "Auto",
     "scaleInfo": "In use: {percent}%",
     "density": "Density",
-    "densityName": { "Compact": "Compact", "Comfortable": "Comfortable", "Spacious": "Spacious" },
+    "densityName": { "Compact": "Compact", "Comfortable": "Comfortable", "Spacious": "Spacious", "Touch": "Touch" },
     "fontFamily": "Font family (empty uses the theme font)",
     "fontWeight": "Font weight",
     "fontWeightName": { "Normal": "Normal", "Medium": "Medium", "SemiBold": "SemiBold", "Bold": "Bold" },

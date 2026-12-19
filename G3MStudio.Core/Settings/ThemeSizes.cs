@@ -13,7 +13,7 @@ public static class ThemeSizes
         ("FontSize.Editor", 8, 32, 13),
         ("Tooltip.Size", 10, 20, 12),
         ("Control.Height", 28, 56, 30),
-        ("Row.Height", 18, 40, 26),
+        ("Row.Height", 18, 48, 26),
         ("Tab.Height", 24, 48, 32),
         ("Panel.Padding", 4, 24, 12),
         ("Icon.Size", 12, 32, 16),
@@ -26,6 +26,8 @@ public static class ThemeSizes
     {
         [UiSizing.Compact] = new() { ["FontSize.Body"] = 12, ["FontSize.Editor"] = 12, ["Tooltip.Size"] = 11, ["Control.Height"] = 28, ["Row.Height"] = 22, ["Tab.Height"] = 28, ["Panel.Padding"] = 8, ["Icon.Size"] = 14, ["Scrollbar.Width"] = 10, ["Space.Scale"] = 75 },
         [UiSizing.Comfortable] = [],
+        // Targets of about 40 dp on a phone in landscape: easy for a finger, and a short screen still shows a useful list.
+        [UiSizing.Touch] = new() { ["FontSize.Body"] = 15, ["FontSize.Editor"] = 14, ["Tooltip.Size"] = 14, ["Control.Height"] = 44, ["Row.Height"] = 38, ["Tab.Height"] = 40, ["Panel.Padding"] = 10, ["Icon.Size"] = 22, ["Scrollbar.Width"] = 18, ["Space.Scale"] = 100 },
         [UiSizing.Spacious] = new() { ["FontSize.Body"] = 14, ["FontSize.Editor"] = 14, ["Tooltip.Size"] = 13, ["Control.Height"] = 36, ["Row.Height"] = 32, ["Tab.Height"] = 38, ["Panel.Padding"] = 16, ["Icon.Size"] = 20, ["Scrollbar.Width"] = 16, ["Space.Scale"] = 125 },
     };
 
