@@ -64,9 +64,21 @@ jobs:
           sudo apt-get install -y ninja-build
           bash G3MStudio.Android/native/build-libgit2.sh
 
-      # The project already sets the apk package format; Release builds are signed with the debug key unless a keystore is given.
+      # The project already sets the apk package format. With the ANDROID_KEYSTORE_BASE64 secret every build is signed with that key,
+      # so a new apk installs over the last one; without it each runner signs with a new debug key and phones refuse the update.
       - name: Build
-        run: dotnet build G3MStudio.Android/G3MStudio.Android.csproj -c Release -p:G3MLibProject=${{ github.workspace }}/../G3MLib/G3MLib/G3MLib.csproj
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+          ANDROID_STORE_PASS: ${{ secrets.ANDROID_STORE_PASS }}
+        run: |
+          signing=()
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            signing=(-p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$RUNNER_TEMP/release.keystore" "-p:AndroidSigningKeyAlias=$ANDROID_KEY_ALIAS" -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASS -p:AndroidSigningStorePass=env:ANDROID_STORE_PASS)
+          fi
+          dotnet build G3MStudio.Android/G3MStudio.Android.csproj -c Release -p:G3MLibProject=${{ github.workspace }}/../G3MLib/G3MLib/G3MLib.csproj "${signing[@]}"
 
       - uses: actions/upload-artifact@v7
         with:
