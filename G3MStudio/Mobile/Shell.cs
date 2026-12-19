@@ -57,7 +57,11 @@ public sealed class Shell : Panel
     /// <summary>The back key or gesture closes the page on top, then Settings; false when there is nothing left to close.</summary>
     public bool Back()
     {
-        if (_pages.Count > 1)
+        // A menu, dropdown or flyout closes first: on a single view every popup sits in the overlay layer.
+        if (Avalonia.Controls.Primitives.OverlayLayer.GetOverlayLayer(this)?.Children.OfType<ContentControl>()
+                .Select(host => (host.Content as Control)?.Parent).OfType<Avalonia.Controls.Primitives.Popup>().LastOrDefault(p => p.IsOpen) is { } popup)
+            popup.Close();
+        else if (_pages.Count > 1)
             _pages[^1].Close();
         else if (_pages.Count == 1 && _pages[0] is MainWindow { OpenSettings: not null } main)
             main.CloseSettings();
