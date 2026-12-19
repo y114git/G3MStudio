@@ -22,6 +22,9 @@ public sealed partial class GitPanel : UserControl
     /// <summary>Raised after a successful Pull with the folder that was pulled, so the window can take the pulled project files into the data file.</summary>
     public event Action<string>? Pulled;
 
+    /// <summary>Supplies extra environment variables for each Git command, read when the command runs so setting changes take effect right away.</summary>
+    public Func<IReadOnlyDictionary<string, string>?>? EnvironmentSource { get; set; }
+
     private GitService? _git;
     private bool _installed;
 
@@ -89,7 +92,7 @@ public sealed partial class GitPanel : UserControl
     /// <summary>Points the panel at the project folder, or at nothing in Direct mode.</summary>
     public async Task BindAsync(string? projectFolder)
     {
-        _git = projectFolder is null ? null : new GitService(projectFolder, _environment);
+        _git = projectFolder is null ? null : new GitService(projectFolder, () => EnvironmentSource?.Invoke() ?? _environment);
         _installed = _git is not null && await GitService.IsInstalledAsync();
         await RefreshAsync();
     }

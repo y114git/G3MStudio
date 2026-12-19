@@ -162,4 +162,35 @@ public sealed class GitServiceTests
         Assert.True(File.Exists(Path.Combine(git.Folder, "b.gml")));
         Assert.Equal(["two", "one"], (await git.LogAsync(cancellationToken: ct)).Select(c => c.Subject));
     }
+
+    [Fact]
+    public async Task DynamicEnvironmentProviderTakesLatestIdentityOnCommit()
+    {
+        using var dir = new TempDir();
+        var ct = TestContext.Current.CancellationToken;
+        Assert.SkipUnless(await GitService.IsInstalledAsync(ct), "git is not installed");
+        var current = new Dictionary<string, string>(Identity)
+        {
+            ["GIT_AUTHOR_NAME"] = "First Author",
+            ["GIT_COMMITTER_NAME"] = "First Author",
+        };
+        var folder = Directory.CreateDirectory(dir.File("project")).FullName;
+        var git = new GitService(folder, () => current);
+        Assert.True((await git.InitAsync(ct)).Ok);
+
+        await File.WriteAllTextAsync(Path.Combine(folder, "a.gml"), "a = 1;\n", ct);
+        await git.StageAllAsync(ct);
+        Assert.True((await git.CommitAsync("first", ct)).Ok);
+
+        current = new Dictionary<string, string>(Identity)
+        {
+            ["GIT_AUTHOR_NAME"] = "Second Author",
+            ["GIT_COMMITTER_NAME"] = "Second Author",
+        };
+        await File.WriteAllTextAsync(Path.Combine(folder, "a.gml"), "a = 2;\n", ct);
+        await git.StageAllAsync(ct);
+        Assert.True((await git.CommitAsync("second", ct)).Ok);
+
+        Assert.Equal(["Second Author", "First Author"], (await git.LogAsync(cancellationToken: ct)).Select(c => c.Author));
+    }
 }

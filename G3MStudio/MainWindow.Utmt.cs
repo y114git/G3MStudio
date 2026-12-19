@@ -54,7 +54,7 @@ public sealed partial class MainWindow
         try
         {
             var stage = new Progress<string>(s => { _exportName = $"{info.Name}: {Loc.Current[StageKeys[s]]}"; ShowProgress(); });
-            report = await new UtmtProjectImporter(Workspaces.Projects).ImportAsync(request, stage, new Progress<BatchProgress>(p => { (_exportDone, _exportTotal) = (p.Done, p.Total); ShowProgress(); }), source.Token);
+            report = await new UtmtProjectImporter(Workspaces.Projects, GitEnvironment()).ImportAsync(request, stage, new Progress<BatchProgress>(p => { (_exportDone, _exportTotal) = (p.Done, p.Total); ShowProgress(); }), source.Token);
         }
         catch (OperationCanceledException)
         {

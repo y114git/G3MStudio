@@ -22,19 +22,37 @@ public sealed record GitResult(int ExitCode, string Output, string Error)
 /// Git on the project folder through the <c>git</c> program. Arguments are passed as a list, never through a shell,
 /// and git never prompts. Files G3MStudio writes are kept byte for byte: no line ending conversion, binary assets.
 /// </summary>
-public sealed partial class GitService(string folder, IReadOnlyDictionary<string, string>? environment = null)
+public sealed partial class GitService
 {
-    public string Folder { get; } = folder;
+    private readonly Func<IReadOnlyDictionary<string, string>?> _environment;
+
+    public GitService(string folder, IReadOnlyDictionary<string, string>? environment = null)
+        : this(folder, () => environment)
+    {
+    }
+
+    public GitService(string folder, Func<IReadOnlyDictionary<string, string>?> environment)
+    {
+        Folder = folder;
+        _environment = environment;
+    }
+
+    public string Folder { get; }
 
     public static async Task<bool> IsInstalledAsync(CancellationToken cancellationToken = default)
     {
+#if MOBILE
+        await Task.CompletedTask;
+        return true; // libgit2 ships inside the app
+#else
         return GitProcess.Exe.Value is not null && (await GitProcess.RunAsync(Environment.CurrentDirectory, ["--version"], null, cancellationToken)).Ok;
+#endif
     }
 
     // A linked worktree has a .git file instead of a folder.
     public bool IsRepository => Path.Combine(Folder, ".git") is var marker && (Directory.Exists(marker) || File.Exists(marker));
 
-    private Task<GitResult> RunAsync(string[] args, CancellationToken cancellationToken) => GitProcess.RunAsync(Folder, args, environment, cancellationToken);
+    private Task<GitResult> RunAsync(string[] args, CancellationToken cancellationToken) => GitProcess.RunAsync(Folder, args, _environment(), cancellationToken);
 
     /// <summary>Creates the repository and, when missing, the ignore and attribute files. The user's own files are never replaced.</summary>
     public async Task<GitResult> InitAsync(CancellationToken cancellationToken = default)
@@ -130,6 +148,10 @@ internal static class GitProcess
 
     public static async Task<GitResult> RunAsync(string folder, string[] args, IReadOnlyDictionary<string, string>? environment, CancellationToken cancellationToken)
     {
+#if MOBILE
+        // Phones and tablets cannot start programs: libgit2 answers the same argument lists.
+        return await G3MStudio.Mobile.Git.RunAsync(folder, args, environment, cancellationToken);
+#else
         var info = new ProcessStartInfo(Exe.Value ?? throw new FileNotFoundException("git is not installed"))
         {
             WorkingDirectory = folder,
@@ -155,5 +177,6 @@ internal static class GitProcess
         var error = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
         return new GitResult(process.ExitCode, await output, (await error).Trim());
+#endif
     }
 }

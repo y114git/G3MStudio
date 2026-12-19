@@ -94,4 +94,38 @@ public sealed class SettingsHotReloadTests
         Assert.Equal("#74C9A5", ThemeColors.Lighten("#039D5B"));
         Assert.Equal("#808080", ThemeColors.Mix("#000000", "#FFFFFF", 0.5));
     }
+
+    [Fact]
+    public void GitIdentityRoundTripsThroughSettingsAndBuildsEnvironment()
+    {
+        using var dir = new TempDir();
+        var userData = new UserData(dir.File("user"));
+        using (var store = new SettingsStore(userData))
+        {
+            Assert.Null(store.Current.GitEnvironment());
+            store.Update(x => x with { GitName = "Jane Doe", GitEmail = "jane@example.com" });
+        }
+
+        using var reloaded = new SettingsStore(userData);
+        Assert.Equal("Jane Doe", reloaded.Current.GitName);
+        Assert.Equal("jane@example.com", reloaded.Current.GitEmail);
+
+        var env = reloaded.Current.GitEnvironment();
+        Assert.NotNull(env);
+        Assert.Equal("Jane Doe", env["GIT_AUTHOR_NAME"]);
+        Assert.Equal("Jane Doe", env["GIT_COMMITTER_NAME"]);
+        Assert.Equal("jane@example.com", env["GIT_AUTHOR_EMAIL"]);
+        Assert.Equal("jane@example.com", env["GIT_COMMITTER_EMAIL"]);
+
+        var nameOnly = new AppSettings { GitName = "  Ada  ", GitEmail = "   " }.GitEnvironment();
+        Assert.NotNull(nameOnly);
+        Assert.Equal("Ada", nameOnly["GIT_AUTHOR_NAME"]);
+        Assert.False(nameOnly.ContainsKey("GIT_AUTHOR_EMAIL"));
+
+        File.WriteAllText(userData.Combine("settings.json"), /*lang=json,strict*/ "{ \"gitName\": null, \"gitEmail\": null }");
+        Assert.True(reloaded.Reload());
+        Assert.Equal("", reloaded.Current.GitName);
+        Assert.Equal("", reloaded.Current.GitEmail);
+        Assert.Null(reloaded.Current.GitEnvironment());
+    }
 }

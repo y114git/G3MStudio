@@ -153,6 +153,12 @@ public sealed record AppSettings
     /// <summary>The user's own key for signing built packages (a .p12, .pfx, .jks, .keystore or .pem), so a build updates an app signed with it. Empty uses Studio's own key. Its password is asked at each build and never kept.</summary>
     public string ApkKeyPath { get; init; } = "";
 
+    /// <summary>Name written on Git commits when the repository itself has no <c>user.name</c> (used on phones and tablets, where there is no global Git config).</summary>
+    public string GitName { get; init; } = "";
+
+    /// <summary>Email written on Git commits when the repository itself has no <c>user.email</c> (used on phones and tablets, where there is no global Git config).</summary>
+    public string GitEmail { get; init; } = "";
+
     /// <summary>The Wine prefix folder of the run. Empty uses the Steam prefix of a Steam game, else the tool's own default.</summary>
     public string RunWinePrefix { get; init; } = "";
 
@@ -406,6 +412,18 @@ public sealed record AppSettings
     /// <summary>Dialog sizes the user gave by resizing, window type name to size; the dialog opens at that size again.</summary>
     public IReadOnlyDictionary<string, DialogSize> DialogSizes { get; init; } = new Dictionary<string, DialogSize>();
 
+    /// <summary>Git author and committer environment variables from <see cref="GitName"/> and <see cref="GitEmail"/>, or null when neither is set.</summary>
+    public IReadOnlyDictionary<string, string>? GitEnvironment()
+    {
+        var name = (GitName ?? "").Trim();
+        var email = (GitEmail ?? "").Trim();
+        if (name.Length == 0 && email.Length == 0) return null;
+        var env = new Dictionary<string, string>(4);
+        if (name.Length > 0) env["GIT_AUTHOR_NAME"] = env["GIT_COMMITTER_NAME"] = name;
+        if (email.Length > 0) env["GIT_AUTHOR_EMAIL"] = env["GIT_COMMITTER_EMAIL"] = email;
+        return env;
+    }
+
     public RunProfile ToRunProfile(string name = "") => new(name, RunRunner, RunArguments, RunDebugOutput, RunWorkingDir, RunEnvironment, RunCompat, RunCompatProgram, RunWinePrefix, RunCompatCommand);
 
     /// <summary>These settings with the Run options of the profile.</summary>
@@ -437,6 +455,8 @@ public sealed record AppSettings
             SizeAnchor = Enum.IsDefined(SizeAnchor) ? SizeAnchor : SizeAnchor.BottomCenter,
             RunCompatProgram = RunCompatProgram ?? "",
             ApkKeyPath = ApkKeyPath ?? "",
+            GitName = GitName ?? "",
+            GitEmail = GitEmail ?? "",
             RunWinePrefix = RunWinePrefix ?? "",
             RunCompatCommand = RunCompatCommand ?? "",
             UiScale = UiScale <= 0 ? 0 : Math.Clamp(UiScale, UiSizing.MinManual, UiSizing.MaxScale),

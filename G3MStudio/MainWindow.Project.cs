@@ -20,8 +20,12 @@ public partial class MainWindow
 
     private SavePipeline Pipeline => new(Workspaces.UserData, Workspaces.Settings.Current.BackupCount);
 
+    private IReadOnlyDictionary<string, string>? GitEnvironment() =>
+        Core.Commands.AppCommands.Mobile ? Workspaces.Settings.Current.GitEnvironment() : null;
+
     private void InitProject()
     {
+        _git.EnvironmentSource = GitEnvironment;
         _git.Pulled += folder =>
         {
             if (Workspaces.Current?.Project is { } pulled && PathRules.Same(pulled.Folder, folder)) _ = CheckFolderAsync();

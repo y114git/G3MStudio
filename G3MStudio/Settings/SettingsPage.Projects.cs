@@ -27,6 +27,24 @@ public sealed partial class SettingsPage
             Row("settings.autosync", Triggers("AutoSync", s.Project.AutoSync, (x, t) => x with { Project = x.Project with { AutoSync = t } }),
                 Number("AutoSyncSeconds", 1, 3600, 1, s.Project.AutoSyncSeconds, (x, n) => x with { Project = x.Project with { AutoSyncSeconds = n } }), new TextBlock { Text = Loc.Current["project.settings.seconds"], VerticalAlignment = VerticalAlignment.Center }),
             new TextBlock { Text = Loc.Current["settings.projectsNote"], Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail, TextWrapping = TextWrapping.Wrap },
+            .. GitIdentityRows(s),
+        ];
+    }
+
+    private Control[] GitIdentityRows(AppSettings s)
+    {
+        if (!Core.Commands.AppCommands.Mobile) return [];
+        var name = new TextBox { Name = "GitName", Text = s.GitName, MinWidth = Wide(22.5) };
+        ToolTip.SetTip(name, Loc.Current["settings.gitNameTip"]);
+        name.TextChanged += (_, _) => { if (!_building) _store.Update(x => x with { GitName = (name.Text ?? "").Trim() }); };
+        var email = new TextBox { Name = "GitEmail", Text = s.GitEmail, MinWidth = Wide(22.5) };
+        ToolTip.SetTip(email, Loc.Current["settings.gitEmailTip"]);
+        email.TextChanged += (_, _) => { if (!_building) _store.Update(x => x with { GitEmail = (email.Text ?? "").Trim() }); };
+        return
+        [
+            SubHeading("settings.gitIdentity"),
+            Row("settings.gitName", name),
+            Row("settings.gitEmail", email),
         ];
     }
 }
