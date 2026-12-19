@@ -19,6 +19,9 @@ public sealed class Shell : Panel
         Current = this;
         MenuTouch.Use();
         main.Show();
+        // Android may end a backgrounded app without warning, so leaving the screen counts as losing focus: a project then saves as its settings ask.
+        if (Application.Current?.TryGetFeature<Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime>() is { } lifetime)
+            lifetime.Deactivated += (_, e) => { if (e.Kind == Avalonia.Controls.ApplicationLifetimes.ActivationKind.Background) foreach (var page in _pages.ToList()) page.LoseFocus(); };
         AttachedToVisualTree += (_, _) => FollowSafeArea();
     }
 

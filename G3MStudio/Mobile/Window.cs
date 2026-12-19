@@ -95,6 +95,7 @@ public class Window : ContentControl
 
     public void Activate() => Mobile.Shell.Current?.BringToFront(this);
     public void Hide() => Close();
+    internal void LoseFocus() => Deactivated?.Invoke(this, EventArgs.Empty);
     public void Close() => Close(null);
 
     public void Close(object? dialogResult)
