@@ -69,6 +69,9 @@ public static class UiSizing
     /// <summary>A window shorter than this (in layout px, after the interface scale) starts with the bottom dock folded; its panels open from the View menu.</summary>
     public const double FoldBottomBelow = 700;
 
+    /// <summary>A touch screen narrower than this (in layout px, after the interface scale) starts with the Inspector folded: a phone in landscape, not a tablet.</summary>
+    public const double FoldInspectorBelow = 1200;
+
     /// <summary>The window size in device-independent units for a work area given in physical pixels.</summary>
     public static (double Width, double Height) WindowSize(int workWidth, int workHeight, double scaling) =>
         (Math.Max(640, workWidth * WindowShare / scaling), Math.Max(480, workHeight * WindowShare / scaling));

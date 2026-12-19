@@ -381,7 +381,12 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
                     Explorer.Model.Quick = saved.Quick ?? NewQuick();
                     Explorer.Select(saved.Selected);
                 }
-                else Docking.FoldBottomForHeight((double.IsNaN(Height) || Height <= 0 ? Bounds.Height : Height) * 100 / Math.Max(1, Workspaces.Settings.Current.UiScale));
+                else
+                {
+                    var scale = 100.0 / UiSizing.Effective(Workspaces.Settings.Current.UiScale, G3MStudio.Theme.DialogSizing.ScreenOf(this));
+                    Docking.FoldBottomForHeight((double.IsNaN(Height) || Height <= 0 ? Bounds.Height : Height) * scale);
+                    if (AppCommands.Mobile) Docking.FoldRightForWidth((double.IsNaN(Width) || Width <= 0 ? Bounds.Width : Width) * scale);
+                }
             }
         }
         finally
