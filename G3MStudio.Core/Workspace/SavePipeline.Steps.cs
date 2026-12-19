@@ -1,4 +1,5 @@
 using G3MLib.DataFile;
+using G3MStudio.Core.Localization;
 using G3MStudio.Core.Settings;
 
 namespace G3MStudio.Core.Workspace;
@@ -56,7 +57,7 @@ public sealed partial class SavePipeline
         }
 
         var needed = new FileInfo(target).Length + SpaceMargin;
-        if (free < needed) throw DiskFull.Error($"Not enough free space to save: {needed / (1024 * 1024)} MB needed, {free / (1024 * 1024)} MB free.");
+        if (free < needed) throw DiskFull.Error(Localizer.Current.Format("saveText.noSpace", ("needed", needed / (1024 * 1024)), ("free", free.Value / (1024 * 1024))));
     }
 
     /// <summary>Copies the current target next to the backup slots; the slots stay as they are until <see cref="RotateBackups"/>.</summary>
@@ -172,7 +173,7 @@ public sealed partial class SavePipeline
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
                         FailureReport.Report(e, "save-backup", new Dictionary<string, string> { ["g3mlib.version"] = FailureReport.G3MLibVersion });
-                        return Failed(new SaveResult(false, SaveFailure.ValidationFailed, $"{Path.GetFileName(side.Target)} could not be copied aside first: {e.Message}"));
+                        return Failed(new SaveResult(false, SaveFailure.ValidationFailed, Localizer.Current.Format("saveText.backupCopyFailed", ("file", Path.GetFileName(side.Target)), ("reason", e.Message))));
                     }
                 }
 
