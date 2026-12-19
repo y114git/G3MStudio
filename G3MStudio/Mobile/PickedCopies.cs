@@ -97,10 +97,11 @@ internal static class PickedCopies
     /// <summary>Sends every waiting copy back now: Android may end a backgrounded app before the delay runs out.</summary>
     public static void Flush()
     {
+        // Every copy, not only those waiting: a save may have finished before its change event came. An unchanged copy is skipped.
         string[] paths;
+        lock (Originals) paths = [.. Originals.Keys];
         lock (Waiting)
         {
-            paths = [.. Waiting.Keys];
             foreach (var wait in Waiting.Values)
             {
                 wait.Cancel();
