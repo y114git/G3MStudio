@@ -64,7 +64,7 @@ public sealed partial class SettingsPage
             Check("ModsVerifyResult", "settings.modsVerify", "settings.modsVerifyTip", o.VerifyResult, (m, v) => m with { VerifyResult = v }),
             Check("ModsMergeReport", "settings.modsMergeReport", "settings.modsMergeReportTip", o.MergeReport, (m, v) => m with { MergeReport = v }),
             Check("ModsFullDiffReport", "settings.modsDiffFull", "settings.modsDiffFullTip", o.FullDiffReport, (m, v) => m with { FullDiffReport = v }),
-            Row("settings.modsXDelta", xdelta),
+            .. Core.Commands.AppCommands.Mobile ? Array.Empty<Control>() : [Row("settings.modsXDelta", xdelta)], // no program to pick there
         ];
     }
 }

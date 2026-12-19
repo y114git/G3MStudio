@@ -25,6 +25,7 @@
     <!-- Some shared files need "using Avalonia.Controls" only for the desktop Window. -->
     <NoWarn>$(NoWarn);IDE0005</NoWarn>
     <Shared>$(MSBuildThisFileDirectory)..\G3MStudio\</Shared>
+    <Core>$(MSBuildThisFileDirectory)..\G3MStudio.Core\</Core>
   </PropertyGroup>
 
   <!-- The Android SDK's implicit usings (Android.Widget.Button, TextView, ...) clash with Avalonia's names in the shared code. -->
@@ -42,6 +43,14 @@
     <InternalsVisibleTo Include="G3MStudio.Tests" />
   </ItemGroup>
 
+  <!-- G3MStudio.Core is compiled here too, so its pictures code binds to the Android build of G3MLib (which stands in for ImageMagick); the resource names stay those of the Core project. -->
+  <ItemGroup>
+    <Compile Include="$(Core)**\*.cs" Exclude="$(Core)obj\**;$(Core)bin\**" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(Shared)Assets\G3MStudio.ico" LogicalName="G3MStudio.ico" Link="Core\G3MStudio.ico" />
+    <EmbeddedResource Include="$(Core)Languages\*.json" LogicalName="G3MStudio.Core.Languages.%(Filename)%(Extension)" Link="Core\Languages\%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(Core)Resources\gml-reference*.json" LogicalName="G3MStudio.Core.Resources.%(Filename)%(Extension)" Link="Core\Resources\%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+
   <!-- MainWindow.axaml has Avalonia's Window as its root, which phones do not have: the copy compiled here roots it in the stand-in G3MStudio.Window of Mobile/Window.cs. -->
   <Target Name="MobileMainWindowXaml" BeforeTargets="PrepareForBuild">
     <PropertyGroup>
@@ -52,6 +61,12 @@
       <AvaloniaXaml Include="$(IntermediateOutputPath)MainWindow.axaml" Link="MainWindow.axaml" />
     </ItemGroup>
   </Target>
+
+  <!-- libgit2 for Mobile/Git.cs, from native/build-libgit2.sh (LibGit2Sharp has no Android build of it). -->
+  <ItemGroup>
+    <AndroidNativeLibrary Include="obj\libgit2\arm64-v8a\libgit2-5853918.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="obj\libgit2\x86_64\libgit2-5853918.so" Abi="x86_64" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.2" />
@@ -64,7 +79,14 @@
     <PackageReference Include="Dock.Model.Avalonia" Version="12.2.0" />
     <PackageReference Include="Sentry" Version="7.1.0" />
     <PackageReference Include="Silk.NET.OpenAL" Version="2.23.0" />
-    <ProjectReference Include="..\G3MStudio.Core\G3MStudio.Core.csproj" />
+    <PackageReference Include="G3MLib" Version="$(G3MLibVersion)" />
+    <PackageReference Include="LibGit2Sharp" Version="0.32.0" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+    <PackageReference Include="NLayer" Version="3.0.1" />
+    <PackageReference Include="OggVorbisEncoder" Version="1.2.2" />
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="QuestPatcher.Zip" Version="1.1.2" />
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
   </ItemGroup>
 
 </Project>

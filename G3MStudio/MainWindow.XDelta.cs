@@ -22,6 +22,7 @@ public sealed partial class MainWindow
     /// <summary>The xdelta3 program to start (Settings > Mods, else the PATH). Without one the user is told where to set it and null comes back.</summary>
     private string? XDeltaProgram()
     {
+        if (Core.Commands.AppCommands.Mobile) return ""; // G3MLib patches in process there
         var configured = ModsSettings.XDeltaPath;
         if (XDeltaTool.Find(configured) is { } found) return found;
         Notify(NotificationLevel.Warning, configured.Length > 0 ? Loc.Current.Format("mods.xdelta.missingAt", ("path", configured)) : Loc.Current["mods.xdelta.missing"]);

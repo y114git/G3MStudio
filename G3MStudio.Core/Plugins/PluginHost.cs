@@ -72,8 +72,10 @@ public sealed class PluginHost
     private readonly Func<Workspace.Workspace?> _workspace;
     private readonly Action<NotificationLevel, string> _notify;
     private readonly List<PluginInfo> _plugins = [];
-    private static readonly Lazy<IReadOnlyList<MetadataReference>> HostReferences = new(() =>
-        [.. ((string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries).Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))]);
+    // An Android app has no list of assembly files: G3MLib's script references (made from the loaded assemblies) take its place.
+    private static readonly Lazy<IReadOnlyList<MetadataReference>> HostReferences = new(() => (string?)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is { Length: > 0 } files
+        ? [.. files.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries).Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))]
+        : [.. G3MLib.DataFile.Util.ScriptingUtil.CreateDefaultScriptOptions().MetadataReferences]);
 
     public PluginHost(UserData userData, CommandRegistry registry, Func<Workspace.Workspace?> workspace, Action<NotificationLevel, string> notify)
         => (_userData, _registry, _workspace, _notify) = (userData, registry, workspace, notify);
