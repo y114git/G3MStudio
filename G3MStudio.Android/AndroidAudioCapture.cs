@@ -63,8 +63,8 @@ internal sealed class AndroidAudioCapture : IAudioCapture
 
     public void Stop()
     {
-        try { if (!_disposed) _record.Stop(); }
-        catch (Java.Lang.IllegalStateException) { } // never started, so there is nothing to stop
+        // Stop throws when recording never started.
+        if (!_disposed && _record.RecordingState == RecordState.Recording) _record.Stop();
     }
 
     public int Read(Span<short> buffer)

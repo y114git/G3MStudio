@@ -65,7 +65,7 @@ internal static class AndroidDevice
                 // Some builds (Android Go, TV) have no page for one app, only the list of all of them.
                 using var list = new Intent(global::Android.Provider.Settings.ActionManageAllFilesAccessPermission);
                 try { activity.StartActivity(list); }
-                catch (ActivityNotFoundException) { }
+                catch (ActivityNotFoundException) { Telemetry.Log(SentryLogLevel.Warning, "no all files access settings page"); }
             }
         }
         else
@@ -95,7 +95,8 @@ internal static class AndroidDevice
     {
         try
         {
-            using var cursor = global::Android.App.Application.Context.ContentResolver?.Query(global::Android.Provider.MediaStore.Files.GetContentUri("external")!, ["_data"], "_id=?", [id], null);
+            if (global::Android.Provider.MediaStore.Files.GetContentUri("external") is not { } files) return null;
+            using var cursor = global::Android.App.Application.Context.ContentResolver?.Query(files, ["_data"], "_id=?", [id], null);
             return cursor?.MoveToFirst() == true && cursor.GetString(0) is { Length: > 0 } path ? path : null;
         }
         catch (Java.Lang.Exception)
