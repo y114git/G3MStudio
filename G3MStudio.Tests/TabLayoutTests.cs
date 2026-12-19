@@ -48,6 +48,8 @@ public sealed class TabLayoutTests
                     {
                         window.Registry.Execute("view.panel." + panel);
                         await Settle();
+                        // The audit skips folded docks, so the panel asked for must not sit in one.
+                        if (window.Docking.Find<Dock.Model.Core.IDockable>(panel)?.Owner is Dock.Model.Controls.IToolDock { Proportion: <= G3MStudio.Docking.StudioDock.FoldedShare }) problems.Add($"{tag} panel {panel}: its dock stayed folded");
                         problems.AddRange(Audit(window).Select(p => $"{tag} panel {panel}: {p}"));
                     }
                 }
