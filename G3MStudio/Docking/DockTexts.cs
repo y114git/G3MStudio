@@ -23,6 +23,9 @@ public static class DockTexts
         "DocumentTabStripItemTabLayoutString", "DocumentTabStripItemTabLayoutLeftString", "DocumentTabStripItemTabLayoutTopString", "DocumentTabStripItemTabLayoutRightString",
         "DocumentTabStripItemLayoutModeString", "DocumentTabStripItemLayoutModeTabbedString", "DocumentTabStripItemLayoutModeMdiString",
         "ToolPinItemControlShowString", "ToolPinItemControlDockAsDocumentString", "ToolChromeControlDockString", "ToolChromeControlAutoHideString",
+        "DragPreviewControlDockString", "ToolChromeControlFloatString", "ToolChromeControlDockAsDocumentString", "ToolChromeControlCloseString",
+        "ToolPinItemControlFloatString", "ToolPinItemControlCloseString", "ToolTabStripItemFloatString", "ToolTabStripItemFloatAllString",
+        "ToolTabStripItemDockString", "ToolTabStripItemDockAsDocumentString", "ToolTabStripItemAutoHideString", "ToolTabStripItemCloseString",
         // Texts of this program for the panel header buttons (see Styles.axaml).
         "StudioToolPinTip", "StudioToolUnpinTip", "StudioToolMenuTip", "StudioToolCloseTip", "StudioToolSlideTip",
     ];
@@ -32,7 +35,7 @@ public static class DockTexts
     public static void Apply()
     {
         if (Application.Current?.Resources is not { } resources) return;
-        // One dictionary swapped in as a whole: setting 24 resources one by one made every open window look its resources up 24 times.
+        // One dictionary swapped in as a whole: setting each resource one by one made every open window look its resources up once per text.
         var texts = new ResourceDictionary();
         foreach (var key in Keys) texts[key] = Loc.Current["dock." + key];
         // Swapping the dictionary tells every open window to look its resources up again: skip it when no text changed (the language was set to what it already was).
