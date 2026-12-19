@@ -1165,6 +1165,10 @@
     "groupAudioPending": "Did not save '{name}': replaced audio is waiting for a save, and a copy in the same folder cannot hold its own audio group files. Save As into another folder, or save the current file first.",
     "checksumWarning": "Saved {name}, but the file could not be checked afterwards: {reason}"
   },
+  "saveText": {
+    "noSpace": "Not enough free space to save: {needed} MB needed, {free} MB free.",
+    "backupCopyFailed": "{file} could not be copied aside first: {reason}"
+  },
   "quick": {
     "goTo": {
       "paletteTitle": "Commands",
@@ -1269,6 +1273,7 @@
     "densityName": { "Compact": "Compact", "Comfortable": "Comfortable", "Spacious": "Spacious" },
     "fontFamily": "Font family (empty uses the theme font)",
     "fontWeight": "Font weight",
+    "fontWeightName": { "Normal": "Normal", "Medium": "Medium", "SemiBold": "SemiBold", "Bold": "Bold" },
     "sizes": "Shape and size",
     "size": {
       "Control": { "Height": "Control height" },
@@ -1461,6 +1466,7 @@
     "codeFontSize": "Text size",
     "pixelUnit": "px",
     "msUnit": "ms",
+    "mbUnit": "MB",
     "codeWordWrap": "Wrap long lines",
     "codeLineNumbers": "Show line numbers",
     "codeAutoComplete": "Open the completion list while typing",
@@ -3589,6 +3595,22 @@
     "urlLabel": "GitHub repository address",
     "enabledFor": "Enabled: {name}"
   },
+  "pluginsText": {
+    "manifestInRoot": "{file} sits directly in the plugins folder. Put the plugin files in their own folder there, or use Plugins > Install ZIP.",
+    "manifestFields": "plugin.json needs an ID, a name and a version.",
+    "noPluginClass": "No class in the plugin implements IStudioPlugin.",
+    "createFailed": "{type} could not be created.",
+    "startFailed": "'{name}' failed to start and was turned off: {error}",
+    "noSources": "The plugin has no .cs files under src.",
+    "zipNoManifest": "The ZIP has no plugin.json in its root.",
+    "invalidId": "The plugin ID may only hold letters, digits, dots, dashes and underscores.",
+    "sourceInsidePlugins": "The plugin folder is inside the plugins folder. Install it from somewhere else.",
+    "removeFailed": "'{path}' could not be removed.",
+    "manifestMismatch": "The unpacked plugin does not match its manifest.",
+    "zipOutside": "'{entry}' points outside the plugin folder.",
+    "nameNeedsAlnum": "The name needs a letter or a digit.",
+    "folderExists": "A plugin folder '{id}' already exists."
+  },
   "rooms": {
     "addLayer": "Add",
     "deleteLayer": "Delete",
@@ -4506,6 +4528,7 @@
     "edit": "Edit...",
     "colType": "Type",
     "colSize": "Size",
+    "sizeKb": "{size} KB",
     "colModified": "Modified",
     "empty": "There are no included files next to this data file.",
     "summary": "{folder}: {count} {count:file|files}, {size} MB",

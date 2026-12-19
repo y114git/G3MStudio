@@ -1165,6 +1165,10 @@
     "groupAudioPending": "'{name}'을(를) 저장하지 않았습니다. 교체한 오디오가 저장 대기 중이며, 같은 폴더의 사본은 자체 오디오 그룹 파일을 가질 수 없습니다. 다른 폴더에 다른 이름으로 저장하거나 열려 있는 파일을 먼저 저장하세요.",
     "checksumWarning": "{name}을(를) 저장했지만 이후 파일을 확인하지 못했습니다: {reason}"
   },
+  "saveText": {
+    "noSpace": "저장할 여유 공간이 부족합니다: {needed} MB가 필요하지만 {free} MB만 남아 있습니다.",
+    "backupCopyFailed": "{file}을(를) 먼저 따로 복사하지 못했습니다: {reason}"
+  },
   "quick": {
     "goTo": {
       "paletteTitle": "명령",
@@ -1269,6 +1273,7 @@
     "densityName": { "Compact": "촘촘하게", "Comfortable": "보통", "Spacious": "넓게" },
     "fontFamily": "글꼴 모음(비워 두면 테마 글꼴)",
     "fontWeight": "글꼴 두께",
+    "fontWeightName": { "Normal": "보통", "Medium": "중간", "SemiBold": "약간 굵게", "Bold": "굵게" },
     "sizes": "모양과 크기",
     "size": {
       "Control": { "Height": "컨트롤 높이" },
@@ -1461,6 +1466,7 @@
     "codeFontSize": "글자 크기",
     "pixelUnit": "px",
     "msUnit": "ms",
+    "mbUnit": "MB",
     "codeWordWrap": "긴 줄 줄바꿈",
     "codeLineNumbers": "줄 번호 표시",
     "codeAutoComplete": "입력하는 동안 자동 완성 목록 열기",
@@ -3589,6 +3595,22 @@
     "urlLabel": "GitHub 저장소 주소",
     "enabledFor": "켜짐: {name}"
   },
+  "pluginsText": {
+    "manifestInRoot": "{file}이(가) 플러그인 폴더에 바로 놓여 있습니다. 플러그인 파일들을 그 안의 별도 폴더에 넣거나 '플러그인 > ZIP에서 설치'를 사용하세요.",
+    "manifestFields": "plugin.json에는 ID, 이름, 버전이 필요합니다.",
+    "noPluginClass": "플러그인에 IStudioPlugin을 구현하는 클래스가 없습니다.",
+    "createFailed": "{type}을(를) 생성하지 못했습니다.",
+    "startFailed": "'{name}'을(를) 시작하지 못해 꺼졌습니다: {error}",
+    "noSources": "플러그인의 src 아래에 .cs 파일이 없습니다.",
+    "zipNoManifest": "ZIP의 루트에 plugin.json이 없습니다.",
+    "invalidId": "플러그인 ID에는 문자, 숫자, 점, 하이픈, 밑줄만 사용할 수 있습니다.",
+    "sourceInsidePlugins": "플러그인 폴더가 플러그인 폴더 안에 있습니다. 다른 위치에서 설치하세요.",
+    "removeFailed": "'{path}'을(를) 제거하지 못했습니다.",
+    "manifestMismatch": "압축을 푼 플러그인이 매니페스트와 일치하지 않습니다.",
+    "zipOutside": "'{entry}'이(가) 플러그인 폴더 바깥을 가리킵니다.",
+    "nameNeedsAlnum": "이름에는 문자나 숫자가 포함되어야 합니다.",
+    "folderExists": "플러그인 폴더 '{id}'이(가) 이미 있습니다."
+  },
   "rooms": {
     "addLayer": "추가",
     "deleteLayer": "삭제",
@@ -4506,6 +4528,7 @@
     "edit": "편집...",
     "colType": "유형",
     "colSize": "크기",
+    "sizeKb": "{size} KB",
     "colModified": "수정한 날짜",
     "empty": "이 데이터 파일 옆에 포함 파일이 없습니다.",
     "summary": "{folder}: 파일 {count}개, {size} MB",

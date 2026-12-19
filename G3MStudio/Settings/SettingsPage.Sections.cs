@@ -28,7 +28,7 @@ public sealed partial class SettingsPage
         var family = new ComboBox { Name = "FontFamily", ItemsSource = fonts.Select(f => f.Length == 0 ? Loc.Current["settings.default"] : f).ToList(), SelectedIndex = Math.Max(0, fonts.IndexOf(s.FontFamily)), MinWidth = Wide(15) };
         family.SelectionChanged += (_, _) => { if (!_building && family.SelectedIndex >= 0) _store.Update(x => x with { FontFamily = fonts[family.SelectedIndex] }); };
 
-        var weight = new ComboBox { Name = "FontWeight", ItemsSource = Weights.Select(w => w.Length == 0 ? Loc.Current["settings.default"] : w).ToList(), SelectedIndex = Math.Max(0, Array.IndexOf(Weights, s.FontWeight)), MinWidth = Wide(15) };
+        var weight = new ComboBox { Name = "FontWeight", ItemsSource = Weights.Select(w => w.Length == 0 ? Loc.Current["settings.default"] : Loc.Current["settings.fontWeightName." + w]).ToList(), SelectedIndex = Math.Max(0, Array.IndexOf(Weights, s.FontWeight)), MinWidth = Wide(15) };
         weight.SelectionChanged += (_, _) => { if (!_building && weight.SelectedIndex >= 0) _store.Update(x => x with { FontWeight = Weights[weight.SelectedIndex] }); };
 
         var showNulls = new CheckBox { Name = "ShowNullEntries", Tag = Loc.Current["settings.showNullEntries"], Content = Loc.Current["settings.showNullEntries"], IsChecked = s.ShowNullEntries };
@@ -427,9 +427,9 @@ public sealed partial class SettingsPage
             pluginsOn,
             pluginsReload,
             .. MemoryControls(_store.Current),
-            Row("settings.undoLimit", Number("UndoLimitMb", 16, 1_048_576, 64, s.UndoLimitMb, (x, n) => x with { UndoLimitMb = n }), new TextBlock { Text = "MB", VerticalAlignment = VerticalAlignment.Center }),
+            Row("settings.undoLimit", Number("UndoLimitMb", 16, 1_048_576, 64, s.UndoLimitMb, (x, n) => x with { UndoLimitMb = n }), new TextBlock { Text = Loc.Current["settings.mbUnit"], VerticalAlignment = VerticalAlignment.Center }),
             new TextBlock { Text = Loc.Current["settings.undoNote"], Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail, TextWrapping = TextWrapping.Wrap },
-            Row("settings.cacheLimit", Number("CacheLimitMb", 16, 65_536, 64, s.CacheLimitMb, (x, n) => x with { CacheLimitMb = n }), new TextBlock { Text = "MB", VerticalAlignment = VerticalAlignment.Center }),
+            Row("settings.cacheLimit", Number("CacheLimitMb", 16, 65_536, 64, s.CacheLimitMb, (x, n) => x with { CacheLimitMb = n }), new TextBlock { Text = Loc.Current["settings.mbUnit"], VerticalAlignment = VerticalAlignment.Center }),
             new TextBlock { Text = Loc.Current["settings.cacheNote"], Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail, TextWrapping = TextWrapping.Wrap },
             openFile,
         ];

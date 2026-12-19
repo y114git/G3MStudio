@@ -1165,6 +1165,10 @@
     "groupAudioPending": "No se guardó «{name}»: hay audio reemplazado pendiente de guardar y una copia en la misma carpeta no puede tener sus propios archivos de grupo de audio. Usa Guardar como en otra carpeta, o guarda antes el archivo actual.",
     "checksumWarning": "Se guardó {name}, pero después no se pudo comprobar el archivo: {reason}"
   },
+  "saveText": {
+    "noSpace": "No hay espacio libre suficiente para guardar: se necesitan {needed} MB y hay {free} MB libres.",
+    "backupCopyFailed": "No se pudo copiar primero {file} aparte: {reason}"
+  },
   "quick": {
     "goTo": {
       "paletteTitle": "Comandos",
@@ -1269,6 +1273,7 @@
     "densityName": { "Compact": "Compacta", "Comfortable": "Cómoda", "Spacious": "Espaciosa" },
     "fontFamily": "Familia de fuente (vacío usa la del tema)",
     "fontWeight": "Grosor de la fuente",
+    "fontWeightName": { "Normal": "Regular", "Medium": "Media", "SemiBold": "Seminegrita", "Bold": "Negrita" },
     "sizes": "Forma y tamaño",
     "size": {
       "Control": { "Height": "Altura de los controles" },
@@ -1461,6 +1466,7 @@
     "codeFontSize": "Tamaño del texto",
     "pixelUnit": "px",
     "msUnit": "ms",
+    "mbUnit": "MB",
     "codeWordWrap": "Ajustar líneas largas",
     "codeLineNumbers": "Mostrar números de línea",
     "codeAutoComplete": "Abrir la lista de sugerencias al escribir",
@@ -3589,6 +3595,22 @@
     "urlLabel": "Dirección del repositorio de GitHub",
     "enabledFor": "Activo: {name}"
   },
+  "pluginsText": {
+    "manifestInRoot": "{file} está directamente en la carpeta de complementos. Pon los archivos del complemento en su propia carpeta allí o usa Complementos > Instalar ZIP.",
+    "manifestFields": "plugin.json necesita un ID, un nombre y una versión.",
+    "noPluginClass": "Ninguna clase del complemento implementa IStudioPlugin.",
+    "createFailed": "No se pudo crear {type}.",
+    "startFailed": "No se pudo iniciar '{name}' y se desactivó: {error}",
+    "noSources": "El complemento no tiene archivos .cs en src.",
+    "zipNoManifest": "El ZIP no tiene plugin.json en su raíz.",
+    "invalidId": "El ID del complemento solo puede contener letras, dígitos, puntos, guiones y guiones bajos.",
+    "sourceInsidePlugins": "La carpeta del complemento está dentro de la carpeta de complementos. Instálalo desde otro lugar.",
+    "removeFailed": "No se pudo eliminar '{path}'.",
+    "manifestMismatch": "El complemento descomprimido no coincide con su manifiesto.",
+    "zipOutside": "'{entry}' apunta fuera de la carpeta del complemento.",
+    "nameNeedsAlnum": "El nombre necesita una letra o un dígito.",
+    "folderExists": "Ya existe una carpeta de complemento '{id}'."
+  },
   "rooms": {
     "addLayer": "Añadir",
     "deleteLayer": "Eliminar",
@@ -4506,6 +4528,7 @@
     "edit": "Editar...",
     "colType": "Tipo",
     "colSize": "Tamaño",
+    "sizeKb": "{size} KB",
     "colModified": "Modificado",
     "empty": "No hay archivos incluidos junto a este archivo de datos.",
     "summary": "{folder}: {count} {count:archivo|archivos}, {size} MB",

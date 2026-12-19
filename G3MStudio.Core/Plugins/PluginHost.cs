@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using G3MStudio.Core.Commands;
+using G3MStudio.Core.Localization;
 using G3MStudio.Core.Notifications;
 using G3MStudio.Core.Workspace;
 using Microsoft.CodeAnalysis;
@@ -233,7 +234,7 @@ public sealed class PluginHost
         _plugins.Clear();
         Directory.CreateDirectory(Folder);
         // A ZIP unpacked by hand into the plugins folder itself (not into its own folder) is never found: say so instead of ignoring it.
-        if (File.Exists(Path.Combine(Folder, ManifestName))) _notify(NotificationLevel.Warning, $"{ManifestName} sits directly in the plugins folder. Put the plugin files in their own folder there, or use Plugins > Install ZIP.");
+        if (File.Exists(Path.Combine(Folder, ManifestName))) _notify(NotificationLevel.Warning, Localizer.Current.Format("pluginsText.manifestInRoot", ("file", ManifestName)));
         foreach (var folder in Directory.EnumerateDirectories(Folder).Order(StringComparer.OrdinalIgnoreCase))
         {
             if (!File.Exists(Path.Combine(folder, ManifestName)) || Path.GetFileName(folder).StartsWith(StagePrefix, StringComparison.Ordinal)) continue; // an install in progress
@@ -252,7 +253,7 @@ public sealed class PluginHost
         try
         {
             var manifest = PluginManifest.Parse(File.ReadAllText(Path.Combine(folder, ManifestName)));
-            if (!manifest.IsValid) throw new InvalidDataException("plugin.json needs id, name and version.");
+            if (!manifest.IsValid) throw new InvalidDataException(Localizer.Current["pluginsText.manifestFields"]);
             return new PluginInfo(folder, manifest);
         }
         catch (Exception e) when (e is IOException or JsonException or InvalidDataException)
@@ -349,8 +350,8 @@ public sealed class PluginHost
             plugin.Settings = OpenSettings(plugin);
             var assembly = context.LoadFromStream(stream);
             var type = assembly.GetTypes().FirstOrDefault(t => typeof(IStudioPlugin).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false })
-                ?? throw new InvalidOperationException("No class in the plugin implements IStudioPlugin.");
-            plugin.Instance = (IStudioPlugin)(Activator.CreateInstance(type) ?? throw new InvalidOperationException($"{type.Name} could not be created."));
+                ?? throw new InvalidOperationException(Localizer.Current["pluginsText.noPluginClass"]);
+            plugin.Instance = (IStudioPlugin)(Activator.CreateInstance(type) ?? throw new InvalidOperationException(Localizer.Current.Format("pluginsText.createFailed", ("type", type.Name))));
             plugin.Instance.Activate(new Context(this, plugin));
             plugin.State = PluginState.Active;
             HintsChanged?.Invoke();
@@ -361,7 +362,7 @@ public sealed class PluginHost
             plugin.State = PluginState.Failed;
             plugin.Error = e is TargetInvocationException { InnerException: { } inner } ? inner.Message : e.Message;
             plugin.Log.Add(e.ToString());
-            _notify(NotificationLevel.Error, $"'{plugin.Manifest.Name}' failed to start and was turned off: {plugin.Error}");
+            _notify(NotificationLevel.Error, Localizer.Current.Format("pluginsText.startFailed", ("name", plugin.Manifest.Name), ("error", plugin.Error ?? "")));
         }
     }
 
@@ -392,7 +393,7 @@ public sealed class PluginHost
     private byte[] Compile(PluginInfo plugin)
     {
         var sources = Directory.EnumerateFiles(Path.Combine(plugin.Folder, "src"), "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToList();
-        if (sources.Count == 0) throw new FileNotFoundException("The plugin has no .cs files under src.");
+        if (sources.Count == 0) throw new FileNotFoundException(Localizer.Current["pluginsText.noSources"]);
         var libs = Directory.Exists(Path.Combine(plugin.Folder, "lib")) ? Directory.EnumerateFiles(Path.Combine(plugin.Folder, "lib"), "*.dll").Order(StringComparer.Ordinal).ToList() : [];
         var cache = _userData.Combine("plugin-cache", plugin.Manifest.Id + "-" + CacheKey(sources.Concat(libs), typeof(PluginHost).Assembly.ManifestModule.ModuleVersionId) + ".dll");
         if (File.Exists(cache)) return File.ReadAllBytes(cache);
@@ -460,15 +461,15 @@ public sealed class PluginHost
         else
         {
             using var zip = ZipFile.OpenRead(source);
-            var entry = zip.GetEntry(ZipRoot(zip) + ManifestName) ?? throw new InvalidDataException("The ZIP has no plugin.json in its root.");
+            var entry = zip.GetEntry(ZipRoot(zip) + ManifestName) ?? throw new InvalidDataException(Localizer.Current["pluginsText.zipNoManifest"]);
             using var reader = new StreamReader(entry.Open());
             json = reader.ReadToEnd();
         }
 
         var manifest = PluginManifest.Parse(json);
-        if (!manifest.IsValid) throw new InvalidDataException("plugin.json needs id, name and version.");
+        if (!manifest.IsValid) throw new InvalidDataException(Localizer.Current["pluginsText.manifestFields"]);
         // An id of dots only would make the install folder the plugins folder or its parent, and the install deletes that folder first.
-        if (manifest.Id.All(c => c == '.') || manifest.Id.Any(c => !char.IsLetterOrDigit(c) && c is not ('.' or '-' or '_'))) throw new InvalidDataException("The plugin ID may only hold letters, digits, dots, dashes and underscores.");
+        if (manifest.Id.All(c => c == '.') || manifest.Id.Any(c => !char.IsLetterOrDigit(c) && c is not ('.' or '-' or '_'))) throw new InvalidDataException(Localizer.Current["pluginsText.invalidId"]);
         return manifest;
     }
 
@@ -485,18 +486,18 @@ public sealed class PluginHost
         var target = Path.Combine(Folder, manifest.Id);
         var fresh = Path.Combine(Folder, StagePrefix + "new-" + manifest.Id);
         var backup = Path.Combine(Folder, StagePrefix + "old-" + manifest.Id);
-        if (Directory.Exists(source) && IsInsideFolder(source)) throw new InvalidDataException("The plugin folder is inside the plugins folder. Install it from somewhere else.");
+        if (Directory.Exists(source) && IsInsideFolder(source)) throw new InvalidDataException(Localizer.Current["pluginsText.sourceInsidePlugins"]);
         foreach (var leftover in new[] { fresh, backup })
         {
             DeleteFolder(leftover); // what an interrupted install left
-            if (Directory.Exists(leftover)) throw new IOException($"'{leftover}' could not be removed.");
+            if (Directory.Exists(leftover)) throw new IOException(Localizer.Current.Format("pluginsText.removeFailed", ("path", leftover)));
         }
 
         Directory.CreateDirectory(fresh);
         try
         {
             Unpack(source, fresh);
-            if (Inspect(fresh).Id != manifest.Id) throw new InvalidDataException("The unpacked plugin does not match its manifest.");
+            if (Inspect(fresh).Id != manifest.Id) throw new InvalidDataException(Localizer.Current["pluginsText.manifestMismatch"]);
             if (origin is not null) File.WriteAllLines(Path.Combine(fresh, ".origin"), [origin, ZipRevision(source)]);
         }
         catch
@@ -560,7 +561,7 @@ public sealed class PluginHost
         foreach (var entry in zip.Entries.Where(e => e.FullName.Length > prefix.Length && e.FullName.StartsWith(prefix, StringComparison.Ordinal)))
         {
             var path = Path.GetFullPath(Path.Combine(target, entry.FullName[prefix.Length..]));
-            if (!path.StartsWith(root, StringComparison.Ordinal)) throw new InvalidDataException($"'{entry.FullName}' points outside the plugin folder.");
+            if (!path.StartsWith(root, StringComparison.Ordinal)) throw new InvalidDataException(Localizer.Current.Format("pluginsText.zipOutside", ("entry", entry.FullName)));
             if (entry.FullName.EndsWith('/')) Directory.CreateDirectory(path);
             else
             {
@@ -574,9 +575,9 @@ public sealed class PluginHost
     public string CreateTemplate(string name)
     {
         var id = new string([.. name.Where(char.IsLetterOrDigit)]).ToLowerInvariant();
-        if (id.Length == 0) throw new ArgumentException("The name needs a letter or a digit.", nameof(name));
+        if (id.Length == 0) throw new ArgumentException(Localizer.Current["pluginsText.nameNeedsAlnum"], nameof(name));
         var folder = Path.Combine(Folder, id);
-        if (Directory.Exists(folder)) throw new IOException($"A plugin folder '{id}' already exists.");
+        if (Directory.Exists(folder)) throw new IOException(Localizer.Current.Format("pluginsText.folderExists", ("id", id)));
         Directory.CreateDirectory(Path.Combine(folder, "src"));
         File.WriteAllText(Path.Combine(folder, ManifestName), JsonSerializer.Serialize(new PluginManifest { Id = id, Name = name, Version = "0.1.0", Description = "A new plugin." }, PluginManifest.Options));
         File.WriteAllText(Path.Combine(folder, "src", "Main.cs"), $$"""

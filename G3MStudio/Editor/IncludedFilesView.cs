@@ -117,7 +117,7 @@ public sealed class IncludedFilesView : Grid
         if (f is null) return row; // a recycled container clears its content: the template is built for no file
         Cell(row, 0, f.Path);
         Cell(row, 1, Loc.Current[KindKeys[f.Kind]]);
-        Cell(row, 2, $"{f.Size / 1024.0:0.#} KB", true);
+        Cell(row, 2, Loc.Current.Format("included.sizeKb", ("size", $"{f.Size / 1024.0:0.#}")), true);
         Cell(row, 3, $"{f.Modified:yyyy-MM-dd HH:mm}");
         return row;
     });

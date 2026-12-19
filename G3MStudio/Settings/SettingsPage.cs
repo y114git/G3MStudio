@@ -20,7 +20,7 @@ namespace G3MStudio.Settings;
 /// </summary>
 public sealed partial class SettingsPage : UserControl
 {
-    private static readonly string[] Weights = ["", "Normal", "Medium", "SemiBold", "Bold"];
+    internal static readonly string[] Weights = ["", "Normal", "Medium", "SemiBold", "Bold"];
 
     private readonly SettingsStore _store;
     private readonly ProjectRegistry _registry;

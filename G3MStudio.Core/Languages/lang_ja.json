@@ -1165,6 +1165,10 @@
     "groupAudioPending": "「{name}」は保存しませんでした。置き換えたオーディオが未保存で、同じフォルダーのコピーには専用のオーディオグループファイルを置けません。別のフォルダーに名前を付けて保存するか、先に開いているファイルを保存してください。",
     "checksumWarning": "{name} を保存しましたが、その後ファイルを確認できませんでした: {reason}"
   },
+  "saveText": {
+    "noSpace": "保存するための空き容量が足りません: {needed} MB 必要ですが、空きは {free} MB です。",
+    "backupCopyFailed": "{file} を先に退避コピーできませんでした: {reason}"
+  },
   "quick": {
     "goTo": {
       "paletteTitle": "コマンド",
@@ -1269,6 +1273,7 @@
     "densityName": { "Compact": "コンパクト", "Comfortable": "標準", "Spacious": "ゆったり" },
     "fontFamily": "フォントファミリー (空欄ならテーマのフォント)",
     "fontWeight": "フォントの太さ",
+    "fontWeightName": { "Normal": "標準", "Medium": "中太", "SemiBold": "やや太字", "Bold": "太字" },
     "sizes": "形とサイズ",
     "size": {
       "Control": { "Height": "コントロールの高さ" },
@@ -1461,6 +1466,7 @@
     "codeFontSize": "文字サイズ",
     "pixelUnit": "px",
     "msUnit": "ミリ秒",
+    "mbUnit": "MB",
     "codeWordWrap": "長い行を折り返す",
     "codeLineNumbers": "行番号を表示",
     "codeAutoComplete": "入力中に補完リストを開く",
@@ -3589,6 +3595,22 @@
     "urlLabel": "GitHub リポジトリのアドレス",
     "enabledFor": "オン: {name}"
   },
+  "pluginsText": {
+    "manifestInRoot": "{file} がプラグインフォルダー直下に置かれています。プラグインのファイルをその中の専用フォルダーに入れるか、「プラグイン > ZIP からインストール」を使ってください。",
+    "manifestFields": "plugin.json には ID、名前、バージョンが必要です。",
+    "noPluginClass": "プラグイン内に IStudioPlugin を実装するクラスがありません。",
+    "createFailed": "{type} を作成できませんでした。",
+    "startFailed": "「{name}」を起動できなかったためオフにしました: {error}",
+    "noSources": "プラグインの src フォルダー内に .cs ファイルがありません。",
+    "zipNoManifest": "ZIP のルートに plugin.json がありません。",
+    "invalidId": "プラグイン ID には英数字、ドット、ハイフン、アンダースコアのみ使用できます。",
+    "sourceInsidePlugins": "プラグインのフォルダーがプラグインフォルダーの中にあります。別の場所からインストールしてください。",
+    "removeFailed": "「{path}」を削除できませんでした。",
+    "manifestMismatch": "展開したプラグインがマニフェストと一致しません。",
+    "zipOutside": "「{entry}」がプラグインフォルダーの外を指しています。",
+    "nameNeedsAlnum": "名前には文字または数字を含める必要があります。",
+    "folderExists": "プラグインフォルダー「{id}」はすでに存在します。"
+  },
   "rooms": {
     "addLayer": "追加",
     "deleteLayer": "削除",
@@ -4506,6 +4528,7 @@
     "edit": "編集...",
     "colType": "種類",
     "colSize": "サイズ",
+    "sizeKb": "{size} KB",
     "colModified": "更新日時",
     "empty": "このデータファイルの隣に同梱ファイルはありません。",
     "summary": "{folder}: {count} 個のファイル、{size} MB",

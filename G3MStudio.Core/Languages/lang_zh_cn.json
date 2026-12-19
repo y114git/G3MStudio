@@ -1165,6 +1165,10 @@
     "groupAudioPending": "未保存“{name}”: 替换的音频尚未保存,同一文件夹中的副本无法拥有自己的音频组文件。请使用“另存为”保存到其他文件夹,或先保存当前打开的文件。",
     "checksumWarning": "已保存 {name}，但之后无法检查该文件: {reason}"
   },
+  "saveText": {
+    "noSpace": "没有足够的可用空间来保存：需要 {needed} MB，可用 {free} MB。",
+    "backupCopyFailed": "无法先将 {file} 复制到一旁：{reason}"
+  },
   "quick": {
     "goTo": {
       "paletteTitle": "命令",
@@ -1269,6 +1273,7 @@
     "densityName": { "Compact": "紧凑", "Comfortable": "舒适", "Spacious": "宽松" },
     "fontFamily": "字体系列（留空则使用主题字体）",
     "fontWeight": "字重",
+    "fontWeightName": { "Normal": "常规", "Medium": "中等", "SemiBold": "半粗体", "Bold": "粗体" },
     "sizes": "形状和大小",
     "size": {
       "Control": { "Height": "控件高度" },
@@ -1461,6 +1466,7 @@
     "codeFontSize": "文字大小",
     "pixelUnit": "px",
     "msUnit": "毫秒",
+    "mbUnit": "MB",
     "codeWordWrap": "自动换行",
     "codeLineNumbers": "显示行号",
     "codeAutoComplete": "输入时打开补全列表",
@@ -3589,6 +3595,22 @@
     "urlLabel": "GitHub 仓库地址",
     "enabledFor": "启用：{name}"
   },
+  "pluginsText": {
+    "manifestInRoot": "{file} 直接位于插件文件夹中。请把插件文件放到其中的独立文件夹里，或使用“插件 > 从 ZIP 安装”。",
+    "manifestFields": "plugin.json 需要 ID、名称和版本。",
+    "noPluginClass": "插件中没有实现 IStudioPlugin 的类。",
+    "createFailed": "无法创建 {type}。",
+    "startFailed": "“{name}”启动失败并已关闭：{error}",
+    "noSources": "插件的 src 下没有 .cs 文件。",
+    "zipNoManifest": "ZIP 根目录中没有 plugin.json。",
+    "invalidId": "插件 ID 只能包含字母、数字、点、短横线和下划线。",
+    "sourceInsidePlugins": "该插件文件夹位于插件文件夹内部。请从其他位置安装。",
+    "removeFailed": "无法移除“{path}”。",
+    "manifestMismatch": "解压后的插件与其清单不匹配。",
+    "zipOutside": "“{entry}”指向插件文件夹之外。",
+    "nameNeedsAlnum": "名称需要包含一个字母或数字。",
+    "folderExists": "插件文件夹“{id}”已存在。"
+  },
   "rooms": {
     "addLayer": "添加",
     "deleteLayer": "删除",
@@ -4506,6 +4528,7 @@
     "edit": "编辑...",
     "colType": "类型",
     "colSize": "大小",
+    "sizeKb": "{size} KB",
     "colModified": "修改日期",
     "empty": "此数据文件旁没有包含文件。",
     "summary": "{folder}：{count} 个文件，{size} MB",
