@@ -23,7 +23,7 @@ public sealed partial class MainWindow
         _lastCommand = code;
         var path = Path.Combine(Path.GetTempPath(), "command-" + Guid.NewGuid().ToString("N") + ".csx");
         await File.WriteAllTextAsync(path, code);
-        try { await RunScriptAsync(path, remember: false); }
+        try { await RunScriptAsync(path, remember: false, Loc.Current["scripts.commandTitle"]); }
         finally { File.Delete(path); }
     }
 
@@ -74,7 +74,7 @@ public sealed partial class MainWindow
     /// Asks for a .csx file, warns what a script can do, and runs it as a bulk change (it cannot be undone; Revert to Saved is the way back).
     /// It needs a file without unsaved edits, like an import.
     /// </summary>
-    public async Task RunScriptAsync(string? chosen = null, bool remember = true)
+    public async Task RunScriptAsync(string? chosen = null, bool remember = true, string? displayName = null)
     {
         if (Workspaces.Current is not { } workspace) return;
         if (chosen is not null && !File.Exists(chosen))
@@ -87,7 +87,8 @@ public sealed partial class MainWindow
         if (!await UnsavedOkAsync(workspace, "risky.unsavedBulk")) return;
 
         if ((chosen ?? await PickScriptAsync()) is not { } path) return;
-        var name = Path.GetFileName(path);
+        // A typed command lives in a temp file whose name means nothing to the user
+        var name = displayName ?? Path.GetFileName(path);
         if (!await Confirm(Loc.Current["scripts.title"], Loc.Current.Format("scripts.confirm", ("name", name)))) return;
         if (remember) Workspaces.Scripts.Add(path);
         Notify(NotificationLevel.Info, Loc.Current.Format("scripts.running", ("name", name)));
