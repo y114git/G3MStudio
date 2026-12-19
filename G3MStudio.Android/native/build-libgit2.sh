@@ -4,11 +4,23 @@
 # Needs ANDROID_NDK_HOME, cmake and ninja (the SDK's cmake package has both).
 set -euo pipefail
 COMMIT=5853918c4c6a7b12f8becf4bd11ff4362ebb9020
+SHA256=7d2b84964510b4fce717f24b15ee09d3e7d2b02322a69d0f2b73409ffbdb1594
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 WORK=${LIBGIT2_WORK:-$HERE/obj/libgit2-src}
 mkdir -p "$WORK"
 if [ ! -d "$WORK/libgit2-$COMMIT" ]; then
-  curl -sSL "https://codeload.github.com/libgit2/libgit2/tar.gz/$COMMIT" | tar xz -C "$WORK" --exclude='*/tests/*'
+  STAGE=$(mktemp -d "$WORK/.stage.XXXXXX")
+  trap 'rm -rf "$STAGE"' EXIT
+  curl -fsSL -o "$STAGE/libgit2.tar.gz" "https://codeload.github.com/libgit2/libgit2/tar.gz/$COMMIT"
+  if command -v sha256sum >/dev/null 2>&1; then
+    echo "$SHA256  $STAGE/libgit2.tar.gz" | sha256sum -c -
+  else
+    echo "$SHA256  $STAGE/libgit2.tar.gz" | shasum -a 256 -c -
+  fi
+  tar xzf "$STAGE/libgit2.tar.gz" -C "$STAGE" --exclude='*/tests/*'
+  mv "$STAGE/libgit2-$COMMIT" "$WORK/libgit2-$COMMIT"
+  rm -rf "$STAGE"
+  trap - EXIT
 fi
 STRIP=$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip* | head -1)
 for ABI in arm64-v8a x86_64; do

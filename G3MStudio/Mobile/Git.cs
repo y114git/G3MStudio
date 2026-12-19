@@ -10,11 +10,15 @@ namespace G3MStudio.Mobile;
 /// </summary>
 internal static partial class Git
 {
-    static Git()
+    // Run inside the command's error handling, so a libgit2 that fails to load ends that command instead of the app
+    private static readonly Lazy<bool> Transports = new(() =>
     {
         _ = GlobalSettings.RegisterSmartSubtransport<GitHttp>("http");
         _ = GlobalSettings.RegisterSmartSubtransport<GitHttp>("https");
-    }
+        // Shared storage belongs to the media user, never to the app, and a phone has one user: git's safe.directory check only blocks every project there
+        GlobalSettings.SetOwnerValidation(false);
+        return true;
+    });
 
     public static Task<GitResult> RunAsync(string folder, string[] args, IReadOnlyDictionary<string, string>? environment, CancellationToken cancellationToken) =>
         Task.Run(() => Run(folder, args, environment, cancellationToken), cancellationToken);
@@ -26,6 +30,7 @@ internal static partial class Git
 
         try
         {
+            _ = Transports.Value;
             return args switch
             {
                 ["--version"] => new GitResult(0, $"git version 2.0.0 (libgit2 {GlobalSettings.Version.InformationalVersion})\n", ""),
