@@ -453,10 +453,12 @@
     "unpinNamed": "取消釘選 {name}",
     "removeNamed": "從最近的檔案中移除 {name}",
     "dropOpen": "將資料檔案拖放到此處，或按 Enter 鍵選擇檔案。",
+    "dropOpenTouch": "點按此處選擇資料檔案。",
     "open": "開啟資料檔案...",
     "recent": "最近",
     "empty": "沒有最近的檔案。",
     "drop": "將資料檔案拖放到此處即可開啟。",
+    "dropTouch": "點按此處即可開啟資料檔案。",
     "missing": "找不到檔案",
     "opened": "開啟於 {time}",
     "remove": "移除",
@@ -479,6 +481,7 @@
     "noValue": "無",
     "icons": "圖示",
     "iconsTip": "在每個項目前顯示圖示或小圖片。精靈、圖塊集等帶圖片的類型會顯示其圖片。滑鼠停在列上會顯示更大的預覽。大小由縮放滑桿決定。圖片會被解碼並保存在記憶體中，因此會佔用更多 RAM，大型遊戲尤其明顯。",
+    "iconsTipTouch": "在每個項目前顯示圖示或小圖片。精靈、圖塊集等帶圖片的類型會顯示其圖片。大小由縮放滑桿決定。圖片會被解碼並保存在記憶體中，因此會佔用更多 RAM，大型遊戲尤其明顯。",
     "zoom": "縮放 50% 到 250%",
     "zoomLabel": "縮放：",
     "hideOptions": "隱藏圖示選項",
@@ -644,6 +647,7 @@
     "copyLabel": "將 {count} 個項目同時加入：",
     "copiedTo": "已將 {count} 個項目加入 {name}。",
     "cut": "已剪下 {count} 個項目。按 Ctrl+V 貼到資料夾。",
+    "cutTouch": "已剪下 {count} 個項目。長按資料夾即可貼進去。",
     "multiFolderTitle": "位於多個資料夾的資源",
     "multiFolderBody": "將位於多個資料夾中：{names}。資料夾保存的是參照，不是副本。它仍然是同一個資源，修改會顯示在所有資料夾中。從資料夾中移除只會刪除該參照。",
     "newCollectionChoice": "新增集合...",
@@ -2938,6 +2942,7 @@
       "exportPack": "將顯示的變更儲存為模組套件。"
     },
     "exportDone": "已匯出到 {folder}。要匯入回來，請在資源管理員中按右鍵並選擇 從資料夾匯入資源...（也在 檔案 > 傳輸資源... 中），然後選擇此資料夾或其中的資料夾。",
+    "exportDoneTouch": "已匯出到 {folder}。要匯入回來，請在資源管理員中長按並選擇 從資料夾匯入資源...（也在 檔案 > 傳輸資源... 中），然後選擇此資料夾或其中的資料夾。",
     "yy": {
       "formatTitle": "匯出為 GameMaker 資源",
       "formatLabel": "選擇這些檔案所用的 GameMaker 版本。"
@@ -3504,11 +3509,13 @@
     "done": "完成",
     "explorer": {
       "title": "尋找任何內容",
-      "text": "遊戲的所有資源依類型分組顯示在這裡。按 Ctrl+P 可依名稱跳到任一資源。"
+      "text": "遊戲的所有資源依類型分組顯示在這裡。按 Ctrl+P 可依名稱跳到任一資源。",
+      "textTouch": "遊戲的所有資源依類型分組顯示在這裡。使用 視圖 > 前往資源 可依名稱跳到任一資源。"
     },
     "tabs": {
       "title": "同時開啟多個",
-      "text": "按一下會在斜體分頁中預覽資源。編輯它或按兩下即可保留。"
+      "text": "按一下會在斜體分頁中預覽資源。編輯它或按兩下即可保留。",
+      "textTouch": "點按會在斜體分頁中預覽資源。編輯它或連點兩下即可保留。"
     },
     "inspector": {
       "title": "查看所選內容",
@@ -3516,11 +3523,13 @@
     },
     "palette": {
       "title": "所有指令都可搜尋",
-      "text": "按 Ctrl+Shift+P 搜尋任一指令。選單中會顯示快速鍵。"
+      "text": "按 Ctrl+Shift+P 搜尋任一指令。選單中會顯示快速鍵。",
+      "textTouch": "使用 視圖 > 命令選擇區 可搜尋任一指令。"
     },
     "problems": {
       "title": "查看哪裡出了問題",
-      "text": "載入、儲存和編譯時的警告與錯誤都會彙整在這裡。按兩下即可跳到對應位置。"
+      "text": "載入、儲存和編譯時的警告與錯誤都會彙整在這裡。按兩下即可跳到對應位置。",
+      "textTouch": "載入、儲存和編譯時的警告與錯誤都會彙整在這裡。連點兩下即可跳到對應位置。"
     },
     "save": {
       "title": "安全儲存，快速測試",
@@ -4064,6 +4073,7 @@
     "item": "頁面項目：{x}, {y}, {width} x {height}",
     "selection": "區域 {x}, {y}, {width} x {height}",
     "selectHint": "按住 Shift 拖曳可選取區域。Ctrl+點擊選取指標下的頁面項目。點擊頁面項目可開啟。",
+    "selectHintTouch": "點按頁面項目可開啟。",
     "newSprite": "用區域建立新精靈",
     "addFrame": "將區域加入精靈...",
     "itemOnly": "建立頁面項目",
@@ -4169,8 +4179,11 @@
     "zoomOut": "縮小",
     "fit": "符合",
     "zoomInTip": "放大時間軸。Ctrl+滾輪在指標處放大，+ 鍵在播放游標處放大。",
+    "zoomInTipTouch": "放大時間軸。",
     "zoomOutTip": "縮小時間軸。Ctrl+滾輪在指標處縮小，- 鍵在播放游標處縮小。",
+    "zoomOutTipTouch": "縮小時間軸。",
     "fitTip": "顯示整個聲音。放大時滾輪可捲動波形。",
+    "fitTipTouch": "顯示整個聲音。",
     "zoomAtMax": "已放大到最大。",
     "zoomAtAll": "已顯示整個聲音。",
     "zoomWait": "音訊仍在載入。",
@@ -4599,6 +4612,7 @@
   "roomEditor": {
     "duplicateLayer": "複製圖層",
     "renameLayerKey": "重新命名 (F2)",
+    "renameLayerKeyTouch": "重新命名",
     "alignGroup": "對齊",
     "alignLeft": "靠左對齊",
     "alignCenter": "水平置中",
@@ -4609,13 +4623,18 @@
     "distributeH": "水平分佈",
     "distributeV": "垂直分佈",
     "duplicate": "複製 (Ctrl+D)",
+    "duplicateTouch": "複製",
     "selectSame": "選取同一物件的全部實例",
     "deleteSelection": "刪除",
     "editInstanceCode": "編輯建立程式碼",
     "tileCut": "剪下圖塊 (Ctrl+X)",
+    "tileCutTouch": "剪下圖塊",
     "tileCopy": "複製圖塊 (Ctrl+C)",
+    "tileCopyTouch": "複製圖塊",
     "tilePaste": "貼上圖塊 (Ctrl+V)",
+    "tilePasteTouch": "貼上圖塊",
     "tileDelete": "刪除圖塊 (Delete)",
+    "tileDeleteTouch": "刪除圖塊",
     "tileFlipH": "水平翻轉圖塊",
     "tileFlipV": "垂直翻轉圖塊",
     "brushSize": "筆刷大小",

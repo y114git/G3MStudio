@@ -453,10 +453,12 @@
     "unpinNamed": "Unpin {name}",
     "removeNamed": "Remove {name} from recent files",
     "dropOpen": "Drop a data file here, or press Enter to choose one.",
+    "dropOpenTouch": "Tap here to choose a data file.",
     "open": "Open Data File...",
     "recent": "Recent",
     "empty": "No recent files.",
     "drop": "Drop a data file here to open it.",
+    "dropTouch": "Tap here to open a data file.",
     "missing": "File not found",
     "opened": "Opened {time}",
     "remove": "Remove",
@@ -479,6 +481,7 @@
     "noValue": "None",
     "icons": "Icons",
     "iconsTip": "Shows an icon or a small picture before every entry. Sprites, tile sets and other types with a picture show that picture. Hovering a row shows a larger preview. The zoom slider sets the size. Pictures are decoded and kept in memory, so this uses more RAM, most with large games.",
+    "iconsTipTouch": "Shows an icon or a small picture before every entry. Sprites, tile sets and other types with a picture show that picture. The zoom slider sets the size. Pictures are decoded and kept in memory, so this uses more RAM, most with large games.",
     "zoom": "Zoom 50 to 250 percent",
     "zoomLabel": "Zoom:",
     "hideOptions": "Hide icon options",
@@ -644,6 +647,7 @@
     "copyLabel": "Also add {count} {count:entry|entries} to:",
     "copiedTo": "Added {count} {count:entry|entries} to {name}.",
     "cut": "Cut {count} {count:entry|entries}. Paste {count:it|them} into a folder with Ctrl+V.",
+    "cutTouch": "Cut {count} {count:entry|entries}. Long press a folder to paste {count:it|them} into it.",
     "multiFolderTitle": "Resource in several folders",
     "multiFolderBody": "In more than one folder: {names}. A folder holds a reference, not a copy. It is still one resource, and a change to it shows in every folder. Removing it from a folder takes out only that reference.",
     "newCollectionChoice": "New collection...",
@@ -2938,6 +2942,7 @@
       "exportPack": "Save the shown changes as a mod pack."
     },
     "exportDone": "Exported to {folder}. To bring it back in, right-click in the Explorer and choose Import Resources from a Folder... (also in File > Transfer Resources...), then pick this folder or one of its folders.",
+    "exportDoneTouch": "Exported to {folder}. To bring it back in, long press in the Explorer and choose Import Resources from a Folder... (also in File > Transfer Resources...), then pick this folder or one of its folders.",
     "yy": {
       "formatTitle": "Export as GameMaker Asset",
       "formatLabel": "Pick the GameMaker version the files are for."
@@ -3504,11 +3509,13 @@
     "done": "Done",
     "explorer": {
       "title": "Find anything",
-      "text": "Every resource of the game is here, grouped by type. Press Ctrl+P to jump to any resource by name."
+      "text": "Every resource of the game is here, grouped by type. Press Ctrl+P to jump to any resource by name.",
+      "textTouch": "Every resource of the game is here, grouped by type. Use View > Go to Resource to jump to any resource by name."
     },
     "tabs": {
       "title": "Open many things",
-      "text": "A single click previews a resource in an italic tab. Edit it or double-click to keep it."
+      "text": "A single click previews a resource in an italic tab. Edit it or double-click to keep it.",
+      "textTouch": "A single tap previews a resource in an italic tab. Edit it or double-tap to keep it."
     },
     "inspector": {
       "title": "See what is selected",
@@ -3516,11 +3523,13 @@
     },
     "palette": {
       "title": "Every command is searchable",
-      "text": "Press Ctrl+Shift+P to search every command. The menus show the shortcuts."
+      "text": "Press Ctrl+Shift+P to search every command. The menus show the shortcuts.",
+      "textTouch": "Use View > Command Palette to search every command."
     },
     "problems": {
       "title": "See what went wrong",
-      "text": "Warnings and errors from loading, saving and compiling collect here. Double-click one to jump to it."
+      "text": "Warnings and errors from loading, saving and compiling collect here. Double-click one to jump to it.",
+      "textTouch": "Warnings and errors from loading, saving and compiling collect here. Double-tap one to jump to it."
     },
     "save": {
       "title": "Safe saving, quick testing",
@@ -4064,6 +4073,7 @@
     "item": "Page item at {x}, {y}, {width} by {height}",
     "selection": "Area {x}, {y}, {width} by {height}",
     "selectHint": "Shift+drag selects an area. Ctrl+click takes the page item under the pointer. Click a page item to open it.",
+    "selectHintTouch": "Tap a page item to open it.",
     "newSprite": "New sprite from area",
     "addFrame": "Add area to sprite...",
     "itemOnly": "Make page item",
@@ -4169,8 +4179,11 @@
     "zoomOut": "Zoom out",
     "fit": "Fit",
     "zoomInTip": "Zoom in on the time axis. Ctrl+wheel zooms at the pointer, the + key zooms at the cursor.",
+    "zoomInTipTouch": "Zoom in on the time axis.",
     "zoomOutTip": "Zoom out on the time axis. Ctrl+wheel zooms at the pointer, the - key zooms at the cursor.",
+    "zoomOutTipTouch": "Zoom out on the time axis.",
     "fitTip": "Show the whole sound. While zoomed in, the wheel scrolls the waveform.",
+    "fitTipTouch": "Show the whole sound.",
     "zoomAtMax": "Already zoomed in as far as it goes.",
     "zoomAtAll": "The whole sound is already shown.",
     "zoomWait": "The audio is still loading.",
@@ -4599,6 +4612,7 @@
   "roomEditor": {
     "duplicateLayer": "Duplicate layer",
     "renameLayerKey": "Rename (F2)",
+    "renameLayerKeyTouch": "Rename",
     "alignGroup": "Align",
     "alignLeft": "Align left",
     "alignCenter": "Align centers",
@@ -4609,13 +4623,18 @@
     "distributeH": "Distribute horizontally",
     "distributeV": "Distribute vertically",
     "duplicate": "Duplicate (Ctrl+D)",
+    "duplicateTouch": "Duplicate",
     "selectSame": "Select all of this object",
     "deleteSelection": "Delete",
     "editInstanceCode": "Edit Creation Code",
     "tileCut": "Cut tiles (Ctrl+X)",
+    "tileCutTouch": "Cut tiles",
     "tileCopy": "Copy tiles (Ctrl+C)",
+    "tileCopyTouch": "Copy tiles",
     "tilePaste": "Paste tiles (Ctrl+V)",
+    "tilePasteTouch": "Paste tiles",
     "tileDelete": "Delete tiles (Delete)",
+    "tileDeleteTouch": "Delete tiles",
     "tileFlipH": "Flip tiles horizontally",
     "tileFlipV": "Flip tiles vertically",
     "brushSize": "Brush size",

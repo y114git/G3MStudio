@@ -453,10 +453,12 @@
     "unpinNamed": "Desfijar {name}",
     "removeNamed": "Quitar {name} de los archivos recientes",
     "dropOpen": "Suelta aquí un archivo de datos o pulsa Intro para elegir uno.",
+    "dropOpenTouch": "Toca aquí para elegir un archivo de datos.",
     "open": "Abrir archivo de datos...",
     "recent": "Recientes",
     "empty": "No hay archivos recientes.",
     "drop": "Suelta aquí un archivo de datos para abrirlo.",
+    "dropTouch": "Toca aquí para abrir un archivo de datos.",
     "missing": "Archivo no encontrado",
     "opened": "Abierto {time}",
     "remove": "Quitar",
@@ -479,6 +481,7 @@
     "noValue": "Ninguno",
     "icons": "Iconos",
     "iconsTip": "Muestra un icono o una imagen pequeña antes de cada entrada. Los sprites, tilesets y otros tipos con imagen muestran la suya. Al pasar el cursor sobre una fila se ve una vista previa mayor. El control de zoom fija el tamaño. Las imágenes se decodifican y se guardan en memoria, así que se usa más RAM, sobre todo en juegos grandes.",
+    "iconsTipTouch": "Muestra un icono o una imagen pequeña antes de cada entrada. Los sprites, tilesets y otros tipos con imagen muestran la suya. El control de zoom fija el tamaño. Las imágenes se decodifican y se guardan en memoria, así que se usa más RAM, sobre todo en juegos grandes.",
     "zoom": "Zoom de 50 a 250 por ciento",
     "zoomLabel": "Zoom:",
     "hideOptions": "Ocultar opciones de iconos",
@@ -644,6 +647,7 @@
     "copyLabel": "Añadir {count} {count:entrada|entradas} también a:",
     "copiedTo": "{count:Se añadió|Se añadieron} {count} {count:entrada|entradas} a {name}.",
     "cut": "{count:Se cortó|Se cortaron} {count} {count:entrada|entradas}. {count:Pégala|Pégalas} en una carpeta con Ctrl+V.",
+    "cutTouch": "{count:Se cortó|Se cortaron} {count} {count:entrada|entradas}. Mantén pulsada una carpeta para {count:pegarla|pegarlas} dentro.",
     "multiFolderTitle": "Recurso en varias carpetas",
     "multiFolderBody": "Estarán en más de una carpeta: {names}. Una carpeta guarda una referencia, no una copia. Sigue siendo un solo recurso y un cambio se ve en todas las carpetas. Quitarlo de una carpeta elimina solo esa referencia.",
     "newCollectionChoice": "Nueva colección...",
@@ -2938,6 +2942,7 @@
       "exportPack": "Guardar los cambios mostrados como paquete de mod."
     },
     "exportDone": "Exportado a {folder}. Para volver a meterlo, haz clic derecho en el Explorador y elige Importar recursos desde una carpeta... (también en Archivo > Transferir recursos...); luego elige esta carpeta o una de sus carpetas.",
+    "exportDoneTouch": "Exportado a {folder}. Para volver a meterlo, mantén pulsado en el Explorador y elige Importar recursos desde una carpeta... (también en Archivo > Transferir recursos...); luego elige esta carpeta o una de sus carpetas.",
     "yy": {
       "formatTitle": "Exportar como recurso de GameMaker",
       "formatLabel": "Elige la versión de GameMaker para la que son los archivos."
@@ -3504,11 +3509,13 @@
     "done": "Listo",
     "explorer": {
       "title": "Encuentra lo que quieras",
-      "text": "Aquí están todos los recursos del juego, agrupados por tipo. Pulsa Ctrl+P para ir a cualquier recurso por su nombre."
+      "text": "Aquí están todos los recursos del juego, agrupados por tipo. Pulsa Ctrl+P para ir a cualquier recurso por su nombre.",
+      "textTouch": "Aquí están todos los recursos del juego, agrupados por tipo. Usa Vista > Ir al recurso para ir a cualquier recurso por su nombre."
     },
     "tabs": {
       "title": "Abre muchas cosas",
-      "text": "Un clic muestra un recurso en una pestaña en cursiva. Edítalo o haz doble clic para conservarlo."
+      "text": "Un clic muestra un recurso en una pestaña en cursiva. Edítalo o haz doble clic para conservarlo.",
+      "textTouch": "Un toque muestra un recurso en una pestaña en cursiva. Edítalo o toca dos veces para conservarlo."
     },
     "inspector": {
       "title": "Mira lo seleccionado",
@@ -3516,11 +3523,13 @@
     },
     "palette": {
       "title": "Todos los comandos se pueden buscar",
-      "text": "Pulsa Ctrl+Shift+P para buscar cualquier comando. Los menús muestran los atajos."
+      "text": "Pulsa Ctrl+Shift+P para buscar cualquier comando. Los menús muestran los atajos.",
+      "textTouch": "Usa Vista > Paleta de comandos para buscar cualquier comando."
     },
     "problems": {
       "title": "Mira qué falló",
-      "text": "Las advertencias y errores al cargar, guardar y compilar se reúnen aquí. Haz doble clic en uno para ir a él."
+      "text": "Las advertencias y errores al cargar, guardar y compilar se reúnen aquí. Haz doble clic en uno para ir a él.",
+      "textTouch": "Las advertencias y errores al cargar, guardar y compilar se reúnen aquí. Toca dos veces uno para ir a él."
     },
     "save": {
       "title": "Guardado seguro, pruebas rápidas",
@@ -4064,6 +4073,7 @@
     "item": "Elemento de página en {x}, {y}, {width} por {height}",
     "selection": "Área {x}, {y}, {width} por {height}",
     "selectHint": "Mayús y arrastrar selecciona un área. Ctrl y clic toma el elemento de página bajo el puntero. Un clic en un elemento lo abre.",
+    "selectHintTouch": "Toca un elemento de página para abrirlo.",
     "newSprite": "Nuevo sprite desde el área",
     "addFrame": "Añadir área a un sprite...",
     "itemOnly": "Crear elemento de página",
@@ -4169,8 +4179,11 @@
     "zoomOut": "Alejar",
     "fit": "Ajustar",
     "zoomInTip": "Acerca el eje de tiempo. Ctrl+rueda acerca en el puntero y la tecla + en el cursor.",
+    "zoomInTipTouch": "Acerca el eje de tiempo.",
     "zoomOutTip": "Aleja el eje de tiempo. Ctrl+rueda aleja en el puntero y la tecla - en el cursor.",
+    "zoomOutTipTouch": "Aleja el eje de tiempo.",
     "fitTip": "Muestra todo el sonido. Con el zoom aplicado, la rueda desplaza la onda.",
+    "fitTipTouch": "Muestra todo el sonido.",
     "zoomAtMax": "Ya está al máximo acercamiento.",
     "zoomAtAll": "Ya se muestra todo el sonido.",
     "zoomWait": "El audio aún se está cargando.",
@@ -4599,6 +4612,7 @@
   "roomEditor": {
     "duplicateLayer": "Duplicar capa",
     "renameLayerKey": "Renombrar (F2)",
+    "renameLayerKeyTouch": "Renombrar",
     "alignGroup": "Alinear",
     "alignLeft": "Alinear a la izquierda",
     "alignCenter": "Centrar horizontalmente",
@@ -4609,13 +4623,18 @@
     "distributeH": "Distribuir horizontalmente",
     "distributeV": "Distribuir verticalmente",
     "duplicate": "Duplicar (Ctrl+D)",
+    "duplicateTouch": "Duplicar",
     "selectSame": "Seleccionar todas las del objeto",
     "deleteSelection": "Eliminar",
     "editInstanceCode": "Editar código de creación",
     "tileCut": "Cortar tiles (Ctrl+X)",
+    "tileCutTouch": "Cortar tiles",
     "tileCopy": "Copiar tiles (Ctrl+C)",
+    "tileCopyTouch": "Copiar tiles",
     "tilePaste": "Pegar tiles (Ctrl+V)",
+    "tilePasteTouch": "Pegar tiles",
     "tileDelete": "Borrar tiles (Supr)",
+    "tileDeleteTouch": "Borrar tiles",
     "tileFlipH": "Voltear tiles horizontalmente",
     "tileFlipV": "Voltear tiles verticalmente",
     "brushSize": "Tamaño del pincel",

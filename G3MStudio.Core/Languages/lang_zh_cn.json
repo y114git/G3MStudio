@@ -453,10 +453,12 @@
     "unpinNamed": "取消固定 {name}",
     "removeNamed": "从最近文件中移除 {name}",
     "dropOpen": "将数据文件拖放到此处，或按 Enter 键选择文件。",
+    "dropOpenTouch": "轻点此处选择数据文件。",
     "open": "打开数据文件...",
     "recent": "最近",
     "empty": "没有最近的文件。",
     "drop": "将数据文件拖放到此处即可打开。",
+    "dropTouch": "轻点此处即可打开数据文件。",
     "missing": "未找到文件",
     "opened": "打开于 {time}",
     "remove": "移除",
@@ -479,6 +481,7 @@
     "noValue": "无",
     "icons": "图标",
     "iconsTip": "在每个条目前显示图标或小图片。精灵、图块集等带图片的类型会显示其图片。鼠标悬停在行上会显示更大的预览。大小由缩放滑块决定。图片会被解码并保存在内存中，因此会占用更多 RAM，大型游戏尤其明显。",
+    "iconsTipTouch": "在每个条目前显示图标或小图片。精灵、图块集等带图片的类型会显示其图片。大小由缩放滑块决定。图片会被解码并保存在内存中，因此会占用更多 RAM，大型游戏尤其明显。",
     "zoom": "缩放 50% 到 250%",
     "zoomLabel": "缩放：",
     "hideOptions": "隐藏图标选项",
@@ -644,6 +647,7 @@
     "copyLabel": "将 {count} 项同时添加到：",
     "copiedTo": "已将 {count} 项添加到 {name}。",
     "cut": "已剪切 {count} 项。按 Ctrl+V 粘贴到文件夹。",
+    "cutTouch": "已剪切 {count} 项。长按文件夹即可粘贴进去。",
     "multiFolderTitle": "位于多个文件夹的资源",
     "multiFolderBody": "将位于多个文件夹中：{names}。文件夹保存的是引用，不是副本。它仍然是同一个资源，修改会在所有文件夹中显示。从文件夹中移除只会删除该引用。",
     "newCollectionChoice": "新建集合...",
@@ -2938,6 +2942,7 @@
       "exportPack": "将显示的更改保存为模组包。"
     },
     "exportDone": "已导出到 {folder}。要导入回来，请在资源管理器中右键单击并选择 从文件夹导入资源...（也在 文件 > 传输资源... 中），然后选择此文件夹或其中的文件夹。",
+    "exportDoneTouch": "已导出到 {folder}。要导入回来，请在资源管理器中长按并选择 从文件夹导入资源...（也在 文件 > 传输资源... 中），然后选择此文件夹或其中的文件夹。",
     "yy": {
       "formatTitle": "导出为 GameMaker 资源",
       "formatLabel": "选择这些文件所用的 GameMaker 版本。"
@@ -3504,11 +3509,13 @@
     "done": "完成",
     "explorer": {
       "title": "查找任何内容",
-      "text": "游戏的所有资源按类型分组显示在这里。按 Ctrl+P 可按名称跳转到任意资源。"
+      "text": "游戏的所有资源按类型分组显示在这里。按 Ctrl+P 可按名称跳转到任意资源。",
+      "textTouch": "游戏的所有资源按类型分组显示在这里。使用 视图 > 转到资源 可按名称跳转到任意资源。"
     },
     "tabs": {
       "title": "同时打开多个",
-      "text": "单击会在斜体标签页中预览资源。编辑它或双击即可保留。"
+      "text": "单击会在斜体标签页中预览资源。编辑它或双击即可保留。",
+      "textTouch": "轻点会在斜体标签页中预览资源。编辑它或轻点两下即可保留。"
     },
     "inspector": {
       "title": "查看所选内容",
@@ -3516,11 +3523,13 @@
     },
     "palette": {
       "title": "所有命令都可搜索",
-      "text": "按 Ctrl+Shift+P 搜索任意命令。菜单中会显示快捷键。"
+      "text": "按 Ctrl+Shift+P 搜索任意命令。菜单中会显示快捷键。",
+      "textTouch": "使用 视图 > 命令面板 可搜索任意命令。"
     },
     "problems": {
       "title": "查看出了什么问题",
-      "text": "加载、保存和编译时的警告与错误都会汇集在这里。双击即可跳转到对应位置。"
+      "text": "加载、保存和编译时的警告与错误都会汇集在这里。双击即可跳转到对应位置。",
+      "textTouch": "加载、保存和编译时的警告与错误都会汇集在这里。轻点两下即可跳转到对应位置。"
     },
     "save": {
       "title": "安全保存，快速测试",
@@ -4064,6 +4073,7 @@
     "item": "页面项：{x}, {y}, {width} x {height}",
     "selection": "区域 {x}, {y}, {width} x {height}",
     "selectHint": "按住 Shift 拖动可选择区域。Ctrl+单击选取指针下的页面项。单击页面项可打开它。",
+    "selectHintTouch": "轻点页面项可打开它。",
     "newSprite": "用区域新建精灵",
     "addFrame": "将区域添加到精灵...",
     "itemOnly": "创建页面项",
@@ -4169,8 +4179,11 @@
     "zoomOut": "缩小",
     "fit": "适合",
     "zoomInTip": "放大时间轴。Ctrl+滚轮在指针处放大，+ 键在播放光标处放大。",
+    "zoomInTipTouch": "放大时间轴。",
     "zoomOutTip": "缩小时间轴。Ctrl+滚轮在指针处缩小，- 键在播放光标处缩小。",
+    "zoomOutTipTouch": "缩小时间轴。",
     "fitTip": "显示整个声音。放大时滚轮可滚动波形。",
+    "fitTipTouch": "显示整个声音。",
     "zoomAtMax": "已放大到最大。",
     "zoomAtAll": "已显示整个声音。",
     "zoomWait": "音频仍在加载。",
@@ -4599,6 +4612,7 @@
   "roomEditor": {
     "duplicateLayer": "复制图层",
     "renameLayerKey": "重命名 (F2)",
+    "renameLayerKeyTouch": "重命名",
     "alignGroup": "对齐",
     "alignLeft": "左对齐",
     "alignCenter": "水平居中",
@@ -4609,13 +4623,18 @@
     "distributeH": "水平分布",
     "distributeV": "垂直分布",
     "duplicate": "复制 (Ctrl+D)",
+    "duplicateTouch": "复制",
     "selectSame": "选择同一对象的全部实例",
     "deleteSelection": "删除",
     "editInstanceCode": "编辑创建代码",
     "tileCut": "剪切图块 (Ctrl+X)",
+    "tileCutTouch": "剪切图块",
     "tileCopy": "复制图块 (Ctrl+C)",
+    "tileCopyTouch": "复制图块",
     "tilePaste": "粘贴图块 (Ctrl+V)",
+    "tilePasteTouch": "粘贴图块",
     "tileDelete": "删除图块 (Delete)",
+    "tileDeleteTouch": "删除图块",
     "tileFlipH": "水平翻转图块",
     "tileFlipV": "垂直翻转图块",
     "brushSize": "画笔大小",
