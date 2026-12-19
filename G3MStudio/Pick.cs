@@ -52,11 +52,11 @@ internal static class Pick
         options.FileTypeFilter = null;
 #endif
         var files = await storage.OpenFilePickerAsync(options);
+        if (files.Count > 0) _last?.Remember(files[0].TryGetLocalPath());
 #if MOBILE
         files = await LocalAsync(storage, files, read: true);
 #endif
         Check(files);
-        if (files.Count > 0) _last?.Remember(files[0].TryGetLocalPath());
         return files;
     }
 
@@ -64,11 +64,11 @@ internal static class Pick
     {
         options.SuggestedStartLocation ??= await StartAsync(storage);
         var file = await storage.SaveFilePickerAsync(options);
+        if (file is not null) _last?.Remember(file.TryGetLocalPath());
 #if MOBILE
         if (file is not null) file = (await LocalAsync(storage, [file], read: false))[0];
 #endif
         if (file is not null) Check([file]);
-        if (file is not null) _last?.Remember(file.TryGetLocalPath());
         return file;
     }
 

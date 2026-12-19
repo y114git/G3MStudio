@@ -10,6 +10,8 @@ internal static class PickedCopies
 {
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "picked");
     private static readonly Dictionary<string, IStorageFile> Originals = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, (long Length, DateTime LastWriteUtc)> Stamps = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, SemaphoreSlim> Gates = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, CancellationTokenSource> Waiting = new(StringComparer.Ordinal);
     private static FileSystemWatcher? _watcher;
 
@@ -31,9 +33,21 @@ internal static class PickedCopies
                 await using var to = File.Create(copy);
                 await from.CopyToAsync(to);
             }
+            else
+            {
+                await File.Create(copy).DisposeAsync();
+            }
 
-            lock (Originals) Originals[copy] = file;
-            return await storage.TryGetFileFromPathAsync(new Uri(copy)) ?? file;
+            var local = await storage.TryGetFileFromPathAsync(new Uri(copy));
+            if (local is null) return file;
+            var stamp = Stamp(copy);
+            lock (Originals)
+            {
+                Originals[copy] = file;
+                Stamps[copy] = stamp;
+            }
+
+            return local;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -79,21 +93,43 @@ internal static class PickedCopies
         _ = Task.Delay(1500, wait.Token).ContinueWith(_ => WriteBackAsync(path), wait.Token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default).Unwrap();
     }
 
+    private static (long Length, DateTime LastWriteUtc) Stamp(string path)
+    {
+        var info = new FileInfo(path);
+        return (info.Length, info.LastWriteTimeUtc);
+    }
+
     private static async Task WriteBackAsync(string path)
     {
-        IStorageFile target;
-        lock (Originals) target = Originals[path];
+        IStorageFile? target;
+        SemaphoreSlim? gate;
+        lock (Originals)
+        {
+            if (!Originals.TryGetValue(path, out target)) return;
+            gate = Gates.TryGetValue(path, out var existing) ? existing : Gates[path] = new SemaphoreSlim(1, 1);
+        }
+
+        await gate.WaitAsync();
         try
         {
+            if (!File.Exists(path)) return;
+            var current = Stamp(path);
+            lock (Originals) if (Stamps.TryGetValue(path, out var last) && last == current) return;
+
             await using var from = File.OpenRead(path);
             await using var to = await target.OpenWriteAsync();
             await from.CopyToAsync(to);
             // Some providers open for writing without cutting the old content off.
             if (to.CanSeek) to.SetLength(from.Length);
+            lock (Originals) Stamps[path] = current;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
         {
             WriteBackFailed?.Invoke(path);
+        }
+        finally
+        {
+            gate.Release();
         }
     }
 }
