@@ -36,7 +36,8 @@ public static partial class ProcessMemory
     public static void CollectGen2(bool blocking = false)
     {
         var big = GC.GetTotalMemory(false) >= CompactLohAbove;
-        if (big) GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
+        // The Mono runtime of Android and iOS has no compaction mode and throws for one; that crash ended the app.
+        if (big && !Commands.AppCommands.Mobile) GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
         if (big || blocking)
         {
             GC.Collect(2, GCCollectionMode.Forced, true, big);
