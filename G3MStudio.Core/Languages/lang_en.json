@@ -3609,7 +3609,7 @@
   },
   "pluginsText": {
     "manifestInRoot": "{file} sits directly in the plugins folder. Put the plugin files in their own folder there, or use Plugins > Install ZIP.",
-    "manifestFields": "plugin.json needs id, name and version.",
+    "manifestFields": "plugin.json needs an ID, a name and a version.",
     "noPluginClass": "No class in the plugin implements IStudioPlugin.",
     "createFailed": "{type} could not be created.",
     "startFailed": "'{name}' failed to start and was turned off: {error}",

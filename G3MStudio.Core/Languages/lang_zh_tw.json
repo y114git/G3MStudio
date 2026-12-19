@@ -3609,7 +3609,7 @@
   },
   "pluginsText": {
     "manifestInRoot": "{file} 直接位於外掛資料夾中。請把外掛檔案放到其中的獨立資料夾裡，或使用「外掛 > 從 ZIP 安裝」。",
-    "manifestFields": "plugin.json 需要 id、name 和 version。",
+    "manifestFields": "plugin.json 需要 ID、名稱和版本。",
     "noPluginClass": "外掛中沒有實作 IStudioPlugin 的類別。",
     "createFailed": "無法建立 {type}。",
     "startFailed": "「{name}」啟動失敗並已關閉：{error}",

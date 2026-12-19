@@ -3609,7 +3609,7 @@
   },
   "pluginsText": {
     "manifestInRoot": "{file} がプラグインフォルダー直下に置かれています。プラグインのファイルをその中の専用フォルダーに入れるか、「プラグイン > ZIP からインストール」を使ってください。",
-    "manifestFields": "plugin.json には id、name、version が必要です。",
+    "manifestFields": "plugin.json には ID、名前、バージョンが必要です。",
     "noPluginClass": "プラグイン内に IStudioPlugin を実装するクラスがありません。",
     "createFailed": "{type} を作成できませんでした。",
     "startFailed": "「{name}」を起動できなかったためオフにしました: {error}",

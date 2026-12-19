@@ -3609,7 +3609,7 @@
   },
   "pluginsText": {
     "manifestInRoot": "{file} está directamente en la carpeta de complementos. Pon los archivos del complemento en su propia carpeta allí o usa Complementos > Instalar ZIP.",
-    "manifestFields": "plugin.json necesita id, name y version.",
+    "manifestFields": "plugin.json necesita un ID, un nombre y una versión.",
     "noPluginClass": "Ninguna clase del complemento implementa IStudioPlugin.",
     "createFailed": "No se pudo crear {type}.",
     "startFailed": "No se pudo iniciar '{name}' y se desactivó: {error}",

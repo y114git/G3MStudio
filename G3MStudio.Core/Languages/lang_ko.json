@@ -3609,7 +3609,7 @@
   },
   "pluginsText": {
     "manifestInRoot": "{file}이(가) 플러그인 폴더에 바로 놓여 있습니다. 플러그인 파일들을 그 안의 별도 폴더에 넣거나 '플러그인 > ZIP에서 설치'를 사용하세요.",
-    "manifestFields": "plugin.json에는 id, name, version이 필요합니다.",
+    "manifestFields": "plugin.json에는 ID, 이름, 버전이 필요합니다.",
     "noPluginClass": "플러그인에 IStudioPlugin을 구현하는 클래스가 없습니다.",
     "createFailed": "{type}을(를) 생성하지 못했습니다.",
     "startFailed": "'{name}'을(를) 시작하지 못해 꺼졌습니다: {error}",

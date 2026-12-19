@@ -3609,7 +3609,7 @@
   },
   "pluginsText": {
     "manifestInRoot": "{file} 直接位于插件文件夹中。请把插件文件放到其中的独立文件夹里，或使用“插件 > 从 ZIP 安装”。",
-    "manifestFields": "plugin.json 需要 id、name 和 version。",
+    "manifestFields": "plugin.json 需要 ID、名称和版本。",
     "noPluginClass": "插件中没有实现 IStudioPlugin 的类。",
     "createFailed": "无法创建 {type}。",
     "startFailed": "“{name}”启动失败并已关闭：{error}",

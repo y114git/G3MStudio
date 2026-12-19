@@ -3609,7 +3609,7 @@
   },
   "pluginsText": {
     "manifestInRoot": "{file} лежит прямо в папке плагинов. Положите файлы плагина туда в отдельную папку или используйте «Плагины > Установить из ZIP».",
-    "manifestFields": "В plugin.json требуются поля id, name и version.",
+    "manifestFields": "В plugin.json должны быть ID, имя и версия.",
     "noPluginClass": "Ни один класс в плагине не реализует IStudioPlugin.",
     "createFailed": "Не удалось создать {type}.",
     "startFailed": "Не удалось запустить плагин «{name}», он выключен: {error}",
