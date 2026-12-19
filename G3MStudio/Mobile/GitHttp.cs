@@ -27,6 +27,8 @@ internal sealed class GitHttp : RpcSmartSubtransport
     // so keep the failure text on the calling thread for Git.cs to report.
     internal static readonly ThreadLocal<string?> LastError = new();
 
+    internal static TimeSpan ReadTimeout { get; set; } = TimeSpan.FromMinutes(5);
+
     private Uri? _baseUri;
     private AuthenticationHeaderValue? _auth;
     private string? _authHost;
@@ -197,7 +199,8 @@ internal sealed class GitHttp : RpcSmartSubtransport
         private readonly string _suffix;
         private readonly string? _requestType;
         private readonly string _responseType;
-        private readonly MemoryStream _body = new();
+        private string? _bodyPath;
+        private FileStream? _bodyFile;
         private HttpResponseMessage? _response;
         private Stream? _responseStream;
         private byte[]? _readBuffer;
@@ -216,13 +219,19 @@ internal sealed class GitHttp : RpcSmartSubtransport
         {
             try
             {
+                if (_bodyFile is null)
+                {
+                    _bodyPath = Path.Combine(Path.GetTempPath(), $"git-http-{Guid.NewGuid():N}.tmp");
+                    _bodyFile = new FileStream(_bodyPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read, 81920);
+                }
+
                 var chunk = new byte[(int)Math.Min(81920, Math.Max(length, 1))];
                 var remaining = length;
                 while (remaining > 0)
                 {
                     var read = dataStream.Read(chunk, 0, (int)Math.Min(chunk.Length, remaining));
                     if (read == 0) throw new EndOfStreamException("Short read while buffering HTTP request body.");
-                    _body.Write(chunk, 0, read);
+                    _bodyFile.Write(chunk, 0, read);
                     remaining -= read;
                 }
 
@@ -243,7 +252,19 @@ internal sealed class GitHttp : RpcSmartSubtransport
                 var responseStream = _responseStream ??= OpenResponse();
                 _readBuffer ??= new byte[65536];
                 var toRead = (int)Math.Min(_readBuffer.Length, length);
-                var read = responseStream.Read(_readBuffer, 0, toRead);
+                // libgit2 reads synchronously: a stalled read is ended by closing the stream under it
+                using var timeout = new CancellationTokenSource(ReadTimeout);
+                using var closeOnTimeout = timeout.Token.Register(responseStream.Dispose);
+                int read;
+                try
+                {
+                    read = responseStream.Read(_readBuffer, 0, toRead);
+                }
+                catch (Exception e) when (timeout.IsCancellationRequested && e is IOException or ObjectDisposedException or OperationCanceledException)
+                {
+                    throw new TimeoutException("The HTTP response timed out.", e);
+                }
+
                 if (read > 0)
                 {
                     dataStream.Write(_readBuffer, 0, read);
@@ -272,9 +293,9 @@ internal sealed class GitHttp : RpcSmartSubtransport
 
             if (currentMethod == HttpMethod.Post)
             {
-                var payload = _body.TryGetBuffer(out var seg) && seg.Array is not null
-                    ? new ByteArrayContent(seg.Array, seg.Offset, seg.Count)
-                    : new ByteArrayContent(_body.ToArray());
+                HttpContent payload = _bodyPath is not null
+                    ? new StreamContent(new FileStream(_bodyPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920))
+                    : new ByteArrayContent([]);
                 if (_requestType is not null) payload.Headers.ContentType = new MediaTypeHeaderValue(_requestType);
                 request.Content = payload;
             }
@@ -284,43 +305,70 @@ internal sealed class GitHttp : RpcSmartSubtransport
 
         private Stream OpenResponse()
         {
+            _bodyFile?.Dispose();
+            _bodyFile = null;
+
             var currentUri = _parent.BuildEndpoint(_suffix);
             var currentMethod = _method;
             var currentAuth = _parent._auth;
             var currentAuthHost = _parent._authHost;
             var triedAcquire = false;
 
-            for (var redirects = 0; redirects <= MaxRedirects; redirects++)
+            try
             {
-                using var request = BuildRequest(currentMethod, currentUri, currentAuth, currentAuthHost);
-                var response = Client.Send(request, HttpCompletionOption.ResponseHeadersRead);
-                var status = response.StatusCode;
-                if (IsRedirect(status) && response.Headers.Location is { } location)
+                for (var redirects = 0; redirects <= MaxRedirects; redirects++)
                 {
-                    response.Dispose();
-                    if (redirects == MaxRedirects) throw new HttpRequestException("Too many HTTP redirects.");
-                    (currentUri, currentMethod, currentAuth, currentAuthHost) =
-                        _parent.ResolveRedirect(currentUri, location, status, currentMethod, currentAuth, currentAuthHost, _suffix);
-                    continue;
-                }
-
-                if (status == HttpStatusCode.Unauthorized && !triedAcquire)
-                {
-                    triedAcquire = true;
-                    if (_parent.TryAcquireCredentials(currentUri, out var acquiredAuth, out var acquiredHost))
+                    using var request = BuildRequest(currentMethod, currentUri, currentAuth, currentAuthHost);
+                    var response = Client.Send(request, HttpCompletionOption.ResponseHeadersRead);
+                    var status = response.StatusCode;
+                    if (IsRedirect(status) && response.Headers.Location is { } location)
                     {
                         response.Dispose();
-                        (currentAuth, currentAuthHost) = (acquiredAuth, acquiredHost);
+                        if (redirects == MaxRedirects) throw new HttpRequestException("Too many HTTP redirects.");
+                        (currentUri, currentMethod, currentAuth, currentAuthHost) =
+                            _parent.ResolveRedirect(currentUri, location, status, currentMethod, currentAuth, currentAuthHost, _suffix);
                         continue;
                     }
+
+                    if (status == HttpStatusCode.Unauthorized && !triedAcquire)
+                    {
+                        triedAcquire = true;
+                        if (_parent.TryAcquireCredentials(currentUri, out var acquiredAuth, out var acquiredHost))
+                        {
+                            response.Dispose();
+                            (currentAuth, currentAuthHost) = (acquiredAuth, acquiredHost);
+                            continue;
+                        }
+                    }
+
+                    ValidateResponse(response, _responseType);
+                    _response = response;
+                    return _responseStream = response.Content.ReadAsStream();
                 }
 
-                ValidateResponse(response, _responseType);
-                _response = response;
-                return _responseStream = response.Content.ReadAsStream();
+                throw new HttpRequestException("Too many HTTP redirects.");
             }
+            finally
+            {
+                DeleteBodyFile();
+            }
+        }
 
-            throw new HttpRequestException("Too many HTTP redirects.");
+        private void DeleteBodyFile()
+        {
+            _bodyFile?.Dispose();
+            _bodyFile = null;
+            if (_bodyPath is null) return;
+            var path = _bodyPath;
+            _bodyPath = null;
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Telemetry.Log(SentryLogLevel.Warning, "git request body cleanup failed", ("error", e.GetType().Name));
+            }
         }
 
         protected override void Free()
@@ -329,7 +377,7 @@ internal sealed class GitHttp : RpcSmartSubtransport
             _responseStream = null;
             _response?.Dispose();
             _response = null;
-            _body.Dispose();
+            DeleteBodyFile();
             base.Free();
         }
     }
