@@ -25,7 +25,7 @@ public sealed class PathView : Control
     public PathView(GameMakerPath path, Workspace? workspace = null)
     {
         (_path, _workspace) = (path, workspace);
-        TouchNav.Attach(this, (scale, at) => { ZoomAt(at, scale); InvalidateVisual(); }, by => { _pan += by; InvalidateVisual(); });
+        TouchNav.Attach(this, (scale, at) => { ZoomAt(at, scale); InvalidateVisual(); }, by => { _pan += by; InvalidateVisual(); }, hold: true);
         Name = "PathView";
         Classes.Add(SheetNav.PanClass);
         Height = 320;
@@ -93,11 +93,13 @@ public sealed class PathView : Control
     /// <summary>Grid step in path units that new and dragged points snap to; 0 or 1 keeps whole units.</summary>
     public int SnapStep { get; set; }
 
-    public Point ToPath(Point screen)
+    public Point ToPath(Point screen) => ToPath(screen, true);
+
+    private Point ToPath(Point screen, bool snap)
     {
         var (box, scale) = Frame();
         var at = new Point((screen.X - 12 - _pan.X) / (scale * _zoom) + box.X, (screen.Y - 12 - _pan.Y) / (scale * _zoom) + box.Y);
-        return SnapStep > 1 ? new Point(Math.Round(at.X / SnapStep) * SnapStep, Math.Round(at.Y / SnapStep) * SnapStep) : at;
+        return snap && SnapStep > 1 ? new Point(Math.Round(at.X / SnapStep) * SnapStep, Math.Round(at.Y / SnapStep) * SnapStep) : at;
     }
 
     private int PointAt(Point screen)
@@ -188,6 +190,14 @@ public sealed class PathView : Control
         InvalidateVisual();
     }
 
+    // Another window or a second finger took the pointer: the drag ends where the point was.
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        (_panFrom, _dragTo, _frame) = (null, null, null);
+        InvalidateVisual();
+    }
+
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
@@ -217,7 +227,7 @@ public sealed class PathView : Control
 
     private void ZoomAt(Point at, double factor)
     {
-        var before = ToPath(at);
+        var before = ToPath(at, false);
         _zoom = Math.Clamp(_zoom * factor, 0.1, 64);
         _pan += at - ToScreen(before); // keep the point under the pointer where it was
     }

@@ -32,7 +32,7 @@ public sealed partial class ImageCanvas : Control, IDisposable
     public ImageCanvas(ImageState state)
     {
         Classes.Add(SheetNav.PanClass);
-        TouchNav.Attach(this, (scale, at) => ZoomBy(scale, at), PanBy, DropTouch);
+        TouchNav.Attach(this, (scale, at) => ZoomBy(scale, at), PanBy, hold: true);
         State = state;
         _shown = state.Picture;
         _flat = new PixelBuffer(1, 1);

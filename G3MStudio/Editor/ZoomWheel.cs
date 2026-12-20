@@ -17,6 +17,21 @@ public static class ZoomWheel
     /// </summary>
     public static void Attach(Control host, Func<int, bool> zoom)
     {
+        // Zooms by whole steps, then scrolls so the content point that was under inView (a point of the host) is there again.
+        void Steps(int steps, Point inView)
+        {
+            var scroll = host as ScrollViewer;
+            var content = scroll?.Content as Control;
+            var before = content?.Bounds.Size ?? default;
+            var anchor = content is null ? default : host.TranslatePoint(inView, content) ?? default;
+            var used = false;
+            for (; steps != 0; steps -= Math.Sign(steps)) used |= zoom(Math.Sign(steps));
+            if (!used || scroll is null || content is null || before.Width <= 0 || before.Height <= 0) return;
+            scroll.UpdateLayout();
+            var after = content.Bounds.Size;
+            scroll.Offset = new Vector(anchor.X * after.Width / before.Width - inView.X, anchor.Y * after.Height / before.Height - inView.Y);
+        }
+
         var rest = 0.0; // touch pads send small deltas: they add up to a notch
         host.AddHandler(InputElement.PointerWheelChangedEvent, (_, e) =>
         {
@@ -24,27 +39,19 @@ public static class ZoomWheel
             rest += e.Delta.Y;
             var steps = (int)rest;
             rest -= steps;
-            var scroll = host as ScrollViewer;
-            var content = scroll?.Content as Control;
-            var before = content?.Bounds.Size ?? default;
-            var anchor = content is null ? default : e.GetPosition(content);
-            var inView = e.GetPosition(host);
-            var used = false;
-            for (; steps != 0; steps -= Math.Sign(steps)) used |= zoom(Math.Sign(steps));
             e.Handled = true; // Ctrl+wheel never scrolls, zoomed or not
-            if (!used || scroll is null || content is null || before.Width <= 0 || before.Height <= 0) return;
-            scroll.UpdateLayout();
-            var after = content.Bounds.Size;
-            scroll.Offset = new Vector(anchor.X * after.Width / before.Width - inView.X, anchor.Y * after.Height / before.Height - inView.Y);
+            Steps(steps, e.GetPosition(host));
         }, RoutingStrategies.Tunnel);
 
         // A pinch steps the zoom each time the fingers have spread or closed by a quarter; two fingers moving together scroll.
         var spread = 1.0;
-        TouchNav.Attach(host, (scale, _) =>
+        TouchNav.Attach(host, (scale, at) =>
         {
             spread *= scale;
-            for (; spread >= 1.25; spread /= 1.25) zoom(1);
-            for (; spread <= 0.8; spread /= 0.8) zoom(-1);
+            var steps = 0;
+            for (; spread >= 1.25; spread /= 1.25) steps++;
+            for (; spread <= 0.8; spread /= 0.8) steps--;
+            Steps(steps, at);
         }, by => { if (host is ScrollViewer scroll) scroll.Offset -= by; }, () => spread = 1);
     }
 }

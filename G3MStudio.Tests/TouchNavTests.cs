@@ -31,13 +31,27 @@ public sealed class TouchNavTests
             var origin = canvas.Origin;
             window.TouchMove(first, new Point(220, 230));
             window.TouchMove(second, new Point(420, 230));
-            Assert.Equal(origin + new Vector(20, 30), canvas.Origin);
+            Near(origin + new Vector(20, 30), canvas.Origin);
 
+            // A third finger and a lift mid-gesture neither draw nor make the view jump.
+            var third = window.TouchBegin(new Point(320, 300));
             window.TouchEnd(second, new Point(420, 230));
-            window.TouchEnd(first, new Point(220, 230));
+            var zoomed = canvas.Zoom;
+            window.TouchMove(first, new Point(230, 230));
+            window.TouchMove(third, new Point(330, 300));
+            Assert.Equal(zoomed, canvas.Zoom, 3);
+            Near(origin + new Vector(30, 30), canvas.Origin);
+            window.TouchEnd(third, new Point(330, 300));
+            window.TouchEnd(first, new Point(230, 230));
             Assert.Equal(0, edits);
             Assert.All(Enumerable.Range(0, 64 * 64), i => Assert.Equal(0, canvas.Picture.Get(i % 64, i / 64).A));
         });
+    }
+
+    private static void Near(Point expected, Point actual)
+    {
+        Assert.Equal(expected.X, actual.X, 6);
+        Assert.Equal(expected.Y, actual.Y, 6);
     }
 
     [Fact]
