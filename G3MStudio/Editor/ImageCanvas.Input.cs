@@ -19,12 +19,22 @@ public sealed partial class ImageCanvas
 
     private Rgba Colour => _secondary ? Secondary : Primary;
 
+    // The brush size of each stroke point: a pen pressed lightly draws thinner (see PenPressure).
+    private readonly List<int> _sizes = [];
+    private int _size = 1;
+
+    private int SizeOf(PointerEventArgs e) =>
+        PenPressure && !Smooth && e.Pointer.Type == PointerType.Pen && e.GetCurrentPoint(this).Properties.Pressure is var pressure and > 0
+            ? Math.Clamp((int)Math.Round(BrushSize * pressure), 1, BrushSize)
+            : BrushSize;
+
     private bool Collecting => Tool is ImageTool.Polygon or ImageTool.Curve && _points.Count > 0;
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
         Focus();
+        _size = SizeOf(e);
         var properties = e.GetCurrentPoint(this).Properties;
         // The pan button, Space with the left button and the hand tool all move the view and never touch the picture.
         if (SheetNav.IsPan(e) || ((_space || Tool == ImageTool.Hand) && properties.IsLeftButtonPressed))
@@ -90,15 +100,18 @@ public sealed partial class ImageCanvas
     {
         _drawing = true;
         _points.Clear();
+        _sizes.Clear();
         _brush = Smooth ? new SmoothBrush(Picture, StrokeColour, BrushSize) : null;
         // Shift draws a straight line from where the last stroke ended.
         if (_modifiers.HasFlag(KeyModifiers.Shift) && _strokeEnd is { } from)
         {
             _points.Add(from);
+            _sizes.Add(_size);
             DrawSegment(from, cell);
         }
         else DrawSegment(cell, cell);
         _points.Add(cell);
+        _sizes.Add(_size);
     }
 
     // The live stroke draws segment by segment with the same calls the replay makes (a stamp, then lines), so the pixels agree.
@@ -108,8 +121,8 @@ public sealed partial class ImageCanvas
         foreach (var copy in Core.Workspace.Symmetry.Copies([from, to], Picture.Width, Picture.Height, Symmetry))
         {
             if (_brush is { } brush) brush.Segment(copy[0].X + 0.5, copy[0].Y + 0.5, copy[1].X + 0.5, copy[1].Y + 0.5);
-            else if (from == to) Picture.Stamp(copy[0].X, copy[0].Y, BrushSize, StrokeColour, Shape);
-            else Picture.Line(copy[0].X, copy[0].Y, copy[1].X, copy[1].Y, BrushSize, StrokeColour, Shape);
+            else if (from == to) Picture.Stamp(copy[0].X, copy[0].Y, _size, StrokeColour, Shape);
+            else Picture.Line(copy[0].X, copy[0].Y, copy[1].X, copy[1].Y, _size, StrokeColour, Shape);
         }
 
         Picture.Clip = null;
@@ -136,8 +149,10 @@ public sealed partial class ImageCanvas
             var next = _hoverCell;
             if (next != _last)
             {
+                _size = SizeOf(e);
                 DrawSegment(_last, next);
                 _points.Add(next);
+                _sizes.Add(_size);
                 _last = next;
             }
         }
@@ -191,9 +206,9 @@ public sealed partial class ImageCanvas
             case ImageTool.Pencil or ImageTool.Eraser:
                 _strokeEnd = _points[^1];
                 _brush = null;
-                Emit(StrokeOps(_points));
+                Emit(StrokeOps(_points, _sizes));
                 break;
-            case ImageTool.Line: Run(StrokeOps([_start, end])); break;
+            case ImageTool.Line: Run(StrokeOps([_start, end], [BrushSize, BrushSize])); break;
             case ImageTool.Rectangle or ImageTool.Ellipse: RunShape(Corners(_start, end)); break;
             case ImageTool.Select: SetSelection(Combined(PixelSelection.Rectangle(Picture.Width, Picture.Height, _start.X, _start.Y, end.X, end.Y))); break;
             case ImageTool.Lasso: SetSelection(Combined(PixelSelection.Lasso(Picture.Width, Picture.Height, _points))); break;
@@ -203,14 +218,25 @@ public sealed partial class ImageCanvas
         _points.Clear();
     }
 
-    private ImageOp StrokeOp(IReadOnlyList<(int X, int Y)> points) => new(ImageOps.Stroke, ImageOp.Format(BrushSize), Shape == BrushShape.Round ? "1" : "0", ImageOp.Format(StrokeColour), ImageOp.Format(points));
+    private ImageOp StrokeOp(IReadOnlyList<(int X, int Y)> points, int size) => new(ImageOps.Stroke, ImageOp.Format(size), Shape == BrushShape.Round ? "1" : "0", ImageOp.Format(StrokeColour), ImageOp.Format(points));
 
     // A smooth stroke with mirrors is one op that carries every copy: the live stroke blends all copies through one brush, so the replay has to as well.
-    private ImageOp[] StrokeOps(IReadOnlyList<(int X, int Y)> points)
+    private ImageOp[] StrokeOps(IReadOnlyList<(int X, int Y)> points, IReadOnlyList<int> sizes)
     {
+        if (!Smooth) return [.. Runs(points, sizes).SelectMany(run => Core.Workspace.Symmetry.Copies(run.Points, Picture.Width, Picture.Height, Symmetry).Select(copy => StrokeOp(copy, run.Size)))];
         var copies = Core.Workspace.Symmetry.Copies(points, Picture.Width, Picture.Height, Symmetry);
-        if (!Smooth) return [.. copies.Select(StrokeOp)];
         return [new ImageOp(ImageOps.Smooth, ["line", ImageOp.Format(StrokeColour), "-", ImageOp.Format(BrushSize), .. copies.Select(ImageOp.Format)])];
+    }
+
+    // A stroke whose size changed (pen pressure) replays as one op per run of one size. The live stroke drew the segment into a point with
+    // that point's size, so a run starts at the point before its first one.
+    internal static IEnumerable<(List<(int X, int Y)> Points, int Size)> Runs(IReadOnlyList<(int X, int Y)> points, IReadOnlyList<int> sizes)
+    {
+        for (int start = 0, end; start < points.Count; start = end)
+        {
+            for (end = start + 1; end < points.Count && sizes[end] == sizes[start]; end++) { }
+            yield return ([.. points.Skip(Math.Max(start - 1, 0)).Take(end - Math.Max(start - 1, 0))], sizes[start]);
+        }
     }
 
     /// <summary>The two corners of a rectangle or ellipse drag; Alt grows it from the middle, Shift keeps it square.</summary>

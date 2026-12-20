@@ -103,6 +103,9 @@ public sealed partial class ImageCanvas : Control, IDisposable
 
     public int BrushSize { get; set; } = 1;
 
+    /// <summary>A pen draws thinner the lighter it presses, up to the brush size; a finger or a mouse always draws at the brush size.</summary>
+    public bool PenPressure { get; set; } = true;
+
     public BrushShape Shape { get; set; } = BrushShape.Square;
 
     public ShapeStyle Style { get; set; } = ShapeStyle.Outline;

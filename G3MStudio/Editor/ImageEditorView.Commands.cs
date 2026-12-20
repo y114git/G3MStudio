@@ -134,6 +134,7 @@ public sealed partial class ImageEditorView
         _size.Value = o.BrushSize;
         Canvas.Shape = o.BrushRound ? BrushShape.Round : BrushShape.Square;
         _smoothToggle.IsChecked = o.Smooth;
+        Canvas.PenPressure = o.PenPressure;
         _tolerance.Value = o.Tolerance;
         _contiguous.IsChecked = o.Contiguous;
         _textSize.Value = o.TextSize;

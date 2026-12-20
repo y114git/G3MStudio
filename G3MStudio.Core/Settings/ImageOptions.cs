@@ -44,6 +44,9 @@ public sealed record ImageOptions
     /// <summary>Size in pixels of the control point markers of polygons, curves and the lasso.</summary>
     public int HandleSize { get; init; } = 3;
 
+    /// <summary>A pen pressed lightly draws thinner, up to the brush size.</summary>
+    public bool PenPressure { get; init; } = true;
+
     /// <summary>Write the layer stacks to disk shortly after every edit, so a crash loses none (otherwise they are written when the file closes).</summary>
     public bool LayerAutosave { get; init; } = true;
 

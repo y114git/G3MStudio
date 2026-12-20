@@ -106,6 +106,15 @@ public sealed class TouchNavTests
         });
     }
 
+    [Fact]
+    public void APenStrokeReplaysAsOneOpPerRunOfOneSizeJoinedAtTheirEnds()
+    {
+        (int X, int Y)[] points = [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0)];
+        var runs = ImageCanvas.Runs(points, [3, 3, 1, 1, 2]).Select(r => (string.Join(" ", r.Points), r.Size)).ToList();
+        Assert.Equal([("(0, 0) (1, 0)", 3), ("(1, 0) (2, 0) (3, 0)", 1), ("(3, 0) (4, 0)", 2)], runs);
+        Assert.Equal(points, Assert.Single(ImageCanvas.Runs(points, [2, 2, 2, 2, 2])).Points); // one size: one op, as before
+    }
+
     private static void Near(Point expected, Point actual)
     {
         Assert.Equal(expected.X, actual.X, 6);
