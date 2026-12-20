@@ -242,8 +242,11 @@ internal static class DialogFrame
         // Too narrow for a label beside its field (a phone held upright): each label goes above its field.
         grid.SizeChanged += (_, e) =>
         {
-            var need = rows.Select((row, i) => Wide(labels[i]) + grid.ColumnSpacing + Math.Max(row.Field.MinWidth, FormFieldWidth)).DefaultIfEmpty().Max();
-            if (e.NewSize.Width < need != grid.RowDefinitions.Count > rows.Length) Place(e.NewSize.Width < need);
+            if (rows.Length == 0) return;
+            // The widths the last layout measured, the same in either placement, so the form never flips back and forth.
+            var stacked = grid.RowDefinitions.Count > rows.Length;
+            var need = labels.Max(l => l.DesiredSize.Width) + grid.ColumnSpacing + Math.Max(rows.Max(row => row.Field.MinWidth), FormFieldWidth);
+            if (e.NewSize.Width < need != stacked) Place(!stacked);
         };
         return grid;
 
@@ -260,14 +263,6 @@ internal static class DialogFrame
                 Grid.SetColumn(rows[i].Field, stacked ? 0 : 1);
                 Grid.SetColumnSpan(rows[i].Field, stacked ? 2 : 1);
             }
-        }
-
-        static double Wide(TextBlock label)
-        {
-            label.Measure(Size.Infinity);
-            var width = label.DesiredSize.Width;
-            label.InvalidateMeasure(); // the layout measures it again in its real column
-            return width;
         }
     }
 
