@@ -34,7 +34,12 @@ public sealed class Shell : Panel
                 foreach (var page in _pages.ToList()) page.LoseFocus();
                 PickedCopies.Flush();
             };
-        AttachedToVisualTree += (_, _) => FollowSafeArea();
+        AttachedToVisualTree += (_, _) =>
+        {
+            FollowSafeArea();
+            // Android may make a new activity for the same shell; it starts in landscape until told otherwise.
+            if (main is MainWindow { Workspaces.Settings: var settings }) Device.Orient(settings.Current.Orientation);
+        };
     }
 
     public static Shell? Current { get; private set; }

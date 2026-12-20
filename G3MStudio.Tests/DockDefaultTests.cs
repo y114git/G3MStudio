@@ -86,6 +86,7 @@ public sealed class DockDefaultTests
                 docking.ToggleDock("left");
                 docking.Restore(saved);
                 Assert.Equal(left, Share("LeftDock"), 3);
+                Assert.DoesNotContain(Core.Settings.UiSizing.DrawerShare.ToString(System.Globalization.CultureInfo.InvariantCulture), saved, StringComparison.Ordinal);
                 Assert.Equal(right, Share("RightDock"), 3);
             }
             finally { window.Close(); }

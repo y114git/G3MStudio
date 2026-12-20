@@ -187,7 +187,11 @@ public sealed partial class StudioDock
     {
         if (node is System.Text.Json.Nodes.JsonObject item && item["Id"] is System.Text.Json.Nodes.JsonValue { } name && name.TryGetValue<string>(out var id) && item["Proportion"] is not null)
         {
-            if (id is "LeftDock" or "RightDock") item["Proportion"] = _landscapeOpen.Contains(Side(id)) ? _openShare.GetValueOrDefault(id, DefaultShare(id)) : FoldedShare;
+            if (id is "LeftDock" or "RightDock")
+            {
+                var share = _landscapeOpen.Contains(Side(id)) ? _openShare.GetValueOrDefault(id, DefaultShare(id)) : FoldedShare;
+                (item["Proportion"], item["CollapsedProportion"]) = (share, share); // two nodes: a JSON node has one parent
+            }
             else if (id == "Centre") item["Proportion"] = Math.Max(0.1, 1 - sides);
         }
 
