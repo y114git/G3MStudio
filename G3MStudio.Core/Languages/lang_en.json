@@ -3376,6 +3376,7 @@
     "exportFntTip": "Writes a BMFont description (.fnt) with the glyph sheet beside it as a .png, for engines and tools that read bitmap fonts.",
     "exported": "{name} was exported to {file}.",
     "exportFailed": "The font could not be exported: {reason}",
+    "exportPageExists": "{file} exists already. Replace it with the font's glyph sheet?",
     "pickFile": "Pick a TrueType or OpenType font",
     "notAFont": "This file is not a TrueType or OpenType font, or it is larger than 32 MiB.",
     "replaceAsk": "Draw {name} again from {file} at size {size}? Glyphs that do not fit the font's texture get a bigger one. Undo restores the old one.",

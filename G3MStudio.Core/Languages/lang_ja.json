@@ -3376,6 +3376,7 @@
     "exportFntTip": "BMFont の記述 (.fnt) と、その横にグリフシートの .png を書き出します。ビットマップフォントを読むエンジンやツール向けです。",
     "exported": "{name} を {file} にエクスポートしました。",
     "exportFailed": "フォントをエクスポートできませんでした: {reason}",
+    "exportPageExists": "{file} は既に存在します。フォントのグリフシートで置き換えますか?",
     "pickFile": "TrueTypeまたはOpenTypeフォントを選択",
     "notAFont": "このファイルはTrueTypeまたはOpenTypeフォントではないか、32 MiBを超えています。",
     "replaceAsk": "{name} を {file} からサイズ {size} で描き直しますか? グリフがフォントのテクスチャに収まらない場合は、より大きなテクスチャを使います。元に戻すと以前のものに戻ります。",

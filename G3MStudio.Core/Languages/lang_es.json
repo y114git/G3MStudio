@@ -3376,6 +3376,7 @@
     "exportFntTip": "Guarda una descripción BMFont (.fnt) con la hoja de glifos al lado como .png, para motores y herramientas que leen fuentes de mapa de bits.",
     "exported": "{name} se exportó a {file}.",
     "exportFailed": "No se pudo exportar la fuente: {reason}",
+    "exportPageExists": "{file} ya existe. ¿Reemplazarlo con la hoja de glifos de la fuente?",
     "pickFile": "Elige una fuente TrueType u OpenType",
     "notAFont": "Este archivo no es una fuente TrueType u OpenType o pesa más de 32 MiB.",
     "replaceAsk": "¿Dibujar {name} de nuevo desde {file} a tamaño {size}? Si los glifos no caben en la textura de la fuente, recibe una más grande. Deshacer recupera la anterior.",

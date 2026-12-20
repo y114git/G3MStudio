@@ -3376,6 +3376,7 @@
     "exportFntTip": "BMFont 설명(.fnt)과 그 옆에 글리프 시트 .png를 저장합니다. 비트맵 글꼴을 읽는 엔진과 도구용입니다.",
     "exported": "{name}을(를) {file}(으)로 내보냈습니다.",
     "exportFailed": "글꼴을 내보낼 수 없습니다: {reason}",
+    "exportPageExists": "{file}이(가) 이미 있습니다. 글꼴의 글리프 시트로 바꿀까요?",
     "pickFile": "TrueType 또는 OpenType 글꼴 선택",
     "notAFont": "이 파일은 TrueType 또는 OpenType 글꼴이 아니거나 32 MiB보다 큽니다.",
     "replaceAsk": "{name}을(를) {file}에서 크기 {size}로 다시 그릴까요? 글리프가 글꼴 텍스처에 맞지 않으면 더 큰 텍스처를 받습니다. 실행 취소하면 이전 것으로 돌아갑니다.",

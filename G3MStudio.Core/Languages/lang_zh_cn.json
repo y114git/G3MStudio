@@ -3376,6 +3376,7 @@
     "exportFntTip": "写出 BMFont 描述文件 (.fnt)，并在旁边以 .png 保存字形表，供读取位图字体的引擎和工具使用。",
     "exported": "{name} 已导出到 {file}。",
     "exportFailed": "无法导出字体：{reason}",
+    "exportPageExists": "{file} 已存在。要用字体的字形表替换它吗？",
     "pickFile": "选择 TrueType 或 OpenType 字体",
     "notAFont": "此文件不是 TrueType 或 OpenType 字体，或超过 32 MiB。",
     "replaceAsk": "要从 {file} 以 {size} 号重新绘制 {name} 吗？字形放不下字体纹理时会使用更大的纹理。撤销可恢复原来的纹理。",

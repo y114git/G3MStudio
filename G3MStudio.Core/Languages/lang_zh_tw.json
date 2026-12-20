@@ -3376,6 +3376,7 @@
     "exportFntTip": "寫出 BMFont 描述檔 (.fnt)，並在旁邊以 .png 儲存字形表，供讀取點陣字型的引擎和工具使用。",
     "exported": "{name} 已匯出到 {file}。",
     "exportFailed": "無法匯出字型：{reason}",
+    "exportPageExists": "{file} 已存在。要用字型的字形表取代它嗎？",
     "pickFile": "選擇 TrueType 或 OpenType 字型",
     "notAFont": "此檔案不是 TrueType 或 OpenType 字型，或超過 32 MiB。",
     "replaceAsk": "要從 {file} 以 {size} 號重新繪製 {name} 嗎？字形放不下字型材質時會使用更大的材質。復原可恢復原來的材質。",

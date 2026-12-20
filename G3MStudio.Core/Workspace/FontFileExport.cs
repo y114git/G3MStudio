@@ -26,7 +26,7 @@ public static class FontFileExport
         var ascent = font.Ascender > 0 && font.Ascender <= height ? (int)font.Ascender : (int)Math.Round(height * 0.8);
         // Font units per pixel: the em is the line height, about 1024 units, but every coordinate of a wide glyph must still fit in 16 bits.
         var reach = font.Glyphs.Select(g => Math.Max(Math.Abs(g.Offset) + g.SourceWidth, Math.Abs((int)g.Shift))).Append(height).Max();
-        var unit = Math.Max(1, Math.Min(1024 / height, 16000 / reach));
+        var unit = Math.Max((15 + height) / height, Math.Min(1024 / height, 16000 / reach)); // and an em of at least 16 units, the least the format allows
         var glyphs = font.Glyphs.GroupBy(g => g.Character).Select(g => g.First()).OrderBy(g => g.Character)
             .Select(g => new Shape(g, Trace(g, sheet))).ToList();
         var gid = glyphs.Select((g, i) => (g.Character, Id: i + 1)).ToDictionary(p => p.Character, p => p.Id);
@@ -80,7 +80,7 @@ public static class FontFileExport
         var height = Math.Max(1, font.Glyphs.Select(g => (int)g.SourceHeight).DefaultIfEmpty(1).Max());
         var ascent = font.Ascender > 0 && font.Ascender <= height ? (int)font.Ascender : (int)Math.Round(height * 0.8);
         var glyphs = font.Glyphs.GroupBy(g => g.Character).Select(g => g.First()).OrderBy(g => g.Character).ToList();
-        var name = (font.DisplayName?.Content is { Length: > 0 } shown ? shown : font.Name?.Content ?? "font").Replace("\"", "", StringComparison.Ordinal);
+        var name = new string([.. (font.DisplayName?.Content is { Length: > 0 } shown ? shown : font.Name?.Content ?? "font").Where(ch => ch != '"' && !char.IsControl(ch))]);
         var text = new StringBuilder();
         var c = CultureInfo.InvariantCulture;
         text.Append(c, $"info face=\"{name}\" size={height} bold={(font.Bold ? 1 : 0)} italic={(font.Italic ? 1 : 0)} charset=\"\" unicode=1 stretchH=100 smooth={(font.AntiAliasing > 0 ? 1 : 0)} aa=1 padding=0,0,0,0 spacing=0,0\n");
@@ -221,7 +221,9 @@ public static class FontFileExport
     {
         var family = font.DisplayName?.Content is { Length: > 0 } shown ? shown : font.Name?.Content ?? "Font";
         var style = (font.Bold, font.Italic) switch { (true, true) => "Bold Italic", (true, _) => "Bold", (_, true) => "Italic", _ => "Regular" };
-        var postScript = new string([.. (family + "-" + style.Replace(" ", "", StringComparison.Ordinal)).Where(ch => ch is > ' ' and < (char)127 and not ('[' or ']' or '(' or ')' or '{' or '}' or '<' or '>' or '/' or '%'))]);
+        static string Ascii(string text) => new([.. text.Where(ch => ch is > ' ' and < (char)127 and not ('[' or ']' or '(' or ')' or '{' or '}' or '<' or '>' or '/' or '%'))]);
+        var ascii = Ascii(family) is { Length: > 0 } latin ? latin : Ascii(font.Name?.Content ?? "") is { Length: > 0 } inner ? inner : "Font";
+        var postScript = (ascii + "-" + Ascii(style))[..Math.Min(63, ascii.Length + 1 + Ascii(style).Length)]; // at most 63 characters
         string[] names = ["", family, style, family + " " + style, family + " " + style, "Version 1.0", postScript];
         var records = Enumerable.Range(1, 6).Select(id => (Id: id, Text: Encoding.BigEndianUnicode.GetBytes(names[id]))).ToList();
         return Bytes(w =>
@@ -241,6 +243,7 @@ public static class FontFileExport
         if (pairs.Count == 0) return null;
 
         // A subtable's length is 16-bit, so many pairs go into several; their adjustments add up.
+        // shortcut: Windows reads only the first subtable, so it misses pairs past 10000; write them to GPOS if a font ever needs more.
         var parts = pairs.Chunk(10000).ToList();
         return Bytes(w =>
         {
