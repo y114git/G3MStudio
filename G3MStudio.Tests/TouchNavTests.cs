@@ -82,6 +82,30 @@ public sealed class TouchNavTests
         });
     }
 
+    [Fact]
+    public async Task AFingerLiftedOutsideTheCanvasEndsThePinch()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            var canvas = new ImageCanvas(new ImageState(new PixelBuffer(64, 64))) { Tool = ImageTool.Pencil, Primary = new Rgba(255, 0, 0, 255), Width = 300 };
+            var window = new Window { Content = new DockPanel { Children = { canvas, new Border() } }, Width = 600, Height = 400 };
+            DockPanel.SetDock(canvas, Avalonia.Controls.Dock.Left);
+            window.Show();
+            var edits = 0;
+            canvas.Edited += _ => edits++;
+
+            var a = window.TouchBegin(new Point(100, 200));
+            var b = window.TouchBegin(new Point(200, 200));
+            window.TouchMove(b, new Point(500, 200));
+            window.TouchEnd(b, new Point(500, 200));
+            window.TouchEnd(a, new Point(100, 200));
+
+            var at = new Point(150, 200); // the middle of the canvas, which the pinch zoomed
+            window.TouchEnd(window.TouchBegin(at), at);
+            Assert.Equal(1, edits); // the gesture is over: one finger draws again
+        });
+    }
+
     private static void Near(Point expected, Point actual)
     {
         Assert.Equal(expected.X, actual.X, 6);

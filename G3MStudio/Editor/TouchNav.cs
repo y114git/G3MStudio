@@ -70,7 +70,12 @@ public sealed class TouchNav
         e.Handled = true;
         Measure();
         _fingers = Math.Max(_fingers, _touches.Count);
-        if (_gesture) return;
+        if (_gesture)
+        {
+            LetGo();
+            return;
+        }
+
         _gesture = true;
         _fingers = _touches.Count;
         _held = null;
@@ -78,14 +83,19 @@ public sealed class TouchNav
         _started?.Invoke();
     }
 
-    // The capture of the first finger goes, so the view ends its drag or stroke as it does for any lost capture.
+    // The capture of the first finger goes, so the view ends its drag or stroke as it does for any lost capture. Then the view itself holds
+    // every finger, so one that slides off it and lifts there still ends the gesture.
     private void LetGo()
     {
         _lettingGo = true;
         try
         {
             foreach (var (pointer, _, _) in _touches.Values)
-                if (pointer.Captured is Visual captured && (captured == _view || _view.IsVisualAncestorOf(captured))) pointer.Capture(null);
+            {
+                if (pointer.Captured is Visual captured && captured != _view && !_view.IsVisualAncestorOf(captured)) continue;
+                pointer.Capture(null);
+                pointer.Capture(_view);
+            }
         }
         finally
         {
