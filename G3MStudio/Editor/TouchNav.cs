@@ -14,32 +14,37 @@ namespace G3MStudio.Editor;
 public sealed class TouchNav
 {
     private const double Slop = 6;
+    private const ulong TapMs = 300;
 
     private readonly Control _view;
     private readonly Action<double, Point> _zoom;
     private readonly Action<Vector> _pan;
     private readonly Action? _started;
+    private readonly Action<int>? _tapped;
     private readonly bool _hold;
-    private readonly Dictionary<int, (IPointer Pointer, Point At)> _touches = [];
-    private bool _gesture, _lettingGo, _replaying;
+    private readonly Dictionary<int, (IPointer Pointer, Point At, Point From)> _touches = [];
+    private bool _gesture, _lettingGo, _replaying, _moved;
+    private int _fingers;
+    private ulong _since;
     private double _spread;
     private Point _middle;
     private PointerPressedEventArgs? _held;
 
-    private TouchNav(Control view, Action<double, Point> zoom, Action<Vector> pan, Action? started, bool hold) =>
-        (_view, _zoom, _pan, _started, _hold) = (view, zoom, pan, started, hold);
+    private TouchNav(Control view, Action<double, Point> zoom, Action<Vector> pan, Action? started, Action<int>? tapped, bool hold) =>
+        (_view, _zoom, _pan, _started, _tapped, _hold) = (view, zoom, pan, started, tapped, hold);
 
     /// <param name="view">The view the fingers are on; positions are in its coordinates.</param>
     /// <param name="zoom">Called with the change of scale since the last move and the point (in <paramref name="view"/>) it happens around.</param>
     /// <param name="pan">Called with how far the middle of the fingers moved.</param>
     /// <param name="started">Called when a second finger lands.</param>
+    /// <param name="tapped">Called with the number of fingers when two or more touch and lift together without moving.</param>
     /// <param name="hold">
     /// Keeps a first finger from the view until it moves a little or lifts, so a second finger landing first makes a pinch and the view
     /// never starts a stroke, a new point or a drag.
     /// </param>
-    public static void Attach(Control view, Action<double, Point> zoom, Action<Vector> pan, Action? started = null, bool hold = false)
+    public static void Attach(Control view, Action<double, Point> zoom, Action<Vector> pan, Action? started = null, Action<int>? tapped = null, bool hold = false)
     {
-        var nav = new TouchNav(view, zoom, pan, started, hold);
+        var nav = new TouchNav(view, zoom, pan, started, tapped, hold);
         view.AddHandler(InputElement.PointerPressedEvent, (_, e) => nav.Pressed(e), RoutingStrategies.Tunnel, handledEventsToo: true);
         view.AddHandler(InputElement.PointerMovedEvent, (_, e) => nav.Moved(e), RoutingStrategies.Tunnel, handledEventsToo: true);
         view.AddHandler(InputElement.PointerReleasedEvent, (_, e) => nav.Released(e), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -49,9 +54,12 @@ public sealed class TouchNav
     private void Pressed(PointerPressedEventArgs e)
     {
         if (e.Pointer.Type != PointerType.Touch || _replaying) return;
-        _touches[e.Pointer.Id] = (e.Pointer, e.GetPosition(_view));
+        var at = e.GetPosition(_view);
+        _touches[e.Pointer.Id] = (e.Pointer, at, at);
         if (_touches.Count == 1 && !_gesture)
         {
+            _since = e.Timestamp;
+            _moved = false;
             if (!_hold) return;
             _held = e;
             e.Pointer.Capture(_view);
@@ -61,8 +69,10 @@ public sealed class TouchNav
 
         e.Handled = true;
         Measure();
+        _fingers = Math.Max(_fingers, _touches.Count);
         if (_gesture) return;
         _gesture = true;
+        _fingers = _touches.Count;
         _held = null;
         LetGo();
         _started?.Invoke();
@@ -74,7 +84,7 @@ public sealed class TouchNav
         _lettingGo = true;
         try
         {
-            foreach (var (pointer, _) in _touches.Values)
+            foreach (var (pointer, _, _) in _touches.Values)
                 if (pointer.Captured is Visual captured && (captured == _view || _view.IsVisualAncestorOf(captured))) pointer.Capture(null);
         }
         finally
@@ -97,6 +107,7 @@ public sealed class TouchNav
 
         if (!_gesture) return;
         e.Handled = true;
+        _moved |= Point.Distance(touch.From, at) >= Slop;
         if (_touches.Count < 2) return;
         var (spread, middle) = (_spread, _middle);
         Measure();
@@ -110,7 +121,10 @@ public sealed class TouchNav
         if (!_touches.ContainsKey(e.Pointer.Id)) return;
         if (_held?.Pointer.Id == e.Pointer.Id) Replay();
         else if (_gesture) e.Handled = true;
+        var gesture = _gesture;
         Forget(e.Pointer.Id);
+        // Two or three fingers that touch and lift at once, without moving, are a tap: the drawing apps' undo and redo.
+        if (gesture && _touches.Count == 0 && !_moved && e.Timestamp - _since <= TapMs) _tapped?.Invoke(_fingers);
     }
 
     private void Measure()

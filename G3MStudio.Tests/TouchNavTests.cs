@@ -48,6 +48,34 @@ public sealed class TouchNavTests
         });
     }
 
+    [Fact]
+    public async Task TwoAndThreeFingerTapsAreReportedAndAPinchIsNot()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            var canvas = new ImageCanvas(new ImageState(new PixelBuffer(64, 64))) { Tool = ImageTool.Pencil };
+            var window = new Window { Content = canvas, Width = 600, Height = 400 };
+            window.Show();
+            var taps = new List<int>();
+            canvas.TouchTapped += taps.Add;
+
+            void Tap(params Point[] at)
+            {
+                var fingers = at.Select(p => window.TouchBegin(p)).ToList();
+                for (var i = 0; i < fingers.Count; i++) window.TouchEnd(fingers[i], at[i]);
+            }
+
+            Tap(new Point(250, 200), new Point(350, 200));
+            Tap(new Point(250, 200), new Point(300, 200), new Point(350, 200));
+            var a = window.TouchBegin(new Point(250, 200));
+            var b = window.TouchBegin(new Point(350, 200));
+            window.TouchMove(b, new Point(400, 200));
+            window.TouchEnd(a, new Point(250, 200));
+            window.TouchEnd(b, new Point(400, 200));
+            Assert.Equal([2, 3], taps);
+        });
+    }
+
     private static void Near(Point expected, Point actual)
     {
         Assert.Equal(expected.X, actual.X, 6);
