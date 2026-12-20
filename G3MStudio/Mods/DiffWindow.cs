@@ -71,7 +71,7 @@ public sealed partial class DiffWindow : Window
         var bar = new WrapPanel { ItemSpacing = ModsUi.Space(2), LineSpacing = ModsUi.Space(2), Margin = new Avalonia.Thickness(0, 0, 0, ModsUi.Space(2)) };
         _summary.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         bar.Children.AddRange([_summary, _filter, _types, .. _kinds.Values]);
-        var body = new Grid { ColumnDefinitions = { new ColumnDefinition(340, GridUnitType.Pixel), new ColumnDefinition(ModsUi.Space(2), GridUnitType.Pixel), new ColumnDefinition(1, GridUnitType.Star) } };
+        var body = new Grid { ColumnDefinitions = { new ColumnDefinition(Math.Min(340, Core.Settings.UiSizing.ScreenFit / 2), GridUnitType.Pixel), new ColumnDefinition(ModsUi.Space(2), GridUnitType.Pixel), new ColumnDefinition(1, GridUnitType.Star) } };
         var splitter = new GridSplitter { Width = ModsUi.Space(2) };
         Grid.SetColumn(splitter, 1);
         var details = Details();

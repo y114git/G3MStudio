@@ -229,20 +229,50 @@ internal static class DialogFrame
         var grid = new Grid { ColumnSpacing = ModsUi.Space(2), RowSpacing = ModsUi.Space(4) };
         grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto) { SharedSizeGroup = "FormLabel" });
         grid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+        var labels = new TextBlock[rows.Length];
         for (var i = 0; i < rows.Length; i++)
         {
-            grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var label = new TextBlock { Text = rows[i].Label, MaxWidth = 220, TextWrapping = Avalonia.Media.TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            labels[i] = new TextBlock { Text = rows[i].Label, MaxWidth = 220, TextWrapping = Avalonia.Media.TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
             rows[i].Field.HorizontalAlignment = double.IsNaN(rows[i].Field.Width) ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
-            Grid.SetRow(label, i);
-            Grid.SetRow(rows[i].Field, i);
-            Grid.SetColumn(rows[i].Field, 1);
-            grid.Children.Add(label);
+            grid.Children.Add(labels[i]);
             grid.Children.Add(rows[i].Field);
         }
 
+        Place(false);
+        // Too narrow for a label beside its field (a phone held upright): each label goes above its field.
+        grid.SizeChanged += (_, e) =>
+        {
+            var need = rows.Select((row, i) => Wide(labels[i]) + grid.ColumnSpacing + Math.Max(row.Field.MinWidth, FormFieldWidth)).DefaultIfEmpty().Max();
+            if (e.NewSize.Width < need != grid.RowDefinitions.Count > rows.Length) Place(e.NewSize.Width < need);
+        };
         return grid;
+
+        void Place(bool stacked)
+        {
+            grid.RowDefinitions.Clear();
+            for (var i = 0; i < rows.Length; i++)
+            {
+                grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                if (stacked) grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                Grid.SetRow(labels[i], stacked ? 2 * i : i);
+                Grid.SetColumnSpan(labels[i], stacked ? 2 : 1);
+                Grid.SetRow(rows[i].Field, stacked ? 2 * i + 1 : i);
+                Grid.SetColumn(rows[i].Field, stacked ? 0 : 1);
+                Grid.SetColumnSpan(rows[i].Field, stacked ? 2 : 1);
+            }
+        }
+
+        static double Wide(TextBlock label)
+        {
+            label.Measure(Size.Infinity);
+            var width = label.DesiredSize.Width;
+            label.InvalidateMeasure(); // the layout measures it again in its real column
+            return width;
+        }
     }
+
+    // Below this much room beside its label, a field moves under the label instead.
+    private const double FormFieldWidth = 120;
 
     /// <summary>A message line that takes no room, and leaves no gap in a stack, while it is empty.</summary>
     public static T HideWhenEmpty<T>(this T text) where T : TextBlock

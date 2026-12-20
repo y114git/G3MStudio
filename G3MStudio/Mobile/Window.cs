@@ -41,6 +41,8 @@ public class Window : ContentControl
         }));
         HeightProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => double.NaN));
         MinWidthProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => 0));
+        // A field the desktop code gives a minimum wider than a phone would run off the card instead of shrinking.
+        MinWidthProperty.OverrideMetadata<Control>(new StyledPropertyMetadata<double>(coerce: (_, v) => Math.Min(v, Core.Settings.UiSizing.ScreenFit)));
         MinHeightProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => 0));
     }
 

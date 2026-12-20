@@ -72,6 +72,9 @@ public static class UiSizing
 
     /// <summary>The widest such a panel gets, so on a tablet it does not cover the editor.</summary>
     public const double DrawerWidth = 400;
+
+    /// <summary>The widest a dialog's content can be on this screen: the phone or tablet's short side less the card around it. Unbounded on a desktop.</summary>
+    public static double ScreenFit { get; set; } = double.PositiveInfinity;
     public const double BottomShare = 0.18;
 
     /// <summary>A window shorter than this (in layout px, after the interface scale) starts with the bottom dock folded; its panels open from the View menu.</summary>

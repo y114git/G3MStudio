@@ -184,7 +184,7 @@ public sealed partial class CodeEditorTab
         PeekLine = LineOf(shown, at);
         var peek = GmlColorizer.CreateEditor(shown, readOnly: true, out var peekColors, _workspace.Gms2OrLater);
         peekColors.Classifier = GmlNames.For(_workspace); // functions and assets get the colours they have in the file itself
-        peek.Width = 560;
+        peek.Width = Math.Min(560, Core.Settings.UiSizing.ScreenFit);
         peek.Height = 220;
         var popup = new Popup { PlacementTarget = Editor.TextArea, Placement = PlacementMode.BottomEdgeAlignedLeft, PlacementRect = CaretRect(), IsLightDismissEnabled = true, Child = new Border { Child = title is null ? peek : PeekWithHeader(title, peek), Background = (IBrush?)Application.Current?.FindResource("Bg.Surface"), BorderBrush = (IBrush?)Application.Current?.FindResource("Text.Accent") }.BindSize(Border.BorderThicknessProperty, "Border.Width") };
         _peek = popup;

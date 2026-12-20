@@ -25,6 +25,11 @@ public sealed class Shell : Panel
             Orient();
         }
 
+        // The short side less a dialog card's margins and frame (80 DIP), so content fits a phone held either way.
+        SizeChanged += (_, e) =>
+        {
+            if (e.NewSize.Width > 0) Core.Settings.UiSizing.ScreenFit = Math.Min(e.NewSize.Width, e.NewSize.Height) - 80;
+        };
         main.Show();
         // Android may end a backgrounded app without warning, so leaving the screen counts as losing focus: a project then saves as its settings ask.
         if (Application.Current?.TryGetFeature<Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime>() is { } lifetime)
@@ -51,6 +56,9 @@ public sealed class Shell : Panel
     internal void Add(Window window)
     {
         _pages.Add(window);
+        // The field under a new page keeps focus otherwise, and with it the on-screen keyboard over the dialog. Posted, since a menu that
+        // opened the page gives focus back to that field as it closes.
+        if (_pages.Count > 1) Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (Top == window) Root?.FocusManager?.Focus(null); }, Avalonia.Threading.DispatcherPriority.Background);
         Children.Add(_pages.Count == 1 ? window : new Frame(window, window.SizeToContent != SizeToContent.Manual));
         ShowTopOnly();
     }

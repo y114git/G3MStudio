@@ -17,7 +17,7 @@ public sealed class NotificationList : Border
     {
         _center = center;
         Focusable = true;
-        Width = 420;
+        Width = Math.Min(420, Core.Settings.UiSizing.ScreenFit);
         MaxHeight = 400;
         Padding = new Thickness(8);
         Child = new ScrollViewer { Content = _rows };
