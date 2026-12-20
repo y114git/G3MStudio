@@ -243,6 +243,43 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// Writes a font as a TrueType file whose outlines trace its glyph pixels, or with <paramref name="bmFont"/> as a BMFont description (.fnt)
+    /// with its glyph sheet beside it as a PNG of the same name; other programs and engines read either.
+    /// </summary>
+    public async Task ExportFontAsync(string name, bool bmFont, string? file = null)
+    {
+        if (Workspaces.Current is not { } workspace || workspace.Data.Fonts.FirstOrDefault(f => f?.Name?.Content == name) is not { Texture: not null } font) return;
+        file ??= await PickPatchFile(Loc.Current[bmFont ? "fonts.exportFnt" : "fonts.exportTtf"], true, bmFont ? ".fnt" : ".ttf");
+        if (file is null) return;
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var read = workspace.Lock.Read();
+                var sheet = FramePicture.ReadItem(font.Texture, name);
+                if (!bmFont)
+                {
+                    File.WriteAllBytes(file, FontFileExport.TrueType(font, sheet));
+                    return;
+                }
+
+                var page = Path.ChangeExtension(file, ".png");
+                File.WriteAllBytes(page, FramePicture.ItemToPng(font.Texture, name));
+                File.WriteAllText(file, FontFileExport.BmFont(font, sheet.Width, sheet.Height, Path.GetFileName(page)));
+            });
+            Notify(NotificationLevel.Info, Loc.Current.Format("fonts.exported", ("name", Shown("fonts", name)), ("file", Path.GetFileName(file))));
+        }
+        catch (OutOfMemoryException)
+        {
+            NotifyOutOfMemory("memory.opFont");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("fonts.exportFailed", ("reason", e.Message)));
+        }
+    }
+
     public void NewFontFromFile() => NewFontFromFileAsync().Forget();
 
     /// <summary>Makes a new font named after a TrueType or OpenType file, with a glyph for every character of the file drawn at size 12 (one undo step), and opens it.</summary>

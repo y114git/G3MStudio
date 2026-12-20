@@ -25,6 +25,20 @@ public sealed class FontGlyphsView : StackPanel
     private readonly TextBox _sample = new() { Name = "GlyphSample" };
     private readonly TextBlock _sampleMissing = new() { Name = "GlyphSampleMissing", Classes = { "muted" } };
     private readonly Button _replace = new() { Name = "FontReplace" };
+    private readonly Button _exportTtf = new() { Name = "FontExportTtf" };
+    private readonly Button _exportFnt = new() { Name = "FontExportFnt" };
+
+    /// <summary>Called with the font's name and true for a BMFont (false for TrueType) when the user asks to export it; the window picks the file. Without it the buttons stay disabled.</summary>
+    public Action<string, bool>? ExportRequested
+    {
+        get;
+        set
+        {
+            field = value;
+            _exportTtf.GateKey(value is null ? "why.readOnly" : null);
+            _exportFnt.GateKey(value is null ? "why.readOnly" : null);
+        }
+    }
 
     /// <summary>Called with the font's name when the user asks to draw it again from a font file; the window picks the file. Without it the button stays disabled.</summary>
     public Action<string>? ReplaceRequested
@@ -114,6 +128,14 @@ public sealed class FontGlyphsView : StackPanel
         Avalonia.Controls.ToolTip.SetTip(_replace, Loc.Current["fonts.replaceTip"]);
         _replace.GateKey(ReplaceRequested is null ? "why.readOnly" : null);
         _replace.Click += (_, _) => ReplaceRequested?.Invoke(font.Name.Content ?? "");
+        _exportTtf.Content = Loc.Current["fonts.exportTtf"];
+        Avalonia.Controls.ToolTip.SetTip(_exportTtf, Loc.Current["fonts.exportTtfTip"]);
+        _exportTtf.GateKey(ExportRequested is null ? "why.readOnly" : null);
+        _exportTtf.Click += (_, _) => ExportRequested?.Invoke(font.Name.Content ?? "", false);
+        _exportFnt.Content = Loc.Current["fonts.exportFnt"];
+        Avalonia.Controls.ToolTip.SetTip(_exportFnt, Loc.Current["fonts.exportFntTip"]);
+        _exportFnt.GateKey(ExportRequested is null ? "why.readOnly" : null);
+        _exportFnt.Click += (_, _) => ExportRequested?.Invoke(font.Name.Content ?? "", true);
         var editGlyph = new Button { Name = "GlyphEditImage", Content = Loc.Current["fonts.editGlyphImage"] };
         string? WhyNoGlyph() => EditGlyphRequested is null ? "why.readOnly" : _list.SelectedIndex is >= 0 and var picked && picked < _shown.Count ? null : "why.selectGlyph";
         editGlyph.GateKey(WhyNoGlyph());
@@ -122,7 +144,7 @@ public sealed class FontGlyphsView : StackPanel
             if (_list.SelectedIndex is >= 0 and var row && row < _shown.Count) EditGlyphRequested?.Invoke(ResourceTypes.KeyOf("fontGlyphs", $"{font.Name.Content}#{_shown[row]}"));
         };
         _list.SelectionChanged += (_, _) => editGlyph.GateKey(WhyNoGlyph());
-        Children.Add(new WrapPanel { ItemSpacing = 6, LineSpacing = 6, Children = { _newCharacter, add, remove, editGlyph, deleteRange, _replace } });
+        Children.Add(new WrapPanel { ItemSpacing = 6, LineSpacing = 6, Children = { _newCharacter, add, remove, editGlyph, deleteRange, _replace, _exportTtf, _exportFnt } });
         Children.Add(CharacterHint.Follow(_newCharacter, true, "GlyphNewHint"));
         var presets = new WrapPanel { ItemSpacing = 6, LineSpacing = 6 };
         foreach (var (name, key) in PresetKeys)

@@ -443,7 +443,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         // A short sheet (the picture scrolls inside it) keeps the glyph list and the kerning pairs in view; a taller fixed size was cut to its middle by a smaller border.
         var sheet = new TextureItemView(font.Texture, _textures, () => ReplaceItemPictureAsync(workspace, "fonts", ResourceTypes.NameOf(font)), () => EditImageOf("fonts", ResourceTypes.NameOf(font)), workspace.History) { Height = 150 };
         var sheetHandle = DragHandle.For(sheet, "font.sheet");
-        return new StackPanel { Spacing = 8, Children = { sheet, sheetHandle, new FontGlyphsView(font, workspace) { Sheet = sheet, EditGlyphRequested = EditImageKey, Notify = Notify, ReplaceRequested = name => ReplaceFontAsync(name).Forget() } } };
+        return new StackPanel { Spacing = 8, Children = { sheet, sheetHandle, new FontGlyphsView(font, workspace) { Sheet = sheet, EditGlyphRequested = EditImageKey, Notify = Notify, ReplaceRequested = name => ReplaceFontAsync(name).Forget(), ExportRequested = (name, bmFont) => ExportFontAsync(name, bmFont).Forget() } } };
     }
 
     private Task<bool>? _closeQuestion;
