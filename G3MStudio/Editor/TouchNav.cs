@@ -11,9 +11,23 @@ namespace G3MStudio.Editor;
 /// The handlers tunnel: from the moment a second finger lands until the last one lifts, the view sees no touch at all, and the capture the first
 /// finger took is let go, so the view drops what that finger began the way it does when another window takes the pointer.
 /// </summary>
-public static class TouchNav
+public sealed class TouchNav
 {
     private const double Slop = 6;
+
+    private readonly Control _view;
+    private readonly Action<double, Point> _zoom;
+    private readonly Action<Vector> _pan;
+    private readonly Action? _started;
+    private readonly bool _hold;
+    private readonly Dictionary<int, (IPointer Pointer, Point At)> _touches = [];
+    private bool _gesture, _lettingGo, _replaying;
+    private double _spread;
+    private Point _middle;
+    private PointerPressedEventArgs? _held;
+
+    private TouchNav(Control view, Action<double, Point> zoom, Action<Vector> pan, Action? started, bool hold) =>
+        (_view, _zoom, _pan, _started, _hold) = (view, zoom, pan, started, hold);
 
     /// <param name="view">The view the fingers are on; positions are in its coordinates.</param>
     /// <param name="zoom">Called with the change of scale since the last move and the point (in <paramref name="view"/>) it happens around.</param>
@@ -25,106 +39,107 @@ public static class TouchNav
     /// </param>
     public static void Attach(Control view, Action<double, Point> zoom, Action<Vector> pan, Action? started = null, bool hold = false)
     {
-        var touches = new Dictionary<int, (IPointer Pointer, Point At)>();
-        var (gesture, letGo, replaying) = (false, false, false);
-        var (spread, middle) = (0.0, default(Point));
-        PointerPressedEventArgs? held = null;
+        var nav = new TouchNav(view, zoom, pan, started, hold);
+        view.AddHandler(InputElement.PointerPressedEvent, (_, e) => nav.Pressed(e), RoutingStrategies.Tunnel, handledEventsToo: true);
+        view.AddHandler(InputElement.PointerMovedEvent, (_, e) => nav.Moved(e), RoutingStrategies.Tunnel, handledEventsToo: true);
+        view.AddHandler(InputElement.PointerReleasedEvent, (_, e) => nav.Released(e), RoutingStrategies.Tunnel, handledEventsToo: true);
+        view.AddHandler(InputElement.PointerCaptureLostEvent, (_, e) => { if (!nav._lettingGo && !nav._replaying) nav.Forget(e.Pointer.Id); }, RoutingStrategies.Direct | RoutingStrategies.Bubble, handledEventsToo: true);
+    }
 
-        void Measure()
+    private void Pressed(PointerPressedEventArgs e)
+    {
+        if (e.Pointer.Type != PointerType.Touch || _replaying) return;
+        _touches[e.Pointer.Id] = (e.Pointer, e.GetPosition(_view));
+        if (_touches.Count == 1 && !_gesture)
         {
-            var (a, b) = (touches.Values.First().At, touches.Values.Skip(1).First().At);
-            (spread, middle) = (Point.Distance(a, b), new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2));
-        }
-
-        // The view gets the held press as it came, then the move or release that ended the wait.
-        void Replay()
-        {
-            if (held is not { } press || TopLevel.GetTopLevel(view) is not { } root) return;
-            held = null;
-            replaying = true;
-            try
-            {
-                (press.Source as Interactive ?? view).RaiseEvent(new PointerPressedEventArgs(press.Source, press.Pointer, root, press.GetPosition(root), press.Timestamp, press.GetCurrentPoint(null).Properties, press.KeyModifiers, press.ClickCount));
-            }
-            finally
-            {
-                replaying = false;
-            }
-        }
-
-        void Forget(int id)
-        {
-            touches.Remove(id);
-            if (held?.Pointer.Id == id) held = null;
-            if (touches.Count == 0) gesture = false;
-            else if (touches.Count >= 2) Measure(); // the fingers left start a fresh measure, so nothing jumps
-        }
-
-        view.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
-        {
-            if (e.Pointer.Type != PointerType.Touch || replaying) return;
-            touches[e.Pointer.Id] = (e.Pointer, e.GetPosition(view));
-            if (touches.Count == 1 && !gesture)
-            {
-                if (!hold) return;
-                held = e;
-                e.Pointer.Capture(view);
-                e.Handled = true;
-                return;
-            }
-
+            if (!_hold) return;
+            _held = e;
+            e.Pointer.Capture(_view);
             e.Handled = true;
-            Measure();
-            if (gesture) return;
-            gesture = true;
-            held = null;
-            letGo = true;
-            try
-            {
-                foreach (var (pointer, _) in touches.Values)
-                    if (pointer.Captured is Visual captured && (captured == view || view.IsVisualAncestorOf(captured))) pointer.Capture(null);
-            }
-            finally
-            {
-                letGo = false;
-            }
+            return;
+        }
 
-            started?.Invoke();
-        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+        e.Handled = true;
+        Measure();
+        if (_gesture) return;
+        _gesture = true;
+        _held = null;
+        LetGo();
+        _started?.Invoke();
+    }
 
-        view.AddHandler(InputElement.PointerMovedEvent, (_, e) =>
+    // The capture of the first finger goes, so the view ends its drag or stroke as it does for any lost capture.
+    private void LetGo()
+    {
+        _lettingGo = true;
+        try
         {
-            if (!touches.TryGetValue(e.Pointer.Id, out var touch)) return;
-            var at = e.GetPosition(view);
-            touches[e.Pointer.Id] = touch with { At = at };
-            if (held?.Pointer.Id == e.Pointer.Id)
-            {
-                if (Point.Distance(held.GetPosition(view), at) < Slop) e.Handled = true;
-                else Replay();
-                return;
-            }
-
-            if (!gesture) return;
-            e.Handled = true;
-            if (touches.Count < 2) return;
-            var (wasSpread, wasMiddle) = (spread, middle);
-            Measure();
-            // Moving first and then scaling about the new middle keeps the point that was under the fingers under them.
-            pan(middle - wasMiddle);
-            if (wasSpread > 1 && spread > 1) zoom(spread / wasSpread, middle);
-        }, RoutingStrategies.Tunnel, handledEventsToo: true);
-
-        view.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
+            foreach (var (pointer, _) in _touches.Values)
+                if (pointer.Captured is Visual captured && (captured == _view || _view.IsVisualAncestorOf(captured))) pointer.Capture(null);
+        }
+        finally
         {
-            if (!touches.ContainsKey(e.Pointer.Id)) return;
-            if (held?.Pointer.Id == e.Pointer.Id) Replay();
-            else if (gesture) e.Handled = true;
-            Forget(e.Pointer.Id);
-        }, RoutingStrategies.Tunnel, handledEventsToo: true);
+            _lettingGo = false;
+        }
+    }
 
-        view.AddHandler(InputElement.PointerCaptureLostEvent, (_, e) =>
+    private void Moved(PointerEventArgs e)
+    {
+        if (!_touches.TryGetValue(e.Pointer.Id, out var touch)) return;
+        var at = e.GetPosition(_view);
+        _touches[e.Pointer.Id] = touch with { At = at };
+        if (_held?.Pointer.Id == e.Pointer.Id)
         {
-            if (!letGo && !replaying) Forget(e.Pointer.Id);
-        }, RoutingStrategies.Direct | RoutingStrategies.Bubble, handledEventsToo: true);
+            if (Point.Distance(_held.GetPosition(_view), at) < Slop) e.Handled = true;
+            else Replay();
+            return;
+        }
+
+        if (!_gesture) return;
+        e.Handled = true;
+        if (_touches.Count < 2) return;
+        var (spread, middle) = (_spread, _middle);
+        Measure();
+        // Moving first and then scaling about the new middle keeps the point that was under the fingers under them.
+        _pan(_middle - middle);
+        if (spread > 1 && _spread > 1) _zoom(_spread / spread, _middle);
+    }
+
+    private void Released(PointerReleasedEventArgs e)
+    {
+        if (!_touches.ContainsKey(e.Pointer.Id)) return;
+        if (_held?.Pointer.Id == e.Pointer.Id) Replay();
+        else if (_gesture) e.Handled = true;
+        Forget(e.Pointer.Id);
+    }
+
+    private void Measure()
+    {
+        var (a, b) = (_touches.Values.First().At, _touches.Values.Skip(1).First().At);
+        (_spread, _middle) = (Point.Distance(a, b), new Point((a.X + b.X) / 2, (a.Y + b.Y) / 2));
+    }
+
+    // The view gets the held press as it came, then the move or release that ended the wait.
+    private void Replay()
+    {
+        if (_held is not { } press || TopLevel.GetTopLevel(_view) is not { } root) return;
+        _held = null;
+        _replaying = true;
+        try
+        {
+            (press.Source as Interactive ?? _view).RaiseEvent(new PointerPressedEventArgs(press.Source, press.Pointer, root, press.GetPosition(root), press.Timestamp, press.GetCurrentPoint(null).Properties, press.KeyModifiers, press.ClickCount));
+        }
+        finally
+        {
+            _replaying = false;
+        }
+    }
+
+    private void Forget(int id)
+    {
+        _touches.Remove(id);
+        if (_held?.Pointer.Id == id) _held = null;
+        if (_touches.Count == 0) _gesture = false;
+        else if (_touches.Count >= 2) Measure(); // the fingers left start a fresh measure, so nothing jumps
     }
 }
