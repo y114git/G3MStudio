@@ -1129,7 +1129,6 @@
     "button": "通知 ({count})",
     "title": "通知",
     "empty": "沒有通知",
-    "dismiss": "忽略",
     "dismissAll": "全部忽略"
   },
   "prompt": {

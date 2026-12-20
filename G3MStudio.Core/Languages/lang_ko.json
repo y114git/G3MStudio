@@ -1129,7 +1129,6 @@
     "button": "알림 ({count})",
     "title": "알림",
     "empty": "알림이 없습니다",
-    "dismiss": "닫기",
     "dismissAll": "모두 닫기"
   },
   "prompt": {

@@ -1129,7 +1129,6 @@
     "button": "通知 ({count})",
     "title": "通知",
     "empty": "通知はありません",
-    "dismiss": "閉じる",
     "dismissAll": "すべて閉じる"
   },
   "prompt": {

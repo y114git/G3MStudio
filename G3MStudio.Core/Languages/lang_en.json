@@ -1129,7 +1129,6 @@
     "button": "Notifications ({count})",
     "title": "Notifications",
     "empty": "No notifications",
-    "dismiss": "Dismiss",
     "dismissAll": "Dismiss all"
   },
   "prompt": {

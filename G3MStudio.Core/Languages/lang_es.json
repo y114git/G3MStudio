@@ -1129,7 +1129,6 @@
     "button": "Notificaciones ({count})",
     "title": "Notificaciones",
     "empty": "No hay notificaciones",
-    "dismiss": "Descartar",
     "dismissAll": "Descartar todas"
   },
   "prompt": {

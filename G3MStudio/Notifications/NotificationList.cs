@@ -1,33 +1,46 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
 using G3MStudio.Core.Localization;
 using G3MStudio.Core.Notifications;
 using G3MStudio.Localization;
+using G3MStudio.Theme;
 
 namespace G3MStudio.Notifications;
 
-/// <summary>The list behind the Notifications button of the status bar: every notification with its level, time and message, newest first, each with Dismiss, and Dismiss all.</summary>
+/// <summary>
+/// The list behind the Notifications button of the status bar: a card per notification, newest first, its level shown by a coloured bar and label,
+/// with a check to dismiss it and a double check in the header to dismiss them all (their names are in the tooltips).
+/// </summary>
 public sealed class NotificationList : Border
 {
     private readonly NotificationCenter _center;
-    private readonly StackPanel _rows = new() { Spacing = 6 };
+    private readonly StackPanel _rows = new() { Spacing = 8 };
+    private readonly Button _all = new Button { Content = Bigger(GlyphIcons.CheckAll()), Classes = { "icon", "ghost" }, Tag = "dismissAll" }.Labeled("notify.dismissAll");
 
     public NotificationList(NotificationCenter center)
     {
         _center = center;
         Focusable = true;
         Width = 420;
-        MaxHeight = 400;
+        MaxHeight = 440;
         Padding = new Thickness(8);
-        Child = new ScrollViewer { Content = _rows };
+        _all.Click += (_, _) => _center.Clear();
+        var title = new TextBlock { Text = Loc.Current["notify.title"], FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { _all, title } };
+        DockPanel.SetDock(_all, Avalonia.Controls.Dock.Right);
+        DockPanel.SetDock(header, Avalonia.Controls.Dock.Top);
+        Child = new DockPanel { Children = { header, new ScrollViewer { Content = _rows } } };
         Refresh();
         // Subscribed only while shown: a list that is built and never attached must not stay rooted by the long-lived center.
         AttachedToVisualTree += (_, _) =>
         {
             center.Changed += Refresh;
             Refresh();
-            G3MStudio.Theme.Motion.Enter(this, scale: true);
+            Motion.Enter(this, scale: true);
         };
         DetachedFromVisualTree += (_, _) => center.Changed -= Refresh;
     }
@@ -36,38 +49,64 @@ public sealed class NotificationList : Border
     {
         _rows.Children.Clear();
         var loc = Loc.Current;
+        _all.IsVisible = _center.History.Count > 0;
         if (_center.History.Count == 0)
         {
-            _rows.Children.Add(new TextBlock { Text = loc["notify.empty"], Classes = { "muted" } });
+            _rows.Children.Add(new TextBlock { Text = loc["notify.empty"], Classes = { "muted" }, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16) });
             return;
         }
 
-        var all = new Button { Content = loc["notify.dismissAll"], HorizontalAlignment = HorizontalAlignment.Right, Tag = "dismissAll" };
-        all.Click += (_, _) => _center.Clear();
-        _rows.Children.Add(all);
         var at = 0;
         foreach (var item in _center.History.Reverse()) _rows.Children.Add(Row(item, loc, at++));
     }
 
-    private DockPanel Row(Notification item, Localizer loc, int index)
+    private Border Row(Notification item, Localizer loc, int index)
     {
+        var accent = Resource<IBrush>(item.Level switch { NotificationLevel.Error => "Danger", NotificationLevel.Warning => "Warning", _ => "Info" }) ?? Brushes.Gray;
         var level = loc[item.Level switch { NotificationLevel.Error => "notify.error", NotificationLevel.Warning => "notify.warning", _ => "notify.info" }];
-        var dismiss = new Button { Content = loc["notify.dismiss"], VerticalAlignment = VerticalAlignment.Top, Tag = "dismiss" };
+        var dismiss = new Button { Content = Bigger(GlyphIcons.Check()), Classes = { "icon", "ghost" }, VerticalAlignment = VerticalAlignment.Top, Tag = "dismiss" }.Labeled("notify.close");
         dismiss.Click += (_, _) =>
         {
             _center.Remove(item.Id);
             // The rows were rebuilt, so the focused button is gone: move focus to the next Dismiss, or to the list when none is left.
-            var next = _rows.Children.OfType<DockPanel>().Skip(index).Select(r => r.Children.OfType<Button>().FirstOrDefault()).FirstOrDefault()
-                ?? _rows.Children.OfType<DockPanel>().Select(r => r.Children.OfType<Button>().FirstOrDefault()).LastOrDefault();
-            (next as Control ?? this).Focus();
+            var left = _rows.GetLogicalDescendants().OfType<Button>().Where(b => b.Tag as string == "dismiss").ToList();
+            (left.ElementAtOrDefault(index) ?? left.LastOrDefault() ?? (Control)this).Focus();
         };
-        Avalonia.Automation.AutomationProperties.SetName(dismiss, loc["notify.close"]);
-        var head = new TextBlock { Text = level + "  " + item.Time.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.CurrentCulture), Classes = { "muted" } };
-        var body = new StackPanel { Spacing = 2, Children = { head, new TextBlock { Text = item.Text, TextWrapping = Avalonia.Media.TextWrapping.Wrap } } };
-        var row = new DockPanel { LastChildFill = true };
-        DockPanel.SetDock(dismiss, Avalonia.Controls.Dock.Right);
-        row.Children.Add(dismiss);
-        row.Children.Add(body);
-        return row;
+
+        var head = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children =
+            {
+                new TextBlock { Text = level, Foreground = accent, FontWeight = FontWeight.SemiBold },
+                new TextBlock { Text = item.Time.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.CurrentCulture), Classes = { "muted" } },
+            },
+        };
+        var body = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { head, new TextBlock { Text = item.Text, TextWrapping = TextWrapping.Wrap } } };
+        // The button keeps a column of its own, so the text wraps before it and never runs under it.
+        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Margin = new Thickness(10, 8, 6, 8), Children = { body, dismiss } };
+        Grid.SetColumn(dismiss, 1);
+        var bar = new Rectangle { Width = 3, Fill = accent };
+        DockPanel.SetDock(bar, Avalonia.Controls.Dock.Left);
+        return new Border
+        {
+            Background = Resource<IBrush>("Bg.Surface"),
+            BorderBrush = Resource<IBrush>("Border.Subtle"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = Resource<CornerRadius?>("Radius.Control") ?? new CornerRadius(4),
+            ClipToBounds = true,
+            Tag = item.Level,
+            Child = new DockPanel { Children = { bar, content } },
+        };
     }
+
+    // The marks are the only label these buttons show, so they are drawn larger than the 12 px of a toolbar glyph.
+    private static Control Bigger(Control icon)
+    {
+        icon.Width = icon.Height = 16;
+        return icon;
+    }
+
+    private static T? Resource<T>(string key) => Application.Current?.FindResource(key) is T value ? value : default;
 }
