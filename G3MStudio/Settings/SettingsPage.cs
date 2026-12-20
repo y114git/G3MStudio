@@ -350,6 +350,24 @@ public sealed partial class SettingsPage : UserControl
         DockPanel.SetDock(pinned, Avalonia.Controls.Dock.Top);
         layout.Children.Add(pinned);
         layout.Children.Add(new ScrollViewer { Content = page });
+        // A narrow page (a phone in portrait) lists the categories in one row under the search, scrolled sideways, so the settings keep the width.
+        var (column, row) = (nav.ItemsPanel, new Avalonia.Controls.Templates.FuncTemplate<Panel?>(() => new StackPanel { Orientation = Orientation.Horizontal }));
+        layout.SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < NarrowWidth;
+            if (narrow == (DockPanel.GetDock(nav) == Avalonia.Controls.Dock.Top)) return;
+            layout.Children.Remove(nav);
+            layout.Children.Insert(narrow ? 1 : 0, nav);
+            DockPanel.SetDock(nav, narrow ? Avalonia.Controls.Dock.Top : Avalonia.Controls.Dock.Left);
+            nav.ItemsPanel = narrow ? row : column;
+            nav.MaxWidth = narrow ? double.PositiveInfinity : Wide(12.5);
+            nav.Margin = narrow ? new Thickness(16, 0, 16, 8) : new Thickness(16, 0, 0, 0);
+            ScrollViewer.SetHorizontalScrollBarVisibility(nav, narrow ? Avalonia.Controls.Primitives.ScrollBarVisibility.Auto : Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
+            ScrollViewer.SetVerticalScrollBarVisibility(nav, narrow ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
+        };
         return layout;
     }
+
+    /// <summary>Below this width the categories go from the left side to a row above the settings.</summary>
+    internal const double NarrowWidth = 600;
 }

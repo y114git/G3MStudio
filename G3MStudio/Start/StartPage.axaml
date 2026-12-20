@@ -9,12 +9,13 @@
     <StackPanel DockPanel.Dock="Top" MaxWidth="920" Margin="32,32,32,0" Spacing="{DynamicResource Space.4}">
       <TextBlock Text="G3MStudio" FontSize="{DynamicResource FontSize.Display}" />
       <TextBlock Text="{loc:Tr app.welcome}" Classes="muted" theme:HelpText.Kind="Hint" />
-      <StackPanel Orientation="Horizontal" Spacing="8">
+      <!-- Wraps on a narrow screen (a phone in portrait). -->
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
         <Button Name="OpenButton" Classes="primary" Padding="20,8" Content="{loc:Tr start.open}" />
         <Button Name="OpenProjectButton" Padding="20,8" Content="{loc:Tr cmd.project.open}" />
         <Button Name="NewProjectButton" Padding="20,8" Content="{loc:Tr cmd.project.new}" />
         <Button Name="SettingsButton" Padding="20,8" Content="{loc:Tr start.settings}" />
-      </StackPanel>
+      </WrapPanel>
     </StackPanel>
     <ScrollViewer>
     <!-- Right under the open buttons at any window size and scale, so no empty band opens between the two blocks; a long list scrolls. -->

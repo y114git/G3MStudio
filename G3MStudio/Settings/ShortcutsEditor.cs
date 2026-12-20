@@ -164,6 +164,8 @@ public sealed class ShortcutsEditor : UserControl
         ToolTip.SetTip(label, title);
         var border = new Border { Classes = { "row" }, Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { label, buttons } } };
         border.Classes.Set("alt", alt);
+        // An Auto column never wraps: the keys get most of the row and go on a second line on a narrow screen.
+        border.SizeChanged += (_, e) => buttons.MaxWidth = Math.Max(160, e.NewSize.Width * 0.7);
         return border;
     }
 
