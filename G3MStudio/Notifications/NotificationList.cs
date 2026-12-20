@@ -19,7 +19,8 @@ public sealed class NotificationList : Border
 {
     private readonly NotificationCenter _center;
     private readonly StackPanel _rows = new() { Spacing = 8 };
-    private readonly Button _all = new Button { Content = Bigger(GlyphIcons.CheckAll()), Classes = { "icon", "ghost" }, Tag = "dismissAll" }.Labeled("notify.dismissAll");
+    private readonly Button _all = new() { Content = Bigger(GlyphIcons.CheckAll()), Classes = { "icon", "ghost" }, Tag = "dismissAll" };
+    private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
 
     public NotificationList(NotificationCenter center)
     {
@@ -29,8 +30,7 @@ public sealed class NotificationList : Border
         MaxHeight = 440;
         Padding = new Thickness(8);
         _all.Click += (_, _) => _center.Clear();
-        var title = new TextBlock { Text = Loc.Current["notify.title"], FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { _all, title } };
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { _all, _title } };
         DockPanel.SetDock(_all, Avalonia.Controls.Dock.Right);
         DockPanel.SetDock(header, Avalonia.Controls.Dock.Top);
         Child = new DockPanel { Children = { header, new ScrollViewer { Content = _rows } } };
@@ -49,7 +49,9 @@ public sealed class NotificationList : Border
     {
         _rows.Children.Clear();
         var loc = Loc.Current;
-        _all.IsVisible = _center.History.Count > 0;
+        // Set on every refresh, so a language picked while the list lives shows the next time it opens.
+        _title.Text = loc["notify.title"];
+        _all.Labeled("notify.dismissAll").IsVisible = _center.History.Count > 0;
         if (_center.History.Count == 0)
         {
             _rows.Children.Add(new TextBlock { Text = loc["notify.empty"], Classes = { "muted" }, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16) });
