@@ -153,6 +153,9 @@ public sealed record AppSettings
     /// <summary>The user's own key for signing built packages (a .p12, .pfx, .jks, .keystore or .pem), so a build updates an app signed with it. Empty uses Studio's own key. Its password is asked at each build and never kept.</summary>
     public string ApkKeyPath { get; init; } = "";
 
+    /// <summary>Added to a built package's name, such as ".mod", so it installs beside the original app instead of updating it. Empty keeps the name.</summary>
+    public string ApkPackageSuffix { get; init; } = "";
+
     /// <summary>Name written on Git commits when the repository itself has no <c>user.name</c> (used on phones and tablets, where there is no global Git config).</summary>
     public string GitName { get; init; } = "";
 
@@ -459,6 +462,7 @@ public sealed record AppSettings
             SizeAnchor = Enum.IsDefined(SizeAnchor) ? SizeAnchor : SizeAnchor.BottomCenter,
             RunCompatProgram = RunCompatProgram ?? "",
             ApkKeyPath = ApkKeyPath ?? "",
+            ApkPackageSuffix = (ApkPackageSuffix ?? "").Trim(),
             GitName = GitName ?? "",
             GitEmail = GitEmail ?? "",
             RunWinePrefix = RunWinePrefix ?? "",

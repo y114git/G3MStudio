@@ -1200,6 +1200,8 @@
   "settings": {
     "apkKey": "建置套件所用的簽署金鑰",
     "apkKeyTip": ".p12、.pfx、.jks、.keystore 或 .pem 檔案。以已安裝應用程式的金鑰簽署的套件可直接更新該應用程式，無須解除安裝。留空則使用 G3MStudio 自己的金鑰。每次建置都會詢問密碼，且從不儲存。",
+    "apkSuffix": "套件名稱後綴",
+    "apkSuffixTip": "加到建置的套件名稱後，例如 .mod，使其與原應用程式並存安裝，而不是取代原應用程式。留空則建置為更新。",
     "nothing": "找不到任何內容。",
     "nothingHint": "清除搜尋框以檢視所有設定。",
     "diff": "資料檔案比較",
@@ -5065,6 +5067,7 @@
     "folderExists": "{folder} 已存在，且不是由 G3MStudio 解包的。",
     "entryOutside": "{entry} 指向安裝包之外。",
     "notUnpacked": "{folder} 不是已解包的安裝包。",
+    "badPackage": "{name} 不是有效的套件名稱。",
     "noPrivateKey": "金鑰庫中沒有私密金鑰。",
     "rsaOnly": "只有 RSA 金鑰才能為安裝包簽署。",
     "notZip": "此安裝包不是 ZIP 檔案。",

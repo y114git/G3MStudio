@@ -20,7 +20,7 @@ public sealed partial class MainWindow
             }
 
             var key = Workspaces.UserData.Combine("apk-signing.pem");
-            var output = await Task.Run(() => ApkPackage.BuildAsync(folder, own.Length > 0 ? ApkPackage.KeyPem(own, password) : ApkPackage.SigningPem(key), cancellationToken), cancellationToken);
+            var output = await Task.Run(() => ApkPackage.BuildAsync(folder, own.Length > 0 ? ApkPackage.KeyPem(own, password) : ApkPackage.SigningPem(key), Workspaces.Settings.Current.ApkPackageSuffix, cancellationToken), cancellationToken);
             Notify(NotificationLevel.Info, Loc.Current.Format(own.Length > 0 ? "apk.builtOwnKey" : "apk.built", ("name", Path.GetFileName(output))));
         }
         catch (OperationCanceledException)

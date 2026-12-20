@@ -1200,6 +1200,8 @@
   "settings": {
     "apkKey": "Signing key for built packages",
     "apkKeyTip": "A .p12, .pfx, .jks, .keystore or .pem file. A package signed with the key of an installed app updates it without uninstalling. Leave empty to use G3MStudio's own key. The password is asked at each build and never saved.",
+    "apkSuffix": "Package name suffix",
+    "apkSuffixTip": "Added to a built package's name, such as .mod, so it installs beside the original app instead of replacing it. Leave empty to build an update.",
     "nothing": "Nothing found.",
     "nothingHint": "Clear the search box to see all settings.",
     "diff": "Data file comparison",
@@ -5065,6 +5067,7 @@
     "folderExists": "{folder} already exists and was not unpacked by G3MStudio.",
     "entryOutside": "{entry} points outside the package.",
     "notUnpacked": "{folder} is not an unpacked package.",
+    "badPackage": "{name} is not a valid package name.",
     "noPrivateKey": "The keystore holds no private key.",
     "rsaOnly": "Only RSA keys can sign the package.",
     "notZip": "The package is not a ZIP file.",

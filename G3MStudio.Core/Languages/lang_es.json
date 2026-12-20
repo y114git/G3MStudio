@@ -1200,6 +1200,8 @@
   "settings": {
     "apkKey": "Clave de firma para los paquetes creados",
     "apkKeyTip": "Un archivo .p12, .pfx, .jks, .keystore o .pem. Un paquete firmado con la clave de una aplicación instalada la actualiza sin desinstalarla. Déjalo vacío para usar la clave propia de G3MStudio. La contraseña se pide en cada compilación y nunca se guarda.",
+    "apkSuffix": "Sufijo del nombre del paquete",
+    "apkSuffixTip": "Se añade al nombre del paquete compilado, por ejemplo .mod, para que se instale junto a la app original en lugar de reemplazarla. Déjalo vacío para compilar una actualización.",
     "nothing": "No se encontró nada.",
     "nothingHint": "Borra la búsqueda para ver toda la Configuración.",
     "diff": "Comparación de archivos de datos",
@@ -5065,6 +5067,7 @@
     "folderExists": "{folder} ya existe y no fue desempaquetada por G3MStudio.",
     "entryOutside": "{entry} apunta fuera del paquete.",
     "notUnpacked": "{folder} no es un paquete desempaquetado.",
+    "badPackage": "{name} no es un nombre de paquete válido.",
     "noPrivateKey": "El almacén de claves no contiene ninguna clave privada.",
     "rsaOnly": "Solo las claves RSA pueden firmar el paquete.",
     "notZip": "El paquete no es un archivo ZIP.",

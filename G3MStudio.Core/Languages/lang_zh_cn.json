@@ -1200,6 +1200,8 @@
   "settings": {
     "apkKey": "构建的软件包所用的签名密钥",
     "apkKeyTip": ".p12、.pfx、.jks、.keystore 或 .pem 文件。用已安装应用的密钥签名的软件包可直接更新该应用，无需卸载。留空则使用 G3MStudio 自己的密钥。每次构建都会询问密码，且从不保存。",
+    "apkSuffix": "包名后缀",
+    "apkSuffixTip": "添加到构建的包名后，例如 .mod，使其与原应用并存安装，而不是替换原应用。留空则构建为更新。",
     "nothing": "未找到任何内容。",
     "nothingHint": "清空搜索框以查看所有设置。",
     "diff": "数据文件比较",
@@ -5065,6 +5067,7 @@
     "folderExists": "{folder} 已存在，且不是由 G3MStudio 解包的。",
     "entryOutside": "{entry} 指向安装包之外。",
     "notUnpacked": "{folder} 不是已解包的安装包。",
+    "badPackage": "{name} 不是有效的包名。",
     "noPrivateKey": "密钥库中没有私钥。",
     "rsaOnly": "只有 RSA 密钥才能为安装包签名。",
     "notZip": "该安装包不是 ZIP 文件。",

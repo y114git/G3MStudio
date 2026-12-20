@@ -11,7 +11,7 @@ public sealed class ApkPackageTests
         using var dir = new TempDir();
         var folder = UnpackAndEdit(dir.File("game.apk"));
 
-        var output = await ApkPackage.BuildAsync(folder, ApkPackage.SigningPem(dir.File("key.pem")), TestContext.Current.CancellationToken);
+        var output = await ApkPackage.BuildAsync(folder, ApkPackage.SigningPem(dir.File("key.pem")), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(dir.File("game-modded.apk"), output);
         CheckBuilt(output, dir.File("game.apk"));
@@ -84,6 +84,41 @@ public sealed class ApkPackageTests
     }
 
     [Fact]
+    public void ASuffixRenamesTheAppWithItsRelativeClassesProvidersAndOwnPermissions()
+    {
+        using var dir = new TempDir();
+        var android = new Uri("http://schemas.android.com/apk/res/android");
+        QuestPatcher.Axml.AxmlElement Element(string name, params (string Name, string Value)[] attributes)
+        {
+            var element = new QuestPatcher.Axml.AxmlElement(name);
+            foreach (var (key, value) in attributes) element.Attributes.Add(new QuestPatcher.Axml.AxmlAttribute(key, android, null, value));
+            return element;
+        }
+
+        var root = new QuestPatcher.Axml.AxmlElement("manifest");
+        root.DeclaredNamespaces["android"] = android;
+        root.Attributes.Add(new QuestPatcher.Axml.AxmlAttribute("package", null, null, "com.game"));
+        var application = Element("application", ("name", "App"));
+        application.Children.Add(Element("activity", ("name", ".Main")));
+        application.Children.Add(Element("activity", ("name", "com.yoyogames.runner.RunnerActivity")));
+        application.Children.Add(Element("provider", ("name", "androidx.core.content.FileProvider"), ("authorities", "com.game.files;other.thing"), ("permission", "com.game.permission.READ")));
+        root.Children.Add(Element("permission", ("name", "com.game.permission.READ")));
+        root.Children.Add(Element("uses-permission", ("name", "android.permission.INTERNET")));
+        root.Children.Add(application);
+        using (var stream = File.Create(dir.File("in.xml"))) QuestPatcher.Axml.AxmlSaver.SaveDocument(stream, root);
+
+        ApkPackage.Rename(dir.File("in.xml"), dir.File("out.xml"), ".mod");
+
+        using var read = File.OpenRead(dir.File("out.xml"));
+        var values = Flatten(QuestPatcher.Axml.AxmlLoader.LoadDocument(read)).Order(StringComparer.Ordinal);
+        Assert.Equal(
+            ["android.permission.INTERNET", "androidx.core.content.FileProvider", "com.game.App", "com.game.Main", "com.game.mod", "com.game.mod.files;other.thing",
+             "com.game.mod.permission.READ", "com.game.mod.permission.READ", "com.yoyogames.runner.RunnerActivity"],
+            values);
+        Assert.Throws<InvalidOperationException>(() => ApkPackage.Rename(dir.File("in.xml"), dir.File("bad.xml"), ".1x"));
+    }
+
+    [Fact]
     public void AnEntryThatPointsOutsideThePackageIsRefused()
     {
         using var dir = new TempDir();
@@ -104,6 +139,9 @@ public sealed class ApkPackageTests
         Assert.Throws<IOException>(() => ApkPackage.Unpack(apk, cancellationToken: TestContext.Current.CancellationToken));
         Assert.False(File.Exists(Path.Combine(dir.File("game_apk"), "assets", "game.droid")));
     }
+
+    private static IEnumerable<string> Flatten(QuestPatcher.Axml.AxmlElement element) =>
+        element.Attributes.Select(a => a.Value).OfType<string>().Concat(element.Children.SelectMany(Flatten));
 
     private static long DataOffset(string apk, string name)
     {

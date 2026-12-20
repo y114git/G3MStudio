@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using G3MStudio.Core.Localization;
+using QuestPatcher.Axml;
 using QuestPatcher.Zip;
 
 namespace G3MStudio.Core.Packages;
@@ -11,7 +12,7 @@ namespace G3MStudio.Core.Packages;
 /// An Android package opened for editing: its files are unpacked into a folder next to it, the data file in there opens like any other,
 /// and a build writes "name-modded.apk" from the untouched original with every file changed, added or deleted in the folder, signed again.
 /// </summary>
-public static class ApkPackage
+public static partial class ApkPackage
 {
     private const string MarkerName = ".g3mapk.json";
 
@@ -71,15 +72,18 @@ public static class ApkPackage
         return folder;
     }
 
-    /// <summary>Writes the modded package and returns its path. <paramref name="certificatePem"/> holds the certificate and its RSA key.</summary>
-    public static async Task<string> BuildAsync(string folder, string certificatePem, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Writes the modded package and returns its path. <paramref name="certificatePem"/> holds the certificate and its RSA key.
+    /// A <paramref name="packageSuffix"/> such as ".mod" renames the app, so it installs beside the original instead of updating it.
+    /// </summary>
+    public static async Task<string> BuildAsync(string folder, string certificatePem, string packageSuffix = "", CancellationToken cancellationToken = default)
     {
         var manifest = Read(folder) ?? throw new InvalidOperationException(Localizer.Current.Format("apkText.notUnpacked", ("folder", folder)));
         var output = OutputFor(manifest.Apk);
         var temp = output + ".tmp";
         try
         {
-            WriteUnsigned(folder, manifest, temp, cancellationToken);
+            WriteUnsigned(folder, manifest, temp, packageSuffix, cancellationToken);
             await using (var stream = File.Open(temp, FileMode.Open, FileAccess.ReadWrite))
             {
                 var apk = await ApkZip.OpenAsync(stream, cancellationToken);
@@ -93,11 +97,12 @@ public static class ApkPackage
         finally
         {
             File.Delete(temp);
+            File.Delete(temp + ".xml");
         }
     }
 
     /// <summary>The package in its original order without its old signature: unchanged files copied as they are, changed ones from the folder, new ones at the end.</summary>
-    private static void WriteUnsigned(string folder, Manifest manifest, string temp, CancellationToken cancellationToken)
+    private static void WriteUnsigned(string folder, Manifest manifest, string temp, string packageSuffix, CancellationToken cancellationToken)
     {
         var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
         var onDisk = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
@@ -111,6 +116,13 @@ public static class ApkPackage
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (IsSignature(entry.Name) || !onDisk.Remove(entry.Name, out var path)) continue; // the old signature, a folder entry or a deleted file
+            if (packageSuffix.Length > 0 && entry.Name == AndroidManifest)
+            {
+                Rename(path, temp + ".xml", packageSuffix);
+                zip.Add(entry.Name, temp + ".xml", stored: entry.Method == 0);
+                continue;
+            }
+
             var file = new FileInfo(path);
             if (manifest.Entries.GetValueOrDefault(entry.Name) is { } known && known.Size == file.Length && known.Ticks == file.LastWriteTimeUtc.Ticks) zip.Copy(original, entry);
             else zip.Add(entry.Name, path, stored: entry.Method == 0); // what Android maps (resources.arsc, media, libraries) stays uncompressed
@@ -119,6 +131,50 @@ public static class ApkPackage
         foreach (var (name, path) in onDisk.OrderBy(file => file.Key, StringComparer.Ordinal)) zip.Add(name, path, stored: false);
         zip.Finish();
     }
+
+    private const string AndroidManifest = "AndroidManifest.xml";
+    private static readonly Uri AndroidNamespace = new("http://schemas.android.com/apk/res/android");
+    private static readonly string[] Components = ["application", "activity", "activity-alias", "service", "receiver", "provider", "instrumentation"];
+
+    /// <summary>
+    /// Gives the app the package name plus <paramref name="suffix"/>. Classes named relative to the old package are written out in full,
+    /// and the provider authorities and permissions the app declares under its own name move with it, since two apps cannot share them.
+    /// </summary>
+    internal static void Rename(string source, string target, string suffix)
+    {
+        AxmlElement root;
+        using (var stream = File.OpenRead(source)) root = AxmlLoader.LoadDocument(stream);
+        var package = root.Attributes.Single(a => a.Name == "package" && a.Namespace is null);
+        var old = (string)package.Value;
+        var renamed = old + suffix;
+        if (!PackageName().IsMatch(renamed))
+            throw new InvalidOperationException(Localizer.Current.Format("apkText.badPackage", ("name", renamed)));
+        package.Value = renamed;
+        string Move(string value) => value.StartsWith(old + ".", StringComparison.Ordinal) ? renamed + value[old.Length..] : value;
+
+        foreach (var element in Walk(root))
+            foreach (var attribute in element.Attributes.Where(a => a.Namespace == AndroidNamespace && a.Value is string))
+            {
+                var value = (string)attribute.Value;
+                attribute.Value = attribute.Name switch
+                {
+                    "name" or "targetActivity" or "backupAgent" when Components.Contains(element.Name) =>
+                        value.StartsWith('.') ? old + value : value.Contains('.', StringComparison.Ordinal) ? value : old + "." + value,
+                    "name" when element.Name.StartsWith("permission", StringComparison.Ordinal) || element.Name.StartsWith("uses-permission", StringComparison.Ordinal) => Move(value),
+                    "permission" or "readPermission" or "writePermission" => Move(value),
+                    "authorities" => string.Join(';', value.Split(';').Select(Move)),
+                    _ => value,
+                };
+            }
+
+        using var output = File.Create(target);
+        AxmlSaver.SaveDocument(output, root);
+
+        static IEnumerable<AxmlElement> Walk(AxmlElement element) => element.Children.SelectMany(Walk).Prepend(element);
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$")]
+    private static partial System.Text.RegularExpressions.Regex PackageName();
 
     /// <summary>The certificate Studio signs packages with, made once and kept in <paramref name="file"/> so a modded game installs over the last one.</summary>
     public static string SigningPem(string file)

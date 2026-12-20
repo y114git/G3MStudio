@@ -88,6 +88,7 @@
     <PackageReference Include="OggVorbisEncoder" Version="1.2.2" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="QuestPatcher.Zip" Version="1.1.2" />
+    <PackageReference Include="QuestPatcher.Axml" Version="1.0.2" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
   </ItemGroup>
 

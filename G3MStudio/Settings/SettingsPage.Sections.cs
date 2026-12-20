@@ -393,6 +393,9 @@ public sealed partial class SettingsPage
             var picked = await Pick.FilesAsync(storage, new FilePickerOpenOptions { AllowMultiple = false });
             if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } path) apkKey.Text = path;
         };
+        var apkSuffix = new TextBox { Name = "ApkPackageSuffix", Text = s.ApkPackageSuffix, MinWidth = Wide(10) };
+        apkSuffix.TextChanged += (_, _) => { if (!_building) _store.Update(x => x with { ApkPackageSuffix = (apkSuffix.Text ?? "").Trim() }); };
+        ToolTip.SetTip(apkSuffix, Loc.Current["settings.apkSuffixTip"]);
         var checkBeforeSave = new CheckBox { Name = "CheckBeforeSave", Tag = Loc.Current["settings.checkBeforeSave"], Content = Loc.Current["settings.checkBeforeSave"], IsChecked = s.CheckBeforeSave };
         checkBeforeSave.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CheckBeforeSave = checkBeforeSave.IsChecked == true }); };
 
@@ -415,6 +418,7 @@ public sealed partial class SettingsPage
             new StackPanel { Spacing = 4, Tag = Loc.Current["settings.assocUse"], Children = { new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { useStudio, dropStudio } }, assocState } },
             Row("settings.location", location, browse),
             Row("settings.apkKey", apkKey, apkKeyBrowse),
+            Row("settings.apkSuffix", apkSuffix),
         ];
     }
 

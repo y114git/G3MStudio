@@ -1200,6 +1200,8 @@
   "settings": {
     "apkKey": "빌드한 패키지의 서명 키",
     "apkKeyTip": ".p12, .pfx, .jks, .keystore 또는 .pem 파일. 설치된 앱의 키로 서명한 패키지는 제거하지 않고 그 앱을 업데이트합니다. 비워 두면 G3MStudio 자체 키를 사용합니다. 암호는 빌드할 때마다 묻고 저장하지 않습니다.",
+    "apkSuffix": "패키지 이름 접미사",
+    "apkSuffixTip": "빌드한 패키지 이름에 .mod 등을 붙여 원래 앱을 바꾸지 않고 나란히 설치되게 합니다. 비워 두면 업데이트로 빌드합니다.",
     "nothing": "찾을 수 없습니다.",
     "nothingHint": "검색어를 지우면 모든 설정이 표시됩니다.",
     "diff": "데이터 파일 비교",
@@ -5065,6 +5067,7 @@
     "folderExists": "{folder}은(는) 이미 존재하며 G3MStudio에서 압축을 푼 폴더가 아닙니다.",
     "entryOutside": "{entry}은(는) 패키지 바깥을 가리킵니다.",
     "notUnpacked": "{folder}은(는) 압축을 푼 패키지가 아닙니다.",
+    "badPackage": "{name}은(는) 올바른 패키지 이름이 아닙니다.",
     "noPrivateKey": "키스토어에 개인 키가 없습니다.",
     "rsaOnly": "RSA 키로만 패키지에 서명할 수 있습니다.",
     "notZip": "패키지가 ZIP 파일이 아닙니다.",
