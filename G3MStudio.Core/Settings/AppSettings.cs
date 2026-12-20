@@ -245,6 +245,9 @@ public sealed record AppSettings
     /// <summary>Hides the tabs in the editor groups while the Open Editors panel is open; that panel lists them instead (<c>ui.hideEditorTabs</c>).</summary>
     public bool HideEditorTabs { get; init; }
 
+    /// <summary>Landscape, Portrait or Auto (turns with the device) on a phone or tablet.</summary>
+    public OrientationPolicy Orientation { get; init; } = OrientationPolicy.Landscape;
+
     /// <summary>Which explanatory text the editors and dialogs show: All, Hints (how to use something), Details (facts about the current thing) or Off. Errors, warnings and questions always show.</summary>
     public HelpLevel HelpLevel { get; init; } = HelpLevel.All;
 
@@ -463,6 +466,7 @@ public sealed record AppSettings
             UiScale = UiScale <= 0 ? 0 : Math.Clamp(UiScale, UiSizing.MinManual, UiSizing.MaxScale),
             Density = UiSizing.NormalDensity(Density),
             HelpLevel = Enum.IsDefined(HelpLevel) ? HelpLevel : HelpLevel.All,
+            Orientation = Enum.IsDefined(Orientation) ? Orientation : OrientationPolicy.Landscape,
             Animations = MotionPolicy.Normal(Animations),
             DialogSizes = (DialogSizes ?? new Dictionary<string, DialogSize>()).Where(p => p.Value is not null).ToDictionary(p => p.Key, p => new DialogSize(Math.Clamp(p.Value.Width, 200, 10000), Math.Clamp(p.Value.Height, 100, 10000))),
             MemoryLimitMb = MemoryLimitMb <= 0 ? 0 : Math.Clamp(MemoryLimitMb, 256, 1_048_576),

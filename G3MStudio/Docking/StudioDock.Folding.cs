@@ -31,7 +31,7 @@ public sealed partial class StudioDock
     private void RememberShares()
     {
         // The strip of an auto-hide panel takes room, so the library renormalises the shares: with one showing, the share noted before it is the truer one.
-        if (Roots().Any(r => (r.LeftPinnedDockables?.Count ?? 0) + (r.RightPinnedDockables?.Count ?? 0) + (r.TopPinnedDockables?.Count ?? 0) + (r.BottomPinnedDockables?.Count ?? 0) > 0)) return;
+        if (_portrait || Roots().Any(r => (r.LeftPinnedDockables?.Count ?? 0) + (r.RightPinnedDockables?.Count ?? 0) + (r.TopPinnedDockables?.Count ?? 0) + (r.BottomPinnedDockables?.Count ?? 0) > 0)) return;
         foreach (var dock in All(Layout).OfType<IToolDock>())
             if (dock.Proportion > FoldedShare && dock.Id is { } id && DockIds.Contains(id)) _openShare[id] = dock.Proportion;
     }
@@ -39,7 +39,7 @@ public sealed partial class StudioDock
     // A dock that comes back from hide or auto-hide gets the share it had, which the library has renormalised in between.
     private void ReapplyShare(IToolDock? dock)
     {
-        if (dock?.Id is not { } id || dock.Proportion <= FoldedShare || !_openShare.TryGetValue(id, out var share) || Math.Abs(share - dock.Proportion) < 0.0005) return;
+        if (_portrait || dock?.Id is not { } id || dock.Proportion <= FoldedShare || !_openShare.TryGetValue(id, out var share) || Math.Abs(share - dock.Proportion) < 0.0005) return;
         dock.Proportion = dock.CollapsedProportion = share;
         Balance();
     }
@@ -84,15 +84,53 @@ public sealed partial class StudioDock
         Balance();
     }
 
+    // A portrait phone shows one thing at a time: the side docks fold, and one opened from its edge button covers most of the editor like a drawer.
+    private bool _portrait;
+    private string[] _landscapeOpen = [];
+    private static readonly string[] Sides = ["left", "right"];
+
+    /// <summary>
+    /// Folds the side docks when a phone or tablet turns to portrait and gives back the ones that were open when it turns back.
+    /// <paramref name="again"/> folds a new layout that came in while the screen stayed in portrait, as if the screen had just turned.
+    /// </summary>
+    public void FitPortrait(bool portrait, bool again = false)
+    {
+        if (again && portrait) _portrait = false;
+        if (portrait == _portrait) return;
+        if (portrait) _landscapeOpen = [.. Sides.Where(s => !IsFolded(s))];
+        _portrait = portrait;
+        foreach (var side in Sides)
+        {
+            if (SideOf(side) is not { } dock) continue;
+            if (portrait && dock.Proportion > FoldedShare) _openShare[dock.Id ?? ""] = dock.Proportion;
+            var open = !portrait && _landscapeOpen.Contains(side);
+            dock.Proportion = dock.CollapsedProportion = open ? _openShare.GetValueOrDefault(dock.Id ?? "", DefaultShare(dock.Id)) : FoldedShare;
+            LimitWidth(dock);
+        }
+
+        Balance();
+        Changed?.Invoke();
+    }
+
+    // The drawer closes once a resource opens, so the editor shows it.
+    private void CloseDrawers()
+    {
+        if (!_portrait) return;
+        foreach (var side in Sides)
+            if (SideOf(side) is { } dock && dock.Proportion > FoldedShare) Apply(dock);
+    }
+
     private void Apply(IToolDock dock)
     {
+        var drawer = _portrait && dock.Alignment is Alignment.Left or Alignment.Right;
         if (dock.Proportion <= FoldedShare)
         {
-            dock.Proportion = dock.CollapsedProportion = _openShare.GetValueOrDefault(dock.Id ?? "", dock.CollapsedProportion > FoldedShare ? dock.CollapsedProportion : DefaultShare(dock.Id));
+            dock.Proportion = dock.CollapsedProportion = drawer ? UiSizing.DrawerShare : _openShare.GetValueOrDefault(dock.Id ?? "", dock.CollapsedProportion > FoldedShare ? dock.CollapsedProportion : DefaultShare(dock.Id));
+            if (drawer && SideOf(dock.Alignment == Alignment.Left ? "right" : "left") is { } other && other.Proportion > FoldedShare) Apply(other);
         }
         else
         {
-            _openShare[dock.Id ?? ""] = dock.Proportion;
+            if (!drawer) _openShare[dock.Id ?? ""] = dock.Proportion; // a drawer's share is not the one the side has in landscape
             dock.CollapsedProportion = FoldedShare;
             dock.Proportion = FoldedShare;
         }

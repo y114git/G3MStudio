@@ -10,6 +10,14 @@ public enum HelpLevel
     Off,
 }
 
+/// <summary>How a phone or tablet holds the window; a desktop ignores it.</summary>
+public enum OrientationPolicy
+{
+    Landscape,
+    Portrait,
+    Auto,
+}
+
 public enum EditorTabsPlace
 {
     Top,

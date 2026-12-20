@@ -94,6 +94,7 @@ public sealed partial class StudioDock
         {
             if (e.Dockable?.Owner is IDocumentDock group) _group = group;
             if (e.Dockable is Document doc && !_stepping) _history.Record(doc.Id);
+            if (e.Dockable is Document) CloseDrawers();
             SwitchFade(e.Dockable);
             Changed?.Invoke();
         };
@@ -176,8 +177,21 @@ public sealed partial class StudioDock
     {
         RememberShares();
         var layout = System.Text.Json.Nodes.JsonNode.Parse(_serializer.Serialize(Layout));
+        if (_portrait) SaveAsLandscape(layout, DockIds.Where(id => id != "BottomDock" && _landscapeOpen.Contains(Side(id))).Sum(id => _openShare.GetValueOrDefault(id, DefaultShare(id))));
         CarryShares(layout);
         return layout?.ToJsonString() ?? "";
+    }
+
+    // A layout saved in portrait is saved as the landscape one it came from, so the next start does not open with a drawer over the editor.
+    private void SaveAsLandscape(System.Text.Json.Nodes.JsonNode? node, double sides)
+    {
+        if (node is System.Text.Json.Nodes.JsonObject item && item["Id"] is System.Text.Json.Nodes.JsonValue { } name && name.TryGetValue<string>(out var id) && item["Proportion"] is not null)
+        {
+            if (id is "LeftDock" or "RightDock") item["Proportion"] = _landscapeOpen.Contains(Side(id)) ? _openShare.GetValueOrDefault(id, DefaultShare(id)) : FoldedShare;
+            else if (id == "Centre") item["Proportion"] = Math.Max(0.1, 1 - sides);
+        }
+
+        foreach (var child in node switch { System.Text.Json.Nodes.JsonObject o => o.Select(p => p.Value), System.Text.Json.Nodes.JsonArray a => a.AsEnumerable(), _ => [] }) SaveAsLandscape(child, sides);
     }
 
     // The saved layout carries the share a folded dock opens with (see _openShare). It is written into the saved text only: a share set on the live dock is
@@ -485,6 +499,7 @@ public sealed partial class StudioDock
         foreach (var group in All(layout).OfType<IDocumentDock>()) group.TabsLayout = TabsPlace;
         _control?.Layout = layout;
         RefreshHiddenStrips();
+        if (_portrait) FitPortrait(true, again: true);
     }
 
     private IRootDock Create(string preset = "studio")

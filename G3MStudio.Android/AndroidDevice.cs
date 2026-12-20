@@ -23,6 +23,12 @@ internal static class AndroidDevice
         Mobile.Device.HasFileAccess = () => HasFileAccess(activity);
         Mobile.Device.RequestFileAccess = () => RequestFileAccess(activity);
         Mobile.Device.Leave = () => activity.MoveTaskToBack(true);
+        Mobile.Device.Orient = policy => activity.RequestedOrientation = policy switch
+        {
+            OrientationPolicy.Portrait => ScreenOrientation.SensorPortrait,
+            OrientationPolicy.Auto => ScreenOrientation.FullUser, // follows the system rotation lock
+            _ => ScreenOrientation.SensorLandscape,
+        };
         // OpenAL Soft has no Android build: the AudioTrack output takes its place, and a saved "openal" setting falls back to the first backend.
         AudioDevices.Backends.RemoveAll(b => b.Id == AudioOptions.OpenAl);
         AudioCaptureDevices.Source = new AndroidCaptureSource(activity);

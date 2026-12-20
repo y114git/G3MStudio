@@ -76,6 +76,7 @@ public sealed partial class SettingsPage
             Row("settings.language", language),
             .. ScaleRows(s),
             DensityRow(s),
+            .. (Core.Commands.AppCommands.Mobile ? [OrientationRow(s)] : Array.Empty<Control>()),
             Row("settings.fontFamily", family),
             Row("settings.fontWeight", weight),
             sizePanel,
@@ -144,6 +145,14 @@ public sealed partial class SettingsPage
             Content = Build(); // the size boxes below show the values of the new density
         };
         return Row("settings.density", density);
+    }
+
+    private StackPanel OrientationRow(AppSettings s)
+    {
+        var policies = Enum.GetValues<OrientationPolicy>();
+        var box = new ComboBox { Name = "Orientation", ItemsSource = policies.Select(p => Loc.Current["settings.orientationName." + p]).ToList(), SelectedIndex = Array.IndexOf(policies, s.Orientation), MinWidth = Wide(15) };
+        box.SelectionChanged += (_, _) => { if (!_building && box.SelectedIndex >= 0) _store.Update(x => x with { Orientation = policies[box.SelectedIndex] }); };
+        return Row("settings.orientation", box);
     }
 
     private Control[] ColorsSection()

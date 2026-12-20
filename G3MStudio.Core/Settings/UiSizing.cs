@@ -66,6 +66,9 @@ public static class UiSizing
     public const double ExplorerShare = 0.19;
     public const double InspectorShare = 0.19;
     public const double NarrowExplorerShare = 0.27;
+
+    /// <summary>The share of the width a side panel takes when it opens over the editor of a phone in portrait.</summary>
+    public const double DrawerShare = 0.85;
     public const double BottomShare = 0.18;
 
     /// <summary>A window shorter than this (in layout px, after the interface scale) starts with the bottom dock folded; its panels open from the View menu.</summary>

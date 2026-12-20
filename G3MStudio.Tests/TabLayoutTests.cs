@@ -21,6 +21,7 @@ public sealed class TabLayoutTests
     [InlineData(1100, 700)]
     [InlineData(800, 520)]
     [InlineData(1140, 510)] // a phone in landscape at the automatic scale
+    [InlineData(460, 900)] // a phone in portrait
     public async Task EveryTabAndPanelIsReachableInASmallWindow(int width, int height)
     {
         using var dir = new TempDir();
@@ -30,11 +31,13 @@ public sealed class TabLayoutTests
             var window = TabsWorkspaceTests.NewWindow(dir);
             try
             {
+                (window.MinWidth, window.MinHeight) = (0, 0); // as on a phone, where the shell has no minimum
                 window.Width = width;
                 window.Height = height;
                 foreach (var file in Corpus.Files(Corpus.Fixtures))
                 {
                     await window.OpenAsync(file);
+                    window.Docking.FitPortrait(width < height, again: true); // the phone app does this as the screen turns
                     var data = window.Workspaces.Current!.Data;
                     var tag = $"{Path.GetFileName(Path.GetDirectoryName(file))} {width}x{height}";
                     foreach (var type in Types)
@@ -60,8 +63,10 @@ public sealed class TabLayoutTests
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems.Distinct()));
     }
 
-    [Fact]
-    public async Task EverySettingsSectionIsReachableInASmallWindow()
+    [Theory]
+    [InlineData(800, 520)]
+    [InlineData(460, 900)] // a phone in portrait: the categories sit in a row above the settings
+    public async Task EverySettingsSectionIsReachableInASmallWindow(double width, double height)
     {
         using var dir = new TempDir();
         var problems = new List<string>();
@@ -70,11 +75,13 @@ public sealed class TabLayoutTests
             var window = TabsWorkspaceTests.NewWindow(dir);
             try
             {
-                window.Width = 800;
-                window.Height = 520;
+                (window.MinWidth, window.MinHeight) = (0, 0); // as on a phone, where the shell has no minimum
+                window.Width = width;
+                window.Height = height;
                 window.Registry.Execute("settings.open");
                 await Settle();
                 var nav = window.GetVisualDescendants().OfType<ListBox>().First(l => l.Name == "SettingsNav");
+                Assert.Equal(width < Settings.SettingsPage.NarrowWidth ? Avalonia.Controls.Dock.Top : Avalonia.Controls.Dock.Left, DockPanel.GetDock(nav));
                 for (var i = 0; i < nav.ItemCount; i++)
                 {
                     nav.SelectedIndex = i;
@@ -107,6 +114,8 @@ public sealed class TabLayoutTests
             if (!Targets.Any(t => t.IsInstanceOfType(visual)) || !visual.IsEffectivelyVisible || visual.Bounds.Width < 1 || visual.Bounds.Height < 1) continue;
             // A folded dock hides its chrome on purpose; it comes back with the dock.
             if (visual.GetVisualAncestors().Any(a => a is StyledElement { DataContext: Dock.Model.Controls.IToolDock { Proportion: <= G3MStudio.Docking.StudioDock.FoldedShare } })) continue;
+            // The editors behind a drawer (a side panel opened on a phone in portrait) are covered on purpose; they come back as it closes.
+            if (visual.GetVisualAncestors().Any(a => a is StyledElement { DataContext: Dock.Model.Core.IDock { Id: "Centre", Proportion: < 1 - Core.Settings.UiSizing.DrawerShare + 0.01 } })) continue;
             var rect = Where(visual, window);
             var inside = client;
             var scrollers = new List<ScrollViewer>();

@@ -55,4 +55,40 @@ public sealed class DockDefaultTests
             finally { window.Close(); }
         });
     }
+
+    [Fact]
+    public async Task PortraitFoldsTheSidesOpensOneAsADrawerAndLandscapeGivesThemBack()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                await window.OpenAsync(path);
+                var docking = window.Docking;
+                double Share(string id) => docking.Find<Dock.Model.Controls.IToolDock>(id)!.Proportion;
+                var (left, right) = (Share("LeftDock"), Share("RightDock"));
+
+                docking.FitPortrait(true);
+                Assert.True(docking.IsFolded("left") && docking.IsFolded("right"));
+                docking.ToggleDock("right");
+                docking.ToggleDock("left");
+                Assert.Equal(Core.Settings.UiSizing.DrawerShare, Share("LeftDock"), 3);
+                Assert.True(docking.IsFolded("right")); // one drawer at a time
+
+                // Saved now, the layout comes back as the landscape one.
+                var saved = docking.Save();
+                docking.FitPortrait(false);
+                Assert.Equal(left, Share("LeftDock"), 3);
+                Assert.Equal(right, Share("RightDock"), 3);
+                docking.ToggleDock("left");
+                docking.Restore(saved);
+                Assert.Equal(left, Share("LeftDock"), 3);
+                Assert.Equal(right, Share("RightDock"), 3);
+            }
+            finally { window.Close(); }
+        });
+    }
 }

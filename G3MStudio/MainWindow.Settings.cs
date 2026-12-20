@@ -305,7 +305,11 @@ public sealed partial class MainWindow
     private void RestoreWindowPlacement()
     {
         PositionChanged += (_, _) => { if (WindowState == WindowState.Normal) _normalPosition = Position; };
-        SizeChanged += (_, _) => { if (WindowState == WindowState.Normal) _normalSize = PixelSize.FromSize(ClientSize, DesktopScaling); };
+        SizeChanged += (_, e) =>
+        {
+            if (WindowState == WindowState.Normal) _normalSize = PixelSize.FromSize(ClientSize, DesktopScaling);
+            if (Core.Commands.AppCommands.Mobile && e.NewSize.Width > 0) Docking.FitPortrait(e.NewSize.Width < e.NewSize.Height);
+        };
         _normalPosition = Position;
         _normalSize = PixelSize.FromSize(ClientSize, DesktopScaling);
         ScalingChanged += (_, _) => KeepOnScreen(); // moved to a smaller or denser screen

@@ -14,4 +14,7 @@ public static class Device
 
     /// <summary>Sends the app to the background as the home button does, keeping open files and edits.</summary>
     public static Action Leave { get; set; } = () => { };
+
+    /// <summary>Lets the screen turn as the setting says.</summary>
+    public static Action<Core.Settings.OrientationPolicy> Orient { get; set; } = _ => { };
 }
