@@ -249,14 +249,15 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// Writes a font as a TrueType file whose outlines trace its glyph pixels, or with <paramref name="bmFont"/> as a BMFont description (.fnt)
-    /// with its glyph sheet beside it as a PNG of the same name; other programs and engines read either.
+    /// with its glyph sheet beside it as a PNG named after it; other programs and engines read either.
     /// </summary>
     public async Task ExportFontAsync(string name, bool bmFont, string? file = null)
     {
         if (Workspaces.Current is not { } workspace || workspace.Data.Fonts.FirstOrDefault(f => f?.Name?.Content == name) is not { Texture: not null } font) return;
         file ??= await PickPatchFile(Loc.Current[bmFont ? "fonts.exportFnt" : "fonts.exportTtf"], true, bmFont ? ".fnt" : ".ttf");
         if (file is null) return;
-        var page = Path.ChangeExtension(file, ".png");
+        // Named like the pages of the BMFont tool, so it can never be the description itself.
+        var page = Path.Combine(Path.GetDirectoryName(file) ?? "", Path.GetFileNameWithoutExtension(file) + "_0.png");
 #if MOBILE
         // A file picked without a path is a lone copy that is sent back alone, so the sheet beside it needs a pick of its own.
         if (bmFont && Mobile.PickedCopies.IsCopy(file))
