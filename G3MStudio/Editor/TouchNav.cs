@@ -98,6 +98,7 @@ public sealed class TouchNav
         if (!_touches.TryGetValue(e.Pointer.Id, out var touch)) return;
         var at = e.GetPosition(_view);
         _touches[e.Pointer.Id] = touch with { At = at };
+        _moved |= Point.Distance(touch.From, at) >= Slop; // a finger that moved before the others landed makes no tap either
         if (_held?.Pointer.Id == e.Pointer.Id)
         {
             if (Point.Distance(_held.GetPosition(_view), at) < Slop) e.Handled = true;
@@ -107,7 +108,6 @@ public sealed class TouchNav
 
         if (!_gesture) return;
         e.Handled = true;
-        _moved |= Point.Distance(touch.From, at) >= Slop;
         if (_touches.Count < 2) return;
         var (spread, middle) = (_spread, _middle);
         Measure();

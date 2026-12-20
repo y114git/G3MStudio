@@ -72,6 +72,12 @@ public sealed class TouchNavTests
             window.TouchMove(b, new Point(400, 200));
             window.TouchEnd(a, new Point(250, 200));
             window.TouchEnd(b, new Point(400, 200));
+            // A first finger that moved (a stroke) before the second landed is no tap.
+            var c = window.TouchBegin(new Point(250, 200));
+            window.TouchMove(c, new Point(280, 200));
+            var d = window.TouchBegin(new Point(350, 200));
+            window.TouchEnd(c, new Point(280, 200));
+            window.TouchEnd(d, new Point(350, 200));
             Assert.Equal([2, 3], taps);
         });
     }
