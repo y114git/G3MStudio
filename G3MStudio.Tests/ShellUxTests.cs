@@ -191,6 +191,40 @@ public sealed class ShellUxTests
     });
 
     [Fact]
+    public Task EveryNotificationIsACardWhoseTextKeepsClearOfItsDismissButton() => HeadlessApp.Run(() =>
+    {
+        Loc.Current.SetLanguage("en");
+        var center = new NotificationCenter();
+        center.Post(NotificationLevel.Info, "Saved.");
+        center.Post(NotificationLevel.Warning, "A very long warning about something that went not quite right, long enough to wrap onto a few lines of the card.");
+        center.Post(NotificationLevel.Error, "Could not write the file: access denied.");
+        var list = new NotificationList(center);
+        var window = new Window { Content = list, Width = 440, Height = 460 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var dismiss = list.GetVisualDescendants().OfType<Button>().Where(b => b.Tag as string == "dismiss").ToList();
+        Assert.Equal(3, dismiss.Count);
+        foreach (var button in dismiss)
+        {
+            var card = button.FindAncestorOfType<Border>()!;
+            Assert.True(button.Bounds.Width >= 24 && button.Bounds.Height >= 24, "hit target " + button.Bounds);
+            var buttonBox = new Avalonia.Rect(Avalonia.VisualExtensions.TranslatePoint(button, default, card)!.Value, button.Bounds.Size);
+            foreach (var text in card.GetVisualDescendants().OfType<TextBlock>().Where(t => t.FindAncestorOfType<Button>() is null))
+            {
+                var box = new Avalonia.Rect(Avalonia.VisualExtensions.TranslatePoint(text, default, card)!.Value, text.Bounds.Size);
+                Assert.True(box.Right + 4 <= buttonBox.X, $"'{text.Text}' reaches {box.Right}, the button starts at {buttonBox.X}");
+            }
+        }
+
+        Assert.Equal(["Error", "Warning", "Info"], list.GetVisualDescendants().OfType<TextBlock>().Where(t => t.FontWeight == Avalonia.Media.FontWeight.SemiBold && t.Text != "Notifications").Select(t => t.Text));
+        Directory.CreateDirectory(Corpus.Shots);
+        using var target = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize(440, 460));
+        target.Render(window);
+        target.Save(Path.Combine(Corpus.Shots, "notifications.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        window.Close();
+    });
+
+    [Fact]
     public async Task TheStatusBarButtonIsAlwaysThereAndOpensTheList()
     {
         using var dir = new TempDir();

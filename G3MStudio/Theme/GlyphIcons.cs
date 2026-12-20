@@ -13,6 +13,9 @@ public static class GlyphIcons
     private const string Cross = "M2,3.4 L3.4,2 L6,4.6 L8.6,2 L10,3.4 L7.4,6 L10,8.6 L8.6,10 L6,7.4 L3.4,10 L2,8.6 L4.6,6 Z";
     private const string Plus = "M5.2,1.5 L6.8,1.5 L6.8,5.2 L10.5,5.2 L10.5,6.8 L6.8,6.8 L6.8,10.5 L5.2,10.5 L5.2,6.8 L1.5,6.8 L1.5,5.2 L5.2,5.2 Z";
     private const string Minus = "M1.5,5.2 L10.5,5.2 L10.5,6.8 L1.5,6.8 Z";
+    private const string Tick = "M1,6.5 L2.1,5.4 L4.6,7.9 L9.9,2.6 L11,3.7 L4.6,10.1 Z";
+    // Drawn on a 24 grid, which the icon scales down: a whole check on the right, and the left one's two strokes kept apart from it.
+    private const string Ticks = "M5.6,13.4 L7,12 L11.6,16.6 L21.6,6.6 L23,8 L11.6,19.4 Z M10.2,14.2 L17.6,6.8 L19,8.2 L11.6,15.6 Z M0.4,13.4 L1.8,12 L7.4,17.6 L6,19 Z";
 
     private const string Collapse = "M1.5,5.2 L6,0.7 L10.5,5.2 L9.6,6.1 L6,2.5 L2.4,6.1 Z M1.5,10.7 L6,6.2 L10.5,10.7 L9.6,11.6 L6,8 L2.4,11.6 Z";
 
@@ -27,6 +30,12 @@ public static class GlyphIcons
     public static Control Close() => Make(Cross);
 
     public static Control Add() => Make(Plus);
+
+    /// <summary>A check mark: done with one item.</summary>
+    public static Control Check() => Make(Tick);
+
+    /// <summary>Two check marks: done with all of them.</summary>
+    public static Control CheckAll() => Make(Ticks);
 
     public static Control Remove() => Make(Minus);
 
