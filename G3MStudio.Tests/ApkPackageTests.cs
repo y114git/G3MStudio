@@ -104,6 +104,8 @@ public sealed class ApkPackageTests
         application.Children.Add(Element("provider", ("name", "androidx.core.content.FileProvider"), ("authorities", "com.game.files;other.thing"), ("permission", "com.game.permission.READ")));
         root.Children.Add(Element("permission", ("name", "com.game.permission.READ")));
         root.Children.Add(Element("uses-permission", ("name", "android.permission.INTERNET")));
+        root.Children.Add(Element("uses-permission", ("name", "com.game.permission.ELSEWHERE")));
+        application.Children.Add(Element("activity", ("name", ".Settings"), ("parentActivityName", ".Main")));
         root.Children.Add(application);
         using (var stream = File.Create(dir.File("in.xml"))) QuestPatcher.Axml.AxmlSaver.SaveDocument(stream, root);
 
@@ -112,8 +114,8 @@ public sealed class ApkPackageTests
         using var read = File.OpenRead(dir.File("out.xml"));
         var values = Flatten(QuestPatcher.Axml.AxmlLoader.LoadDocument(read)).Order(StringComparer.Ordinal);
         Assert.Equal(
-            ["android.permission.INTERNET", "androidx.core.content.FileProvider", "com.game.App", "com.game.Main", "com.game.mod", "com.game.mod.files;other.thing",
-             "com.game.mod.permission.READ", "com.game.mod.permission.READ", "com.yoyogames.runner.RunnerActivity"],
+            ["android.permission.INTERNET", "androidx.core.content.FileProvider", "com.game.App", "com.game.Main", "com.game.Main", "com.game.Settings", "com.game.mod",
+             "com.game.mod.files;other.thing.mod", "com.game.mod.permission.READ", "com.game.mod.permission.READ", "com.game.permission.ELSEWHERE", "com.yoyogames.runner.RunnerActivity"],
             values);
         Assert.Throws<InvalidOperationException>(() => ApkPackage.Rename(dir.File("in.xml"), dir.File("bad.xml"), ".1x"));
     }

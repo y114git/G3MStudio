@@ -150,7 +150,11 @@ public static partial class ApkPackage
         if (!PackageName().IsMatch(renamed))
             throw new InvalidOperationException(Localizer.Current.Format("apkText.badPackage", ("name", renamed)));
         package.Value = renamed;
-        string Move(string value) => value.StartsWith(old + ".", StringComparison.Ordinal) ? renamed + value[old.Length..] : value;
+        string Move(string value) => value.StartsWith(old + ".", StringComparison.Ordinal) ? renamed + value[old.Length..] : value + suffix;
+        // Only the permissions this app declares move; one it uses from the system or another app keeps its name.
+        var own = Walk(root).Where(e => e.Name.StartsWith("permission", StringComparison.Ordinal))
+            .SelectMany(e => e.Attributes).Where(a => a.Name == "name" && a.Namespace == AndroidNamespace && a.Value is string)
+            .Select(a => (string)a.Value).ToHashSet(StringComparer.Ordinal);
 
         foreach (var element in Walk(root))
             foreach (var attribute in element.Attributes.Where(a => a.Namespace == AndroidNamespace && a.Value is string))
@@ -158,10 +162,10 @@ public static partial class ApkPackage
                 var value = (string)attribute.Value;
                 attribute.Value = attribute.Name switch
                 {
-                    "name" or "targetActivity" or "backupAgent" when Components.Contains(element.Name) =>
+                    "name" or "targetActivity" or "backupAgent" or "parentActivityName" or "manageSpaceActivity" or "appComponentFactory" when Components.Contains(element.Name) =>
                         value.StartsWith('.') ? old + value : value.Contains('.', StringComparison.Ordinal) ? value : old + "." + value,
-                    "name" when element.Name.StartsWith("permission", StringComparison.Ordinal) || element.Name.StartsWith("uses-permission", StringComparison.Ordinal) => Move(value),
-                    "permission" or "readPermission" or "writePermission" => Move(value),
+                    "name" or "permission" or "readPermission" or "writePermission" when own.Contains(value) => Move(value),
+                    // Two installed apps can never share an authority, so every one gets a new name.
                     "authorities" => string.Join(';', value.Split(';').Select(Move)),
                     _ => value,
                 };
