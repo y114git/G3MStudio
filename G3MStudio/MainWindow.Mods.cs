@@ -245,7 +245,7 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// Writes a font as a TrueType file whose outlines trace its glyph pixels, or with <paramref name="bmFont"/> as a BMFont description (.fnt)
-    /// with its glyph sheet beside it as a PNG of the same name; other programs and engines read either.
+    /// with its glyph sheet beside it as a PNG named after it; other programs and engines read either.
     /// </summary>
     public async Task ExportFontAsync(string name, bool bmFont, string? file = null)
     {
@@ -264,7 +264,8 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                var page = Path.ChangeExtension(file, ".png");
+                // Named like the pages of the BMFont tool, so it can never be the description itself.
+                var page = Path.Combine(Path.GetDirectoryName(file) ?? "", Path.GetFileNameWithoutExtension(file) + "_0.png");
                 File.WriteAllBytes(page, FramePicture.ItemToPng(font.Texture, name));
                 File.WriteAllText(file, FontFileExport.BmFont(font, sheet.Width, sheet.Height, Path.GetFileName(page)));
             });

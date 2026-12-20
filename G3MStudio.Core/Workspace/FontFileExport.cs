@@ -24,7 +24,9 @@ public static class FontFileExport
     {
         var height = Math.Max(1, font.Glyphs.Select(g => (int)g.SourceHeight).DefaultIfEmpty(1).Max());
         var ascent = font.Ascender > 0 && font.Ascender <= height ? (int)font.Ascender : (int)Math.Round(height * 0.8);
-        var unit = Math.Max(1, 1024 / height); // font units per pixel: the em is the line height, about 1024 units
+        // Font units per pixel: the em is the line height, about 1024 units, but every coordinate of a wide glyph must still fit in 16 bits.
+        var reach = font.Glyphs.Select(g => Math.Max(Math.Abs(g.Offset) + g.SourceWidth, Math.Abs((int)g.Shift))).Append(height).Max();
+        var unit = Math.Max(1, Math.Min(1024 / height, 16000 / reach));
         var glyphs = font.Glyphs.GroupBy(g => g.Character).Select(g => g.First()).OrderBy(g => g.Character)
             .Select(g => new Shape(g, Trace(g, sheet))).ToList();
         var gid = glyphs.Select((g, i) => (g.Character, Id: i + 1)).ToDictionary(p => p.Character, p => p.Id);
@@ -186,7 +188,7 @@ public static class FontFileExport
         foreach (var (character, id) in gid.OrderBy(p => p.Key))
             if (runs.Count > 0 && runs[^1].End + 1 == character && runs[^1].Id + character - runs[^1].Start == id) runs[^1] = runs[^1] with { End = character };
             else runs.Add((character, character, id));
-        var segments = runs.Where(r => r.End < 0xFFFF).Append((Start: 0xFFFF, End: 0xFFFF, Id: 0)).ToList();
+        var segments = runs.Where(r => r.Start < 0xFFFF).Select(r => r with { End = Math.Min(r.End, 0xFFFE) }).Append((Start: 0xFFFF, End: 0xFFFF, Id: 0)).ToList();
         var format4 = Bytes(w =>
         {
             var n = segments.Count;
@@ -235,15 +237,21 @@ public static class FontFileExport
     {
         var pairs = font.Glyphs.SelectMany(g => g.Kerning.Select(k => (Left: (ushort)k.Character, Right: g.Character, Amount: k.ShiftModifier * unit)))
             .Where(p => p.Amount != 0 && gid.ContainsKey(p.Left) && gid.ContainsKey(p.Right))
-            .Select(p => (Left: gid[p.Left], Right: gid[p.Right], p.Amount)).DistinctBy(p => (p.Left, p.Right)).OrderBy(p => p.Left).ThenBy(p => p.Right).Take(10000).ToList();
+            .Select(p => (Left: gid[p.Left], Right: gid[p.Right], p.Amount)).DistinctBy(p => (p.Left, p.Right)).OrderBy(p => p.Left).ThenBy(p => p.Right).ToList();
         if (pairs.Count == 0) return null;
+
+        // A subtable's length is 16-bit, so many pairs go into several; their adjustments add up.
+        var parts = pairs.Chunk(10000).ToList();
         return Bytes(w =>
         {
-            var range = 6 * (1 << (int)Math.Log2(pairs.Count));
-            w.U16(0); w.U16(1);
-            w.U16(0); w.U16(14 + 6 * pairs.Count); w.U16(1); // horizontal kerning subtable
-            w.U16(pairs.Count); w.U16(range); w.U16((int)Math.Log2(range / 6)); w.U16(6 * pairs.Count - range);
-            foreach (var (left, right, amount) in pairs) { w.U16(left); w.U16(right); w.I16(amount); }
+            w.U16(0); w.U16(parts.Count);
+            foreach (var part in parts)
+            {
+                var range = 6 * (1 << (int)Math.Log2(part.Length));
+                w.U16(0); w.U16(14 + 6 * part.Length); w.U16(1); // horizontal kerning subtable
+                w.U16(part.Length); w.U16(range); w.U16((int)Math.Log2(range / 6)); w.U16(6 * part.Length - range);
+                foreach (var (left, right, amount) in part) { w.U16(left); w.U16(right); w.I16(amount); }
+            }
         });
     }
 

@@ -49,6 +49,23 @@ public sealed class FontFileExportTests
     }
 
     [Fact]
+    public void AGlyphManyTimesWiderThanTheLineStillKeepsItsShape()
+    {
+        var sheet = new PixelBuffer(300, 8);
+        for (var x = 0; x < 300; x++) sheet.Set(x, 3, new Rgba(255, 255, 255, 255));
+        using var font = new GameMakerFont();
+        font.Glyphs.Add(new GameMakerFont.Glyph { Character = '-', SourceWidth = 300, SourceHeight = 8, Shift = 300 });
+
+        using var data = SKData.CreateCopy(FontFileExport.TrueType(font, sheet));
+        using var typeface = SKTypeface.FromData(data);
+        using var skFont = new SKFont(typeface, 8);
+        var id = skFont.GetGlyphs("-")[0];
+        using var path = skFont.GetGlyphPath(id);
+        Assert.Equal(new SKRect(0, -3, 300, -2), path.Bounds); // ascent is 6 of the 8 pixels (0.8 rounded)
+        Assert.Equal(300f, skFont.GetGlyphWidths([id])[0]);
+    }
+
+    [Fact]
     public void ABmFontDescribesEveryGlyphOnTheSheetWithItsKerning()
     {
         var (font, _) = Sample();
@@ -94,6 +111,6 @@ public sealed class FontFileExportTests
         using var typeface = SKTypeface.FromData(data);
         Assert.Equal(characters + 1, typeface.GlyphCount);
         Assert.Contains($"chars count={characters}", await File.ReadAllTextAsync(dir.File("out.fnt"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
-        Assert.True(new FileInfo(dir.File("out.png")).Length > 0);
+        Assert.True(new FileInfo(dir.File("out_0.png")).Length > 0);
     }
 }
