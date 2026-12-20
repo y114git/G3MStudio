@@ -256,8 +256,10 @@ public sealed partial class MainWindow
         if (Workspaces.Current is not { } workspace || workspace.Data.Fonts.FirstOrDefault(f => f?.Name?.Content == name) is not { Texture: not null } font) return;
         file ??= await PickPatchFile(Loc.Current[bmFont ? "fonts.exportFnt" : "fonts.exportTtf"], true, bmFont ? ".fnt" : ".ttf");
         if (file is null) return;
-        // Named like the pages of the BMFont tool, so it can never be the description itself.
+
+        // Named like the pages of the BMFont tool, so it can never be the description itself. The picker asked only about the description.
         var page = Path.Combine(Path.GetDirectoryName(file) ?? "", Path.GetFileNameWithoutExtension(file) + "_0.png");
+        if (bmFont && File.Exists(page) && !await Confirm(Loc.Current["organize.packageOverwriteTitle"], Loc.Current.Format("fonts.exportPageExists", ("file", Path.GetFileName(page))))) return;
 #if MOBILE
         // A file picked without a path is a lone copy that is sent back alone, so the sheet beside it needs a pick of its own.
         if (bmFont && Mobile.PickedCopies.IsCopy(file))
@@ -287,7 +289,7 @@ public sealed partial class MainWindow
         {
             NotifyOutOfMemory("memory.opFont");
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception e) when (e is not (OutOfMemoryException or StackOverflowException or AccessViolationException)) // a sheet that cannot be decoded throws its codec's own exception
         {
             Notify(NotificationLevel.Error, Loc.Current.Format("fonts.exportFailed", ("reason", e.Message)));
         }

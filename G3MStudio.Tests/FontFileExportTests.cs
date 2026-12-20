@@ -101,6 +101,12 @@ public sealed class FontFileExportTests
             {
                 await window.OpenAsync(file!);
                 await window.ExportFontAsync(name!, false, dir.File("out.ttf"));
+                // A sheet already beside the description is replaced only when the user says so.
+                await File.WriteAllTextAsync(dir.File("out_0.png"), "mine", TestContext.Current.CancellationToken);
+                window.Confirmer = (_, _) => Task.FromResult(false);
+                await window.ExportFontAsync(name!, true, dir.File("out.fnt"));
+                Assert.False(File.Exists(dir.File("out.fnt")));
+                window.Confirmer = (_, _) => Task.FromResult(true);
                 await window.ExportFontAsync(name!, true, dir.File("out.fnt"));
                 Assert.DoesNotContain(window.Notifications.Active, n => n.Level == Core.Notifications.NotificationLevel.Error);
             }
@@ -111,6 +117,6 @@ public sealed class FontFileExportTests
         using var typeface = SKTypeface.FromData(data);
         Assert.Equal(characters + 1, typeface.GlyphCount);
         Assert.Contains($"chars count={characters}", await File.ReadAllTextAsync(dir.File("out.fnt"), TestContext.Current.CancellationToken), StringComparison.Ordinal);
-        Assert.True(new FileInfo(dir.File("out_0.png")).Length > 0);
+        Assert.Equal(0x89, (await File.ReadAllBytesAsync(dir.File("out_0.png"), TestContext.Current.CancellationToken))[0]); // a PNG now, not the file it replaced
     }
 }
