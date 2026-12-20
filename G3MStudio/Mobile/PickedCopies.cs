@@ -18,6 +18,12 @@ internal static class PickedCopies
     /// <summary>Told when a copy could not be sent back: the copy's path.</summary>
     public static Action<string>? WriteBackFailed { get; set; }
 
+    /// <summary>Whether <paramref name="path"/> is a copy of a picked file that has no path of its own.</summary>
+    public static bool IsCopy(string path)
+    {
+        lock (Originals) return Originals.ContainsKey(path);
+    }
+
     /// <summary>The file itself when it has a path; otherwise a copy in the cache (filled from the file when <paramref name="read"/>), or the file when the copy cannot be made.</summary>
     public static async Task<IStorageFile> LocalAsync(IStorageProvider storage, IStorageFile file, bool read)
     {

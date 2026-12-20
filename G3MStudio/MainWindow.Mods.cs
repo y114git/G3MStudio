@@ -256,6 +256,15 @@ public sealed partial class MainWindow
         if (Workspaces.Current is not { } workspace || workspace.Data.Fonts.FirstOrDefault(f => f?.Name?.Content == name) is not { Texture: not null } font) return;
         file ??= await PickPatchFile(Loc.Current[bmFont ? "fonts.exportFnt" : "fonts.exportTtf"], true, bmFont ? ".fnt" : ".ttf");
         if (file is null) return;
+        var page = Path.ChangeExtension(file, ".png");
+#if MOBILE
+        // A file picked without a path is a lone copy that is sent back alone, so the sheet beside it needs a pick of its own.
+        if (bmFont && Mobile.PickedCopies.IsCopy(file))
+        {
+            if (await PickFileCoreAsync(Loc.Current["fonts.exportFnt"], true, ".png") is not { } picked) return;
+            page = picked;
+        }
+#endif
         try
         {
             await Task.Run(() =>
@@ -268,7 +277,6 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                var page = Path.ChangeExtension(file, ".png");
                 File.WriteAllBytes(page, FramePicture.ItemToPng(font.Texture, name));
                 File.WriteAllText(file, FontFileExport.BmFont(font, sheet.Width, sheet.Height, Path.GetFileName(page)));
             });
