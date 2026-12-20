@@ -86,6 +86,7 @@ public sealed partial class StudioDock
 
     // A portrait phone shows one thing at a time: the side docks fold, and one opened from its edge button covers most of the editor like a drawer.
     private bool _portrait;
+    private double _drawerShare = UiSizing.DrawerShare;
     private string[] _landscapeOpen = [];
     private static readonly string[] Sides = ["left", "right"];
 
@@ -93,8 +94,10 @@ public sealed partial class StudioDock
     /// Folds the side docks when a phone or tablet turns to portrait and gives back the ones that were open when it turns back.
     /// <paramref name="again"/> folds a new layout that came in while the screen stayed in portrait, as if the screen had just turned.
     /// </summary>
-    public void FitPortrait(bool portrait, bool again = false)
+    public void FitPortrait(bool portrait, bool again = false, double width = 0)
     {
+        // A tablet's drawer keeps the width of a phone's, so the editor still shows beside it.
+        if (width > 0) _drawerShare = Math.Min(UiSizing.DrawerShare, UiSizing.DrawerWidth / width);
         if (again && portrait) _portrait = false;
         if (portrait == _portrait) return;
         if (portrait) _landscapeOpen = [.. Sides.Where(s => !IsFolded(s))];
@@ -125,7 +128,7 @@ public sealed partial class StudioDock
         var drawer = _portrait && dock.Alignment is Alignment.Left or Alignment.Right;
         if (dock.Proportion <= FoldedShare)
         {
-            dock.Proportion = dock.CollapsedProportion = drawer ? UiSizing.DrawerShare : _openShare.GetValueOrDefault(dock.Id ?? "", dock.CollapsedProportion > FoldedShare ? dock.CollapsedProportion : DefaultShare(dock.Id));
+            dock.Proportion = dock.CollapsedProportion = drawer ? _drawerShare : _openShare.GetValueOrDefault(dock.Id ?? "", dock.CollapsedProportion > FoldedShare ? dock.CollapsedProportion : DefaultShare(dock.Id));
             if (drawer && SideOf(dock.Alignment == Alignment.Left ? "right" : "left") is { } other && other.Proportion > FoldedShare) Apply(other);
         }
         else

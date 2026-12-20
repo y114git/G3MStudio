@@ -69,6 +69,9 @@ public static class UiSizing
 
     /// <summary>The share of the width a side panel takes when it opens over the editor of a phone in portrait.</summary>
     public const double DrawerShare = 0.85;
+
+    /// <summary>The widest such a panel gets, so on a tablet it does not cover the editor.</summary>
+    public const double DrawerWidth = 400;
     public const double BottomShare = 0.18;
 
     /// <summary>A window shorter than this (in layout px, after the interface scale) starts with the bottom dock folded; its panels open from the View menu.</summary>

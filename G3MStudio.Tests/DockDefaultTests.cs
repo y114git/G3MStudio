@@ -83,6 +83,12 @@ public sealed class DockDefaultTests
                 docking.FitPortrait(false);
                 Assert.Equal(left, Share("LeftDock"), 3);
                 Assert.Equal(right, Share("RightDock"), 3);
+
+                // A tablet in portrait: the drawer keeps a phone's width.
+                docking.FitPortrait(true, width: 800);
+                docking.ToggleDock("left");
+                Assert.Equal(Core.Settings.UiSizing.DrawerWidth / 800, Share("LeftDock"), 3);
+                docking.FitPortrait(false);
                 docking.ToggleDock("left");
                 docking.Restore(saved);
                 Assert.Equal(left, Share("LeftDock"), 3);

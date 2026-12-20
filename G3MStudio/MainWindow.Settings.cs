@@ -308,7 +308,7 @@ public sealed partial class MainWindow
         SizeChanged += (_, e) =>
         {
             if (WindowState == WindowState.Normal) _normalSize = PixelSize.FromSize(ClientSize, DesktopScaling);
-            if (Core.Commands.AppCommands.Mobile && e.NewSize.Width > 0) Docking.FitPortrait(e.NewSize.Width < e.NewSize.Height);
+            if (Core.Commands.AppCommands.Mobile && e.NewSize.Width > 0) Docking.FitPortrait(e.NewSize.Width < e.NewSize.Height, width: e.NewSize.Width);
         };
         _normalPosition = Position;
         _normalSize = PixelSize.FromSize(ClientSize, DesktopScaling);
