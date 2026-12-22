@@ -161,6 +161,7 @@ public sealed class DeadResourcesWindow : Window
         DeadReason.NamePrefixInCode => Loc.Current["dead.reason.nameprefixincode"],
         DeadReason.GlobalInit => Loc.Current["dead.reason.globalinit"],
         DeadReason.DefaultFont => Loc.Current["dead.reason.defaultfont"],
+        DeadReason.NoCode => Loc.Current["dead.reason.nocode"],
         DeadReason.NumericRefs => Loc.Current["dead.reason.numericrefs"],
         DeadReason.Nickname => Loc.Current["dead.reason.nickname"],
         DeadReason.Tag => Loc.Current["dead.reason.tag"],

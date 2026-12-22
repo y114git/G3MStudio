@@ -4148,6 +4148,7 @@
       "nameprefixincode": "코드의 문자열이 이름의 앞부분과 같음",
       "globalinit": "전역 초기화 스크립트",
       "defaultfont": "기본 글꼴일 수 있음",
+      "nocode": "게임에 읽을 수 있는 코드가 없어(기계어로 컴파일됨) 코드에서의 사용을 확인할 수 없습니다",
       "numericrefs": "이 게임의 코드(GameMaker 2023.8 이전)는 에셋을 번호로 참조함",
       "nickname": "별칭 있음",
       "tag": "태그 있음",

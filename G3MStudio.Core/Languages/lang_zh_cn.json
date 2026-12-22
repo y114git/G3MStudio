@@ -4148,6 +4148,7 @@
       "nameprefixincode": "代码中的字符串是其名称的开头",
       "globalinit": "全局初始化脚本",
       "defaultfont": "可能是默认字体",
+      "nocode": "游戏没有可读取的代码（已编译为机器码），无法看到代码中的使用",
       "numericrefs": "游戏代码（GameMaker 2023.8 之前）按编号引用资源",
       "nickname": "有昵称",
       "tag": "有标签",

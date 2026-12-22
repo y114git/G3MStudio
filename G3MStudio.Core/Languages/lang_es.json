@@ -4148,6 +4148,7 @@
       "nameprefixincode": "una cadena del código empieza su nombre",
       "globalinit": "script de inicio global",
       "defaultfont": "puede ser la fuente por defecto",
+      "nocode": "el juego no tiene código legible (se compiló a código máquina), así que no se ven los usos en el código",
       "numericrefs": "el código del juego (antes de GameMaker 2023.8) usa los recursos por número",
       "nickname": "tiene un alias",
       "tag": "tiene una etiqueta",
