@@ -107,10 +107,29 @@ internal static class AndroidDevice
         {
             ExternalStorage when id?.Split(':', 2) is [var volume, var rest] => Path.Combine(volume == "primary" ? global::Android.OS.Environment.ExternalStorageDirectory!.AbsolutePath : "/storage/" + volume, rest),
             Downloads when id?.StartsWith("raw:", StringComparison.Ordinal) == true => id[4..],
+            // A file just made in the Downloads root has a number of the download list, which is no MediaStore row.
+            Downloads when long.TryParse(id, out _) => DownloadPath(link),
             // Picks from the Downloads, Images, Audio and Documents roots name a MediaStore row ("msf:12", "document:34").
             Downloads or Media when id?.Split(':', 2) is [_, var number] && long.TryParse(number, out _) => MediaPath(number),
             _ => null,
         };
+    }
+
+    private static string? DownloadPath(global::Android.Net.Uri link)
+    {
+        try
+        {
+            using var cursor = global::Android.App.Application.Context.ContentResolver?.Query(link, ["_display_name", "_size", "last_modified"], null, null, null);
+            if (cursor?.MoveToFirst() != true || cursor.GetString(0) is not { Length: > 0 } name) return null;
+            var folder = global::Android.OS.Environment.GetExternalStoragePublicDirectory(global::Android.OS.Environment.DirectoryDownloads)!.AbsolutePath;
+            var file = new FileInfo(Path.Combine(folder, Path.GetFileName(name)));
+            // The list does not tell the folder: a file of the same name must also have the same size or time to be the one picked.
+            return file.Exists && ((file.Length > 0 && file.Length == cursor.GetLong(1)) || Math.Abs(new DateTimeOffset(file.LastWriteTimeUtc).ToUnixTimeMilliseconds() - cursor.GetLong(2)) < 60_000) ? file.FullName : null;
+        }
+        catch (Java.Lang.Exception)
+        {
+            return null; // the pick goes through a copy instead
+        }
     }
 
     private static string? MediaPath(string id)
