@@ -34,7 +34,7 @@ public sealed partial class MainWindow
         if (XDeltaProgram() is not { } program) return;
         var data = Workspaces.Current?.Path ?? await PickPatchFile(Loc.Current["mods.pickData"], false);
         if (data is null || await PickPatchFile(Loc.Current["mods.xdelta.pickPatch"], false, ".xdelta") is not { } patch
-            || await PickPatchFile(Loc.Current["mods.pickDataOut"], true) is not { } output) return;
+            || await PickPatchFile(Loc.Current["mods.pickDataOut"], true, Path.GetExtension(data)) is not { } output) return;
         if (SameFile(output, data) || SameFile(output, patch))
         {
             Notify(NotificationLevel.Warning, Loc.Current["mods.sameFile"]);
@@ -98,7 +98,7 @@ public sealed partial class MainWindow
     {
         var data = Workspaces.Current?.Path ?? await PickPatchFile(Loc.Current["mods.pickData"], false);
         if (data is null || await PickPatchFile(Loc.Current["mods.bps.pickPatch"], false, ".bps") is not { } patch
-            || await PickPatchFile(Loc.Current["mods.pickDataOut"], true) is not { } output) return;
+            || await PickPatchFile(Loc.Current["mods.pickDataOut"], true, Path.GetExtension(data)) is not { } output) return;
         if (SameFile(output, data) || SameFile(output, patch))
         {
             Notify(NotificationLevel.Warning, Loc.Current["mods.sameFile"]);

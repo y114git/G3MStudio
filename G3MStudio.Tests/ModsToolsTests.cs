@@ -7,6 +7,13 @@ public sealed class ModsToolsTests
 {
     private static readonly string[] PatchNames = ["first.g3mpatch", "second.g3mpatch"];
 
+    [Theory]
+    [InlineData("/games/data.win", ".g3mpatch", "data")]
+    [InlineData("/games/data.win", ".WIN", null)]
+    [InlineData(null, ".xdelta", null)]
+    public void SaveSuggestsTheOpenFileNameButNeverTheOpenFileItself(string? open, string extension, string? expected) =>
+        Assert.Equal(expected, MainWindow.SuggestedName(open, extension));
+
     [Fact]
     public async Task CreatePatchReportsProgressToOneHundredAndFillsTheCacheFolder()
     {

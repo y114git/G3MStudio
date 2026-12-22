@@ -21,11 +21,15 @@ public sealed partial class MainWindow
 
     private Task<string?> PickPatchFile(string title, bool save, string? extension = null) => FilePicker?.Invoke(title, save) ?? PickFileCoreAsync(title, save, extension ?? PatchExtension);
 
+    // Android's picker shows no title, so the name is the only hint of what gets saved. The pickers add the extension themselves. The open file's own name is never offered, so one tap cannot overwrite it.
+    internal static string? SuggestedName(string? openPath, string extension) =>
+        openPath is { } path && !Path.GetExtension(path).Equals(extension, StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(path) : null;
+
     private async Task<string?> PickFileCoreAsync(string title, bool save, string extension)
     {
         if (save)
         {
-            var target = await Pick.SaveAsync(StorageProvider, new FilePickerSaveOptions { Title = title, DefaultExtension = extension.TrimStart('.') });
+            var target = await Pick.SaveAsync(StorageProvider, new FilePickerSaveOptions { Title = title, DefaultExtension = extension.TrimStart('.'), SuggestedFileName = SuggestedName(Workspaces.Current?.Path, extension) });
             return target?.TryGetLocalPath();
         }
 
@@ -374,7 +378,7 @@ public sealed partial class MainWindow
 
         var skipped = matching.Count - usable.Count;
         if (!await Confirm(Loc.Current["mods.modTitle"], Loc.Current.Format("mods.modAsk", ("name", mod.Name), ("version", mod.Version), ("count", usable.Count), ("file", file)) + (skipped > 0 ? " " + Loc.Current.Format("mods.modSkipped", ("count", skipped)) : ""))) return;
-        if (await PickPatchFile(Loc.Current["mods.pickDataOut"], true) is not { } output) return;
+        if (await PickPatchFile(Loc.Current["mods.pickDataOut"], true, Path.GetExtension(data)) is not { } output) return;
         if (Path.GetFullPath(output) == Path.GetFullPath(data))
         {
             Notify(NotificationLevel.Warning, Loc.Current["mods.sameFile"]);
@@ -446,7 +450,7 @@ public sealed partial class MainWindow
 
         var data = Workspaces.Current?.Path ?? await PickPatchFile(Loc.Current["mods.pickData"], false);
         if (data is null || (givenPatch ?? await PickPatchFile(Loc.Current["mods.pickPatch"], false)) is not { } patch
-            || await PickPatchFile(Loc.Current["mods.pickDataOut"], true) is not { } output) return;
+            || await PickPatchFile(Loc.Current["mods.pickDataOut"], true, Path.GetExtension(data)) is not { } output) return;
         if (Path.GetFullPath(output) == Path.GetFullPath(data))
         {
             Notify(NotificationLevel.Warning, Loc.Current["mods.sameFile"]);
