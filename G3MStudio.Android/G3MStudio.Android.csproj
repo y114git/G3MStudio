@@ -16,6 +16,8 @@
     <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
     <!-- Release trims, and a trimmed executable would also restore the build machine's runtime (win-x64, linux-x64), which has no Mono pack. -->
     <UseDefaultPublishRuntimeIdentifier>false</UseDefaultPublishRuntimeIdentifier>
+    <!-- The default profile covers only the Android framework: Avalonia and the app were compiled at every start, which took twice as long. -->
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
     <DefineConstants>$(DefineConstants);MOBILE</DefineConstants>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
