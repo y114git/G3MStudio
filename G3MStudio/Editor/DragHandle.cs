@@ -21,10 +21,10 @@ public static class DragHandle
         var bar = new Border
         {
             Name = "ResizeHandle_" + key,
-            Height = 8,
+            Height = Core.Commands.AppCommands.Mobile ? 24 : 8,
             Background = Brushes.Transparent,
             Cursor = new Cursor(StandardCursorType.SizeNorthSouth),
-            Child = new Border { Height = 2, Margin = new Thickness(40, 3), CornerRadius = new CornerRadius(1), Background = Brushes.Gray, Opacity = 0.5 },
+            Child = new Border { Height = 2, Margin = new Thickness(40, 3), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, CornerRadius = new CornerRadius(1), Background = Brushes.Gray, Opacity = 0.5 },
         };
         ToolTip.SetTip(bar, G3MStudio.Localization.Loc.Current["fonts.dragResize"]);
         double startY = 0, startHeight = 0;

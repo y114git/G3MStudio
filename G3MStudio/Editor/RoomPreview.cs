@@ -208,7 +208,7 @@ public sealed partial class RoomPreview : DockPanel
         canvas.Children.Add(top);
         canvas.Children.Add(left);
         canvas.Children.Add(View);
-        Control fill = _listPanel is null ? canvas : SideSplit.Around(canvas, new SideColumn(_listPanel, "room.list", 260, 120));
+        Control fill = _listPanel is null ? canvas : SideSplit.Around(canvas, new SideColumn(_listPanel, "room.list", 260, 120, Under: ListUnderHeight));
         View.MinHeight = CanvasMinHeight;
         _ruler = top;
         Children.Add(fill);
@@ -218,7 +218,11 @@ public sealed partial class RoomPreview : DockPanel
     public const double CanvasMinHeight = 200;
 
     /// <summary>The height the toolbar rows, the hint line and the canvas minimum need together; the toolbar wraps onto more rows in a narrow tab.</summary>
-    public double MinimumHeight => Children.Take(Children.Count - 1).Sum(c => c.DesiredSize.Height) + (_ruler?.DesiredSize.Height ?? 0) + CanvasMinHeight;
+    public double MinimumHeight => Children.Take(Children.Count - 1).Sum(c => c.DesiredSize.Height) + (_ruler?.DesiredSize.Height ?? 0) + CanvasMinHeight
+        + (_listPanel is { IsVisible: true } list && Grid.GetRow(list) > 0 ? ListUnderHeight : 0);
+
+    // Under the canvas (a phone held upright): the buttons, the search and a few rows.
+    private const double ListUnderHeight = 260;
 
     private RoomRuler? _ruler;
 

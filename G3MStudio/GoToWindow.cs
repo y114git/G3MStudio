@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using G3MStudio.Core.Navigation;
 using G3MStudio.Explorer;
 using G3MStudio.Localization;
@@ -72,6 +73,14 @@ public sealed class GoToWindow : Window
         grid.Children.Add(_left);
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
+        // A phone held upright has no room for two columns: the list takes it all, and a tap opens the entry since there is no preview to look at first.
+        grid.SizeChanged += (_, e) =>
+        {
+            if (!e.WidthChanged) return;
+            right.IsVisible = e.NewSize.Width >= 480;
+            grid.ColumnDefinitions[1].Width = right.IsVisible ? GridLength.Star : new GridLength(0);
+            grid.ColumnSpacing = right.IsVisible ? gap : 0;
+        };
         _previewText.FontFamily = Editor.EditorOptions.Family ?? (Avalonia.Media.FontFamily?)Application.Current?.FindResource("Font.Code") ?? Avalonia.Media.FontFamily.Default;
         Avalonia.Automation.AutomationProperties.SetName(_input, Title);
         Avalonia.Automation.AutomationProperties.SetName(_results, Loc.Current["quick.goTo.results"]);
@@ -92,6 +101,10 @@ public sealed class GoToWindow : Window
             _closed = true;
         };
         _results.DoubleTapped += (_, _) => Choose(GoToMode.Open);
+        _results.Tapped += (_, e) =>
+        {
+            if (!right.IsVisible && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(true) is not null) Choose(GoToMode.Open);
+        };
         Opened += (_, _) =>
         {
             _input.Focus();

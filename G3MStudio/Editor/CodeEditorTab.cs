@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -98,14 +99,30 @@ public sealed partial class CodeEditorTab : DockPanel
             e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _revert.Click += (_, _) => Revert();
-        var mode = new TextBlock { Name = "TypingMode", Text = Loc.Current["editor.typingInsert"], Classes = { "muted" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        var mode = new TextBlock { Name = "TypingMode", Text = Loc.Current["editor.typingInsert"], Classes = { "muted" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, IsVisible = !Core.Commands.AppCommands.Mobile };
         Editor.TextArea.PropertyChanged += (_, e) =>
         {
-            if (e.Property == AvaloniaEdit.Editing.TextArea.OverstrikeModeProperty) mode.Text = Loc.Current[e.NewValue is true ? "editor.typingOverwrite" : "editor.typingInsert"];
+            if (e.Property != AvaloniaEdit.Editing.TextArea.OverstrikeModeProperty) return;
+            mode.Text = Loc.Current[e.NewValue is true ? "editor.typingOverwrite" : "editor.typingInsert"];
+            mode.IsVisible = e.NewValue is true || !Core.Commands.AppCommands.Mobile; // the usual mode costs a phone a second toolbar row
         };
         // The buttons and the message wrap onto more lines in a narrow tab or a long language; only the typing mode keeps its place at the end.
         var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { _apply, _revert, _assembly, _outlineButton, _message, _copyDetails } };
-        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Classes = { "toolbar" }, Children = { buttons, mode } };
+        Control row = buttons;
+        if (Core.Commands.AppCommands.Mobile)
+        {
+            // A phone on its side has room for a few lines of code only: there the buttons keep to one row that slides, and the breadcrumb gives its line up.
+            var slide = new ScrollViewer { Name = "ToolbarSlide", HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = buttons };
+            SizeChanged += (_, e) =>
+            {
+                var low = e.NewSize.Height < Core.Settings.UiSizing.OnePageBelow;
+                slide.HorizontalScrollBarVisibility = low ? ScrollBarVisibility.Hidden : ScrollBarVisibility.Disabled;
+                Crumbs.IsVisible = !low;
+            };
+            row = slide;
+        }
+
+        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Classes = { "toolbar" }, Children = { row, mode } };
         Grid.SetColumn(mode, 1);
         _copyDetails.Click += (_, _) => CopyDetails();
         SetDock(bar, Avalonia.Controls.Dock.Top);

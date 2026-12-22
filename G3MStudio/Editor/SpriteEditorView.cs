@@ -31,7 +31,7 @@ public sealed class SpriteEditorView : ScrollViewer
 
     private static double _panelWidth = PanelWidth; // dragged width of the tools panel, kept for the session
     private readonly Grid _body = new();
-    private readonly GridSplitter _splitter = new() { Width = 5, VerticalAlignment = VerticalAlignment.Stretch, ResizeDirection = GridResizeDirection.Columns };
+    private readonly GridSplitter _splitter = new() { Width = UiSizing.Grip, VerticalAlignment = VerticalAlignment.Stretch, ResizeDirection = GridResizeDirection.Columns };
     // The side panel scrolls on its own when its content is taller than the room beside the canvas.
     private readonly ScrollViewer _toolsHost = new() { Name = "SpriteToolsScroll", HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly TextBlock _zoomText = new() { VerticalAlignment = VerticalAlignment.Center, Classes = { "muted" } };

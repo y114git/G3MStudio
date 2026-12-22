@@ -82,6 +82,8 @@
   <Style Selector="Button TextBlock, ToggleButton TextBlock, CheckBox TextBlock, RadioButton TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
   <Style Selector="ToggleButton.dim:not(:disabled) PathIcon"><Setter Property="Opacity" Value="0.8" /></Style>
   <Style Selector="Button TextBlock, ToggleButton TextBlock"><Setter Property="TextAlignment" Value="Center" /></Style>
+  <!-- A chosen entry longer than its box ends in an ellipsis; the open list shows it whole. -->
+  <Style Selector="ComboBox /template/ ContentControl#ContentPresenter TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis" /></Style>
   <Style Selector="ComboBox">
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
@@ -98,6 +100,8 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="FontSize" Value="16" />
   </Style>
+  <!-- A field taller than its line (touch sizes) keeps the text in the middle; a multi-line one starts at the top. -->
+  <Style Selector="TextBox[AcceptsReturn=False]"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
   <Style Selector="TextBox"><Setter Property="MinHeight" Value="{DynamicResource Control.Height}" /><Setter Property="FontSize" Value="{DynamicResource FontSize.Editor}" /></Style>
   <!-- A spinner holds a text box that would make it taller than the buttons beside it; the spinner itself carries the control height. After the TextBox style, which it overrides. -->
   <Style Selector="NumericUpDown /template/ TextBox"><Setter Property="MinHeight" Value="0" /></Style>
@@ -119,6 +123,8 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
   </Style>
+  <!-- With touch sizes the close button would make the tab taller than Tab.Height, which a phone in landscape has no room for. -->
+  <Style Selector=".touch dockc|DocumentTabStripItem Button"><Setter Property="MinHeight" Value="0" /></Style>
   <!-- The gaps between tabs belong to the scroll area, so the wheel scrolls the tabs there too: without a background they are not hit. -->
   <Style Selector="dockc|DocumentTabStrip /template/ ScrollViewer /template/ ScrollContentPresenter, dockc|ToolTabStrip /template/ ScrollViewer /template/ ScrollContentPresenter"><Setter Property="Background" Value="Transparent" /></Style>
   <!-- Tabs as a list at the side: a title longer than the list is cut with dots and the tab fills the list. -->

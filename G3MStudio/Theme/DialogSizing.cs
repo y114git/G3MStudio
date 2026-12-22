@@ -65,6 +65,16 @@ public static class DialogSizing
             w.Closed += (_, _) => store.Changed -= Apply;
         }
 
+        // Escape closes the dialog with its default (cancel) result; a handler that already used the key keeps it.
+        w.KeyDown += (_, e) =>
+        {
+            if (e.Key != Avalonia.Input.Key.Escape || e.Handled || !w.IsVisible) return;
+            e.Handled = true;
+            DialogFrame.RequestClose(w);
+        };
+
+        // A page or card of a phone follows the screen as it turns: sizes taken from the screen it opened on, or kept from the last time, would hold it back.
+        if (Core.Commands.AppCommands.Mobile) return;
         if (store.Current.DialogSizes.TryGetValue(Key(w), out var saved) && w.CanResize && w.SizeToContent != SizeToContent.WidthAndHeight)
         {
             w.Width = saved.Width;
@@ -83,14 +93,6 @@ public static class DialogSizing
             w.MaxWidth = Math.Min(w.MaxWidth, screen.WorkingArea.Width * 0.9 / screen.Scaling);
             w.MaxHeight = Math.Min(w.MaxHeight, screen.WorkingArea.Height * 0.9 / screen.Scaling);
         }
-
-        // Escape closes the dialog with its default (cancel) result; a handler that already used the key keeps it.
-        w.KeyDown += (_, e) =>
-        {
-            if (e.Key != Avalonia.Input.Key.Escape || e.Handled || !w.IsVisible) return;
-            e.Handled = true;
-            DialogFrame.RequestClose(w);
-        };
 
         // Only a size the user gave is kept: changes in the first moments are the dialog sizing itself.
         var settled = false;

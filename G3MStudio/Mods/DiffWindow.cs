@@ -68,10 +68,11 @@ public sealed partial class DiffWindow : Window
 
     private void Layout()
     {
+        var mobile = Core.Commands.AppCommands.Mobile;
         var bar = new WrapPanel { ItemSpacing = ModsUi.Space(2), LineSpacing = ModsUi.Space(2), Margin = new Avalonia.Thickness(0, 0, 0, ModsUi.Space(2)) };
         _summary.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         bar.Children.AddRange([_summary, _filter, _types, .. _kinds.Values]);
-        var body = new Grid { ColumnDefinitions = { new ColumnDefinition(Math.Min(340, Core.Settings.UiSizing.ScreenFit / 2), GridUnitType.Pixel), new ColumnDefinition(ModsUi.Space(2), GridUnitType.Pixel), new ColumnDefinition(1, GridUnitType.Star) } };
+        var body = new Grid { ColumnDefinitions = { mobile ? new ColumnDefinition(2, GridUnitType.Star) : new ColumnDefinition(340, GridUnitType.Pixel), new ColumnDefinition(ModsUi.Space(2), GridUnitType.Pixel), new ColumnDefinition(3, GridUnitType.Star) } };
         var splitter = new GridSplitter { Width = ModsUi.Space(2) };
         Grid.SetColumn(splitter, 1);
         var details = Details();
@@ -82,9 +83,21 @@ public sealed partial class DiffWindow : Window
         _status.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         var panel = new DockPanel();
         DockPanel.SetDock(bar, Avalonia.Controls.Dock.Top);
-        panel.Children.AddRange([bar, body]);
-        DialogFrame.Show(this, panel, [Action("DiffCopy", "mods.diff.copy", CopyAsync), Action("DiffReport", "mods.diff.saveReport", () => _owner.SaveDiffReportAsync(_left, _right)), Action("DiffExport", "mods.diff.exportPack", async () => await _owner.ExportPackAsync(_left, _right, _diff.Where(CurrentFilter()))),
-            Action("DiffCreateMod", "mods.diff.createMod", async () => await _owner.CreateG3MModAsync(_left, _right)), Action("DiffRefresh", "mods.diff.refresh", RefreshAsync), _apply, DialogFrame.Close(this, "DiffClose", isDefault: false)], _status);
+        panel.Children.Add(bar);
+        Button[] others = [Action("DiffCopy", "mods.diff.copy", CopyAsync), Action("DiffReport", "mods.diff.saveReport", () => _owner.SaveDiffReportAsync(_left, _right)), Action("DiffExport", "mods.diff.exportPack", async () => await _owner.ExportPackAsync(_left, _right, _diff.Where(CurrentFilter()))),
+            Action("DiffCreateMod", "mods.diff.createMod", async () => await _owner.CreateG3MModAsync(_left, _right)), Action("DiffRefresh", "mods.diff.refresh", RefreshAsync)];
+        if (mobile)
+        {
+            // All seven buttons under the list would leave a phone no list: the others scroll with the page.
+            MinHeight = 620;
+            var more = new WrapPanel { ItemSpacing = ModsUi.Space(2), LineSpacing = ModsUi.Space(2), Margin = new Avalonia.Thickness(0, ModsUi.Space(2), 0, 0) };
+            more.Children.AddRange(others);
+            DockPanel.SetDock(more, Avalonia.Controls.Dock.Bottom);
+            panel.Children.Add(more);
+        }
+
+        panel.Children.Add(body);
+        DialogFrame.Show(this, panel, [.. mobile ? [] : others, _apply, DialogFrame.Close(this, "DiffClose", isDefault: false)], _status);
     }
 
     private static Button Action(string name, string key, Func<Task> run)

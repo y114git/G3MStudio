@@ -352,9 +352,21 @@ public sealed partial class SettingsPage : UserControl
         layout.Children.Add(new ScrollViewer { Content = page });
         // A narrow page (a phone in portrait) lists the categories in one row under the search, scrolled sideways, so the settings keep the width.
         var (column, row) = (nav.ItemsPanel, new Avalonia.Controls.Templates.FuncTemplate<Panel?>(() => new StackPanel { Orientation = Orientation.Horizontal }));
+        var (header, search) = ((DockPanel)pinned.Children[0], pinned.Children[1]);
         layout.SizeChanged += (_, e) =>
         {
+            // A phone on its side: the search takes the place of the title, or the two rows would leave half of the page to the settings.
+            var low = e.NewSize.Height < UiSizing.OnePageBelow && e.NewSize.Width >= NarrowWidth;
+            if (low != header.Children.Contains(search))
+            {
+                (low ? pinned : (Panel)header).Children.Remove(search);
+                (low ? header : (Panel)pinned).Children.Add(search);
+                search.Margin = new Thickness(0, 0, low ? 8 : 0, 0);
+                layout.Margin = new Thickness(0, low ? 8 : 24, 0, 0);
+            }
+
             var narrow = e.NewSize.Width < NarrowWidth;
+            header.Children[2].IsVisible = !low && !narrow; // beside the two buttons a longer language would cut it
             if (narrow == (DockPanel.GetDock(nav) == Avalonia.Controls.Dock.Top)) return;
             layout.Children.Remove(nav);
             layout.Children.Insert(narrow ? 1 : 0, nav);

@@ -17,7 +17,8 @@ internal sealed class MinSizeScroller : Decorator
         // A new layout is filled before the old one is released: the panel leaves the old wrapper here.
         if (content.Parent is Filler { Parent: ScrollViewer { Parent: MinSizeScroller old } }) old.Release();
         _inner.Child = content;
-        Child = new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Content = _inner };
+        // Without a least width it never scrolls sideways: the panel gets the width the vertical bar leaves it.
+        Child = new ScrollViewer { HorizontalScrollBarVisibility = minWidth > 0 ? Avalonia.Controls.Primitives.ScrollBarVisibility.Auto : Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, AllowAutoHide = minWidth > 0 || !Core.Commands.AppCommands.Mobile, Content = _inner }; // in a dialog a finger gets a strip beside the lists to scroll the whole by
     }
 
     /// <summary>
@@ -55,8 +56,9 @@ internal sealed class MinSizeScroller : Decorator
 
         protected override Size MeasureOverride(Size availableSize)
         {
-            Child?.Measure(_space);
-            return _space;
+            var space = double.IsInfinity(availableSize.Width) ? _space : _space.WithWidth(Math.Max(availableSize.Width, minWidth));
+            Child?.Measure(space);
+            return space;
         }
 
         protected override Size ArrangeOverride(Size finalSize)
@@ -66,7 +68,7 @@ internal sealed class MinSizeScroller : Decorator
             // the measured 721.4 is arranged as 722, and measuring the panel again at 722 invalidates this control, whose measure puts it back at 721.4, so the layout
             // loops until the pass gives up and leaves the whole panel stale (a fold or a longer text that shows only after the window is resized).
             // shortcut: rounding differences are taken as anything under 4 px, which holds above a 50 percent UI scale; upgrade if a real host arranges within 4 px of its measure.
-            if (Math.Abs(size.Width - _space.Width) >= 4 || Math.Abs(size.Height - _space.Height) >= 4) Child?.Measure(size);
+            if (Math.Abs(size.Width - DesiredSize.Width) >= 4 || Math.Abs(size.Height - _space.Height) >= 4) Child?.Measure(size);
             Child?.Arrange(new Rect(size));
             return size;
         }

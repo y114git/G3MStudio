@@ -70,8 +70,13 @@ public sealed class GroupsWindow : Window
         // Each list has a header and a hint that shows while it is empty.
         var groupsColumn = Column("editors.groups.groups", _groups, _noGroups);
         groupsColumn.Margin = new Thickness(0, 0, 8, 0);
-        DockPanel.SetDock(groupsColumn, Avalonia.Controls.Dock.Left);
-        foreach (var child in new Control[] { edit, bar, groupsColumn, Column("editors.groups.members", _members, _noMembers) }) panel.Children.Add(child);
+        var membersColumn = Column("editors.groups.members", _members, _noMembers);
+        Grid.SetColumn(membersColumn, 1);
+        // A phone held upright is narrower than the two lists want to be: they share what there is.
+        var narrow = Core.Commands.AppCommands.Mobile;
+        if (narrow) (_groups.MinWidth, _members.MinWidth) = (0, 0);
+        var lists = new Grid { ColumnDefinitions = new ColumnDefinitions(narrow ? "2*,3*" : "Auto,*"), Children = { groupsColumn, membersColumn } };
+        foreach (var child in new Control[] { edit, bar, lists }) panel.Children.Add(child);
         DialogFrame.Show(this, panel, [DialogFrame.Close(this)], _message);
         _groups.SelectionChanged += (_, _) => ShowMembers();
         _kind.SelectionChanged += (_, _) => ShowMembers();

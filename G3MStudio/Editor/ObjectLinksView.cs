@@ -5,6 +5,7 @@ using G3MLib.DataFile;
 using G3MLib.DataFile.Models;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Explorer;
+using G3MStudio.Core.Settings;
 using G3MStudio.Localization;
 using G3MStudio.Rooms;
 using G3MStudio.Theme;
@@ -41,7 +42,7 @@ public sealed class ObjectLinksView : Grid
         ToolTip.SetTip(_preview, Loc.Current["editors.object.previewTip"]);
         var left = new StackPanel { Spacing = 6, Margin = new Thickness(4, 0, 0, 0), Children = { _rows, _message, _player } };
         SetColumn(left, 2);
-        var splitter = new GridSplitter { Name = "ObjectPreviewSplitter", Width = 5, ResizeDirection = GridResizeDirection.Columns, Background = Avalonia.Media.Brushes.Transparent };
+        var splitter = new GridSplitter { Name = "ObjectPreviewSplitter", Width = UiSizing.Grip, ResizeDirection = GridResizeDirection.Columns, Background = Avalonia.Media.Brushes.Transparent };
         ToolTip.SetTip(splitter, Loc.Current["fonts.dragResize"]);
         SetColumn(splitter, 1);
         _previewBox.Children.Add(_preview);

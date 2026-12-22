@@ -58,6 +58,13 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         Docking.Changed += SaveView;
         Docking.Opened += tab => { if (!_restoring) EditQuick(q => q.Touch(tab.Key)); };
         DockHost.AddHandler(ContextRequestedEvent, OnDockContext, RoutingStrategies.Tunnel);
+        if (AppCommands.Mobile)
+        {
+            // A finger needs more than the 20 px strips of the desktop.
+            (WorkArea.ColumnDefinitions[0].Width, WorkArea.ColumnDefinitions[2].Width, WorkArea.RowDefinitions[1].Height) = (new GridLength(24), new GridLength(24), new GridLength(24));
+            (FoldLeft.MinHeight, FoldRight.MinHeight, FoldBottom.Height, FoldBottom.Width) = (96, 96, 24, 96);
+        }
+
         FoldLeft.Click += (_, _) => Registry?.Execute("dock.toggleLeft");
         FoldRight.Click += (_, _) => Registry?.Execute("dock.toggleRight");
         FoldBottom.Click += (_, _) => Registry?.Execute("dock.toggleBottom");

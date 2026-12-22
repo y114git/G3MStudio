@@ -1,5 +1,10 @@
 using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using G3MStudio.Core.Navigation;
 
 namespace G3MStudio.Tests;
@@ -76,4 +81,35 @@ public sealed class GoToAsyncTests(ITestOutputHelper output)
             Assert.Equal("obj_17", chosen?.Name);
         });
     }
+
+    [Fact]
+    public Task ANarrowBoxShowsOnlyTheListAndATapOpensTheEntry() => HeadlessApp.Run(() =>
+    {
+        var box = new GoToWindow(_ => Entries(3), _ => Task.FromResult("")) { Width = 880 };
+        GoToEntry? chosen = null;
+        box.Chosen += (entry, _) => chosen = entry;
+        box.Show();
+        var results = box.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "Results");
+        var preview = box.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "PreviewScroll");
+        Tap(1);
+        Assert.True(preview.IsVisible);
+        Assert.Null(chosen);
+
+        box.Width = 330;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(preview.IsVisible);
+        Assert.True(results.Bounds.Width > 290, $"{results.Bounds.Width}");
+        Tap(2);
+        Assert.Equal("obj_2", chosen?.Name);
+
+        void Tap(int index)
+        {
+            Dispatcher.UIThread.RunJobs();
+            var row = results.ContainerFromIndex(index)!;
+            var at = row.TranslatePoint(new Point(40, row.Bounds.Height / 2), box)!.Value;
+            box.MouseDown(at, MouseButton.Left);
+            box.MouseUp(at, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
 }

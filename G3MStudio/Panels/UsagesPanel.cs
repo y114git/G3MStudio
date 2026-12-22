@@ -41,19 +41,16 @@ public sealed class UsagesPanel : UserControl
         _list.PropertyChanged += (_, e) => { if (e.Property == ItemsControl.ItemsSourceProperty) _export.IsVisible = e.NewValue is System.Collections.ICollection { Count: > 0 }; };
         var layout = new DockPanel { Margin = new Avalonia.Thickness(8) };
         DockPanel.SetDock(_status, Avalonia.Controls.Dock.Top);
-        DockPanel.SetDock(_remove, Avalonia.Controls.Dock.Top);
-        DockPanel.SetDock(_exclude, Avalonia.Controls.Dock.Top);
-        DockPanel.SetDock(_export, Avalonia.Controls.Dock.Top);
+        var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Margin = new Avalonia.Thickness(0, 8), Children = { _remove, _exclude, _export } };
+        DockPanel.SetDock(buttons, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(_note, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(_excludeNote, Avalonia.Controls.Dock.Top);
         DockPanel.SetDock(_empty, Avalonia.Controls.Dock.Top);
         layout.Children.Add(_status);
         layout.Children.Add(_empty);
         layout.Children.Add(_note);
-        layout.Children.Add(_remove);
-        layout.Children.Add(_exclude);
         layout.Children.Add(_excludeNote);
-        layout.Children.Add(_export);
+        layout.Children.Add(buttons);
         layout.Children.Add(_list);
         Content = layout;
     }

@@ -27,6 +27,9 @@ internal static class DialogFrame
     private static readonly AttachedProperty<Func<bool>?> DirtyProperty = AvaloniaProperty.RegisterAttached<Window, Window, Func<bool>?>("Dirty");
     private static readonly AttachedProperty<string?> DiscardMessageProperty = AvaloniaProperty.RegisterAttached<Window, Window, string?>("DiscardMessage");
 
+    /// <summary>The MinHeight a window of a phone asked for: the screen sets its size, so its own MinHeight is always 0 there.</summary>
+    internal static readonly AttachedProperty<double> LeastHeightProperty = AvaloniaProperty.RegisterAttached<Window, Window, double>("LeastHeight");
+
     /// <summary>A button of the action row. Primary and Normal buttons mark the close that follows as intended, so a guarded dialog does not ask about it.</summary>
     public static Button Action(Window window, string text, string name, Action click, DialogRole role = DialogRole.Normal) =>
         Wire(window, new Button { Content = text, Name = name }, click, role);
@@ -126,6 +129,10 @@ internal static class DialogFrame
     /// <summary>Puts the frame in the window and, when <paramref name="dirty"/> is given, asks before a close would lose what was typed.</summary>
     public static void Show(Window window, Control content, IEnumerable<Control> actions, Control? status = null, DialogScroll scroll = DialogScroll.None, Func<bool>? dirty = null)
     {
+        // A phone on its side is lower than the least height the dialog asks for: the content keeps that height (less the action row) and scrolls, or its rows overlap.
+        var least = Math.Max(window.MinHeight, window.GetValue(LeastHeightProperty)) - ActionRowHeight;
+        if (Core.Commands.AppCommands.Mobile && scroll == DialogScroll.None && content is Panel && window.SizeToContent == SizeToContent.Manual && least > 0)
+            content = new Docking.MinSizeScroller(content, 0, least);
         window.Content = Build(content, actions, status, scroll);
         if (dirty is not null) Guard(window, dirty);
     }
@@ -265,6 +272,8 @@ internal static class DialogFrame
             }
         }
     }
+
+    private const double ActionRowHeight = 80;
 
     // Below this much room beside its label, a field moves under the label instead.
     private const double FormFieldWidth = 120;

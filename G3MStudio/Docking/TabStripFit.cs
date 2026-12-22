@@ -25,10 +25,15 @@ internal static class TabStripFit
         Wired.Add(strip, strip);
         scroll.ScrollChanged += (_, _) => Mark(strip, scroll);
         if (strip is SelectingItemsControl selecting)
-            selecting.SelectionChanged += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            void Show() => Dispatcher.UIThread.Post(() =>
             {
                 if (selecting.SelectedItem is { } chosen && selecting.ContainerFromItem(chosen) is { } container) container.BringIntoView();
             }, DispatcherPriority.Loaded);
+            selecting.SelectionChanged += (_, _) => Show();
+            scroll.SizeChanged += (_, _) => Show(); // a side panel opened, the window made smaller, a phone turned
+        }
+
         return true;
     }
 

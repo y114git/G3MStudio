@@ -3,11 +3,14 @@ using Avalonia.Layout;
 
 namespace G3MStudio.Theme;
 
-/// <summary>A side column the user can drag wider or narrower: its width is remembered by key until the app closes, and a hidden side takes no room.</summary>
-public sealed record SideColumn(Control Content, string Key, double Width, double Min, bool OnLeft = false);
+/// <summary>A side column the user can drag wider or narrower: its width is remembered by key until the app closes, and a hidden side takes no room.
+/// With <paramref name="Under"/> it goes under the centre at that height where a phone held upright is too narrow for both.</summary>
+public sealed record SideColumn(Control Content, string Key, double Width, double Min, bool OnLeft = false, double Under = 0);
 
 public static class SideSplit
 {
+    private const double NarrowWidth = 400;
+
     private static readonly Dictionary<string, double> Widths = [];
 
     /// <summary>The widths dragged so far, by key.</summary>
@@ -18,6 +21,8 @@ public static class SideSplit
     {
         public SideColumn Side { get; } = side;
         public double Wanted { get; set; } = Widths.GetValueOrDefault(side.Key, side.Width);
+        public bool IsUnder { get; set; }
+        public GridSplitter? Splitter { get; set; }
         public ColumnDefinition Column { get; } = new(Widths.GetValueOrDefault(side.Key, side.Width), GridUnitType.Pixel) { MinWidth = side.Min };
     }
 
@@ -47,8 +52,10 @@ public static class SideSplit
         // A side column is a fixed pixel width: in a narrow window it gives way so the centre keeps its minimum, and it grows back toward its wanted width when room returns.
         void Fit()
         {
-            var visible = states.Values.Where(st => st.Side.Content.IsVisible).ToList();
-            var room = grid.Bounds.Width - Math.Max(120, centreShare * grid.Bounds.Width) - 5 * visible.Count;
+            if (Core.Commands.AppCommands.Mobile && grid.Bounds.Width > 0)
+                foreach (var st in states.Values.Where(st => st.Side.Under > 0)) GoUnder(grid, st, Grid.GetColumn(centre), grid.Bounds.Width < NarrowWidth);
+            var visible = states.Values.Where(st => st.Side.Content.IsVisible && !st.IsUnder).ToList();
+            var room = grid.Bounds.Width - Math.Max(120, centreShare * grid.Bounds.Width) - Core.Settings.UiSizing.Grip * visible.Count;
             if (visible.Count == 0 || room <= 0) return;
             // Every side keeps its minimum first; what is left over is shared in proportion to how much more each side wants.
             var totalMin = visible.Sum(st => st.Side.Min);
@@ -78,6 +85,21 @@ public static class SideSplit
         return grid;
     }
 
+    private static void GoUnder(Grid grid, State state, int centre, bool under)
+    {
+        if (under == state.IsUnder) return;
+        state.IsUnder = under;
+        var (side, column) = (state.Side, state.Column);
+        if (grid.RowDefinitions.Count == 0) grid.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Star));
+        if (under) grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        else grid.RowDefinitions.RemoveAt(grid.RowDefinitions.Count - 1);
+        Grid.SetRow(side.Content, under ? grid.RowDefinitions.Count - 1 : 0);
+        Grid.SetColumn(side.Content, under ? centre : grid.ColumnDefinitions.IndexOf(column));
+        side.Content.Height = under ? side.Under : double.NaN;
+        state.Splitter?.IsVisible = !under && side.Content.IsVisible;
+        (column.MinWidth, column.Width) = under || !side.Content.IsVisible ? (0, new GridLength(0)) : (side.Min, new GridLength(state.Wanted));
+    }
+
     private static void AddSide(Grid grid, State state, int index, Action fit)
     {
         var side = state.Side;
@@ -88,7 +110,7 @@ public static class SideSplit
         side.Content.PropertyChanged += (_, e) =>
         {
             if (e.Property != Avalonia.Visual.IsVisibleProperty) return;
-            if (side.Content.IsVisible)
+            if (side.Content.IsVisible && !state.IsUnder)
             {
                 (column.MinWidth, column.Width) = (side.Min, new GridLength(state.Wanted));
                 fit();
@@ -102,13 +124,14 @@ public static class SideSplit
     {
         var side = state.Side;
         grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-        var splitter = new GridSplitter { Width = 5, VerticalAlignment = VerticalAlignment.Stretch, ResizeDirection = GridResizeDirection.Columns, IsVisible = side.Content.IsVisible };
+        var splitter = new GridSplitter { Width = Core.Settings.UiSizing.Grip, VerticalAlignment = VerticalAlignment.Stretch, ResizeDirection = GridResizeDirection.Columns, IsVisible = side.Content.IsVisible };
         Grid.SetColumn(splitter, index);
         grid.Children.Add(splitter);
         side.Content.PropertyChanged += (_, e) =>
         {
-            if (e.Property == Avalonia.Visual.IsVisibleProperty) splitter.IsVisible = side.Content.IsVisible;
+            if (e.Property == Avalonia.Visual.IsVisibleProperty) splitter.IsVisible = side.Content.IsVisible && !state.IsUnder;
         };
+        state.Splitter = splitter;
         // The width the user dragged to is the one remembered and the one the side grows back to.
         splitter.DragCompleted += (_, _) =>
         {

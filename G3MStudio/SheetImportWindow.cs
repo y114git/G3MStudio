@@ -58,7 +58,17 @@ public sealed class SheetImportWindow : Window
         _replace.IsCheckedChanged += (_, _) => Refresh();
         Closed += (_, _) => _debounce.Stop();
         var body = new StackPanel { Spacing = 8 };
-        if (!_gif)
+        var mobile = Core.Commands.AppCommands.Mobile;
+        if (!_gif && mobile)
+        {
+            // Two boxes in a row are wider than a phone held upright.
+            static (string Label, Control Field) Row(string label, Control field) => (Loc.Current[label], field);
+            body.Children.Add(_mode);
+            body.Children.Add(DialogFrame.Form(
+                Row("sprites.sheetColumns", _columns), Row("sprites.sheetRows", _rows), Row("sprites.sheetFrameWidth", _width), Row("sprites.sheetFrameHeight", _height),
+                Row("sprites.sheetOffsetX", _offsetX), Row("sprites.sheetOffsetY", _offsetY), Row("sprites.sheetGapX", _gapX), Row("sprites.sheetGapY", _gapY), Row("sprites.sheetCount", _count)));
+        }
+        else if (!_gif)
         {
             var fields = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
             for (var c = 0; c < 4; c++) fields.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
@@ -80,7 +90,7 @@ public sealed class SheetImportWindow : Window
             Flush();
             if (_ok.IsEnabled) Close(true);
         }, DialogRole.Primary);
-        DialogFrame.Show(this, body, [_ok, DialogFrame.Cancel(this, () => Close(false), "SheetCancel")], scroll: DialogScroll.Both,
+        DialogFrame.Show(this, body, [_ok, DialogFrame.Cancel(this, () => Close(false), "SheetCancel")], scroll: mobile ? DialogScroll.Vertical : DialogScroll.Both,
             dirty: DialogFrame.Snapshot(_mode, _columns, _rows, _width, _height, _count, _offsetX, _offsetY, _gapX, _gapY, _replace));
     }
 

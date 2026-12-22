@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using G3MLib.DataFile.Models;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Explorer;
+using G3MStudio.Core.Settings;
 using G3MStudio.Localization;
 
 namespace G3MStudio.Editor;
@@ -41,7 +42,7 @@ public sealed partial class ObjectEventsView : StackPanel
         {
             // The pane and its splitter appear with the first code shown; before that the list has the whole width.
             var side = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star) { MinWidth = 120 }, new ColumnDefinition(GridLength.Auto), _paneColumn } };
-            _splitter = new GridSplitter { Width = 5, VerticalAlignment = VerticalAlignment.Stretch, ResizeDirection = GridResizeDirection.Columns, IsVisible = false };
+            _splitter = new GridSplitter { Width = UiSizing.Grip, VerticalAlignment = VerticalAlignment.Stretch, ResizeDirection = GridResizeDirection.Columns, IsVisible = false };
             Grid.SetColumn(_splitter, 1);
             Grid.SetColumn(_pane, 2);
             _paneColumn.Width = new GridLength(0);

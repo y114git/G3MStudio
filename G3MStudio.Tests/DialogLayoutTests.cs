@@ -29,7 +29,18 @@ public sealed class DialogLayoutTests
     [InlineData(100, "ko")]
     [InlineData(100, "zh_cn")]
     [InlineData(100, "zh_tw")]
-    public async Task EveryDialogKeepsItsButtonsInViewAndItsContentReachable(int scale, string language)
+    public Task EveryDialogKeepsItsButtonsInViewAndItsContentReachable(int scale, string language) => Check(scale, language, 0, 0);
+
+    /// <summary>What the safe area of a phone leaves a page, held upright and on its side.</summary>
+    [Theory]
+    [InlineData("en", 360, 700)]
+    [InlineData("en", 740, 300)]
+    [InlineData("ru", 360, 700)]
+    [InlineData("ru", 740, 300)]
+    [InlineData("ja", 360, 700)]
+    public Task EveryDialogFitsAPhone(string language, int width, int height) => Check(100, language, width, height);
+
+    private static async Task Check(int scale, string language, int phoneWidth, int phoneHeight)
     {
         using var dir = new TempDir();
         var shots = Path.Combine(Corpus.Shots, "dialogs");
@@ -37,13 +48,16 @@ public sealed class DialogLayoutTests
         var problems = new List<string>();
         await HeadlessApp.Run(async () =>
         {
+            var phone = phoneWidth > 0;
+            Core.Commands.AppCommands.PretendMobile = phone;
+            if (phone) Core.Settings.UiSizing.FitScreen(phoneWidth, phoneHeight);
             var owner = TabsWorkspaceTests.NewWindow(dir);
             try
             {
                 var file = Corpus.Files(Corpus.Fixtures).First();
                 await owner.OpenAsync(file);
                 var workspace = owner.Workspaces.Current!;
-                owner.Workspaces.Settings.Update(x => x with { UiScale = scale });
+                owner.Workspaces.Settings.Update(x => x with { UiScale = scale, Density = phone ? Core.Settings.UiSizing.Touch : x.Density });
                 Loc.Current.SetLanguage(language);
                 var room = workspace.Data.Rooms.OrderByDescending(r => r.GameObjects.Count).First();
                 var entry = workspace.Data.Code[0].Name.Content!;
@@ -104,14 +118,54 @@ public sealed class DialogLayoutTests
                     ("UtmtAsk", () => Ask(() => ProjectDialogs.AskUtmtAsync(owner, UtmtImportUiTests.SampleInfo(wide), @"C:\Users\someone\Documents\Mods\my mod-g3m", true))),
                     ("UtmtReport", () => Ask(() => ProjectDialogs.ShowUtmtReportAsync(owner, UtmtImportUiTests.SampleReport(wide)))),
                 };
+                if (phone)
+                {
+                    var host = new Core.Plugins.PluginHost(new UserData(dir.File("plugin-user")), new Core.Commands.CommandRegistry(), () => null, (_, _) => { });
+                    var sprite = workspace.Data.Sprites[0].Name.Content!;
+                    cases =
+                    [
+                        .. cases,
+                        ("AudioGroups", () => new GroupsWindow(workspace, true)),
+                        ("Plugins", () => new PluginsWindow(host, (_, _) => Task.FromResult(true))),
+                        ("Repack", () => new RepackWindow([], new Core.Settings.RepackChoices(), (_, _, _, _) => new TaskCompletionSource<G3MLib.DataFile.Util.RepackPlan>().Task)),
+                        ("Feedback", () => new FeedbackWindow(true, (_, _, _) => true)),
+                        ("CopyTo", () => new CopyToWindow(workspace, workspace, [("sprites", sprite)])),
+                        ("DeadResources", () => new DeadResourcesWindow(new Nicknames(), () => Task.FromResult<IReadOnlyList<DeadResource>>([]), _ => Task.FromResult<string?>(null))),
+                        ("ImageToTiles", () => new ImageToTilesWindow(room, [], () => Task.FromResult<string?>(null))),
+                        ("ImportFrom", () => new ImportFromWindow(workspace)),
+                        ("DiskChanged", () => new DiskChangedWindow("data.win")),
+                        ("ReplaceSize", () => new ReplaceSizeWindow(64, 48, 32, 32, true, (32, 32))),
+                        ("Transfer", () => new TransferWindow()),
+                        ("Privacy", () => new PrivacyInfoWindow()),
+                        ("Rename", () => new RenameWindow("spr_old", _ => null)),
+                        ("ImageChanges", () => new ImageChangesWindow("spr_old")),
+                        ("Diff", () => new Mods.DiffWindow(owner, workspace, workspace, new Core.ModPack.DiffResult([new Core.ModPack.DiffItem("sprites", sprite, Core.ModPack.ChangeKind.Changed, "a", "b")]), new Core.Settings.DiffOptions())),
+                    ];
+                }
+
                 foreach (var (name, make) in cases)
                 {
                     var tag = $"{name} {scale}% {language}";
                     var dialog = make();
                     if (!dialog.IsVisible) dialog.Show(owner);
+                    if (phone)
+                    {
+                        // As the shell shows it: a page fills the screen; one that sizes to its content is a card as wide as the screen less its margins, scrolled when it is taller.
+                        var card = dialog.SizeToContent != SizeToContent.Manual;
+                        (dialog.MinWidth, dialog.MinHeight, dialog.MaxWidth) = (0, 0, double.PositiveInfinity);
+                        if (card) (dialog.SizeToContent, dialog.Width) = (SizeToContent.Height, phoneWidth - 42);
+                        else (dialog.Width, dialog.Height) = (phoneWidth, phoneHeight);
+                    }
+
                     await Settle();
                     problems.AddRange(Audit(dialog).Concat(LayoutAudit.CutText(dialog)).Concat(LayoutAudit.ClippedText(dialog)).Select(p => $"{tag}: {p}"));
-                    Shoot(dialog, Path.Combine(shots, $"{name}-{scale}-{language}.png"));
+                    Shoot(dialog, Path.Combine(shots, $"{name}-{scale}-{language}{(phone ? "-" + phoneWidth : "")}.png"));
+                    if (phone)
+                    {
+                        dialog.Close();
+                        await Settle();
+                        continue;
+                    }
 
                     // The smallest the dialog can be made: a window that sizes itself is limited in height, any other is set to its minimum.
                     if (dialog.SizeToContent != SizeToContent.Manual) dialog.MaxHeight = Math.Max(dialog.MinHeight, 220 * scale / 100.0);
@@ -127,6 +181,8 @@ public sealed class DialogLayoutTests
             {
                 Loc.Current.SetLanguage("en");
                 owner.Close();
+                Core.Commands.AppCommands.PretendMobile = false;
+                Core.Settings.UiSizing.ScreenFit = double.PositiveInfinity;
             }
         });
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems.Distinct()));

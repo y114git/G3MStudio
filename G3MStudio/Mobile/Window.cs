@@ -43,7 +43,11 @@ public class Window : ContentControl
         MinWidthProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => 0));
         // A field the desktop code gives a minimum wider than a phone would run off the card instead of shrinking.
         MinWidthProperty.OverrideMetadata<Control>(new StyledPropertyMetadata<double>(coerce: (_, v) => Math.Min(v, Core.Settings.UiSizing.ScreenFit)));
-        MinHeightProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (_, _) => 0));
+        MinHeightProperty.OverrideMetadata<Window>(new StyledPropertyMetadata<double>(coerce: (window, v) =>
+        {
+            window.SetValue(G3MStudio.Theme.DialogFrame.LeastHeightProperty, v); // the frame keeps the content that high and scrolls it
+            return 0;
+        }));
     }
 
     public string? Title { get => GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
@@ -125,19 +129,20 @@ public class Window : ContentControl
         Owner = owner;
         IsOpen = true;
         shell.Add(this);
-        // Opened follows the window into the visual tree, as on the desktop where it follows the window onto the screen.
-        if (TopLevel.GetTopLevel(this) is not null) RaiseOpened();
+        // Opened follows the first layout, as on the desktop where it follows the window onto the screen: before it, a field of the window cannot take focus.
+        if (TopLevel.GetTopLevel(this) is not null) Avalonia.Threading.Dispatcher.UIThread.Post(RaiseOpened, Avalonia.Threading.DispatcherPriority.Loaded);
         else AttachedToVisualTree += OnFirstAttach;
     }
 
     private void OnFirstAttach(object? sender, VisualTreeAttachmentEventArgs e)
     {
         AttachedToVisualTree -= OnFirstAttach;
-        RaiseOpened();
+        Avalonia.Threading.Dispatcher.UIThread.Post(RaiseOpened, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     private void RaiseOpened()
     {
+        if (!IsOpen) return; // closed before it showed
         OnOpened(EventArgs.Empty);
         RaiseEvent(new RoutedEventArgs(WindowOpenedEvent, this));
         GainFocus();
