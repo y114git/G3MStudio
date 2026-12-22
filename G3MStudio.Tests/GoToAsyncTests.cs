@@ -98,6 +98,9 @@ public sealed class GoToAsyncTests(ITestOutputHelper output)
         box.Width = 330;
         Dispatcher.UIThread.RunJobs();
         Assert.False(preview.IsVisible);
+        box.Text = "obj"; // new results do not bring the preview back
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(preview.IsVisible);
         Assert.True(results.Bounds.Width > 290, $"{results.Bounds.Width}");
         Tap(2);
         Assert.Equal("obj_2", chosen?.Name);

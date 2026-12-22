@@ -145,7 +145,7 @@ public class Window : ContentControl
         if (!IsOpen) return; // closed before it showed
         OnOpened(EventArgs.Empty);
         RaiseEvent(new RoutedEventArgs(WindowOpenedEvent, this));
-        GainFocus();
+        if (IsActive) GainFocus(); // not when another page opened over it meanwhile
     }
 }
 

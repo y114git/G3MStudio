@@ -165,6 +165,21 @@ public sealed class PhoneLayoutTests
         window.Height = 360;
         await Settle(window);
         Assert.Equal(Top("SettingsClose"), Top("SettingsSearch"), 6.0);
+
+        // At no height between the two does the page switch back and forth.
+        var layout = Named<ListBox>(window, "SettingsNav").GetVisualParent<DockPanel>()!;
+        var sizes = 0;
+        layout.SizeChanged += (_, _) => sizes++;
+        for (var height = 420; height <= 640; height += 8)
+        {
+            window.Height = height;
+            await Settle(window);
+            sizes = 0;
+            layout.InvalidateMeasure();
+            await Settle(window);
+            Assert.Equal(0, sizes);
+            Assert.Equal(layout.Bounds.Height + layout.Margin.Top < UiSizing.OnePageBelow, Math.Abs(Top("SettingsClose") - Top("SettingsSearch")) < 6);
+        }
     });
 
     [Fact]

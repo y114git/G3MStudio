@@ -355,8 +355,8 @@ public sealed partial class SettingsPage : UserControl
         var (header, search) = ((DockPanel)pinned.Children[0], pinned.Children[1]);
         layout.SizeChanged += (_, e) =>
         {
-            // A phone on its side: the search takes the place of the title, or the two rows would leave half of the page to the settings.
-            var low = e.NewSize.Height < UiSizing.OnePageBelow && e.NewSize.Width >= NarrowWidth;
+            // A phone on its side: the search takes the place of the title, or the two rows would leave half of the page to the settings. The margin changes with it, so it counts: the page would switch back and forth.
+            var low = e.NewSize.Height + layout.Margin.Top < UiSizing.OnePageBelow && e.NewSize.Width >= NarrowWidth;
             if (low != header.Children.Contains(search))
             {
                 (low ? pinned : (Panel)header).Children.Remove(search);

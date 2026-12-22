@@ -43,9 +43,11 @@ public partial class ExplorerView
             if (List.AutoScrollToSelectedItem)
             {
                 List.AutoScrollToSelectedItem = false;
+                _headingChosen = true;
                 void Resume(object? sender, SelectionChangedEventArgs args)
                 {
                     List.SelectionChanged -= Resume;
+                    _headingChosen = false;
                     List.AutoScrollToSelectedItem = _shown;
                 }
 
@@ -79,8 +81,12 @@ public partial class ExplorerView
     // Whether any part of the list is on screen. In a folded panel no row ever fills the empty view, so a scroll to the selection would build every row of the list (minutes for a large game).
     private bool _shown = true;
 
+    // The menu of the pinned heading selected the heading in the list, which is not to be scrolled to.
+    private bool _headingChosen;
+
     private void FollowSelection()
     {
+        if (_headingChosen) return;
         List.AutoScrollToSelectedItem = _shown;
         if (!_shown || List.SelectedIndex < 0) return;
         List.ScrollIntoView(List.SelectedIndex);

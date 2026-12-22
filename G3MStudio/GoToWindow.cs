@@ -52,6 +52,7 @@ public sealed class GoToWindow : Window
     private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(50);
     private CancellationTokenSource? _searchCts;
     private bool _closed;
+    private bool _wide = true;
 
     /// <summary>The search of the last key; completes when its results are shown.</summary>
     public Task Searched { get; private set; } = Task.CompletedTask;
@@ -77,9 +78,10 @@ public sealed class GoToWindow : Window
         grid.SizeChanged += (_, e) =>
         {
             if (!e.WidthChanged) return;
-            right.IsVisible = e.NewSize.Width >= 480;
-            grid.ColumnDefinitions[1].Width = right.IsVisible ? GridLength.Star : new GridLength(0);
-            grid.ColumnSpacing = right.IsVisible ? gap : 0;
+            _wide = e.NewSize.Width >= 480;
+            right.IsVisible = _wide && Items.Count > 0;
+            grid.ColumnDefinitions[1].Width = _wide ? GridLength.Star : new GridLength(0);
+            grid.ColumnSpacing = _wide ? gap : 0;
         };
         _previewText.FontFamily = Editor.EditorOptions.Family ?? (Avalonia.Media.FontFamily?)Application.Current?.FindResource("Font.Code") ?? Avalonia.Media.FontFamily.Default;
         Avalonia.Automation.AutomationProperties.SetName(_input, Title);
@@ -103,7 +105,7 @@ public sealed class GoToWindow : Window
         _results.DoubleTapped += (_, _) => Choose(GoToMode.Open);
         _results.Tapped += (_, e) =>
         {
-            if (!right.IsVisible && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(true) is not null) Choose(GoToMode.Open);
+            if (!_wide && (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(true) is not null) Choose(GoToMode.Open);
         };
         Opened += (_, _) =>
         {
@@ -232,7 +234,7 @@ public sealed class GoToWindow : Window
         // With nothing to list, the hint takes the whole width instead of a bare list and half a column.
         var bare = items.Count == 0;
         _results.IsVisible = !bare;
-        _previewScroll.IsVisible = !bare;
+        _previewScroll.IsVisible = _wide && !bare;
         Grid.SetColumnSpan(_left, bare ? 2 : 1);
         _empty.Text = none ? Loc.Current.Format("palette.empty", ("text", text)) + "\n" + prefixes : prefixes;
         if (items.Count == 0) _previewText.Text = "";
