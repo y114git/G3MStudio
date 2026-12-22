@@ -828,7 +828,8 @@
       "title": "Desactivar proyecto",
       "message": "¿Conservar el proyecto (archivado, se puede volver a activar) o eliminarlo para liberar espacio en disco? El archivo de datos no se toca.",
       "keep": "Conservar proyecto",
-      "delete": "Eliminar proyecto"
+      "delete": "Eliminar proyecto",
+      "failed": "No se pudo eliminar la carpeta del proyecto: {reason}"
     },
     "working": "Trabajando en {name}...",
     "merged": "Los cambios externos se combinaron en {name}.",

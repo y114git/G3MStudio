@@ -226,9 +226,19 @@ public partial class MainWindow
         }
 
         if (await ProjectDialogs.AskDisableAsync(this) is not { } delete) return;
-        Workspaces.Projects.Disable(workspace, delete);
-        BindGit();
+        var deleting = Task.CompletedTask;
+        if (delete) deleting = Workspaces.Projects.DisableAndDeleteAsync(workspace);
+        else Workspaces.Projects.Disable(workspace);
+        BindGit(); // lets go of the project folder
         UpdateTexts();
+        try
+        {
+            await deleting;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("project.disable.failed", ("reason", e.Message)));
+        }
     }
 
     private void BindGit()
@@ -339,7 +349,7 @@ public partial class MainWindow
 
         if (choice == ExternalChange.KeepBoth)
         {
-            Workspaces.Projects.Disable(workspace, deleteProject: false);
+            Workspaces.Projects.Disable(workspace);
             UpdateTexts();
             return;
         }

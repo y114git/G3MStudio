@@ -10,7 +10,7 @@ namespace G3MStudio.Tests;
 
 public sealed class ProjectWindowTests
 {
-    private static async Task Settle(Func<bool> done)
+    private static async Task Settle(Func<bool> done, Func<string>? state = null)
     {
         for (var i = 0; i < 2000 && !done(); i++) // up to 20 s: a project sync on the slowest CI runner takes several seconds
         {
@@ -18,7 +18,7 @@ public sealed class ProjectWindowTests
             await Task.Delay(10);
         }
 
-        Assert.True(done(), "did not settle");
+        Assert.True(done(), "did not settle: " + state?.Invoke());
     }
 
     private static string StateText(MainWindow window)
@@ -59,20 +59,20 @@ public sealed class ProjectWindowTests
                 workspace.Edit(new EditCodeCommand("gml_Script_probe", "return 2;"));
                 Assert.Equal("Changes not synced to data file: 1", StateText(window));
                 Assert.True(window.Registry.Execute("project.sync"));
-                await Settle(() => StateText(window) == "Synced");
+                await Settle(() => StateText(window) == "Synced", () => StateText(window) + ": " + string.Join(" | ", window.Notifications.History.Select(n => n.Text)));
                 Assert.Contains(window.Notifications.History, n => n.Text.StartsWith("Saved", StringComparison.Ordinal));
 
                 // Save with the default autosync (On Save) writes the project and the data file.
                 workspace.Edit(new EditCodeCommand("gml_Script_probe", "return 3;"));
                 window.SaveAsker = _ => Task.FromResult<(bool? Sync, bool Remember)?>((true, false));
                 Assert.True(window.Registry.Execute("file.save"));
-                await Settle(() => StateText(window) == "Synced");
+                await Settle(() => StateText(window) == "Synced", () => StateText(window) + ": " + string.Join(" | ", window.Notifications.History.Select(n => n.Text)));
                 Assert.False(workspace.IsDirty);
 
                 // The state item itself syncs.
                 workspace.Edit(new EditCodeCommand("gml_Script_probe", "return 4;"));
                 window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ProjectButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                await Settle(() => StateText(window) == "Synced");
+                await Settle(() => StateText(window) == "Synced", () => StateText(window) + ": " + string.Join(" | ", window.Notifications.History.Select(n => n.Text)));
                 Assert.Equal(3, workspace.Project!.Snapshots.List().Count);
             }
             finally
@@ -106,7 +106,7 @@ public sealed class ProjectWindowTests
                 Assert.Equal(dir.File("chosen"), window.Workspaces.Projects.Registry.RememberedRoot);
 
                 // Cancel in the question leaves Direct mode.
-                window.Workspaces.Projects.Disable(window.Workspaces.Current, deleteProject: true);
+                await window.Workspaces.Projects.DisableAndDeleteAsync(window.Workspaces.Current);
                 window.Workspaces.Projects.Registry.RememberRoot(null);
                 window.Registry.SetContext(Core.Commands.AppCommands.ProjectOff, true); // the service call above skips the window's refresh
                 window.Registry.Execute("project.enable");
@@ -238,7 +238,7 @@ public sealed class ProjectWindowTests
                 Dispatcher.UIThread.RunJobs();
                 Click(window.OwnedWindows.Single(), "Delete");
                 await Settle(() => window.Workspaces.Current!.Project is null);
-                Assert.False(Directory.Exists(folder));
+                await Settle(() => !Directory.Exists(folder));
                 Assert.True(File.Exists(path));
                 Assert.Equal("Enable project", StateText(window));
             }

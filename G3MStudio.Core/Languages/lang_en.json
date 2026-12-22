@@ -828,7 +828,8 @@
       "title": "Disable project",
       "message": "Keep the project (archived, it can be enabled again) or delete it to free disk space? The data file is not touched.",
       "keep": "Keep project",
-      "delete": "Delete project"
+      "delete": "Delete project",
+      "failed": "Could not delete the project folder: {reason}"
     },
     "working": "Working on {name}...",
     "merged": "Merged the outside changes into {name}.",

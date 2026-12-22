@@ -99,7 +99,7 @@ public sealed partial class ProjectLink
             SaveBase();
             ProcessMemory.Reclaim(blocking: true); // what the export decoded and encoded is garbage now; the next phase starts from the size of the data
             return 0;
-        }, cancellationToken);
+        }, cancellationToken, repeatable: true);
 
     /// <summary>Autosave: writes the resources changed since the last write. Returns how many resources were written.</summary>
     public async Task<int> SaveToProjectAsync(CancellationToken cancellationToken = default)
@@ -131,7 +131,7 @@ public sealed partial class ProjectLink
                     // shortcut: stamped after the write, so a change made outside during the write itself waits for the next one; record per-file hashes if that shows up.
                     Know(DateTime.UtcNow);
                     return written;
-                }, cancellationToken);
+                }, cancellationToken, repeatable: true);
             }
         }
         catch (OperationCanceledException)
@@ -190,12 +190,16 @@ public sealed partial class ProjectLink
             _registry.Put(Record);
             DataFileChanged = false;
             var identity = _workspace.Identity;
-            await Task.Run(() =>
+            await WhenFree(() => Task.Run(() =>
             {
                 // Nothing to write: the call only records the new data file as the base file. A delta project keeps the game's own file as its base.
-                using (_workspace.Lock.Read()) G3MProjectService.Update(_workspace.Data, Folder, IsDelta ? null : identity.Path, UpdateOptions([]));
+                using (_workspace.Lock.Read()) return G3MProjectService.Update(_workspace.Data, Folder, IsDelta ? null : identity.Path, UpdateOptions([]));
+            }), CancellationToken.None);
+            await WhenFree(() => Task.Run(() =>
+            {
                 RecordSync("sync");
-            }, CancellationToken.None);
+                return 0;
+            }), CancellationToken.None);
             return result;
         }
         finally
@@ -322,7 +326,7 @@ public sealed partial class ProjectLink
         Changed?.Invoke();
     }
 
-    private async Task<T> Exclusive<T>(Func<T> work, CancellationToken cancellationToken)
+    private async Task<T> Exclusive<T>(Func<T> work, CancellationToken cancellationToken, bool repeatable = false)
     {
         if (IsBusy) throw new InvalidOperationException("The project is busy.");
         _workspace.HoldEdits();
@@ -333,10 +337,7 @@ public sealed partial class ProjectLink
             await _workspace.TemporaryChange.WaitAsync(cancellationToken);
             try
             {
-                return await Task.Run(() =>
-                {
-                    using (_workspace.Lock.Read()) return work();
-                }, cancellationToken);
+                return repeatable ? await WhenFree(Run, cancellationToken) : await Run();
             }
             finally
             {
@@ -348,6 +349,24 @@ public sealed partial class ProjectLink
             IsBusy = false;
             _workspace.ReleaseEdits();
             Changed?.Invoke();
+        }
+
+        Task<T> Run() => Task.Run(() =>
+        {
+            using (_workspace.Lock.Read()) return work();
+        }, cancellationToken);
+    }
+
+    // A virus scan, an indexer or a sync client often holds a fresh project file for a moment. The library puts the folder back when a write fails, so the write can be done again.
+    internal static async Task<T> WhenFree<T>(Func<Task<T>> write, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try { return await write(); }
+            catch (Exception e) when (attempt < 5 && (e is UnauthorizedAccessException || e is IOException io && (Journal.IsHeld(io) || OperatingSystem.IsWindows() && (io.HResult & 0xFFFF) is 145 or 1175))) // a folder not empty yet, a file that cannot be replaced yet
+            {
+                await Task.Delay(300, cancellationToken);
+            }
         }
     }
 
