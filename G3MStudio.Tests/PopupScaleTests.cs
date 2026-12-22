@@ -13,6 +13,34 @@ public sealed class PopupScaleTests
 {
     private static readonly string[] Items = ["one", "two"];
 
+    [Fact]
+    public async Task BackClosesOnlyTheTopOverlayBeforeThePage()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            var panel = new Panel();
+            var host = new Window { Content = panel };
+            try
+            {
+                host.Show();
+                var menu = new Popup { ShouldUseOverlayLayer = true, Child = new MenuItem(), PlacementTarget = panel };
+                var sub = new Popup { ShouldUseOverlayLayer = true, Child = new MenuItem(), PlacementTarget = panel };
+                panel.Children.Add(menu);
+                panel.Children.Add(sub);
+                menu.IsOpen = true;
+                sub.IsOpen = true;
+                host.UpdateLayout();
+                Assert.True(Theme.OverlayPopups.CloseTop(panel));
+                Assert.False(sub.IsOpen);
+                Assert.True(menu.IsOpen);
+                Assert.True(Theme.OverlayPopups.CloseTop(panel));
+                Assert.False(menu.IsOpen);
+                Assert.False(Theme.OverlayPopups.CloseTop(panel));
+            }
+            finally { host.Close(); }
+        });
+    }
+
     /// <summary>How many times larger than its layout size a control shows on the screen of its own top level (the popup's, for a popup).</summary>
     private static double Shown(Visual visual)
     {

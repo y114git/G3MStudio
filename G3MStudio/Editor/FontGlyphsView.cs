@@ -36,8 +36,7 @@ public sealed class FontGlyphsView : StackPanel
         set
         {
             field = value;
-            _exportTtf.GateKey(value is null ? "why.readOnly" : null);
-            _exportFnt.GateKey(value is null ? "why.readOnly" : null);
+            UpdateExportButtons();
         }
     }
 
@@ -131,11 +130,9 @@ public sealed class FontGlyphsView : StackPanel
         _replace.Click += (_, _) => ReplaceRequested?.Invoke(font.Name.Content ?? "");
         _exportTtf.Content = Loc.Current["fonts.exportTtf"];
         Avalonia.Controls.ToolTip.SetTip(_exportTtf, Loc.Current["fonts.exportTtfTip"]);
-        _exportTtf.GateKey(ExportRequested is null ? "why.readOnly" : null);
         _exportTtf.Click += (_, _) => ExportRequested?.Invoke(font.Name.Content ?? "", false);
         _exportFnt.Content = Loc.Current["fonts.exportFnt"];
         Avalonia.Controls.ToolTip.SetTip(_exportFnt, Loc.Current["fonts.exportFntTip"]);
-        _exportFnt.GateKey(ExportRequested is null ? "why.readOnly" : null);
         _exportFnt.Click += (_, _) => ExportRequested?.Invoke(font.Name.Content ?? "", true);
         var editGlyph = new Button { Name = "GlyphEditImage", Content = Loc.Current["fonts.editGlyphImage"] };
         string? WhyNoGlyph() => EditGlyphRequested is null ? "why.readOnly" : _list.SelectedIndex is >= 0 and var picked && picked < _shown.Count ? null : "why.selectGlyph";
@@ -372,8 +369,16 @@ public sealed class FontGlyphsView : StackPanel
         _preview.Refresh();
     }
 
+    private void UpdateExportButtons()
+    {
+        var reason = ExportRequested is null ? "why.readOnly" : _font.Texture is null ? "fonts.noTexture" : null;
+        _exportTtf.GateKey(reason);
+        _exportFnt.GateKey(reason);
+    }
+
     private void Reload()
     {
+        UpdateExportButtons();
         var selected = SelectedCharacter();
         _rows.Clear();
         _rows.AddRange(_font.Glyphs.Select((g, i) => (g.Character, string.Create(System.Globalization.CultureInfo.InvariantCulture,

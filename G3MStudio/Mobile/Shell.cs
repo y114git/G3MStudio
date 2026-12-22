@@ -26,19 +26,22 @@ public sealed class Shell : Panel
         }
 
         // The short side less a dialog card's margins and frame (80 DIP), so content fits a phone held either way.
-        SizeChanged += (_, e) =>
-        {
-            if (e.NewSize.Width > 0) Core.Settings.UiSizing.ScreenFit = Math.Min(e.NewSize.Width, e.NewSize.Height) - 80;
-        };
+        SizeChanged += (_, e) => Core.Settings.UiSizing.FitScreen(e.NewSize.Width, e.NewSize.Height);
         main.Show();
         // Android may end a backgrounded app without warning, so leaving the screen counts as losing focus: a project then saves as its settings ask.
         if (Application.Current?.TryGetFeature<Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime>() is { } lifetime)
+        {
             lifetime.Deactivated += (_, e) =>
             {
                 if (e.Kind != Avalonia.Controls.ApplicationLifetimes.ActivationKind.Background) return;
                 foreach (var page in _pages.ToList()) page.LoseFocus();
                 PickedCopies.Flush();
             };
+            lifetime.Activated += (_, e) =>
+            {
+                if (e.Kind == Avalonia.Controls.ApplicationLifetimes.ActivationKind.Background) main.GainFocus();
+            };
+        }
         AttachedToVisualTree += (_, _) =>
         {
             FollowSafeArea();
@@ -86,10 +89,8 @@ public sealed class Shell : Panel
     public bool Back()
     {
         // A menu, dropdown or flyout closes first: on a single view every popup sits in the overlay layer.
-        if (Avalonia.Controls.Primitives.OverlayLayer.GetOverlayLayer(this)?.Children.OfType<ContentControl>()
-                .Select(host => (host.Content as Control)?.Parent).OfType<Avalonia.Controls.Primitives.Popup>().LastOrDefault(p => p.IsOpen) is { } popup)
-            popup.Close();
-        else if (_pages.Count > 1)
+        if (G3MStudio.Theme.OverlayPopups.CloseTop(this)) return true;
+        if (_pages.Count > 1)
             _pages[^1].Close();
         else if (_pages.Count == 1 && _pages[0] is MainWindow { OpenSettings: not null } main)
             main.CloseSettings();
@@ -109,20 +110,27 @@ public sealed class Shell : Panel
     private void FollowSafeArea()
     {
         if (Root is not { } root) return;
-        root.BackRequested -= OnBack;
         root.BackRequested += OnBack;
+        DetachedFromVisualTree += Detach;
+        void Detach(object? sender, VisualTreeAttachmentEventArgs e)
+        {
+            DetachedFromVisualTree -= Detach;
+            root.BackRequested -= OnBack;
+            root.InsetsManager?.SafeAreaChanged -= Apply;
+            root.ScalingChanged -= Apply;
+        }
         if (root.InsetsManager is not { } insets) return;
         // A landscape phone is short: the system bars stay hidden until swiped in, which leaves the camera cutout as the safe area.
         insets.IsSystemBarVisible = false;
         // Android reports the safe area in device pixels, and before the first layout the scale is still 1: both changes recompute it.
-        void Apply()
+        void Apply(object? sender, EventArgs e)
         {
-            var (padding, scale) = (insets.SafeAreaPadding, root.RenderScaling);
+            var (padding, scale) = (root.InsetsManager?.SafeAreaPadding ?? default, root.RenderScaling);
             Margin = new Thickness(padding.Left / scale, padding.Top / scale, padding.Right / scale, padding.Bottom / scale);
         }
-        Apply();
-        insets.SafeAreaChanged += (_, _) => Apply();
-        root.ScalingChanged += (_, _) => Apply();
+        Apply(root, EventArgs.Empty);
+        insets.SafeAreaChanged += Apply;
+        root.ScalingChanged += Apply;
     }
 
     // A paused app's view is laid out at 0 x 0, and the dock would squeeze its middle column to nothing and keep it that way: skip that pass.

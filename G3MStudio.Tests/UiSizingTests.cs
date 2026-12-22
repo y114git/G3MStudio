@@ -9,6 +9,23 @@ namespace G3MStudio.Tests;
 
 public sealed class UiSizingTests
 {
+    [Fact]
+    public void APausedOrResizingPhoneKeepsItsLastUsableDialogWidth()
+    {
+        var before = UiSizing.ScreenFit;
+        try
+        {
+            UiSizing.FitScreen(360, 800);
+            Assert.Equal(280, UiSizing.ScreenFit);
+            UiSizing.FitScreen(800, 0);
+            UiSizing.FitScreen(800, 64);
+            Assert.Equal(280, UiSizing.ScreenFit);
+            UiSizing.FitScreen(1280, 800);
+            Assert.Equal(720, UiSizing.ScreenFit);
+        }
+        finally { UiSizing.ScreenFit = before; }
+    }
+
     [Theory]
     [InlineData(1920, 1080, 1.0, 0, 100)]
     [InlineData(3840, 2160, 1.5, 0, 115)]

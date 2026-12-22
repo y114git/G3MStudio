@@ -75,6 +75,13 @@ public static class UiSizing
 
     /// <summary>The widest a dialog's content can be on this screen: the phone or tablet's short side less the card around it. Unbounded on a desktop.</summary>
     public static double ScreenFit { get; set; } = double.PositiveInfinity;
+
+    public static void FitScreen(double width, double height)
+    {
+        var shortSide = Math.Min(width, height);
+        if (shortSide > 80) ScreenFit = shortSide - 80;
+    }
+
     public const double BottomShare = 0.18;
 
     /// <summary>A window shorter than this (in layout px, after the interface scale) starts with the bottom dock folded; its panels open from the View menu.</summary>

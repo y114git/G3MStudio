@@ -423,14 +423,29 @@ public sealed partial class SettingsPage
     }
 
     // One combo box over the values of an enum, each with the language key of its label.
-    private Control[] AdvancedSection()
+    internal static Control SettingsFileAction(bool mobile, string path)
     {
+        if (mobile) return new TextBlock { Text = Loc.Current["settings.privateFile"], TextWrapping = TextWrapping.Wrap, Classes = { "muted" } };
         var openFile = new Button { Name = "OpenSettingsFile", Content = Loc.Current["settings.openFile"] };
         openFile.Click += async (_, _) =>
         {
-            if (TopLevel.GetTopLevel(this) is { } top && await top.StorageProvider.TryGetFileFromPathAsync(_store.FilePath) is { } file) await top.Launcher.LaunchFileAsync(file);
+            if (openFile.FindAncestorOfType<MainWindow>() is not { } window || TopLevel.GetTopLevel(openFile) is not { } top) return;
+            try
+            {
+                using var file = await top.StorageProvider.TryGetFileFromPathAsync(path);
+                if (file is not null && await top.Launcher.LaunchFileAsync(file)) return;
+                window.Notify(Core.Notifications.NotificationLevel.Warning, Loc.Current.Format("settings.fileUnavailable", ("path", path)));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+            {
+                window.Notify(Core.Notifications.NotificationLevel.Error, Loc.Current.Format("app.openFailed", ("name", path), ("reason", e.Message)));
+            }
         };
+        return openFile;
+    }
 
+    private Control[] AdvancedSection()
+    {
         var s = _store.Current;
         var askRisky = new CheckBox { Name = "AskRiskyActions", Tag = Loc.Current["settings.askRisky"], Content = Loc.Current["settings.askRisky"], IsChecked = s.AskRiskyActions };
         askRisky.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { AskRiskyActions = askRisky.IsChecked == true }); };
@@ -456,7 +471,7 @@ public sealed partial class SettingsPage
             new TextBlock { Text = Loc.Current["settings.undoNote"], Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail, TextWrapping = TextWrapping.Wrap },
             Row("settings.cacheLimit", Number("CacheLimitMb", 16, 65_536, 64, s.CacheLimitMb, (x, n) => x with { CacheLimitMb = n }), new TextBlock { Text = Loc.Current["settings.mbUnit"], VerticalAlignment = VerticalAlignment.Center }),
             new TextBlock { Text = Loc.Current["settings.cacheNote"], Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail, TextWrapping = TextWrapping.Wrap },
-            openFile,
+            SettingsFileAction(Core.Commands.AppCommands.Mobile, _store.FilePath),
         ];
     }
 

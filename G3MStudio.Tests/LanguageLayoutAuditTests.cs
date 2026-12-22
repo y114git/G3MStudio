@@ -57,6 +57,7 @@ public sealed class LanguageLayoutAuditTests
                     if (ResourceTypes.All.First(t => t.Key == type).Items(data)?.FirstOrDefault() is { } item) tabs.Add(new TabInfo("tab" + tabs.Count, "resource", ResourceTypes.KeyOf(type, ResourceTypes.NameOf(item))));
                 }
 
+                tabs.Add(new TabInfo("tab" + tabs.Count, "resource", ResourceTypes.KeyOf("general", ResourceTypes.IncludedFilesName)));
                 tabs.Add(new TabInfo("tab" + tabs.Count, "code", ResourceTypes.KeyOf("code", data.Code.First().Name.Content!)));
                 if (data.Sprites.FirstOrDefault(s => s.Textures.Count > 0) is { } sprite) tabs.Add(new TabInfo("tab" + tabs.Count, "image", ResourceTypes.KeyOf("sprites", sprite.Name.Content!)));
                 var entry = data.Code.First().Name.Content!;

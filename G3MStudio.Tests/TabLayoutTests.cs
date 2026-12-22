@@ -21,6 +21,7 @@ public sealed class TabLayoutTests
     [InlineData(1100, 700)]
     [InlineData(800, 520)]
     [InlineData(1140, 510)] // a phone in landscape at the automatic scale
+    [InlineData(360, 800)]
     [InlineData(460, 900)] // a phone in portrait
     public async Task EveryTabAndPanelIsReachableInASmallWindow(int width, int height)
     {
@@ -31,6 +32,7 @@ public sealed class TabLayoutTests
             var window = TabsWorkspaceTests.NewWindow(dir);
             try
             {
+                if (width == 360) window.Workspaces.Settings.Update(x => x with { Density = Core.Settings.UiSizing.Touch, UiScale = 100 });
                 (window.MinWidth, window.MinHeight) = (0, 0); // as on a phone, where the shell has no minimum
                 window.Width = width;
                 window.Height = height;
@@ -65,6 +67,7 @@ public sealed class TabLayoutTests
 
     [Theory]
     [InlineData(800, 520)]
+    [InlineData(360, 800)]
     [InlineData(460, 900)] // a phone in portrait: the categories sit in a row above the settings
     public async Task EverySettingsSectionIsReachableInASmallWindow(double width, double height)
     {
@@ -75,6 +78,7 @@ public sealed class TabLayoutTests
             var window = TabsWorkspaceTests.NewWindow(dir);
             try
             {
+                if (width == 360) window.Workspaces.Settings.Update(x => x with { Density = Core.Settings.UiSizing.Touch, UiScale = 100 });
                 (window.MinWidth, window.MinHeight) = (0, 0); // as on a phone, where the shell has no minimum
                 window.Width = width;
                 window.Height = height;
@@ -101,6 +105,37 @@ public sealed class TabLayoutTests
             await Task.Delay(40);
             Dispatcher.UIThread.RunJobs();
         }
+    }
+
+    [Fact]
+    public async Task FontActionsWrapOnAPhoneAndExportNeedsATexture()
+    {
+        using var dir = new TempDir();
+        await HeadlessApp.Run(() =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                window.Workspaces.Settings.Update(x => x with { Density = Core.Settings.UiSizing.Touch, UiScale = 100 });
+                var workspace = ThumbnailTests.Generate();
+                var font = workspace.Data.Fonts[0];
+                var texture = font.Texture;
+                foreach (var sheet in new[] { texture, null })
+                {
+                    font.Texture = sheet!; // A missing texture is possible in a loaded file.
+                    var view = new Editor.FontGlyphsView(font, workspace) { ExportRequested = (_, _) => { } };
+                    window.Content = new ScrollViewer { Content = view, Width = 320, Height = 640 };
+                    window.UpdateLayout();
+                    var row = view.Children.OfType<WrapPanel>().Single(p => p.Children.Any(c => c.Name == "FontExportTtf"));
+                    Assert.All(row.Children, c =>
+                    {
+                        Assert.True(c.Bounds.Width > 0 && c.Bounds.Right <= row.Bounds.Width + 1);
+                        if (c.Name is "FontExportTtf" or "FontExportFnt") Assert.Equal(sheet is not null, c.IsEnabled);
+                    });
+                }
+            }
+            finally { window.Close(); }
+        });
     }
 
     private static Rect Where(Control control, Visual root) => control.TransformToVisual(root) is { } matrix ? new Rect(default, control.Bounds.Size).TransformToAABB(matrix) : default;

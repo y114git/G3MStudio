@@ -98,6 +98,7 @@ public class Window : ContentControl
     public void Activate() => Mobile.Shell.Current?.BringToFront(this);
     public void Hide() => Close();
     internal void LoseFocus() => Deactivated?.Invoke(this, EventArgs.Empty);
+    internal void GainFocus() => Activated?.Invoke(this, EventArgs.Empty);
     public void Close() => Close(null);
 
     public void Close(object? dialogResult)
@@ -139,7 +140,7 @@ public class Window : ContentControl
     {
         OnOpened(EventArgs.Empty);
         RaiseEvent(new RoutedEventArgs(WindowOpenedEvent, this));
-        Activated?.Invoke(this, EventArgs.Empty);
+        GainFocus();
     }
 }
 
