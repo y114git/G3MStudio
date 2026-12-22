@@ -53,21 +53,26 @@ public sealed partial class ProjectService(UserData userData, SettingsStore? set
         return true;
     }
 
-    /// <summary>Ends Project mode for the open file. The project is archived (it can be enabled again) or deleted; the data file is not touched.</summary>
-    public void Disable(Workspace.Workspace workspace, bool deleteProject)
+    /// <summary>Ends Project mode for the open file. The project is archived (it can be enabled again); the data file is not touched.</summary>
+    public void Disable(Workspace.Workspace workspace)
     {
         if (workspace.Project is not { } link) return;
         workspace.Project = null;
-        if (!deleteProject)
-        {
-            Registry.Put(link.Record with { Archived = true });
-            return;
-        }
+        Registry.Put(link.Record with { Archived = true });
+    }
 
+    /// <summary>Turns the project off at once and deletes its folder and snapshots in the background.</summary>
+    public async Task DisableAndDeleteAsync(Workspace.Workspace workspace)
+    {
+        if (workspace.Project is not { } link) return;
+        workspace.Project = null;
         // The record goes last: a folder a program still holds fails here with the project still listed, and a retry finishes the job.
-        if (Directory.Exists(link.Folder)) Directory.Delete(link.Folder, true);
-        var snapshots = _userData.Combine("projects", link.Record.Id);
-        if (Directory.Exists(snapshots)) Directory.Delete(snapshots, true);
+        await ProjectLink.WhenFree(() => Task.Run(() =>
+        {
+            SnapshotFiles.Delete(link.Folder);
+            SnapshotFiles.Delete(_userData.Combine("projects", link.Record.Id));
+            return 0;
+        }), CancellationToken.None);
         Registry.Remove(link.Record.Id);
     }
 

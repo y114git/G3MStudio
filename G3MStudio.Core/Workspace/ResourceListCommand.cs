@@ -74,8 +74,8 @@ public sealed class ResourceListCommand : EditCommand
 
     public override void Apply(GameMakerData data)
     {
-        var (codeBefore, localsBefore, audioBefore) = (new List<GameMakerCode>(data.Code), data.CodeLocals is { } l ? new List<GameMakerCodeLocals>(l) : null, new List<GameMakerEmbeddedAudio>(data.EmbeddedAudio));
-        var texturesBefore = data.EmbeddedTextures.Count;
+        var (codeBefore, localsBefore, audioBefore) = (new List<GameMakerCode>(data.Code ?? []), data.CodeLocals is { } l ? new List<GameMakerCodeLocals>(l) : null, new List<GameMakerEmbeddedAudio>(data.EmbeddedAudio ?? []));
+        var texturesBefore = data.EmbeddedTextures?.Count ?? 0;
         if (_operation == New) Create(data);
         else if (_operation == Delete) Remove(data);
         else throw new InvalidDataException($"Unknown resource operation '{_operation}'.");
@@ -87,10 +87,10 @@ public sealed class ResourceListCommand : EditCommand
     // and textures), the start and end script lists and the collision events of other objects have no name to write by: then all of it is written.
     private List<ProjectTouch>? ProjectTouches(GameMakerData data, List<GameMakerCode> codeBefore, int texturesBefore)
     {
-        if (_item is null || RenameResourceCommand.ProjectTypes(_item) is not { } types || _audio?.Count != data.EmbeddedAudio.Count || texturesBefore != data.EmbeddedTextures.Count
+        if (_item is null || RenameResourceCommand.ProjectTypes(_item) is not { } types || _audio?.Count != (data.EmbeddedAudio?.Count ?? 0) || texturesBefore != (data.EmbeddedTextures?.Count ?? 0)
             || _shifted is { Count: > 0 } || _collisionLists is { Count: > 0 } || (_inits ?? []).Any(p => p.Live.Count != p.Before.Count))
             return null;
-        var code = codeBefore.Except(data.Code).Concat(data.Code.Except(codeBefore)).Select(c => c.Name?.Content).OfType<string>();
+        var code = codeBefore.Except(data.Code ?? []).Concat((data.Code ?? []).Except(codeBefore)).Select(c => c?.Name?.Content).OfType<string>();
         return [.. types.Select(t => new ProjectTouch(t, RenameResourceCommand.WholeFile.Contains(t) ? null : _name)), .. code.Select(n => new ProjectTouch("CodeEntries", n)),
             new("CodeEntries", null), new("Strings", null), new("Functions", null), new("Variables", null)]; // the unnamed code touch tells the editor caches to start over
     }
@@ -109,7 +109,7 @@ public sealed class ResourceListCommand : EditCommand
     private void CheckName(GameMakerData data)
     {
         CheckPlainName(_name, _force);
-        var taken = RenameService.IsNameInUse(data, _name) || _type == "scripts" && (data.Code.ByName("gml_Script_" + _name) is not null || data.Code.ByName("gml_GlobalScript_" + _name) is not null);
+        var taken = RenameService.IsNameInUse(data, _name) || _type == "scripts" && (data.Code?.ByName("gml_Script_" + _name) is not null || data.Code?.ByName("gml_GlobalScript_" + _name) is not null);
         if (taken && !_force) throw new UnusualNameException($"A resource or code entry named '{_name}' exists already. Allow risky actions in Settings > Advanced to use the name twice anyway.", true);
     }
 
@@ -118,6 +118,7 @@ public sealed class ResourceListCommand : EditCommand
         if (!Creatable.Contains(_type)) throw new InvalidOperationException($"A new {_type} entry cannot be created here.");
         CheckName(data);
         if (ResourceTypes.All.First(t => t.Key == _type).Items(data) is null) throw new InvalidOperationException($"This data file has no {_type} section, so it cannot hold a new one.");
+        if (_type == "scripts" && data.Code is null || _type == "sounds" && data.EmbeddedAudio is null) throw new InvalidOperationException($"This data file has no section for the content of new {_type}.");
         var name = data.Strings.MakeString(_name, out _);
         switch (_type)
         {
@@ -273,7 +274,7 @@ public sealed class ResourceListCommand : EditCommand
     private static void RenumberAudio(GameMakerData data)
     {
         Dictionary<GameMakerEmbeddedAudio, int> at = new(ReferenceEqualityComparer.Instance);
-        foreach (var (i, entry) in data.EmbeddedAudio.Index())
+        foreach (var (i, entry) in (data.EmbeddedAudio ?? []).Index())
             if (entry is not null) at.TryAdd(entry, i);
         foreach (var sound in data.Sounds)
             if (sound?.AudioFile is { } audio && at.TryGetValue(audio, out var index)) sound.AudioID = index;
@@ -347,8 +348,8 @@ public sealed class ResourceListCommand : EditCommand
             list.Insert(_at, _item);
         }
         Sync(data, list);
-        Refill(data.Code, _code);
-        if (_audio is not null) Refill(data.EmbeddedAudio, _audio);
+        if (data.Code is { } codes) Refill(codes, _code);
+        if (_audio is not null && data.EmbeddedAudio is { } sounds) Refill(sounds, _audio);
         if (_audioRemoved) RenumberAudio(data);
         if (_locals is not null && data.CodeLocals is { } locals) Refill(locals, _locals);
     }

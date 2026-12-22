@@ -12,7 +12,7 @@ public static class AudioExport
             Directory.CreateDirectory(directory);
             List<(G3MLib.DataFile.Models.GameMakerSound Sound, string Name)> sounds;
             using (workspace.Lock.Read())
-                sounds = [.. workspace.Data.Sounds.Where(s => !string.IsNullOrEmpty(s?.Name?.Content)).Select(s => (Sound: s, Name: s.Name.Content ?? ""))];
+                sounds = [.. (workspace.Data.Sounds ?? []).Where(s => !string.IsNullOrEmpty(s?.Name?.Content)).Select(s => (Sound: s, Name: s.Name.Content ?? ""))];
             using var reader = new AudioGroupReader(workspace.Data, workspace.Path);
             var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var ((sound, name), index) in sounds.Select((s, i) => (s, i)))

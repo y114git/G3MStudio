@@ -170,7 +170,7 @@ public sealed partial class MainWindow
     {
         if (FrontRoom() is not var (workspace, room)) return;
         List<GameMakerBackground> sets;
-        using (workspace.Lock.Read()) sets = [.. workspace.Data.Backgrounds.Where(b => b.GMS2TileWidth > 0 && b.GMS2TileHeight > 0 && b.Texture is not null)];
+        using (workspace.Lock.Read()) sets = [.. workspace.Data.Backgrounds.Where(b => b is { GMS2TileWidth: > 0, GMS2TileHeight: > 0, Texture: not null })];
         if (sets.Count == 0)
         {
             Notify(NotificationLevel.Info, Loc.Current["rooms.imgNoSets"]);

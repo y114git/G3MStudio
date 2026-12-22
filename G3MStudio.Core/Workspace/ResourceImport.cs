@@ -279,7 +279,7 @@ public static partial class ResourceImport
     // Loose files: pictures by sprite (name.png, or name_0.png, name_1.png as frames), sounds, GML, and .json files that go with a sprite or sound of the same name.
     private static List<ImportItem> ScanLoose(GameMakerData data, List<string> files, List<string> ignored)
     {
-        var sprites = data.Sprites.Select(s => s.Name?.Content).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var sprites = (data.Sprites ?? []).Select(s => s?.Name?.Content).OfType<string>().ToHashSet(StringComparer.Ordinal);
         var pictures = new Dictionary<string, List<(string File, int Frame)>>(StringComparer.Ordinal);
         var strips = new Dictionary<string, int>(StringComparer.Ordinal);
         var sounds = new Dictionary<string, string>(StringComparer.Ordinal);

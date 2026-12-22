@@ -19,6 +19,7 @@ public static class FolderPackage
             try
             {
                 List<PlanEntry> entries = [.. items.Select(i => new PlanEntry(i.Type, i.Name, i.Name, CopyAction.Add, null, new CopyFacts(false, false, true, [])))];
+                source.PrepareReferences(cancellationToken);
                 using (source.Lock.Read()) ResourceCopier.ExportFolder(source.Data, source.Path, entries, folder, progress, cancellationToken);
                 File.WriteAllBytes(temp, CopyPackage.Zip(folder, true));
                 File.Move(temp, zipPath, true);

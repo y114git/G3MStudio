@@ -150,8 +150,11 @@ public sealed record AppSettings
     /// <summary>The compatibility tool to use instead of detecting it: a program, or for Proton the <c>proton</c> file or its folder. Empty detects.</summary>
     public string RunCompatProgram { get; init; } = "";
 
-    /// <summary>The user's own key for signing built packages (a .p12, .pfx, .jks, .keystore or .pem), so a build updates an app signed with it. Empty uses Studio's own key. Its password is asked at each build and never kept.</summary>
+    /// <summary>The user's own key for signing built packages (a .p12, .pfx, .jks, .keystore or .pem), so a build updates an app signed with it. Empty uses Studio's own key. Its password is asked once per session and never written.</summary>
     public string ApkKeyPath { get; init; } = "";
+
+    /// <summary>The name (alias) of the key to use when the keystore of <see cref="ApkKeyPath"/> holds several. Empty uses the first.</summary>
+    public string ApkKeyAlias { get; init; } = "";
 
     /// <summary>Added to a built package's name, such as ".mod", so it installs beside the original app instead of updating it. Empty keeps the name.</summary>
     public string ApkPackageSuffix { get; init; } = "";
@@ -462,6 +465,7 @@ public sealed record AppSettings
             SizeAnchor = Enum.IsDefined(SizeAnchor) ? SizeAnchor : SizeAnchor.BottomCenter,
             RunCompatProgram = RunCompatProgram ?? "",
             ApkKeyPath = ApkKeyPath ?? "",
+            ApkKeyAlias = (ApkKeyAlias ?? "").Trim(),
             ApkPackageSuffix = (ApkPackageSuffix ?? "").Trim(),
             GitName = GitName ?? "",
             GitEmail = GitEmail ?? "",

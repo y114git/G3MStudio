@@ -178,7 +178,7 @@ public sealed class WorkspaceImageSession : ImageSession, IDisposable
     public override void Commit(int frame, ImageEdit edit) => Commit(new ImageEditCommand(_sprite, frame, edit.Selection, edit.Ops, edit.After, edit.Layer));
 
     // Only pages the file holds itself: an external page has no pixels to place on.
-    public static IReadOnlyList<string> PagesOf(GameMakerData data) => [.. data.EmbeddedTextures.Where(t => !t.TextureExternal && t.TextureData?.Image is not null).Select(t => t.Name?.Content ?? "")];
+    public static IReadOnlyList<string> PagesOf(GameMakerData data) => [.. (data.EmbeddedTextures ?? []).Where(t => t is { TextureExternal: false, TextureData.Image: not null }).Select(t => t.Name?.Content ?? "")];
 
     public override ResizeContext? ResizeContext
     {

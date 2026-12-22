@@ -41,7 +41,7 @@ public sealed class RoomOrderCommand : EditCommand
 
     public override void Apply(GameMakerData data)
     {
-        var order = data.GeneralInfo.RoomOrder;
+        var order = data.GeneralInfo?.RoomOrder ?? throw new InvalidOperationException("This data file has no room order.");
         switch (_operation)
         {
             case Add:

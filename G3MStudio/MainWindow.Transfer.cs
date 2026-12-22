@@ -144,7 +144,7 @@ public sealed partial class MainWindow
         foreach (var font in fonts)
         {
             var name = FileImport.Clean(Path.GetFileNameWithoutExtension(font));
-            if (workspace.Data.Fonts.Any(f => f.Name?.Content == name)) await ReplaceFontAsync(name, font);
+            if (workspace.Data.Fonts?.Any(f => f?.Name?.Content == name) == true) await ReplaceFontAsync(name, font);
             else await NewFontFromFileAsync(font);
             if (Workspaces.Current != workspace) return; // another file was opened while a font question was up: the rest is not for it
         }

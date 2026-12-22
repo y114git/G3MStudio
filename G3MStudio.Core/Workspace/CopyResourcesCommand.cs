@@ -156,13 +156,13 @@ public sealed class CopyResourcesCommand : EditCommand
         var memento = new ShallowMemento();
         foreach (var step in Steps.Where(s => s.Replace))
         {
-            memento.Capture(step.Type == "code" ? data.Code.ByName(step.Name) : ResourceTypes.Find(data, ResourceTypes.KeyOf(step.Type, step.Name)), 3);
+            memento.Capture(step.Type == "code" ? data.Code?.ByName(step.Name) : ResourceTypes.Find(data, ResourceTypes.KeyOf(step.Type, step.Name)), 3);
             if (step.Type == "sounds") memento.Capture(data.Sounds.ByName(step.Name)?.AudioFile, 1);
         }
 
         using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(_package));
         foreach (var code in zip.Entries.Select(e => e.FullName.Split('/')).Where(p => p.Length > 2 && p[0] == "CodeEntries").Select(p => p[1]).Distinct())
-            memento.Capture(data.Code.ByName(code), 2);
+            memento.Capture(data.Code?.ByName(code), 2);
         return memento;
     }
 }

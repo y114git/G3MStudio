@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 
 namespace G3MStudio.Editor;
 
@@ -52,6 +53,6 @@ public static class ZoomWheel
             for (; spread >= 1.25; spread /= 1.25) steps++;
             for (; spread <= 0.8; spread /= 0.8) steps--;
             Steps(steps, at);
-        }, by => { if (host is ScrollViewer scroll) scroll.Offset -= by; }, () => spread = 1);
+        }, by => { if ((host as ScrollViewer ?? host.FindDescendantOfType<ScrollViewer>()) is { } scroll) scroll.Offset -= by; }, () => spread = 1);
     }
 }

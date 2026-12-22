@@ -327,7 +327,7 @@ public sealed class ExternalAudio : IDisposable
     internal IReadOnlyList<string> PendingSounds()
     {
         lock (_gate)
-            return [.. _workspace.Data.Sounds.Where(s => _edits.TryGetValue(s.GroupID, out var edit) && edit.Replaced.ContainsKey(s.AudioID)).Select(s => s.Name.Content ?? "")];
+            return [.. (_workspace.Data.Sounds ?? []).Where(s => s is not null && _edits.TryGetValue(s.GroupID, out var edit) && edit.Replaced.ContainsKey(s.AudioID)).Select(s => s.Name?.Content ?? "")];
     }
 
     public void Dispose()

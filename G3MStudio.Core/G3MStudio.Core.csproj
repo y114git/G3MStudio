@@ -8,7 +8,7 @@
   <ItemGroup>
     <PackageReference Include="G3MLib" Version="$(G3MLibVersion)" />
     <PackageReference Include="NVorbis" Version="0.10.5" />
-    <PackageReference Include="NLayer" Version="3.0.1" />
+    <PackageReference Include="NLayer" Version="3.1.1" />
     <PackageReference Include="OggVorbisEncoder" Version="1.2.2" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="QuestPatcher.Zip" Version="1.1.2" />

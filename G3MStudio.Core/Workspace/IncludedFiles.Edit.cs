@@ -102,8 +102,8 @@ public sealed partial class IncludedFiles
         if (data is null) return [];
         var name = Path.GetFileName(relative);
         bool Same(string? text) => text is not null && (text.Equals(name, StringComparison.OrdinalIgnoreCase) || text.Equals(relative, StringComparison.OrdinalIgnoreCase));
-        List<string> uses = [.. data.Sounds.Where(s => s is not null && Same(s.File?.Content)).Select(s => s.Name?.Content ?? "")];
-        if (data.Strings.Any(s => s is not null && Same(s.Content))) uses.Add("strings");
+        List<string> uses = [.. (data.Sounds ?? []).Where(s => s is not null && Same(s.File?.Content)).Select(s => s.Name?.Content ?? "")];
+        if ((data.Strings ?? []).Any(s => s is not null && Same(s.Content))) uses.Add("strings");
         return uses;
     }
 

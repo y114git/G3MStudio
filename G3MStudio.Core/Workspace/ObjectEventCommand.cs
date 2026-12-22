@@ -44,6 +44,7 @@ public sealed class ObjectEventCommand : EditCommand
         var owner = data.GameObjects.FirstOrDefault(o => o?.Name?.Content == _object) ?? throw new InvalidOperationException($"Object '{_object}' does not exist.");
         if (_type >= owner.Events.Count) throw new InvalidOperationException($"Event type {_type} does not exist.");
         var events = owner.Events[(int)_type];
+        if (data.Code is null) throw new InvalidOperationException("This data file has no code (the game was compiled to machine code), so events cannot be added or removed.");
         var existing = events.FirstOrDefault(e => e.EventSubtype == _subtype);
         var (codeBefore, localsBefore, eventsBefore) = (new List<GameMakerCode>(data.Code), data.CodeLocals is { } l ? new List<GameMakerCodeLocals>(l) : null, new List<GameMakerGameObject.Event>(events));
         if (_operation == Add)

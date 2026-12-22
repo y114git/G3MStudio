@@ -86,7 +86,7 @@ public sealed class ResourceHealth
     {
         string[] entries;
         using (workspace.Lock.Read())
-            entries = [.. workspace.Data.Code.Where(c => c.ParentEntry is null).Select(c => c.Name?.Content).OfType<string>()];
+            entries = [.. CodeText.Entries(workspace.Data)];
         var context = await Task.Run(() => { using (workspace.Lock.Read()) return workspace.DecompileContext(); });
         var found = 0;
         await Parallel.ForEachAsync(entries, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 2) }, (entry, token) =>

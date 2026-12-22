@@ -65,7 +65,7 @@ public sealed partial class MainWindow
             var texture = PageResizeCommand.Find(workspace.Data, page);
             if (texture.TextureData?.Image is not { } image) return;
             size = (image.Width, image.Height);
-            pages = [.. workspace.Data.EmbeddedTextures.Where(t => !t.TextureExternal && t.TextureData?.Image is not null).Select(t => t.Name?.Content ?? "")];
+            pages = [.. Editor.WorkspaceImageSession.PagesOf(workspace.Data)];
             automatic = TextureFit.AutomaticMaxSide(workspace.Data);
         }
 

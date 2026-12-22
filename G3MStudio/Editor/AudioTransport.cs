@@ -308,6 +308,9 @@ public sealed partial class AudioTransport : StackPanel
             NoDevice?.Invoke(); // a sound this decoder cannot read is played by the system player
             return null;
         }
+
+        await Task.Run(() => AudioDevices.Prepare(options));
+        if (_closed) return null;
         var output = AudioDevices.Acquire(options, this, () => { Unhook(); _output = null; Dispatcher.UIThread.Post(Tick); }); // another player took the device
         if (output is null)
         {

@@ -25,6 +25,7 @@ public sealed class CodeEntryCommand(string entry) : EditCommand
     public override void Apply(GameMakerData data)
     {
         if (!RenameService.IsValidName(entry)) throw new InvalidOperationException($"'{entry}' cannot be a code entry name: letters, digits and underscores, not starting with a digit.");
+        if (data.Code is null) throw new InvalidOperationException("This data file has no code (the game was compiled to machine code), so code cannot be added.");
         if (data.Code.ByName(entry) is not null) throw new InvalidOperationException($"A code entry named '{entry}' exists already.");
         _created = GameMakerCode.CreateEmptyEntry(data, entry);
         _createdLocals = data.CodeLocals?.FirstOrDefault(l => l?.Name == _created.Name);

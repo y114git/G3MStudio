@@ -29,8 +29,13 @@ env:
 
 jobs:
   build:
-    name: Android apk
+    name: Android apk (${{ matrix.abi }})
     runs-on: ubuntu-latest
+    # One apk per processor type: about half the size of one that holds both.
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64, x64]
     steps:
       - uses: actions/checkout@v7
 
@@ -78,10 +83,10 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
             signing=(-p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$RUNNER_TEMP/release.keystore" "-p:AndroidSigningKeyAlias=$ANDROID_KEY_ALIAS" -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASS -p:AndroidSigningStorePass=env:ANDROID_STORE_PASS)
           fi
-          dotnet build G3MStudio.Android/G3MStudio.Android.csproj -c Release -p:G3MLibProject=${{ github.workspace }}/../G3MLib/G3MLib/G3MLib.csproj "${signing[@]}"
+          dotnet build G3MStudio.Android/G3MStudio.Android.csproj -c Release -p:RuntimeIdentifier=android-${{ matrix.abi }} -p:G3MLibProject=${{ github.workspace }}/../G3MLib/G3MLib/G3MLib.csproj "${signing[@]}"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: G3MStudio-Android
+          name: G3MStudio-Android-${{ matrix.abi }}
           path: G3MStudio.Android/bin/Release/net10.0-android/**/*.apk
           if-no-files-found: error

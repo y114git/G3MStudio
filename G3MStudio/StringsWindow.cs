@@ -337,16 +337,16 @@ public sealed partial class StringsWindow : Window
         foreach (var (key, nickname) in _workspace.Nicknames.All)
             if (ResourceTypes.SplitKey(key) is var (_, real)) nicks.TryAdd(real, nickname);
         var rows = new List<Row>();
-        for (var i = 0; i < _workspace.Data.Strings.Count; i++)
+        for (var i = 0; i < Strings.Count; i++)
         {
-            var text = _workspace.Data.Strings[i].Content ?? "";
+            var text = Strings[i].Content ?? "";
             try
             {
                 var nick = nicks.GetValueOrDefault(text);
                 var byNickname = nick is not null && !match(text) && match(nick);
                 if (!byNickname && !match(text)) continue;
                 // Use stays null while the index is missing or older than the data: the string is then neither used nor unused as far as anyone knows.
-                StringUse? use = index is not null ? index.ClassifyString(_workspace.Data.Strings[i]) : names.Contains(text) ? StringUse.ResourceName : null;
+                StringUse? use = index is not null ? index.ClassifyString(Strings[i]) : names.Contains(text) ? StringUse.ResourceName : null;
                 var named = use == StringUse.ResourceName;
                 if (byNickname && !named) continue;
                 rows.Add(new Row(i, text, index is not null && use is { } known ? KindOf(known, kinds) : use is null ? kindText : kindName, use, named ? nick : null));
@@ -376,11 +376,13 @@ public sealed partial class StringsWindow : Window
 
         if (typed is not null && _selected?.Index == keep) _text.Text = typed; // an unapplied edit survives a new filter or an edit elsewhere
         UpdateDeleteTip();
-        _count.Text = Loc.Current.Format("strings.count", ("shown", rows.Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)), ("total", _workspace.Data.Strings.Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)), ("n", _workspace.Data.Strings.Count));
+        _count.Text = Loc.Current.Format("strings.count", ("shown", rows.Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)), ("total", Strings.Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)), ("n", Strings.Count));
     }
 
     // The names of the resources, for the kind column until the index is ready; kept while the data is the same.
     private HashSet<string>? _names;
+    // Null in a file with audio only (an audio group).
+    private IList<G3MLib.DataFile.Models.GameMakerString> Strings => _workspace.Data.Strings ?? [];
     private int _namesVersion = -1;
 
     private HashSet<string> ResourceNames()
@@ -432,6 +434,7 @@ public sealed partial class StringsWindow : Window
         _building = true;
         _ = Task.Run(() =>
         {
+            _workspace.PrepareReferences();
             using (_workspace.Lock.Read()) return ReferenceCache.Of(_workspace.Data).Get(_workspace.Data);
         }).ContinueWith(task =>
         {

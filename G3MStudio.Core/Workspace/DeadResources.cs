@@ -4,7 +4,7 @@ using G3MLib.DataFile.Models;
 namespace G3MStudio.Core.Workspace;
 
 /// <summary>Why a resource without a found use may still be in use; the window shows the matching text.</summary>
-public enum DeadReason { None, NameInCode, NamePrefixInCode, GlobalInit, DefaultFont, NumericRefs, Nickname, Tag, Favourite }
+public enum DeadReason { None, NameInCode, NamePrefixInCode, GlobalInit, DefaultFont, NumericRefs, NoCode, Nickname, Tag, Favourite }
 
 /// <param name="Type">Explorer type key.</param>
 /// <param name="Name">Resource name.</param>
@@ -29,17 +29,20 @@ public static class DeadResources
 
     public static IReadOnlyList<DeadResource> Find(Workspace workspace, QuickAccess quick, CancellationToken cancellationToken = default)
     {
+        workspace.PrepareReferences(cancellationToken);
         using (workspace.Lock.Read())
         {
             var data = workspace.Data;
             var index = ReferenceCache.Of(data).Get(data, cancellationToken);
-            var inits = new HashSet<GameMakerCode>(data.GlobalInitScripts.Select(i => i.Code).OfType<GameMakerCode>());
+            var inits = new HashSet<GameMakerCode>((data.GlobalInitScripts ?? []).Select(i => i.Code).OfType<GameMakerCode>());
             var literals = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var text in data.Strings)
+            foreach (var text in data.Strings ?? [])
                 if (text.Content is { Length: > 0 } content && index.FindUsages(text).Any(r => r.InstructionOffset >= 0)) literals.Add(content);
             var joined = JoinedShortLiterals(data, literals);
             // Older bytecode compiles sprite_index = spr_x or room_goto(rm_y) to plain integers, which the index cannot tell from other numbers.
+            // A game compiled to machine code has no code to look in at all.
             var numeric = !data.IsVersionAtLeast(2023, 8);
+            var unreadable = data.Code is not { Count: > 0 };
             // Null for a script that code calls as a function: it is used.
             DeadReason? ReasonOf(string typeKey, object item, string name)
             {
@@ -50,6 +53,7 @@ public static class DeadResources
                     : HasLiteralPrefix(literals, joined, name) ? DeadReason.NamePrefixInCode
                     : item is GameMakerScript { Code: { } code } && inits.Contains(code.ParentEntry ?? code) ? DeadReason.GlobalInit
                     : typeKey == "fonts" && ReferenceEquals(item, data.Fonts[0]) ? DeadReason.DefaultFont
+                    : unreadable ? DeadReason.NoCode
                     : numeric ? DeadReason.NumericRefs
                     : workspace.Nicknames.Of(key) is not null ? DeadReason.Nickname
                     : quick.TagsOf(key).Count > 0 ? DeadReason.Tag

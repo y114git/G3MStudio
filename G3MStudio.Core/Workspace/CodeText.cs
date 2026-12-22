@@ -6,6 +6,9 @@ namespace G3MStudio.Core.Workspace;
 
 public static class CodeText
 {
+    /// <summary>The names of the code entries that stand on their own (a child entry is part of its parent's text). None in a file without code, such as a YYC game.</summary>
+    public static IEnumerable<string> Entries(GameMakerData data) => (data.Code ?? []).Where(c => c is { ParentEntry: null }).Select(c => c.Name?.Content).OfType<string>();
+
     /// <summary>GML of one code entry, decompiled from the model. Hold <see cref="Workspace.Lock"/> for reading when called off the UI thread.</summary>
     public static string Decompile(GameMakerData data, string entry) => Decompile(data, entry, new GlobalDecompileContext(data));
 

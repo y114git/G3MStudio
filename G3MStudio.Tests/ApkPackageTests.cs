@@ -94,6 +94,126 @@ public sealed class ApkPackageTests
         Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => ApkPackage.KeyPem(dir.File("mine.p12"), "wrong"));
     }
 
+    [Fact]
+    public void ANewKeyOpensAgainAndAKeyIsFoundByItsNameAndOwnPassword()
+    {
+        using var dir = new TempDir();
+        ApkPackage.CreateKey(dir.File("new.p12"), "pw");
+        Assert.Equal(ApkPackage.KeyPem(dir.File("new.p12"), "pw"), ApkPackage.KeyPem(dir.File("new.p12"), "pw", "KEY0"));
+        var missing = Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => ApkPackage.KeyPem(dir.File("new.p12"), "pw", "other"));
+        Assert.Contains("key0", missing.Message, StringComparison.Ordinal);
+
+        var jks = new Org.BouncyCastle.Security.JksStore();
+        foreach (var name in new[] { "one", "two" })
+        {
+            ApkPackage.CreateKey(dir.File(name), "pw");
+            var pem = ApkPackage.KeyPem(dir.File(name), "pw");
+            using var rsa = System.Security.Cryptography.RSA.Create();
+            rsa.ImportFromPem(pem);
+            using var certificate = System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(pem);
+            jks.SetKeyEntry(name, Org.BouncyCastle.Security.PrivateKeyFactory.CreateKey(rsa.ExportPkcs8PrivateKey()), name.ToCharArray(), [new Org.BouncyCastle.X509.X509Certificate(certificate.RawData)]);
+        }
+
+        using (var stream = File.Create(dir.File("two.jks"))) jks.Save(stream, "store".ToCharArray());
+        Assert.Equal("two", Assert.Throws<KeyPasswordException>(() => ApkPackage.KeyPem(dir.File("two.jks"), "store", "two")).Alias);
+        Assert.Equal(ApkPackage.KeyPem(dir.File("two"), "pw"), ApkPackage.KeyPem(dir.File("two.jks"), "store", "two", "two"));
+    }
+
+    [Fact]
+    public void AMarkerThatNamesAnotherPackageIsNotTrusted()
+    {
+        using var dir = new TempDir();
+        var folder = UnpackAndEdit(dir.File("game.apk"));
+        var marker = Path.Combine(folder, ApkPackage.MarkerName);
+        var text = File.ReadAllText(marker);
+        foreach (var planted in new[] { text.Replace("game.apk", "other.apk", StringComparison.Ordinal), "{", "null", "{}" })
+        {
+            File.WriteAllText(marker, planted);
+            Assert.Null(ApkPackage.FolderOf(ApkPackage.DataFile(folder)!));
+        }
+
+        File.WriteAllText(marker, text);
+        Directory.Move(folder, dir.File("moved_apk"));
+        Assert.Null(ApkPackage.FolderOf(ApkPackage.DataFile(dir.File("moved_apk"))!));
+    }
+
+    [Fact]
+    public void AnUnpackThatFailsLeavesNoFolderAndAMarkerInThePackageIsIgnored()
+    {
+        using var dir = new TempDir();
+        var apk = dir.File("game.apk");
+        using (var zip = ZipFile.Open(apk, ZipArchiveMode.Create))
+        {
+            Add(zip, "assets/game.droid", "data", CompressionLevel.NoCompression);
+            Add(zip, "assets/" + ApkPackage.MarkerName, "{}", CompressionLevel.NoCompression);
+        }
+
+        Assert.Throws<OperationCanceledException>(() => ApkPackage.Unpack(apk, cancellationToken: new CancellationToken(true)));
+        Assert.False(Directory.Exists(ApkPackage.FolderFor(apk)));
+        Assert.False(File.Exists(Path.Combine(ApkPackage.Unpack(apk, cancellationToken: TestContext.Current.CancellationToken), "assets", ApkPackage.MarkerName)));
+    }
+
+    [Fact]
+    public async Task NamesThatDifferOnlyInCaseAllStayInThePackage()
+    {
+        using var dir = new TempDir();
+        var apk = dir.File("game.apk");
+        string[] names = ["assets/game.droid", "res/aB.xml", "res/Ab.xml", "Res/other.xml", "res/ab:c.xml"];
+        await using (var zip = await ZipFile.OpenAsync(apk, ZipArchiveMode.Create, TestContext.Current.CancellationToken))
+            foreach (var name in names) Add(zip, name, name, CompressionLevel.Optimal);
+
+        var folder = ApkPackage.Unpack(apk, cancellationToken: TestContext.Current.CancellationToken);
+        var output = await ApkPackage.BuildAsync(folder, ApkPackage.SigningPem(dir.File("key.pem")), cancellationToken: TestContext.Current.CancellationToken);
+
+        await using var built = await ZipFile.OpenReadAsync(output, TestContext.Current.CancellationToken);
+        Assert.Equal(names, built.Entries.Select(e => e.FullName).Where(n => !n.StartsWith("META-INF/", StringComparison.Ordinal)));
+        Assert.All(names, name => Assert.Equal(name, Read(built, name)));
+    }
+
+    [Fact]
+    public async Task ABuildTakesAReplacedFileOfTheSameSizeAndDateAndLeavesStudiosOwnFilesOut()
+    {
+        using var dir = new TempDir();
+        var apk = dir.File("game.apk");
+        await using (var zip = await ZipFile.OpenAsync(apk, ZipArchiveMode.Create, TestContext.Current.CancellationToken))
+        {
+            var entry = zip.CreateEntry("assets/game.droid");
+            entry.LastWriteTime = new DateTimeOffset(1981, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            await using var stream = await entry.OpenAsync(TestContext.Current.CancellationToken);
+            await stream.WriteAsync("before"u8.ToArray(), TestContext.Current.CancellationToken);
+        }
+
+        var assets = Path.Combine(ApkPackage.Unpack(apk, cancellationToken: TestContext.Current.CancellationToken), "assets");
+        await File.WriteAllTextAsync(Path.Combine(assets, "game.droid"), "after!", TestContext.Current.CancellationToken);
+        File.SetLastWriteTime(Path.Combine(assets, "game.droid"), new DateTime(1981, 1, 1));
+        foreach (var name in new[] { "g3mstudio_run.tmp", "game.droid.g3mnew", "song.ogg", "note.txt" }) await File.WriteAllTextAsync(Path.Combine(assets, name), new string('a', 500), TestContext.Current.CancellationToken);
+        var output = await ApkPackage.BuildAsync(ApkPackage.FolderFor(apk), ApkPackage.SigningPem(dir.File("key.pem")), cancellationToken: TestContext.Current.CancellationToken);
+
+        await using (var built = await ZipFile.OpenReadAsync(output, TestContext.Current.CancellationToken))
+        {
+            Assert.Equal("after!", Read(built, "assets/game.droid"));
+            Assert.Equal(["assets/game.droid", "assets/note.txt", "assets/song.ogg"], built.Entries.Select(e => e.FullName).Where(n => n.StartsWith("assets/", StringComparison.Ordinal)));
+            Assert.Equal(500, built.GetEntry("assets/song.ogg")!.CompressedLength);
+            Assert.True(built.GetEntry("assets/note.txt")!.CompressedLength < 500);
+        }
+
+        File.Copy(output, apk, overwrite: true); // another version under the same name
+        Assert.Throws<InvalidOperationException>(() => ApkPackage.Unpack(apk, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void APackageWithTheSameNameTwiceIsRefused()
+    {
+        using var dir = new TempDir();
+        using (var zip = ZipFile.Open(dir.File("game.apk"), ZipArchiveMode.Create))
+        {
+            Add(zip, "assets/game.droid", "shown", CompressionLevel.NoCompression);
+            Add(zip, "assets/game.droid", "hidden", CompressionLevel.NoCompression);
+        }
+
+        Assert.Throws<InvalidDataException>(() => ApkPackage.Unpack(dir.File("game.apk"), cancellationToken: TestContext.Current.CancellationToken));
+    }
+
     private static string UnpackAndEdit(string apk)
     {
         using (var zip = ZipFile.Open(apk, ZipArchiveMode.Create))

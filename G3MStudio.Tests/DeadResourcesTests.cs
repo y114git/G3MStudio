@@ -120,6 +120,14 @@ public sealed class DeadResourcesTests
         Assert.Equal(DeadReason.NameInCode, found.Single(d => d.Name == "s1").Reason);
         Assert.Equal(DeadReason.NumericRefs, found.Single(d => d.Name == "obj_0").Reason);
         Assert.DoesNotContain(found, d => d.IsSafe);
+
+        // Without code (a game compiled to machine code) no use in code can be seen, whatever the version.
+        workspace.Data.SetGMS2Version(2024, 6);
+        workspace.Data.Code.Clear();
+        ReferenceCache.Of(workspace.Data).Invalidate();
+        found = DeadResources.Find(workspace, QuickAccess.Empty, TestContext.Current.CancellationToken);
+        Assert.Equal(DeadReason.NoCode, found.Single(d => d.Name == "obj_0").Reason);
+        Assert.DoesNotContain(found, d => d.IsSafe);
     }
 
     [Fact]
@@ -210,7 +218,7 @@ public sealed class DeadResourcesTests
     public async Task DeleteAllSafeRemovesOnlyTheCertainOnesAsOneUndoableEdit()
     {
         using var dir = new TempDir();
-        var path = TestData.WriteSample(dir, objects: 3);
+        var path = TestData.WriteSample(dir, objects: 3, withCode: true);
         await HeadlessApp.Run(async () =>
         {
             var window = TabsWorkspaceTests.NewWindow(dir);

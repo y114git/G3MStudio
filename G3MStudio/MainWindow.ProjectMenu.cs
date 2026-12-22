@@ -108,7 +108,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        Workspaces.Projects.Disable(workspace, deleteProject: false);
+        Workspaces.Projects.Disable(workspace);
         BindGit();
         UpdateTexts();
     }

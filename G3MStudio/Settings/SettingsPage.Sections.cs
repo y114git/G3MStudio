@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using G3MStudio.Core.Packages;
 using G3MStudio.Core.Settings;
 using G3MStudio.Localization;
 using G3MStudio.Theme;
@@ -386,6 +387,9 @@ public sealed partial class SettingsPage
         var apkKey = new TextBox { Name = "ApkKeyPath", Text = s.ApkKeyPath, MinWidth = Wide(22.5) };
         apkKey.TextChanged += (_, _) => { if (!_building) _store.Update(x => x with { ApkKeyPath = (apkKey.Text ?? "").Trim() }); };
         ToolTip.SetTip(apkKey, Loc.Current["settings.apkKeyTip"]);
+        var apkAlias = new TextBox { Name = "ApkKeyAlias", Text = s.ApkKeyAlias, MinWidth = Wide(10) };
+        apkAlias.TextChanged += (_, _) => { if (!_building) _store.Update(x => x with { ApkKeyAlias = (apkAlias.Text ?? "").Trim() }); };
+        ToolTip.SetTip(apkAlias, Loc.Current["settings.apkAliasTip"]);
         var apkKeyBrowse = new Button { Name = "ApkKeyBrowse", Content = Loc.Current["compat.browse"] };
         apkKeyBrowse.Click += async (_, _) =>
         {
@@ -393,6 +397,26 @@ public sealed partial class SettingsPage
             var picked = await Pick.FilesAsync(storage, new FilePickerOpenOptions { AllowMultiple = false });
             if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } path) apkKey.Text = path;
         };
+        var apkKeyNew = new Button { Name = "ApkKeyNew", Content = Loc.Current["settings.apkKeyNew"] };
+        apkKeyNew.Click += async (_, _) =>
+        {
+            if (this.FindAncestorOfType<Window>(true) is not { } window) return;
+            var target = await Pick.SaveAsync(window.StorageProvider, new FilePickerSaveOptions { Title = Loc.Current["settings.apkKeyNew"], SuggestedFileName = "signing", DefaultExtension = "p12", FileTypeChoices = [new FilePickerFileType("PKCS#12") { Patterns = ["*.p12"] }] });
+            if (target?.TryGetLocalPath() is not { } path) return;
+            var password = await ProjectDialogs.AskTextAsync(window, Loc.Current["apk.passwordTitle"], Loc.Current.Format("apk.newPasswordLabel", ("name", Path.GetFileName(path))), "", false, secret: true);
+            if (string.IsNullOrEmpty(password)) return;
+            try
+            {
+                await Task.Run(() => ApkPackage.CreateKey(path, password));
+                (apkKey.Text, apkAlias.Text) = (path, "");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                ToolTip.SetTip(apkKeyNew, ex.Message);
+                ToolTip.SetIsOpen(apkKeyNew, true);
+            }
+        };
+        ToolTip.SetTip(apkKeyNew, Loc.Current["settings.apkKeyNewTip"]);
         var apkSuffix = new TextBox { Name = "ApkPackageSuffix", Text = s.ApkPackageSuffix, MinWidth = Wide(10) };
         apkSuffix.TextChanged += (_, _) => { if (!_building) _store.Update(x => x with { ApkPackageSuffix = (apkSuffix.Text ?? "").Trim() }); };
         ToolTip.SetTip(apkSuffix, Loc.Current["settings.apkSuffixTip"]);
@@ -417,7 +441,8 @@ public sealed partial class SettingsPage
             lostForget,
             new StackPanel { Spacing = 4, Tag = Loc.Current["settings.assocUse"], Children = { new WrapPanel { ItemSpacing = 8, LineSpacing = 4, Children = { useStudio, dropStudio } }, assocState } },
             Row("settings.location", location, browse),
-            Row("settings.apkKey", apkKey, apkKeyBrowse),
+            Row("settings.apkKey", apkKey, apkKeyBrowse, apkKeyNew),
+            Row("settings.apkAlias", apkAlias),
             Row("settings.apkSuffix", apkSuffix),
         ];
     }

@@ -16,6 +16,7 @@ public static class UsageSearch
     {
         return await Task.Run(() =>
         {
+            workspace.PrepareReferences(cancellationToken);
             using (workspace.Lock.Read())
             {
                 var target = ResourceTypes.Find(workspace.Data, ResourceTypes.KeyOf(type, name)) ?? throw new InvalidOperationException($"'{name}' was not found in {type}.");
@@ -113,6 +114,7 @@ public static class UsageSearch
     {
         return await Task.Run(() =>
         {
+            workspace.PrepareReferences(cancellationToken);
             using (workspace.Lock.Read())
             {
                 var index = ReferenceCache.Of(workspace.Data).Get(workspace.Data, cancellationToken);
@@ -142,6 +144,7 @@ public static class UsageSearch
     {
         return await Task.Run(() =>
         {
+            workspace.PrepareReferences(cancellationToken);
             using (workspace.Lock.Read())
             {
                 var resource = ResourceTypes.Find(workspace.Data, ResourceTypes.KeyOf(type, name)) ?? throw new InvalidOperationException($"'{name}' was not found in {type}.");
@@ -194,6 +197,7 @@ public static class UsageSearch
     {
         return await Task.Run(() =>
         {
+            workspace.PrepareReferences(cancellationToken);
             using (workspace.Lock.Read()) return ReferenceCache.Of(workspace.Data).Get(workspace.Data, cancellationToken).FindUsages(target).Count;
         }, cancellationToken);
     }

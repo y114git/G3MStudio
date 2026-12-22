@@ -30,7 +30,7 @@ public static class AssetNumbersApply
         using (workspace.Lock.Read())
         {
             names = new AssetNames(workspace.Data);
-            entries = [.. workspace.Data.Code.Where(c => c.ParentEntry is null).Select(c => c.Name?.Content).OfType<string>()];
+            entries = [.. CodeText.Entries(workspace.Data)];
             context = workspace.DecompileContext();
         }
 
@@ -55,7 +55,7 @@ public static class AssetNumbersApply
         using (workspace.Lock.Read())
         {
             names = new AssetNames(workspace.Data);
-            entries = [.. workspace.Data.Code.Where(c => c.ParentEntry is null).Select(c => c.Name?.Content).OfType<string>()];
+            entries = [.. CodeText.Entries(workspace.Data)];
             context = workspace.DecompileContext();
         }
 
@@ -116,7 +116,7 @@ public static class AssetNumbersApply
         using (workspace.Lock.Read())
         {
             names = new AssetNames(workspace.Data);
-            entries = [.. workspace.Data.Code.Where(c => c.ParentEntry is null).Select(c => c.Name?.Content).OfType<string>()];
+            entries = [.. CodeText.Entries(workspace.Data)];
             context = workspace.DecompileContext();
         }
 

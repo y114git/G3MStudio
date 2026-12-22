@@ -74,7 +74,7 @@ public sealed class RoomLayersPanel : DockPanel
             _tileSet.IsVisible = Kinds[Math.Max(0, _kind.SelectedIndex)] == RoomLayerCommand.AddTiles;
             _effect.IsVisible = Kinds[Math.Max(0, _kind.SelectedIndex)] == RoomLayerCommand.AddEffect;
         };
-        _tileSet.ItemsSource = workspace.Data.Backgrounds.Where(b => b.GMS2TileWidth > 0 && b.GMS2TileCount > 0).Select(b => b.Name.Content).OfType<string>().ToList();
+        _tileSet.ItemsSource = workspace.Data.Backgrounds.Where(b => b is { GMS2TileWidth: > 0, GMS2TileCount: > 0 }).Select(b => b.Name?.Content).OfType<string>().ToList();
         _tileSet.ItemTemplate = NicknameUi.Template(workspace.Nicknames, "tileSets");
         _tileSet.SelectedIndex = _tileSet.ItemCount > 0 ? 0 : -1;
         var tools = new WrapPanel { ItemSpacing = 6, LineSpacing = 6, Children = { _kind, _tileSet, _effect, add, duplicate, delete, up, down, fit, picture } };

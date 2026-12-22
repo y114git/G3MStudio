@@ -59,6 +59,10 @@ public sealed partial class IncludedFiles(string dataFile, UserData? home = null
 
     private const string TempSuffix = ".g3mtmp";
 
+    /// <summary>A file Studio puts beside the data file for a while: the copy of a test run, or a write that has not replaced its target yet.</summary>
+    public static bool IsTemporary(string path) =>
+        Path.GetFileName(path).StartsWith("g3mstudio_run", StringComparison.OrdinalIgnoreCase) || path.EndsWith(TempSuffix, StringComparison.OrdinalIgnoreCase) || path.EndsWith(SavePipeline.NextSuffix, StringComparison.OrdinalIgnoreCase);
+
     // The data file, its backups ("data.win.bak") and the files Studio writes beside it are not loose game files; "data.winter.txt" is.
     private bool Hidden(string full)
     {

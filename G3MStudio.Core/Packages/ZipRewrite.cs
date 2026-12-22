@@ -32,14 +32,15 @@ internal sealed class ZipRewrite
         var size = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 12));
         var offset = BinaryPrimitives.ReadUInt32LittleEndian(tail.AsSpan(end + 16));
         if (count == ushort.MaxValue || offset == uint.MaxValue) throw new InvalidDataException(Localizer.Current["apkText.largeZipUnsupported"]);
+        if ((long)offset + size > zip.Length) throw new InvalidDataException(Localizer.Current["apkText.directoryDamaged"]);
         var directory = new byte[size];
         zip.Seek(offset, SeekOrigin.Begin);
         zip.ReadExactly(directory);
         var entries = new List<Entry>(count);
         for (var at = 0; entries.Count < count;)
         {
-            var d = directory.AsSpan(at);
-            if (BinaryPrimitives.ReadUInt32LittleEndian(d) != 0x02014b50) throw new InvalidDataException(Localizer.Current["apkText.directoryDamaged"]);
+            var d = directory.AsSpan(Math.Min(at, directory.Length));
+            if (d.Length < 46 || d.Length < 46 + BinaryPrimitives.ReadUInt16LittleEndian(d[28..]) || BinaryPrimitives.ReadUInt32LittleEndian(d) != 0x02014b50) throw new InvalidDataException(Localizer.Current["apkText.directoryDamaged"]);
             var nameLength = BinaryPrimitives.ReadUInt16LittleEndian(d[28..]);
             entries.Add(new Entry(Encoding.UTF8.GetString(d.Slice(46, nameLength)), BinaryPrimitives.ReadUInt16LittleEndian(d[10..]), BinaryPrimitives.ReadUInt16LittleEndian(d[12..]),
                 BinaryPrimitives.ReadUInt16LittleEndian(d[14..]), BinaryPrimitives.ReadUInt32LittleEndian(d[16..]), BinaryPrimitives.ReadUInt32LittleEndian(d[20..]),

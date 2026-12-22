@@ -158,15 +158,15 @@ public static class PagePixels
     public static void EncodeAll(GameMakerData data)
     {
         var fallback = Fallback(data);
-        foreach (var page in data.EmbeddedTextures)
+        foreach (var page in data.EmbeddedTextures ?? [])
         {
-            if (page.TextureData?.Image is not { Format: GMImage.ImageFormat.RawBgra } raw) continue;
+            if (page?.TextureData?.Image is not { Format: GMImage.ImageFormat.RawBgra } raw) continue;
             page.TextureData.Image = raw.ConvertToFormat(FormatOf(page, fallback));
         }
     }
 
     private static GMImage.ImageFormat Fallback(GameMakerData data) =>
-        data.EmbeddedTextures.Select(t => t.TextureData?.Image?.Format).FirstOrDefault(f => f is not null and not GMImage.ImageFormat.RawBgra and not GMImage.ImageFormat.Unknown) ?? GMImage.ImageFormat.Png;
+        (data.EmbeddedTextures ?? []).Select(t => t?.TextureData?.Image?.Format).FirstOrDefault(f => f is not null and not GMImage.ImageFormat.RawBgra and not GMImage.ImageFormat.Unknown) ?? GMImage.ImageFormat.Png;
 
     private static GMImage.ImageFormat FormatOf(GameMakerEmbeddedTexture page, GMImage.ImageFormat fallback) => Formats.TryGetValue(page, out var format) ? format.Value : fallback;
 
@@ -179,8 +179,8 @@ public static class PagePixels
         var now = Environment.TickCount64;
         var fallback = Fallback(data);
         var raw = new List<(GameMakerEmbeddedTexture Page, GMImage Image, long At)>();
-        foreach (var page in data.EmbeddedTextures)
-            if (page.TextureData?.Image is { Format: GMImage.ImageFormat.RawBgra } image && Written.TryGetValue(page, out var at)) raw.Add((page, image, at.Value));
+        foreach (var page in data.EmbeddedTextures ?? [])
+            if (page?.TextureData?.Image is { Format: GMImage.ImageFormat.RawBgra } image && Written.TryGetValue(page, out var at)) raw.Add((page, image, at.Value));
         var total = raw.Sum(p => (long)p.Image.Width * p.Image.Height * 4);
         var picked = new List<RawPage>();
         foreach (var (page, image, at) in raw.OrderBy(p => p.At))

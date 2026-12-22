@@ -133,6 +133,24 @@ public sealed class ProjectTests
     }
 
     [Fact]
+    public async Task AProjectFileHeldForAMomentIsWrittenOnceItIsFree()
+    {
+        if (!OperatingSystem.IsWindows()) return; // elsewhere an open file does not stop its replacement
+        using var dir = new TempDir();
+        var session = new Session(dir);
+        var (workspace, link) = await session.Enabled(TestData.WriteSample(dir, objects: 1, withCode: true));
+        workspace.Edit(Code("return 2;"));
+        var scanner = new FileStream(link.ProjectFile, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var saving = link.SaveToProjectAsync(TestContext.Current.CancellationToken);
+        await Task.Delay(500, TestContext.Current.CancellationToken);
+        Assert.False(saving.IsCompleted);
+        await scanner.DisposeAsync();
+        Assert.NotEqual(0, await saving);
+        Assert.Equal("return 2;", Gml(link).Trim());
+        Assert.False(link.HasPendingWrite);
+    }
+
+    [Fact]
     public async Task NewAndDeletedResourcesReachTheProjectWithTheAudioNumbersOfTheOtherSounds()
     {
         using var dir = new TempDir();
@@ -428,7 +446,7 @@ public sealed class ProjectTests
         File.Move(game, dir.File("build/data.win"));
         var workspace = await session.Open(dir.File("build/data.win"));
         var made = (await session.Service.Projects.EnableAsync(workspace, dir.File("projects-made"), cancellationToken: ct)).ProjectFile;
-        session.Service.Projects.Disable(workspace, deleteProject: false);
+        session.Service.Projects.Disable(workspace);
         foreach (var record in session.Service.Projects.Registry.Projects.ToList()) session.Service.Projects.Registry.Remove(record.Id); // as on another computer: nothing is registered
 
         File.Copy(other, dir.File("unrelated.g3mproj"));
@@ -449,7 +467,7 @@ public sealed class ProjectTests
         var link = await session.Service.Projects.EnableAsync(workspace, session.Root, cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(session.Service.Projects.ShouldOffer(workspace));
 
-        session.Service.Projects.Disable(workspace, deleteProject: false);
+        session.Service.Projects.Disable(workspace);
         Assert.Null(workspace.Project);
         Assert.True(Directory.Exists(link.Folder));
         Assert.True(session.Service.Projects.Registry.Get(link.Record.Id)!.Archived);
@@ -458,7 +476,7 @@ public sealed class ProjectTests
         Assert.Null((await session.Open(path)).Project);
 
         var second = await session.Service.Projects.EnableAsync(session.Service.Current!, session.Root, cancellationToken: TestContext.Current.CancellationToken);
-        session.Service.Projects.Disable(session.Service.Current!, deleteProject: true);
+        await session.Service.Projects.DisableAndDeleteAsync(session.Service.Current!);
         Assert.False(Directory.Exists(second.Folder));
         Assert.Null(session.Service.Projects.Registry.Get(second.Record.Id));
         Assert.True(File.Exists(path));
