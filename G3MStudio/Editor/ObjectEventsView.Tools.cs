@@ -62,9 +62,9 @@ public sealed partial class ObjectEventsView
     {
         if (_workspace is null) return;
         var menu = new MenuFlyout();
-        foreach (var other in _workspace.Data.GameObjects.Where(o => o.Name.Content != name && !o.Events[(int)kind].Any(e => e.EventSubtype == subtype)).Take(200))
+        foreach (var other in _workspace.Data.GameObjects.Where(o => o is not null && o.Name?.Content != name && !o.Events[(int)kind].Any(e => e.EventSubtype == subtype)).Take(200))
         {
-            var target = other.Name.Content ?? "";
+            var target = other.Name?.Content ?? "";
             var item = new MenuItem { Header = target };
             item.Click += (_, _) => RunAny(new ObjectEventCopyCommand(name, kind, subtype, target, subtype));
             menu.Items.Add(item);

@@ -69,10 +69,10 @@ public sealed class RoomOrderWindow : Window
     private void Fill()
     {
         var selected = _list.SelectedIndex;
-        var order = _workspace.Data.GeneralInfo.RoomOrder.Select(r => r.Resource?.Name?.Content ?? "").ToList();
+        var order = (_workspace.Data.GeneralInfo?.RoomOrder ?? []).Select(r => r?.Resource?.Name?.Content ?? "").ToList();
         _list.ItemsSource = order.Select((name, i) => $"{i + 1}  {_workspace.Nicknames.Label("rooms", name)}").ToList();
         _list.SelectedIndex = Math.Min(selected, order.Count - 1);
-        _rooms.ItemsSource = _workspace.Data.Rooms.Select(r => r.Name.Content ?? "").Where(n => n.Length > 0 && !order.Contains(n)).ToList();
+        _rooms.ItemsSource = (_workspace.Data.Rooms ?? []).Select(r => r?.Name?.Content ?? "").Where(n => n.Length > 0 && !order.Contains(n)).ToList();
         _rooms.ItemTemplate = NicknameUi.Template(_workspace.Nicknames, "rooms");
         _rooms.SelectedIndex = _rooms.ItemCount > 0 ? 0 : -1;
         RefreshButtons();

@@ -39,6 +39,7 @@ public sealed class RoomCreationCodeCommand(string room, uint instanceId) : Edit
 
     public override void Apply(GameMakerData data)
     {
+        if (data.Code is null) throw new InvalidOperationException("This data file has no code (the game was compiled to machine code), so code cannot be added.");
         var owner = data.Rooms.FirstOrDefault(r => r?.Name?.Content == room) ?? throw new InvalidOperationException($"Room '{room}' does not exist.");
         if (CodeOf(owner, instanceId) is not null) throw new InvalidOperationException(instanceId == 0 ? $"Room '{room}' already has creation code." : $"Instance {instanceId} already has creation code.");
         var instance = instanceId == 0 ? null : RoomInstanceCommand.Lists(owner).SelectMany(l => l).FirstOrDefault(i => i.InstanceID == instanceId) ?? throw new InvalidOperationException($"Room '{room}' has no instance {instanceId}.");

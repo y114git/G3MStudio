@@ -16,10 +16,10 @@ public sealed partial class SpriteFramesView
         foreach (var marker in _markers) marker.InvalidateVisual(); // an origin edit moves the crosshair
         ShowSpeed();
         var same = _shown.Length == _sprite.Textures.Count && _shownRects == Rects()
-            && Enumerable.Range(0, _shown.Length).All(i => ReferenceEquals(_shown[i], PageImage(_sprite, i)) && ReferenceEquals(_items[i], _sprite.Textures[i].Texture));
+            && Enumerable.Range(0, _shown.Length).All(i => ReferenceEquals(_shown[i], PageImage(_sprite, i)) && ReferenceEquals(_items[i], _sprite.Textures[i]?.Texture));
         if (same) return;
         foreach (var entry in _sprite.Textures)
-            if (entry.Texture?.TexturePage is { } page) _textures.Forget(page);
+            if (entry?.Texture?.TexturePage is { } page) _textures.Forget(page);
         Ready = RefillAsync();
     }
 
@@ -46,7 +46,7 @@ public sealed partial class SpriteFramesView
         }
 
         _shown = [.. Enumerable.Range(0, _sprite.Textures.Count).Select(i => PageImage(_sprite, i))];
-        _items = [.. _sprite.Textures.Select(t => t.Texture)];
+        _items = [.. _sprite.Textures.Select(t => t?.Texture)];
         _shownRects = Rects();
         var last = Math.Max(0, _sprite.Textures.Count - 1);
         _selected.RemoveWhere(i => i > last);
@@ -65,11 +65,11 @@ public sealed partial class SpriteFramesView
     private async Task FillAsync(GameMakerSprite sprite, TextureBitmaps textures, int run)
     {
         // Each frame as its own piece, every page decoded once: the strip keeps the frames alive, not the whole pages
-        var pieces = await textures.GetPiecesAsync(sprite.Textures.Select(t => t.Texture).OfType<GameMakerTexturePageItem>().Where(t => t is { SourceWidth: > 0, SourceHeight: > 0 }));
+        var pieces = await textures.GetPiecesAsync(sprite.Textures.Select(t => t?.Texture).OfType<GameMakerTexturePageItem>().Where(t => t is { SourceWidth: > 0, SourceHeight: > 0 }));
         if (run != _fillRun) return;
         for (var i = 0; i < sprite.Textures.Count; i++)
         {
-            var item = sprite.Textures[i].Texture;
+            var item = sprite.Textures[i]?.Texture;
             var bitmap = item is not null && pieces.TryGetValue(item, out var piece) ? piece : null;
             if (item is null || bitmap is null)
             {

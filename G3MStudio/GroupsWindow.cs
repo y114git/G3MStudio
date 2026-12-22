@@ -122,9 +122,7 @@ public sealed class GroupsWindow : Window
         ToolTip.SetTip(_move, ready ? null : Loc.Current["editors.groups.hintMove"]);
     }
 
-    private IReadOnlyList<string> GroupNames => _audio
-        ? [.. (_workspace.Data.AudioGroups ?? []).Select(g => g.Name.Content ?? "")]
-        : [.. (_workspace.Data.TextureGroupInfo ?? []).Select(g => g.Name.Content ?? "")];
+    private IReadOnlyList<string> GroupNames => [.. GroupListCommand.NamesOf(_workspace.Data, _audio)];
 
     private string Kind => Kinds[Math.Max(0, _kind.SelectedIndex)];
 
@@ -144,7 +142,7 @@ public sealed class GroupsWindow : Window
 
     private List<string> Members(string group)
     {
-        if (_audio) return [.. _workspace.Data.Sounds.Where(s => s.AudioGroup?.Name?.Content == group).Select(s => s.Name.Content ?? "")];
+        if (_audio) return [.. (_workspace.Data.Sounds ?? []).Where(s => s is not null && s.AudioGroup?.Name?.Content == group).Select(s => s.Name?.Content ?? "")];
         var info = _workspace.Data.TextureGroupInfo?.FirstOrDefault(g => g?.Name?.Content == group);
         return info is null ? [] : [.. (TextureGroupMoveCommand.Members(info, Kind) ?? new List<object>()).Cast<object?>().Select(TextureGroupMoveCommand.NameOf).OfType<string>()];
     }

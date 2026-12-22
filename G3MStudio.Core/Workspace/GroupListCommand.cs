@@ -36,8 +36,9 @@ public sealed partial class GroupListCommand(bool audio, string operation, strin
 
     public static GroupListCommand FromArgs(IReadOnlyDictionary<string, string> a) => new(a["audio"] == "1", a["operation"], a["name"], a["newName"], a.ContainsKey("force"));
 
-    private static IEnumerable<string> NamesOf(GameMakerData data, bool audio) =>
-        audio ? (data.AudioGroups ?? []).Select(g => g.Name.Content ?? "") : (data.TextureGroupInfo ?? []).Select(g => g.Name.Content ?? "");
+    /// <summary>The names of the audio groups or texture groups, in list order; an empty slot is left out.</summary>
+    public static IEnumerable<string> NamesOf(GameMakerData data, bool audio) =>
+        (audio ? (data.AudioGroups ?? []).Where(g => g is not null).Select(g => g.Name) : (data.TextureGroupInfo ?? []).Where(g => g is not null).Select(g => g.Name)).Select(n => n?.Content ?? "");
 
     private void CheckFree(GameMakerData data, string text)
     {

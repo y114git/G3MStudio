@@ -27,7 +27,7 @@ public static class CodeScan
         var context = default(G3MLib.DataFile.Decompiler.GlobalDecompileContext);
         using (workspace.Lock.Read())
         {
-            entries = [.. workspace.Data.Code.Where(c => c.ParentEntry is null).Select(c => c.Name?.Content).OfType<string>()];
+            entries = [.. CodeText.Entries(workspace.Data)];
             context = workspace.DecompileContext();
         }
 

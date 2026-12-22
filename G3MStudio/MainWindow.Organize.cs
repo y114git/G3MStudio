@@ -295,7 +295,7 @@ public sealed partial class MainWindow
         if (Workspaces.Current is not { } workspace) return;
         var items = BulkResources.Split(ActionKeys()).Where(i => audio ? i.Type == "sounds" : GroupKinds.ContainsKey(i.Type)).ToList();
         string[] groups;
-        using (workspace.Lock.Read()) groups = audio ? [.. (workspace.Data.AudioGroups ?? []).Select(g => g.Name.Content ?? "")] : [.. (workspace.Data.TextureGroupInfo ?? []).Select(g => g.Name.Content ?? "")];
+        using (workspace.Lock.Read()) groups = [.. GroupListCommand.NamesOf(workspace.Data, audio)];
         if (items.Count == 0 || groups.Length == 0)
         {
             Notify(NotificationLevel.Info, Loc.Current[audio ? "organize.noSounds" : "organize.noTextureItems"]);

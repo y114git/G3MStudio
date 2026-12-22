@@ -51,7 +51,7 @@ public sealed class InstanceInspector : StackPanel
             Children.Add(new WrapPanel { ItemSpacing = 6, Children = { new TextBlock { Text = Loc.Current[label], MinWidth = 70, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }, box } });
         }
 
-        _object.ItemsSource = workspace.Data.GameObjects.Select(o => o.Name.Content).OfType<string>().ToList();
+        _object.ItemsSource = workspace.Data.GameObjects.Select(o => o?.Name?.Content).OfType<string>().ToList();
         _object.ItemTemplate = NicknameUi.Template(workspace.Nicknames, "objects");
         _object.SelectionChanged += (_, _) =>
         {
@@ -79,7 +79,7 @@ public sealed class InstanceInspector : StackPanel
     /// <summary>Lists the objects the file has now (one was created, renamed or deleted); the chosen object stays chosen while it exists.</summary>
     public void RefreshObjects()
     {
-        var names = _workspace.Data.GameObjects.Select(o => o.Name.Content).OfType<string>().ToList();
+        var names = _workspace.Data.GameObjects.Select(o => o?.Name?.Content).OfType<string>().ToList();
         if (_object.ItemsSource is List<string> shown && shown.SequenceEqual(names)) return;
         var chosen = _object.SelectedItem as string;
         _building = true;

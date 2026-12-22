@@ -111,7 +111,7 @@ public sealed partial class MainWindow
                 Telemetry.FileOpened();
                 var tags = FailureReport.FileTags(opened.Path, opened.Data);
                 span.Tag("file.size", tags["file.size"]).Tag("data.version", tags.GetValueOrDefault("data.version") ?? "unknown");
-                span.Tag("sprites", FailureReport.CountRange(opened.Data.Sprites.Count)).Tag("rooms", FailureReport.CountRange(opened.Data.Rooms.Count)).Tag("code", FailureReport.CountRange(opened.Data.Code.Count));
+                span.Tag("sprites", FailureReport.CountRange(opened.Data.Sprites?.Count ?? 0)).Tag("rooms", FailureReport.CountRange(opened.Data.Rooms?.Count ?? 0)).Tag("code", FailureReport.CountRange(opened.Data.Code?.Count ?? 0));
                 CrashReporting.Describe("data.version", tags.GetValueOrDefault("data.version") ?? "unknown");
                 ApplyDecompiler(Workspaces.Settings.Current.Decompiler);
                 RememberModBaseOnOpen(opened.Path);

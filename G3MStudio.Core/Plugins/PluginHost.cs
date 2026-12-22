@@ -631,7 +631,7 @@ public sealed class PluginHost
             get
             {
                 if (host._workspace() is not { } workspace) return [];
-                using (workspace.Lock.Read()) return [.. workspace.Data.Code.Where(c => c.ParentEntry is null).Select(c => c.Name?.Content).OfType<string>()];
+                using (workspace.Lock.Read()) return [.. CodeText.Entries(workspace.Data)];
             }
         }
 

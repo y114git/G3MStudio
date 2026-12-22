@@ -154,7 +154,7 @@ public sealed class ReplaceEmbeddedAudioCommand(string name, byte[] audio) : Edi
         if (audio.Length == 0) throw new InvalidOperationException("The audio file is empty.");
         var seconds = SoundAudio.Seconds(audio);
         _before = entry.Data;
-        _lengths = [.. data.Sounds.Where(s => ReferenceEquals(s.AudioFile, entry)).Select(s => (s, s.AudioLength))];
+        _lengths = [.. (data.Sounds ?? []).Where(s => s is not null && ReferenceEquals(s.AudioFile, entry)).Select(s => (s, s.AudioLength))];
         entry.Data = audio;
         if (seconds is { } length)
             foreach (var (sound, _) in _lengths) sound.AudioLength = (float)length;

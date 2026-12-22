@@ -157,7 +157,7 @@ public sealed class CodeAnalysis : IDisposable
                 if (held is null) return default((GmlLintContext, long, string[])?);
                 var lint = GmlLintSource.For(Workspace);
                 string[] entries;
-                using (Workspace.Lock.Read()) entries = [.. Workspace.Data.Code.Where(c => c?.ParentEntry is null).Select(c => c?.Name?.Content).OfType<string>()];
+                using (Workspace.Lock.Read()) entries = [.. CodeText.Entries(Workspace.Data)];
                 return (lint, NamesHash(), entries);
             }, _stop.Token);
             if (read is not { } got || Stopped) return null;

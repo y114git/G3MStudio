@@ -343,7 +343,7 @@ public sealed partial class SpriteFramesView : ScrollViewer
     /// <summary>Completes when every frame has its picture, or is known to have none.</summary>
     public Task Ready { get; private set; }
 
-    private static GMImage? PageImage(GameMakerSprite sprite, int frame) => sprite.Textures[frame].Texture?.TexturePage?.TextureData?.Image;
+    private static GMImage? PageImage(GameMakerSprite sprite, int frame) => sprite.Textures[frame]?.Texture?.TexturePage?.TextureData?.Image;
 
     /// <summary>Selects every frame (the select-all command with the focus in the strip).</summary>
     public void SelectAll()

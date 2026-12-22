@@ -89,13 +89,13 @@ public sealed class UiLayerView : StackPanel
     private List<string> AssetNames(string kind)
     {
         var data = _workspace.Data;
-        IEnumerable<string?> names = kind switch
+        IEnumerable<string?>? names = kind switch
         {
-            "Sprite" => data.Sprites.Select(s => s.Name?.Content),
-            "Object" => data.GameObjects.Select(o => o.Name?.Content),
-            _ => data.Sequences.Select(s => s.Name?.Content),
+            "Sprite" => data.Sprites.Select(s => s?.Name?.Content),
+            "Object" => data.GameObjects.Select(o => o?.Name?.Content),
+            _ => data.Sequences?.Select(s => s?.Name?.Content),
         };
-        return [.. names.OfType<string>()];
+        return [.. (names ?? []).OfType<string>()];
     }
 
     public void Select(string path) => _tree.SelectedIndex = _paths.IndexOf(path);

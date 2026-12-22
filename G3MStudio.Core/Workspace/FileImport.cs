@@ -23,7 +23,7 @@ public static class FileImport
     {
         var stem = Clean(Path.GetFileNameWithoutExtension(path));
         var name = stem;
-        for (var n = 1; RenameService.IsNameInUse(data, name) || data.Code.ByName("gml_Script_" + name) is not null; n++) name = $"{stem}_{n}";
+        for (var n = 1; RenameService.IsNameInUse(data, name) || data.Code?.ByName("gml_Script_" + name) is not null; n++) name = $"{stem}_{n}";
         return name;
     }
 

@@ -347,11 +347,11 @@ public sealed class SetPropertyCommand(string type, string name, string path, st
     {
         var root = PropertyModel.FindRoot(data, type, name) ?? throw new InvalidOperationException($"'{name}' was not found in {type}.");
         _before = PropertyModel.ReadRaw(root, path);
-        var strings = data.Strings.Count;
+        var strings = data.Strings?.Count;
         try
         {
             PropertyModel.Set(data, root, path, text);
-            _addedStrings = data.Strings.Count != strings;
+            _addedStrings = data.Strings?.Count != strings;
         }
         catch (Exception e) when (e is FormatException or OverflowException or ArgumentException or InvalidCastException)
         {

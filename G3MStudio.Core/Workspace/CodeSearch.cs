@@ -88,7 +88,7 @@ public static partial class CodeSearch
         var (entries, context) = await Task.Run(() =>
         {
             using (workspace.Lock.Read())
-                return ((string[])[.. workspace.Data.Code.Where(c => c.ParentEntry is null).Select(c => c.Name?.Content).OfType<string>().Where(allowed)], workspace.DecompileContext());
+                return ((string[])[.. CodeText.Entries(workspace.Data).Where(allowed)], workspace.DecompileContext());
         }, cancellationToken);
         entries = options.Order switch
         {
