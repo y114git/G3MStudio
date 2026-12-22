@@ -31,11 +31,11 @@ public sealed class HangMonitorTests
         var sent = new List<string>();
         await HeadlessApp.Run(async () =>
         {
-            using var monitor = new HangMonitor(new UserData(dir.File("user")), TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(50), (message, _) => sent.Add(message));
+            var deadline = TimeSpan.FromSeconds(60 * Budget.Slowdown); // a loaded machine answers its beats late and reads the stack slowly: wait by the clock, not by loop count
+            using var monitor = new HangMonitor(new UserData(dir.File("user")), TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(50), (message, _) => sent.Add(message)) { StackLimit = deadline };
             for (var i = 0; i < 4; i++) { await Task.Delay(50); Dispatcher.UIThread.RunJobs(); } // the first beats are answered
             Assert.Null(monitor.LastFile);
             HangMonitor.Note("open tab probe");
-            var deadline = TimeSpan.FromSeconds(60 * Budget.Slowdown); // a loaded machine answers its beats late and reads the stack slowly: wait by the clock, not by loop count
             BlockTheUiThread(monitor, deadline);
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (monitor.LastFile is null && clock.Elapsed < deadline) { await Task.Delay(50); Dispatcher.UIThread.RunJobs(); }

@@ -58,6 +58,8 @@ public sealed class HangMonitor : IDisposable
     /// <summary>How long the report waits for the stack of the UI thread before it is written without one.</summary>
     public TimeSpan StackLimit { get; init; } = TimeSpan.FromSeconds(15);
 
+    private const double StalledCpu = 0.1;
+
     /// <summary>Remembers what the user just did (a tab opened, a file opened) so a hang report says what led to it. Kinds only, never names from a game.</summary>
     public static void Note(string action)
     {
@@ -160,12 +162,15 @@ public sealed class HangMonitor : IDisposable
         var cpu = process.TotalProcessorTime - _cpuAtBeat;
         // The snapshot of a big process can take very long on a slow machine; the report must still be written, so the stack gets a time limit.
         var read = Task.Run(() => Stack(_uiThread));
-        var (stack, osThread) = read.Wait(StackLimit) ? read.Result : ("(the stack was not read in time)", 0u);
+        var stalled = !read.Wait(StackLimit);
+        var (stack, osThread) = stalled ? ("(the stack was not read in time)", 0u) : read.Result;
         var state = osThread == 0 ? "unknown (the thread could not be identified)" : Spinning(process, osThread) ? "spinning (the thread is busy)" : "waiting (a lock, a task or I/O that does not finish)";
         var text = string.Create(CultureInfo.InvariantCulture,
             $"The UI thread did not answer for {stuck.TotalSeconds:0.#} s: {state}.\nProcessor time in that window: {cpu.TotalSeconds:0.#} s. Memory: {process.WorkingSet64 / 1048576} MB. Threads: {process.Threads.Count}. GCs: {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)}.\n\nRecent actions:\n{RecentActions()}\n\nUI thread:\n{stack}\n");
         LastFile = WriteFile(text);
-        _send(text.Length > 3500 ? text[..3500] : text, new Dictionary<string, string> { ["hang"] = state.Split(' ')[0] });
+        // Without a stack in time and with hardly any processor time spent, the whole machine stood still (out of memory, waking up): the file and the log keep it, but there is nothing in it to fix.
+        if (!stalled || cpu > stuck * StalledCpu)
+            _send(text.Length > 3500 ? text[..3500] : text, new Dictionary<string, string> { ["hang"] = state.Split(' ')[0] });
         Telemetry.Log(SentryLogLevel.Warning, "ui hang", ("state", state.Split(' ')[0]), ("seconds", ((int)stuck.TotalSeconds).ToString(CultureInfo.InvariantCulture)));
     }
 
