@@ -17,8 +17,18 @@ public partial class ExplorerView
 
     private void WireSticky()
     {
+        // With the bottom panel open under it on a phone held sideways, the header and the footer would leave the list no height at all.
+        if (Core.Commands.AppCommands.Mobile) SizeChanged += (_, e) => FooterBar.IsVisible = e.NewSize.Height >= 200;
         List.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => RefreshSticky(), Avalonia.Interactivity.RoutingStrategies.Bubble, true);
         List.SizeChanged += (_, _) => RefreshSticky();
+        List.EffectiveViewportChanged += (_, e) =>
+        {
+            var shown = e.EffectiveViewport is { Width: > 0, Height: > 0 };
+            if (shown == _shown) return;
+            _shown = shown;
+            if (!shown) List.AutoScrollToSelectedItem = false;
+            else Dispatcher.UIThread.Post(FollowSelection, DispatcherPriority.Loaded); // it scrolls at once, which needs this layout pass to end first
+        };
         // A scroll by the user ends the checks of the last reveal, so they cannot move the list back.
         List.AddHandler(Avalonia.Input.InputElement.PointerWheelChangedEvent, (_, _) => _reveal++, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         List.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent, (_, _) => _reveal++, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
@@ -36,7 +46,7 @@ public partial class ExplorerView
                 void Resume(object? sender, SelectionChangedEventArgs args)
                 {
                     List.SelectionChanged -= Resume;
-                    List.AutoScrollToSelectedItem = true;
+                    List.AutoScrollToSelectedItem = _shown;
                 }
 
                 List.SelectedItem = _rows.FirstOrDefault(r => r.Equals(pinned)) ?? List.SelectedItem;
@@ -66,6 +76,17 @@ public partial class ExplorerView
 
     private bool _stickyQueued;
 
+    // Whether any part of the list is on screen. In a folded panel no row ever fills the empty view, so a scroll to the selection would build every row of the list (minutes for a large game).
+    private bool _shown = true;
+
+    private void FollowSelection()
+    {
+        List.AutoScrollToSelectedItem = _shown;
+        if (!_shown || List.SelectedIndex < 0) return;
+        List.ScrollIntoView(List.SelectedIndex);
+        KeepSelectedClearOfSticky();
+    }
+
     // Counts the reveals and the scrolls by the user; a check made for an older count is dropped.
     private int _reveal;
 
@@ -88,7 +109,7 @@ public partial class ExplorerView
     private void ShowSelected()
     {
         var count = List.SelectedItems?.OfType<ExplorerRow>().Count(r => r.IsItem) ?? 0; // a heading picked by a range is no item
-        SelectedCount.IsVisible = count > 0;
+        SelectedCount.IsVisible = count > (Core.Commands.AppCommands.Mobile ? 1 : 0); // a phone keeps the row for the list
         if (count > 0) SelectedCount.Text = Loc.Current.Format("explorer.selected", ("count", count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture)), ("n", count));
     }
 
