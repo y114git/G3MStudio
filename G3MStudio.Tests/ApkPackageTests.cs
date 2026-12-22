@@ -18,6 +18,58 @@ public sealed class ApkPackageTests
     }
 
     [Fact]
+    public void PackageFilesIncludeOtherFoldersButKeepTheDataAndBuildMetadataOutOfReach()
+    {
+        using var dir = new TempDir();
+        var folder = UnpackAndEdit(dir.File("game.apk"));
+        var assets = new Core.Workspace.IncludedFiles(ApkPackage.DataFile(folder)!);
+        var package = Assert.IsType<Core.Workspace.IncludedFiles>(assets.PackageFiles());
+        Assert.Equal(folder, package.Root);
+        var files = package.Scan().Files.Select(f => f.Path).ToList();
+        Assert.Contains("lib/arm64-v8a/libgame.so", files);
+        Assert.Contains("assets/new.txt", files);
+        Assert.DoesNotContain("assets/game.droid", files);
+        Assert.DoesNotContain(ApkPackage.MarkerName, files);
+        Assert.Throws<InvalidOperationException>(() => package.Resolve(ApkPackage.MarkerName));
+        Assert.Throws<InvalidOperationException>(() => package.Resolve("assets/game.droid"));
+        Assert.Throws<InvalidOperationException>(() => package.Resolve("../game.apk"));
+        Assert.Null(package.PackageFiles());
+    }
+
+    [Fact]
+    public async Task ASeparateBuildDoesNotAskToUninstallTheOriginal()
+    {
+        using var dir = new TempDir();
+        var apk = dir.File("game.apk");
+        var token = TestContext.Current.CancellationToken;
+        await using (var zip = await ZipFile.OpenAsync(apk, ZipArchiveMode.Create, token))
+        {
+            var manifest = new QuestPatcher.Axml.AxmlElement("manifest");
+            manifest.Attributes.Add(new QuestPatcher.Axml.AxmlAttribute("package", null, null, "com.game"));
+            using var buffer = new MemoryStream();
+            QuestPatcher.Axml.AxmlSaver.SaveDocument(buffer, manifest);
+            await using var stream = await zip.CreateEntry("AndroidManifest.xml").OpenAsync(token);
+            await stream.WriteAsync(buffer.ToArray(), token);
+        }
+
+        var folder = ApkPackage.Unpack(apk, cancellationToken: token);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                window.Workspaces.Settings.Update(s => s with { ApkPackageSuffix = ".mod" });
+                Assert.True(await window.BuildApkAsync(folder, TestContext.Current.CancellationToken));
+                var message = Localization.Loc.Current.Format("apk.builtAlongside", ("name", "game-modded.apk"));
+                Assert.Contains(window.Notifications.History, n => n.Text == message);
+                window.Workspaces.Settings.Update(s => s with { ApkPackageSuffix = ".1x" });
+                Assert.False(await window.BuildApkAsync(folder, TestContext.Current.CancellationToken));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public void AnOwnKeyIsReadFromAKeystoreAJavaKeystoreOrAPemFile()
     {
         using var dir = new TempDir();

@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using G3MStudio.Core.Packages;
 
 namespace G3MStudio.Core.Workspace;
 
@@ -41,7 +42,14 @@ public sealed partial class IncludedFiles(string dataFile, UserData? home = null
 {
     public const int MaxFiles = 10_000;
 
-    public string Root { get; } = Path.GetDirectoryName(Path.GetFullPath(dataFile)) ?? throw new ArgumentException("The data file has no folder.", nameof(dataFile));
+    public string Root { get; private init; } = Path.GetDirectoryName(Path.GetFullPath(dataFile)) ?? throw new ArgumentException("The data file has no folder.", nameof(dataFile));
+
+    public IncludedFiles? PackageFiles()
+    {
+        if (Path.GetFileName(Root) != "assets" || Path.GetDirectoryName(Root) is not { } folder ||
+            !folder.EndsWith("_apk", StringComparison.Ordinal) || !File.Exists(Path.Combine(folder, ApkPackage.MarkerName))) return null;
+        return new IncludedFiles(dataFile, home) { Root = folder };
+    }
 
     [GeneratedRegex(@"^audiogroup\d+\.dat$", RegexOptions.IgnoreCase)]
     private static partial Regex AudioGroupName();
@@ -56,7 +64,7 @@ public sealed partial class IncludedFiles(string dataFile, UserData? home = null
     {
         var name = Path.GetFileName(full);
         var data = Path.GetFileName(dataFile);
-        return name.Equals(data, NameCase) || name.StartsWith(data + ".", NameCase) || name.EndsWith(TempSuffix, NameCase) || AudioGroupName().IsMatch(name) || name.Equals("g3mstudio_run.tmp", StringComparison.OrdinalIgnoreCase);
+        return name.Equals(ApkPackage.MarkerName, NameCase) || name.Equals(data, NameCase) || name.StartsWith(data + ".", NameCase) || name.EndsWith(TempSuffix, NameCase) || AudioGroupName().IsMatch(name) || name.Equals("g3mstudio_run.tmp", StringComparison.OrdinalIgnoreCase);
     }
 
     public IncludedScan Scan(int limit = MaxFiles)

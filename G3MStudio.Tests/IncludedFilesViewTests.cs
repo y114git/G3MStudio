@@ -10,6 +10,29 @@ namespace G3MStudio.Tests;
 public sealed class IncludedFilesViewTests
 {
     [Fact]
+    public async Task APhoneKeepsTheFileNameAndSizeWhenTheOtherColumnsDoNotFit()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            var row = Assert.IsType<Grid>(IncludedFilesView.RowTemplate().Build(new IncludedFile("assets/music.ogg", 4096, DateTime.UnixEpoch)));
+            row.Width = 320;
+            var window = new Window { Width = 800, Height = 120, Content = row };
+            window.Show();
+            try
+            {
+                window.UpdateLayout();
+                Assert.True(row.ColumnDefinitions[0].ActualWidth >= 200);
+                Assert.True(row.ColumnDefinitions[2].ActualWidth > 0);
+                row.Width = 800;
+                window.UpdateLayout();
+                Assert.Equal(800, row.Bounds.Width);
+                Assert.All(row.ColumnDefinitions, c => Assert.True(c.ActualWidth > 0));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task ScrollingTheIncludedFilesListRecyclesRowsWithoutBuildingForNoFile()
     {
         await HeadlessApp.Run(() =>

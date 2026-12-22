@@ -14,7 +14,7 @@ namespace G3MStudio.Core.Packages;
 /// </summary>
 public static partial class ApkPackage
 {
-    private const string MarkerName = ".g3mapk.json";
+    internal const string MarkerName = ".g3mapk.json";
 
     private sealed record Entry(long Size, long Ticks);
 

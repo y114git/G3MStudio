@@ -234,7 +234,7 @@ public sealed partial class MainWindow
             var writesData = workspace.Project is not { } project || (sync ?? project.Settings.AutoSync == G3MStudio.Core.Projects.Trigger.OnSave);
             if (writesData && Workspaces.Settings.Current.CheckBeforeSave && !await CheckBeforeSaveAsync(workspace, source.Token)) return false;
             var saved = await SaveOrSyncAsync(workspace, async () => workspace.Project is { } link ? await link.SaveAsync(Pipeline, sync, null, source.Token) : await workspace.SaveAsync(Pipeline, null, source.Token));
-            if (saved && writesData && ApkPackage.FolderOf(workspace.Path) is { } package) await BuildApkAsync(package, source.Token);
+            if (saved && writesData && ApkPackage.FolderOf(workspace.Path) is { } package) return await BuildApkAsync(package, source.Token);
             return saved;
         }
         finally
@@ -265,6 +265,7 @@ public sealed partial class MainWindow
             var (level, text) = result switch
             {
                 { Saved: true } => (NotificationLevel.Info, Loc.Current.Format("save.done", ("name", name))),
+                { Failure: SaveFailure.WriteBack, Message: { } reason } => (NotificationLevel.Error, reason),
                 { Failure: SaveFailure.Locked, Holder: { } holder } => (NotificationLevel.Error, Loc.Current.Format("save.locked", ("name", name), ("holder", holder))),
                 { Failure: SaveFailure.ReadOnly } => (NotificationLevel.Error, Loc.Current.Format("save.readOnly", ("name", name))),
                 { Failure: SaveFailure.Locked } => (NotificationLevel.Error, Loc.Current.Format("save.lockedUnknown", ("name", name))),
