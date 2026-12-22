@@ -8,4 +8,14 @@ public static class DiskFull
 
     /// <summary>The error a free-space check raises before writing: the same kind <see cref="Is"/> knows, so it is shown and handled as a full drive.</summary>
     public static IOException Error(string message) => new(message, OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28);
+
+    /// <summary>The free space where <paramref name="path"/> lies. On Linux, macOS and Android that is the deepest mount above it, not "/": Android keeps shared storage apart from the small root.</summary>
+    public static long FreeSpace(string path) => new DriveInfo(MountOf(Path.GetFullPath(path), DriveInfo.GetDrives().Select(d => d.Name))).AvailableFreeSpace;
+
+    internal static string MountOf(string path, IEnumerable<string> roots)
+    {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return roots.Where(root => path.Equals(root, comparison) || path.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar, comparison))
+            .MaxBy(root => root.Length) ?? Path.GetPathRoot(path) ?? "";
+    }
 }

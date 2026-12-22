@@ -52,7 +52,7 @@ public sealed partial class SavePipeline
         var free = FreeSpace?.Invoke(target);
         if (free is null)
         {
-            try { free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(target)) ?? "").AvailableFreeSpace; }
+            try { free = DiskFull.FreeSpace(target); }
             catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException) { return; } // a path without a drive (a share): no check
         }
 
