@@ -172,6 +172,7 @@ public sealed partial class Workspace
             }
 
             if (result.BackupFailure is { } backupFailure) ReportDataWriteFailure(backupFailure);
+            if (result.Failure == SaveFailure.WriteBack) RememberStamp(); // The cache copy changed, but the original still needs the edits.
             if (!result.Saved) return result;
             if (sidecars.Count > 0) ExternalAudioWritten?.Invoke(written);
 

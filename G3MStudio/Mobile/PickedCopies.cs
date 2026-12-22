@@ -24,6 +24,8 @@ internal static class PickedCopies
         lock (Originals) return Originals.ContainsKey(path);
     }
 
+    internal static bool InCache(string path) => Path.GetFullPath(path).StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+
     /// <summary>The file itself when it has a path; otherwise a copy in the cache (filled from the file when <paramref name="read"/>), or the file when the copy cannot be made.</summary>
     public static async Task<IStorageFile> LocalAsync(IStorageProvider storage, IStorageFile file, bool read)
     {
@@ -97,7 +99,7 @@ internal static class PickedCopies
             token = (Waiting[path] = new CancellationTokenSource()).Token;
         }
 
-        _ = Task.Delay(1500, token).ContinueWith(_ => WriteBackAsync(path), token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default).Unwrap();
+        _ = Task.Delay(1500, token).ContinueWith(_ => SendAsync(path), token, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default).Unwrap();
     }
 
     /// <summary>Sends every waiting copy back now: Android may end a backgrounded app before the delay runs out.</summary>
@@ -117,7 +119,7 @@ internal static class PickedCopies
             Waiting.Clear();
         }
 
-        foreach (var path in paths) _ = WriteBackAsync(path);
+        foreach (var path in paths) _ = SendAsync(path);
     }
 
     private static (long Length, DateTime LastWriteUtc) Stamp(string path)
@@ -126,41 +128,50 @@ internal static class PickedCopies
         return (info.Length, info.LastWriteTimeUtc);
     }
 
-    private static async Task WriteBackAsync(string path)
+    private static async Task SendAsync(string path)
+    {
+        if (!await WriteBackAsync(path)) WriteBackFailed?.Invoke(path);
+    }
+
+    internal static async Task<bool> WriteBackAsync(string path)
     {
         IStorageFile? target;
         SemaphoreSlim? gate;
         lock (Originals)
         {
-            if (!Originals.TryGetValue(path, out target)) return;
+            if (!Originals.TryGetValue(path, out target)) return true;
             gate = Gates.TryGetValue(path, out var existing) ? existing : Gates[path] = new SemaphoreSlim(1, 1);
         }
 
         await gate.WaitAsync();
         try
         {
-            if (!File.Exists(path)) return;
+            if (!File.Exists(path)) return false;
             var current = Stamp(path);
-            lock (Originals) if (Stamps.TryGetValue(path, out var last) && last == current) return;
+            lock (Originals) if (Stamps.TryGetValue(path, out var last) && last == current) return true;
 
             // Providers may only finish writing when the stream closes, so the stamp waits for the close
-            await using (var from = File.OpenRead(path))
-            await using (var to = await target.OpenWriteAsync())
-            {
-                await from.CopyToAsync(to);
-                // Some providers open for writing without cutting the old content off.
-                if (to.CanSeek) to.SetLength(from.Length);
-            }
+            await CopyToAsync(path, target);
 
             lock (Originals) Stamps[path] = current;
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
         {
-            WriteBackFailed?.Invoke(path);
+            return false;
         }
         finally
         {
             gate.Release();
         }
+    }
+
+    internal static async Task CopyToAsync(string path, IStorageFile target)
+    {
+        await using var from = File.OpenRead(path);
+        await using var to = await target.OpenWriteAsync();
+        await from.CopyToAsync(to);
+        // Some providers open for writing without cutting the old content off.
+        if (to.CanSeek) to.SetLength(from.Length);
     }
 }

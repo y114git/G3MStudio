@@ -293,6 +293,33 @@ public sealed class DataSafetyTests
     }
 
     [Fact]
+    public async Task AFailedWriteBackKeepsTheEditsAndLetsTheNextSaveRetry()
+    {
+        using var dir = new TempDir();
+        var userData = new UserData(dir.File("user"));
+        var path = TestData.WriteSample(dir, objects: 1);
+        using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        workspace.History.Execute(new RenameResourceCommand("objects", "obj_0", "obj_a"));
+        var attempts = 0;
+        var pipeline = new SavePipeline(userData)
+        {
+            WriteBack = target =>
+            {
+                Assert.Equal(path, target);
+                Assert.True(workspace.IsDirty);
+                return Task.FromResult(++attempts == 2);
+            },
+        };
+
+        var failed = await workspace.SaveUnattendedAsync(pipeline, TestContext.Current.CancellationToken);
+        Assert.Equal(SaveFailure.WriteBack, failed.Failure);
+        Assert.True(workspace.IsDirty);
+        Assert.True((await workspace.SaveAsync(pipeline, cancellationToken: TestContext.Current.CancellationToken)).Saved);
+        Assert.False(workspace.IsDirty);
+        Assert.Equal(2, attempts);
+    }
+
+    [Fact]
     public async Task ASaveOverAFileThatChangedOnDiskAsksFirstAndIsRefusedWithoutAnAnswer()
     {
         using var dir = new TempDir();

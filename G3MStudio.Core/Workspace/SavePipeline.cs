@@ -5,7 +5,7 @@ namespace G3MStudio.Core.Workspace;
 
 public enum SaveStep { Writing, Written, Validated, BackupRotated, BackedUp, Replaced }
 
-public enum SaveFailure { None, Locked, ReadOnly, ValidationFailed, ChangedOnDisk, GroupAudioPending }
+public enum SaveFailure { None, Locked, ReadOnly, ValidationFailed, ChangedOnDisk, GroupAudioPending, WriteBack }
 
 /// <param name="Saved">True when the target now holds the new file.</param>
 /// <param name="Failure">Why the save did not happen.</param>
@@ -40,6 +40,11 @@ public sealed partial class SavePipeline(UserData userData, int backupCount = 3)
     public int LockRetries { get; init; } = 6; // 3 s in all: a virus scan or an indexer often holds a fresh file for a couple of seconds
 
     public TimeSpan LockRetryDelay { get; init; } = TimeSpan.FromMilliseconds(500);
+
+    internal Func<string, Task<bool>>? WriteBack { get; init; }
+#if MOBILE
+        = G3MStudio.Mobile.PickedCopies.WriteBackAsync;
+#endif
 
     /// <summary>Test hook, called before each step with the temp file path.</summary>
     internal Action<SaveStep, string>? Hook { get; init; }
