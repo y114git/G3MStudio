@@ -35,7 +35,12 @@ public static class AudioDevices
     /// <summary>The backends the user can pick, in the order of the Settings list. Add one here to offer another.</summary>
     public static List<AudioBackend> Backends { get; } =
     [
+#if ANDROID
+        // OpenAL Soft has no Android build: the AudioTrack output takes its place, and a saved "openal" setting falls back to the first backend.
+        new("android", "settings.backend.android", AndroidAudioOutput.TryOpen, () => [], () => true),
+#else
         new(AudioOptions.OpenAl, "settings.backend.openal", (device, ms) => Open(device, ms), () => List(), () => LibraryPresent()),
+#endif
         new(AudioOptions.SystemPlayer, "settings.backend.system", (_, _) => null, () => [], () => true),
         new(AudioOptions.Off, "settings.backend.off", (_, _) => null, () => [], () => true, true),
     ];

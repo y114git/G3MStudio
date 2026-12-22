@@ -41,3 +41,7 @@ public sealed class MainActivity : AvaloniaMainActivity
 // Android 10 keeps plain file paths only with legacy storage; from 11 on the all-files permission gives them.
 [Application(Icon = "@mipmap/icon", RequestLegacyExternalStorage = true)]
 public sealed class StudioApplication(IntPtr javaReference, JniHandleOwnership transfer) : AvaloniaAndroidApplication<App>(javaReference, transfer);
+
+[global::Android.Content.ContentProviderAttribute(["io.github.y114git.g3mstudio.audio"], Exported = false, GrantUriPermissions = true)]
+[MetaData("android.support.FILE_PROVIDER_PATHS", Resource = "@xml/audio_paths")]
+public sealed class AudioFileProvider : AndroidX.Core.Content.FileProvider;

@@ -636,6 +636,20 @@ public sealed class AudioPlaybackTests
     }
 
     [Fact]
+    public async Task ADecodeFailureDoesNotOpenTheSystemPlayerWhenSoundIsOff()
+    {
+        await HeadlessApp.Run(async () =>
+        {
+            var transport = new AudioTransport(1, () => throw new IOException("unreadable"), () => new AudioOptions { Backend = AudioOptions.Off })
+            {
+                NoDevice = () => Assert.Fail("Sound is off."),
+            };
+            await transport.PlayPauseAsync();
+            Assert.False(transport.IsPlaying);
+        });
+    }
+
+    [Fact]
     public async Task ADecodeThatFailsAnyWayFallsBackToTheSystemPlayerEveryTime()
     {
         await HeadlessApp.Run(async () =>

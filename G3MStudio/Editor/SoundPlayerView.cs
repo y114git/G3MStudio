@@ -37,6 +37,9 @@ public sealed class SoundPlayerView : StackPanel
 
     private SoundPlayerView(GameMakerSound? sound, string name, Func<byte[]> bytes, Func<string, bool> open, Func<AudioOptions>? audio, ExternalAudio? external = null)
     {
+#if ANDROID
+        open = path => Mobile.Device.OpenAudio(path);
+#endif
         (_sound, _name, _bytes, _open, _external) = (sound, name, bytes, open, external);
         _loaded = bytes();
         _externalVersion = external?.Version ?? 0;
@@ -112,7 +115,11 @@ public sealed class SoundPlayerView : StackPanel
     public async Task<string?> ExtractAsync()
     {
         if (Audio().Length == 0) return null;
+#if ANDROID
+        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "audio", Guid.NewGuid().ToString("N")));
+#else
         var folder = Directory.CreateTempSubdirectory("g3mstudio-audio-");
+#endif
         var name = string.Concat(_name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
         var path = Path.Combine(folder.FullName, name + "." + Extension());
         await File.WriteAllBytesAsync(path, Audio());
@@ -121,7 +128,17 @@ public sealed class SoundPlayerView : StackPanel
 
     private async Task Play()
     {
-        var path = await ExtractAsync();
+        string? path;
+        try
+        {
+            path = await ExtractAsync();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            HelpText.SetKind(_status, HelpKind.None);
+            _status.Text = e.Message;
+            return;
+        }
         if (path is not null && _open(path)) return;
         HelpText.SetKind(_status, HelpKind.None); // a failed play says why, whatever the explanatory text setting
         _status.Text = path is null && _source is not null ? Loc.Current.Format("sounds.outside", ("file", _source.Path)) : Loc.Current.Format("sounds.noPlayer", ("path", path ?? ""));

@@ -6,6 +6,8 @@ public static class Device
     /// <summary>The file path behind a picked item's link (Android gives content links); null when it has none.</summary>
     public static Func<Uri, string?> LocalPath { get; set; } = _ => null;
 
+    public static Func<string, bool> OpenAudio { get; set; } = _ => false;
+
     /// <summary>Whether the app may read and write files in their own folders.</summary>
     public static Func<bool> HasFileAccess { get; set; } = () => true;
 

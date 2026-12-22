@@ -29,11 +29,27 @@ internal static class AndroidDevice
             OrientationPolicy.Auto => ScreenOrientation.FullUser, // follows the system rotation lock
             _ => ScreenOrientation.SensorLandscape,
         };
-        // OpenAL Soft has no Android build: the AudioTrack output takes its place, and a saved "openal" setting falls back to the first backend.
-        AudioDevices.Backends.RemoveAll(b => b.Id == AudioOptions.OpenAl);
         AudioCaptureDevices.Source = new AndroidCaptureSource(activity);
         MainWindow.UrlOpener = target => OpenWeb(activity, target);
-        AudioDevices.Backends.Insert(0, new AudioBackend("android", "settings.backend.android", (_, ms) => AndroidAudioOutput.TryOpen("", ms), () => [], () => true));
+        Mobile.Device.OpenAudio = path => OpenAudio(activity, path);
+    }
+
+    private static bool OpenAudio(Activity activity, string path)
+    {
+        try
+        {
+            using var file = new Java.IO.File(path);
+            using var uri = FileProvider.GetUriForFile(activity, activity.PackageName + ".audio", file);
+            using var intent = new Intent(Intent.ActionView);
+            intent.SetDataAndType(uri, "audio/*");
+            intent.AddFlags(ActivityFlags.GrantReadUriPermission);
+            activity.StartActivity(intent);
+            return true;
+        }
+        catch (Exception e) when (e is ActivityNotFoundException or Java.Lang.IllegalArgumentException or Java.Lang.SecurityException)
+        {
+            return false;
+        }
     }
 
     // Web pages open in the browser. A folder cannot: Android has no common file manager to hand a path to.
