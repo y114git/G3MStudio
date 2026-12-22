@@ -11,6 +11,10 @@
     <PackageReference Include="NLayer" Version="3.0.1" />
     <PackageReference Include="OggVorbisEncoder" Version="1.2.2" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
+    <PackageReference Include="QuestPatcher.Zip" Version="1.1.2" />
+    <PackageReference Include="QuestPatcher.Axml" Version="1.0.2" />
+    <!-- QuestPatcher.Zip asks for 2.2.1, which has a known advisory -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <EmbeddedResource Include="..\G3MStudio\Assets\G3MStudio.ico" LogicalName="G3MStudio.ico" />
     <EmbeddedResource Include="Languages\*.json" />
     <EmbeddedResource Include="Resources\gml-reference.json" LogicalName="G3MStudio.Core.Resources.gml-reference.json" />

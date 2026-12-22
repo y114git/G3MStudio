@@ -1195,6 +1195,14 @@
     }
   },
   "settings": {
+    "apkKey": "Clave de firma para los paquetes creados",
+    "apkKeyTip": "Un archivo .p12, .pfx, .jks, .keystore o .pem. Un paquete firmado con la clave de una aplicación instalada la actualiza sin desinstalarla. Déjalo vacío para usar la clave propia de G3MStudio. La contraseña se pide una vez por sesión y nunca se guarda.",
+    "apkSuffix": "Sufijo del nombre del paquete",
+    "apkSuffixTip": "Se añade al nombre del paquete compilado, por ejemplo .mod, para que se instale junto a la app original en lugar de reemplazarla. Déjalo vacío para compilar una actualización.",
+    "apkKeyNew": "Clave nueva...",
+    "apkKeyNewTip": "Crea una clave de firma propia en un archivo .p12 con contraseña. Guarda el archivo y su contraseña: solo esa clave puede actualizar las aplicaciones firmadas con ella.",
+    "apkAlias": "Nombre de la clave en el almacén",
+    "apkAliasTip": "El alias de la clave con la que firmar, para un almacén con varias. Déjalo vacío para usar la primera.",
     "nothing": "No se encontró nada.",
     "nothingHint": "Borra la búsqueda para ver toda la Configuración.",
     "diff": "Comparación de archivos de datos",
@@ -5034,5 +5042,34 @@
     "destNotEmpty": "\"{path}\" no está vacía. Elige una carpeta nueva o vacía.",
     "dataInside": "El archivo de datos está dentro de la carpeta del proyecto nuevo. Elige otra carpeta.",
     "noSpace": "No hay espacio libre suficiente en la unidad de \"{path}\": se necesitan unos {needed} MB y hay {free} MB libres. Libera espacio o elige otra carpeta."
+  },
+  "apk": {
+    "passwordTitle": "Contraseña de la clave de firma",
+    "passwordLabel": "Contraseña de {name} (déjala vacía si no tiene):",
+    "notBuilt": "El archivo de datos se guardó, pero el paquete no se compiló. Guarda otra vez para compilarlo.",
+    "newPasswordLabel": "Contraseña de la clave nueva {name}:",
+    "files": "Archivos del APK",
+    "builtAlongside": "Se creó {name}. Puedes instalarlo junto a la aplicación original.",
+    "builtOwnKey": "Se creó {name}, firmado con tu clave. Se instala sobre la aplicación firmada con la misma clave.",
+    "noData": "Este paquete no tiene archivo de datos de GameMaker (assets/game.droid).",
+    "built": "Se creó {name}. Su firma es nueva: haz una copia de seguridad de las partidas guardadas y desinstala el juego original antes de instalarlo.",
+    "buildFailed": "No se pudo crear el paquete: {reason}",
+    "fileType": "Paquete de Android"
+  },
+  "apkText": {
+    "folderExists": "{folder} ya existe y no fue desempaquetada por G3MStudio.",
+    "entryOutside": "{entry} apunta fuera del paquete.",
+    "notUnpacked": "{folder} no es un paquete desempaquetado.",
+    "badPackage": "{name} no es un nombre de paquete válido.",
+    "noPrivateKey": "El almacén de claves no contiene ninguna clave privada.",
+    "changed": "{name} no es el paquete del que se extrajo {folder}. Mueve o elimina la carpeta para extraer el nuevo.",
+    "noAlias": "El almacén no tiene ninguna clave llamada {name}. Tiene: {names}.",
+    "rsaOnly": "Solo las claves RSA pueden firmar el paquete.",
+    "notZip": "El paquete no es un archivo ZIP.",
+    "largeZipUnsupported": "No se admiten paquetes ZIP64.",
+    "directoryDamaged": "El directorio del paquete está dañado.",
+    "tooManyFiles": "El paquete tiene demasiados archivos para un archivo ZIP sin ZIP64.",
+    "tooLarge": "El paquete supera los 4 GB, lo que requiere ZIP64.",
+    "truncated": "El paquete termina dentro de un archivo."
   }
 }

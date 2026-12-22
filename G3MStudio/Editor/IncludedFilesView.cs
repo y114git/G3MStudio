@@ -25,12 +25,17 @@ public sealed class IncludedFilesView : Grid
     private IncludedScan _scan = new([], false);
 
     public IncludedFilesView(Workspace workspace, UserData home, Func<RiskyRefusalException, string, Task<bool>> askRisky, Action<NotificationLevel, string> notify, Action<string>? editImage = null, Func<string, bool>? edit = null)
+        : this(workspace, new IncludedFiles(workspace.Path, home), askRisky, notify, editImage, edit)
+    {
+    }
+
+    private IncludedFilesView(Workspace workspace, IncludedFiles files, Func<RiskyRefusalException, string, Task<bool>> askRisky, Action<NotificationLevel, string> notify, Action<string>? editImage = null, Func<string, bool>? edit = null)
     {
         Name = "IncludedFilesView";
         RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,*");
         Margin = new Thickness(8); // keeps the path line off the tab border
         _workspace = workspace;
-        _files = new IncludedFiles(workspace.Path, home);
+        _files = files;
         _askRisky = askRisky;
         _notify = notify;
         Button Make(string name, string key, Func<IncludedFile?, Task> act, bool needsSelection = true)
@@ -55,20 +60,11 @@ public sealed class IncludedFilesView : Grid
             return button;
         }
 
-        var buttons = new StackPanel
-        {
-            Orientation = Avalonia.Layout.Orientation.Horizontal,
-            Spacing = 6,
-            Children =
-            {
-                Make("IncludedAdd", "included.add", _ => AddAsync(), false),
-                Make("IncludedReplace", "included.replace", ReplaceAsync),
-                Make("IncludedExport", "included.export", ExportAsync),
-                Make("IncludedRename", "included.rename", RenameAsync),
-                Make("IncludedDelete", "included.delete", DeleteAsync),
-                Make("IncludedRefresh", "included.refresh", _ => Task.CompletedTask, false),
-            },
-        };
+        var buttons = new OverflowBar { MaxRows = 1 };
+        if (files.PackageFiles() is { } package) buttons.Add(Make("PackageFiles", "apk.files", _ => BrowsePackageAsync(package), false));
+        buttons.Add(Make("IncludedAdd", "included.add", _ => AddAsync(), false));
+        buttons.Add(Make("IncludedReplace", "included.replace", ReplaceAsync));
+        buttons.Add(Make("IncludedExport", "included.export", ExportAsync));
         if (editImage is not null)
         {
             var paint = Make("IncludedEditImage", "textureItem.edit", file =>
@@ -77,12 +73,12 @@ public sealed class IncludedFilesView : Grid
                 return Task.CompletedTask;
             });
             _gates[paint] = file => file is null ? "why.selectFile" : IncludedPictureCommand.IsPicture(file.Path) ? null : "why.selectPicture";
-            buttons.Children.Insert(3, paint);
+            buttons.Add(paint);
         }
 
         if (edit is not null)
         {
-            buttons.Children.Insert(3, Make("IncludedEdit", "included.edit", file =>
+            buttons.Add(Make("IncludedEdit", "included.edit", file =>
             {
                 if (file is not null) edit(file.Path);
                 return Task.CompletedTask;
@@ -93,6 +89,9 @@ public sealed class IncludedFilesView : Grid
             };
         }
 
+        buttons.Add(Make("IncludedRename", "included.rename", RenameAsync));
+        buttons.Add(Make("IncludedDelete", "included.delete", DeleteAsync));
+        buttons.Add(Make("IncludedRefresh", "included.refresh", _ => Task.CompletedTask, false));
         _list.ItemTemplate = RowTemplate();
         _filter.TextChanged += (_, _) => Show();
         _list.SelectionChanged += (_, _) => RefreshGates();
@@ -109,6 +108,14 @@ public sealed class IncludedFilesView : Grid
         }
 
         RefreshAsync().Forget();
+    }
+
+    private async Task BrowsePackageAsync(IncludedFiles package)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner) return;
+        var window = new Window { Title = Loc.Current["apk.files"], Width = 860, Height = 560, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        DialogFrame.Show(window, new IncludedFilesView(_workspace, package, _askRisky, _notify), [DialogFrame.Action(window, Loc.Current["common.close"], "Close", window.Close, DialogRole.Cancel)]);
+        await window.ShowDialog(owner);
     }
 
     internal static Avalonia.Controls.Templates.FuncDataTemplate<IncludedFile> RowTemplate() => new((f, _) =>
@@ -133,7 +140,17 @@ public sealed class IncludedFilesView : Grid
     private static readonly Dictionary<string, string> KindKeys = new() { ["audio"] = "included.kind.audio", ["images"] = "included.kind.images", ["text"] = "included.kind.text", ["libraries"] = "included.kind.libraries", ["other"] = "included.kind.other" };
 
     // Header and rows share these columns: name takes the rest, the others have a fixed width.
-    private static Grid Columns() => new() { ColumnDefinitions = new ColumnDefinitions("*,110,90,150") };
+    private static Grid Columns()
+    {
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,110,90,150") };
+        row.SizeChanged += (_, e) =>
+        {
+            if (!e.WidthChanged) return;
+            row.ColumnDefinitions[1].Width = new GridLength(e.NewSize.Width >= 400 ? 110 : 0);
+            row.ColumnDefinitions[3].Width = new GridLength(e.NewSize.Width >= 560 ? 150 : 0);
+        };
+        return row;
+    }
 
     private static void Cell(Grid row, int column, string text, bool right = false, bool muted = false)
     {
@@ -171,7 +188,9 @@ public sealed class IncludedFilesView : Grid
     {
         if (Storage is not { } storage) return;
         var picked = await Pick.FilesAsync(storage, new FilePickerOpenOptions { AllowMultiple = true });
-        var (added, skipped, failed) = _files.Add(picked.Select(p => p.TryGetLocalPath()).OfType<string>());
+        if (picked.Count == 0) return;
+        var paths = picked.Select(p => p.TryGetLocalPath()).OfType<string>().ToArray();
+        var (added, skipped, failed) = await Task.Run(() => _files.Add(paths));
         if (failed.Count > 0) _notify(NotificationLevel.Error, Loc.Current.Format("included.failed", ("files", string.Join(", ", failed))));
         _notify(skipped.Count > 0 ? NotificationLevel.Warning : NotificationLevel.Info, Loc.Current.Format("included.added", ("added", added.Count), ("skipped", skipped.Count)));
     }
@@ -180,14 +199,14 @@ public sealed class IncludedFilesView : Grid
     {
         if (file is null || Storage is not { } storage) return;
         var picked = await Pick.FilesAsync(storage, new FilePickerOpenOptions { AllowMultiple = false });
-        if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } source) _files.Replace(file.Path, source);
+        if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } source) await Task.Run(() => _files.Replace(file.Path, source));
     }
 
     private async Task ExportAsync(IncludedFile? file)
     {
         if (file is null || Storage is not { } storage) return;
         var target = await Pick.SaveAsync(storage, new FilePickerSaveOptions { SuggestedFileName = file.Name });
-        if (target?.TryGetLocalPath() is { } path) _files.Export(file.Path, path);
+        if (target?.TryGetLocalPath() is { } path) await Task.Run(() => _files.Export(file.Path, path));
     }
 
     private async Task RenameAsync(IncludedFile? file)

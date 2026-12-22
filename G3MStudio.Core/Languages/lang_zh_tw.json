@@ -1195,6 +1195,14 @@
     }
   },
   "settings": {
+    "apkKey": "建置套件所用的簽署金鑰",
+    "apkKeyTip": ".p12、.pfx、.jks、.keystore 或 .pem 檔案。以已安裝應用程式的金鑰簽署的套件可直接更新該應用程式，無須解除安裝。留空則使用 G3MStudio 自己的金鑰。每次工作階段只詢問一次密碼，且不會儲存。",
+    "apkSuffix": "套件名稱後綴",
+    "apkSuffixTip": "加到建置的套件名稱後，例如 .mod，使其與原應用程式並存安裝，而不是取代原應用程式。留空則建置為更新。",
+    "apkKeyNew": "新增金鑰...",
+    "apkKeyNewTip": "在受密碼保護的 .p12 檔案中建立自己的簽署金鑰。請妥善保管檔案和密碼：只有該金鑰才能更新用它簽署的應用程式。",
+    "apkAlias": "金鑰庫中的金鑰名稱",
+    "apkAliasTip": "金鑰庫含有多個金鑰時，用於簽署的金鑰別名。留空則使用第一個金鑰。",
     "nothing": "找不到任何內容。",
     "nothingHint": "清除搜尋框以檢視所有設定。",
     "diff": "資料檔案比較",
@@ -5034,5 +5042,34 @@
     "destNotEmpty": "\"{path}\" 不是空的。請選擇新資料夾或空資料夾。",
     "dataInside": "資料檔案位於新專案資料夾內。請選擇其他資料夾。",
     "noSpace": "\"{path}\" 所在磁碟機的可用空間不足: 約需 {needed} MB，可用 {free} MB。請釋放空間或選擇其他資料夾。"
+  },
+  "apk": {
+    "passwordTitle": "簽署金鑰密碼",
+    "passwordLabel": "{name} 的密碼（沒有則留空）：",
+    "notBuilt": "資料檔案已儲存，但未建置套件。再次儲存即可建置。",
+    "newPasswordLabel": "新金鑰 {name} 的密碼：",
+    "files": "APK 檔案",
+    "builtAlongside": "已建置 {name}。可以與原應用程式同時安裝。",
+    "builtOwnKey": "已建置 {name}，並以你的金鑰簽署。它可覆蓋安裝在以同一金鑰簽署的應用程式上。",
+    "noData": "此安裝包中沒有 GameMaker 資料檔案 (assets/game.droid)。",
+    "built": "已建置 {name}。它的簽章是新的：請先備份遊戲存檔，再解除安裝原版遊戲後安裝。",
+    "buildFailed": "無法建置安裝包：{reason}",
+    "fileType": "Android 安裝包"
+  },
+  "apkText": {
+    "folderExists": "{folder} 已存在，且不是由 G3MStudio 解包的。",
+    "entryOutside": "{entry} 指向安裝包之外。",
+    "notUnpacked": "{folder} 不是已解包的安裝包。",
+    "badPackage": "{name} 不是有效的套件名稱。",
+    "noPrivateKey": "金鑰庫中沒有私密金鑰。",
+    "changed": "{name} 不是解開出 {folder} 的那個套件。請移動或刪除該資料夾，以便解開新的套件。",
+    "noAlias": "金鑰庫中沒有名為 {name} 的金鑰。現有金鑰：{names}。",
+    "rsaOnly": "只有 RSA 金鑰才能為安裝包簽署。",
+    "notZip": "此安裝包不是 ZIP 檔案。",
+    "largeZipUnsupported": "不支援 ZIP64 安裝包。",
+    "directoryDamaged": "安裝包目錄已損毀。",
+    "tooManyFiles": "此安裝包中的檔案過多，超出不含 ZIP64 的 ZIP 檔案限制。",
+    "tooLarge": "此安裝包大於 4 GB，需要使用 ZIP64。",
+    "truncated": "安裝包在某個檔案中間結束。"
   }
 }

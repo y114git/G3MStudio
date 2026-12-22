@@ -3,6 +3,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using G3MLib.DataFile;
 using G3MStudio.Core.Notifications;
+using G3MStudio.Core.Packages;
 using G3MStudio.Core.Projects;
 using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
@@ -19,7 +20,7 @@ public sealed partial class MainWindow
         var files = await Pick.FilesAsync(StorageProvider, new FilePickerOpenOptions
         {
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType(Loc.Current["common.dataFileType"]) { Patterns = ["*.win", "*.unx", "*.ios", "*.droid", "audiogroup*.dat"] }, FilePickerFileTypes.All],
+            FileTypeFilter = [new FilePickerFileType(Loc.Current["common.dataFileType"]) { Patterns = ["*.win", "*.unx", "*.ios", "*.droid", "audiogroup*.dat"] }, new FilePickerFileType(Loc.Current["apk.fileType"]) { Patterns = ["*.apk"] }, FilePickerFileTypes.All],
         });
         if (files is [{ } file, ..] && file.TryGetLocalPath() is { } path) await OpenAsync(path);
     }
@@ -104,6 +105,13 @@ public sealed partial class MainWindow
         var outcome = "failed";
         try
         {
+            // A package opens through the folder it is unpacked into; Save builds it again from there.
+            if (ApkPackage.IsApk(path))
+            {
+                var unpacking = new Progress<double>(f => { _openingFraction = f; ShowProgress(); }); // made here so its reports come back to the UI thread
+                var apk = path;
+                path = await Task.Run(() => ApkPackage.DataFile(ApkPackage.Unpack(apk, unpacking, source.Token)), source.Token) ?? throw new FileNotFoundException(Loc.Current["apk.noData"]);
+            }
             await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(path, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token), Memory.Relieve);
             if (Workspaces.Current is { } opened)
             {
@@ -225,7 +233,9 @@ public sealed partial class MainWindow
             // A save that writes only the project leaves the data file as it is, so there is nothing to check
             var writesData = workspace.Project is not { } project || (sync ?? project.Settings.AutoSync == G3MStudio.Core.Projects.Trigger.OnSave);
             if (writesData && Workspaces.Settings.Current.CheckBeforeSave && !await CheckBeforeSaveAsync(workspace, source.Token)) return false;
-            return await SaveOrSyncAsync(workspace, async () => workspace.Project is { } link ? await link.SaveAsync(Pipeline, sync, null, source.Token) : await workspace.SaveAsync(Pipeline, null, source.Token));
+            var saved = await SaveOrSyncAsync(workspace, async () => workspace.Project is { } link ? await link.SaveAsync(Pipeline, sync, null, source.Token) : await workspace.SaveAsync(Pipeline, null, source.Token));
+            if (saved && writesData && ApkPackage.FolderOf(workspace.Path) is { } package) return await BuildApkAsync(package, source.Token);
+            return saved;
         }
         finally
         {

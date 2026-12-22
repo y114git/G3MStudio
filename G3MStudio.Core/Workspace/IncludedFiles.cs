@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using G3MStudio.Core.Packages;
 
 namespace G3MStudio.Core.Workspace;
 
@@ -41,7 +42,14 @@ public sealed partial class IncludedFiles(string dataFile, UserData? home = null
 {
     public const int MaxFiles = 10_000;
 
-    public string Root { get; } = Path.GetDirectoryName(Path.GetFullPath(dataFile)) ?? throw new ArgumentException("The data file has no folder.", nameof(dataFile));
+    public string Root { get; private init; } = Path.GetDirectoryName(Path.GetFullPath(dataFile)) ?? throw new ArgumentException("The data file has no folder.", nameof(dataFile));
+
+    public IncludedFiles? PackageFiles()
+    {
+        if (Path.GetFileName(Root) != "assets" || Path.GetDirectoryName(Root) is not { } folder ||
+            !folder.EndsWith("_apk", StringComparison.Ordinal) || !File.Exists(Path.Combine(folder, ApkPackage.MarkerName))) return null;
+        return new IncludedFiles(dataFile, home) { Root = folder };
+    }
 
     [GeneratedRegex(@"^audiogroup\d+\.dat$", RegexOptions.IgnoreCase)]
     private static partial Regex AudioGroupName();
@@ -51,12 +59,16 @@ public sealed partial class IncludedFiles(string dataFile, UserData? home = null
 
     private const string TempSuffix = ".g3mtmp";
 
+    /// <summary>A file Studio puts beside the data file for a while: the copy of a test run, or a write that has not replaced its target yet.</summary>
+    public static bool IsTemporary(string path) =>
+        Path.GetFileName(path).StartsWith("g3mstudio_run", StringComparison.OrdinalIgnoreCase) || path.EndsWith(TempSuffix, StringComparison.OrdinalIgnoreCase) || path.EndsWith(SavePipeline.NextSuffix, StringComparison.OrdinalIgnoreCase);
+
     // The data file, its backups ("data.win.bak") and the files Studio writes beside it are not loose game files; "data.winter.txt" is.
     private bool Hidden(string full)
     {
         var name = Path.GetFileName(full);
         var data = Path.GetFileName(dataFile);
-        return name.Equals(data, NameCase) || name.StartsWith(data + ".", NameCase) || name.EndsWith(TempSuffix, NameCase) || AudioGroupName().IsMatch(name) || name.Equals("g3mstudio_run.tmp", StringComparison.OrdinalIgnoreCase);
+        return name.Equals(ApkPackage.MarkerName, NameCase) || name.Equals(data, NameCase) || name.StartsWith(data + ".", NameCase) || name.EndsWith(TempSuffix, NameCase) || AudioGroupName().IsMatch(name) || name.Equals("g3mstudio_run.tmp", StringComparison.OrdinalIgnoreCase);
     }
 
     public IncludedScan Scan(int limit = MaxFiles)

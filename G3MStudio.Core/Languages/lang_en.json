@@ -1195,6 +1195,14 @@
     }
   },
   "settings": {
+    "apkKey": "Signing key for built packages",
+    "apkKeyTip": "A .p12, .pfx, .jks, .keystore or .pem file. A package signed with the key of an installed app updates it without uninstalling. Leave empty to use G3MStudio's own key. The password is asked once per session and never saved.",
+    "apkSuffix": "Package name suffix",
+    "apkSuffixTip": "Added to a built package's name, such as .mod, so it installs beside the original app instead of replacing it. Leave empty to build an update.",
+    "apkKeyNew": "New key...",
+    "apkKeyNewTip": "Makes a signing key of your own in a password-protected .p12 file. Keep the file and its password: only that key can update the apps you sign with it.",
+    "apkAlias": "Key name in the keystore",
+    "apkAliasTip": "The alias of the key to sign with, for a keystore that holds several. Leave empty to use the first key.",
     "nothing": "Nothing found.",
     "nothingHint": "Clear the search box to see all settings.",
     "diff": "Data file comparison",
@@ -5034,5 +5042,34 @@
     "destNotEmpty": "\"{path}\" is not empty. Choose a new or empty folder.",
     "dataInside": "The data file is inside the new project folder. Choose another folder.",
     "noSpace": "Not enough free space on the drive of \"{path}\": about {needed} MB are needed, {free} MB are free. Free some space or choose another folder."
+  },
+  "apk": {
+    "passwordTitle": "Signing key password",
+    "passwordLabel": "Password of {name} (leave empty if it has none):",
+    "notBuilt": "The data file is saved, but the package was not built. Save again to build it.",
+    "newPasswordLabel": "Password for the new key {name}:",
+    "files": "APK files",
+    "builtAlongside": "Built {name}. You can install it alongside the original app.",
+    "builtOwnKey": "Built {name}, signed with your key. It installs over the app signed with the same key.",
+    "noData": "This package has no GameMaker data file (assets/game.droid).",
+    "built": "Built {name}. Its signature is new: back up the game's saves, then uninstall the original game before you install it.",
+    "buildFailed": "Could not build the package: {reason}",
+    "fileType": "Android package"
+  },
+  "apkText": {
+    "folderExists": "{folder} already exists and was not unpacked by G3MStudio.",
+    "entryOutside": "{entry} points outside the package.",
+    "notUnpacked": "{folder} is not an unpacked package.",
+    "badPackage": "{name} is not a valid package name.",
+    "noPrivateKey": "The keystore holds no private key.",
+    "changed": "{name} is not the package that {folder} was unpacked from. Move or delete the folder to unpack the new one.",
+    "noAlias": "The keystore has no key named {name}. It has: {names}.",
+    "rsaOnly": "Only RSA keys can sign the package.",
+    "notZip": "The package is not a ZIP file.",
+    "largeZipUnsupported": "ZIP64 packages are not supported.",
+    "directoryDamaged": "The package directory is damaged.",
+    "tooManyFiles": "The package has too many files for a ZIP file without ZIP64.",
+    "tooLarge": "The package is larger than 4 GB, which needs ZIP64.",
+    "truncated": "The package ends inside a file."
   }
 }
