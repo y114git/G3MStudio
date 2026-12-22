@@ -1497,6 +1497,7 @@
     "imageBrushSize": "Default brush size",
     "imageRound": "Round brush by default",
     "imageSmooth": "Smooth drawing by default",
+    "imagePenPressure": "Pen pressure changes the brush size",
     "imageTolerance": "Default tolerance",
     "imageContiguous": "Contiguous fill by default",
     "imageTextSize": "Text size and font",

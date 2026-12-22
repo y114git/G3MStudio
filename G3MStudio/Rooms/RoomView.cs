@@ -39,6 +39,7 @@ public sealed partial class RoomView : Control
     public RoomView()
     {
         Classes.Add(G3MStudio.Editor.SheetNav.PanClass);
+        G3MStudio.Editor.TouchNav.Attach(this, (scale, at) => ZoomAt(at, scale), by => Offset = _offset - by / _zoom, hold: true);
         Focusable = true;
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);

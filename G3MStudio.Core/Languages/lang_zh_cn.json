@@ -1497,6 +1497,7 @@
     "imageBrushSize": "默认画笔大小",
     "imageRound": "默认圆形画笔",
     "imageSmooth": "默认平滑绘制",
+    "imagePenPressure": "笔压改变画笔大小",
     "imageTolerance": "默认容差",
     "imageContiguous": "默认仅填充相邻区域",
     "imageTextSize": "文字大小和字体",

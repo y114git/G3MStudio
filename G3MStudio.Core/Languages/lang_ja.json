@@ -1497,6 +1497,7 @@
     "imageBrushSize": "既定のブラシサイズ",
     "imageRound": "既定で丸ブラシ",
     "imageSmooth": "既定でスムーズ描画",
+    "imagePenPressure": "ペンの筆圧でブラシサイズを変える",
     "imageTolerance": "既定の許容値",
     "imageContiguous": "既定で隣接のみ塗る",
     "imageTextSize": "テキストのサイズとフォント",

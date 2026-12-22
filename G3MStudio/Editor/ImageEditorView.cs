@@ -48,6 +48,7 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
         Canvas.Edited += OnEdited;
         Canvas.TextRequested += PlaceText;
         Canvas.Picked += SetColour;
+        Canvas.TouchTapped += fingers => { if (fingers == 2) Undo(); else if (fingers == 3) Redo(); };
         Canvas.Refused += key => _status.Text = Loc.Current[key];
         Canvas.Hovered += ShowStatus;
         Canvas.SelectionChanged += ShowStatus;

@@ -32,6 +32,7 @@ public sealed partial class ImageCanvas : Control, IDisposable
     public ImageCanvas(ImageState state)
     {
         Classes.Add(SheetNav.PanClass);
+        TouchNav.Attach(this, (scale, at) => ZoomBy(scale, at), PanBy, tapped: fingers => TouchTapped?.Invoke(fingers), hold: true);
         State = state;
         _shown = state.Picture;
         _flat = new PixelBuffer(1, 1);
@@ -102,6 +103,9 @@ public sealed partial class ImageCanvas : Control, IDisposable
 
     public int BrushSize { get; set; } = 1;
 
+    /// <summary>A pen draws thinner the lighter it presses, up to the brush size; a finger or a mouse always draws at the brush size.</summary>
+    public bool PenPressure { get; set; } = true;
+
     public BrushShape Shape { get; set; } = BrushShape.Square;
 
     public ShapeStyle Style { get; set; } = ShapeStyle.Outline;
@@ -142,6 +146,9 @@ public sealed partial class ImageCanvas : Control, IDisposable
     public event Action<(int X, int Y)?>? Hovered;
 
     public event Action? ViewChanged;
+
+    /// <summary>Two or more fingers tapped the canvas together; the number of fingers is passed.</summary>
+    public event Action<int>? TouchTapped;
 
     public event Action? SelectionChanged;
 

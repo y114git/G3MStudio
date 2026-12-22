@@ -1497,6 +1497,7 @@
     "imageBrushSize": "Tamaño de pincel por defecto",
     "imageRound": "Pincel redondo por defecto",
     "imageSmooth": "Dibujo suavizado por defecto",
+    "imagePenPressure": "La presión del lápiz cambia el tamaño del pincel",
     "imageTolerance": "Tolerancia por defecto",
     "imageContiguous": "Relleno contiguo por defecto",
     "imageTextSize": "Tamaño y fuente del texto",

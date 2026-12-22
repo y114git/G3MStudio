@@ -39,6 +39,7 @@ public sealed partial class SettingsPage
             Row("settings.imageBrushSize", Num("ImageOptBrushSize", 1, 256, o.BrushSize, (i, n) => i with { BrushSize = n })),
             Check("ImageOptRound", "settings.imageRound", o.BrushRound, (i, v) => i with { BrushRound = v }),
             Check("ImageOptSmooth", "settings.imageSmooth", o.Smooth, (i, v) => i with { Smooth = v }),
+            Check("ImageOptPenPressure", "settings.imagePenPressure", o.PenPressure, (i, v) => i with { PenPressure = v }),
             Row("settings.imageTolerance", Num("ImageOptTolerance", 0, 255, o.Tolerance, (i, n) => i with { Tolerance = n })),
             Check("ImageOptContiguous", "settings.imageContiguous", o.Contiguous, (i, v) => i with { Contiguous = v }),
             Row("settings.imageTextSize", Num("ImageOptTextSize", 4, 256, o.TextSize, (i, n) => i with { TextSize = n }), Text("ImageOptTextFont", o.TextFont, (i, t) => i with { TextFont = t }, "settings.imageFontDefault")),

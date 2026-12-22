@@ -31,9 +31,11 @@ public partial class ExplorerView
         List.AddHandler(Avalonia.Input.InputElement.PointerWheelChangedEvent, (_, _) => _reveal++, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         List.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent, (_, _) => _reveal++, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         // A right click on the pinned heading opens the menu of that heading, as on the heading in the list.
-        Sticky.PointerPressed += (_, e) =>
+        Sticky.PointerPressed += (_, e) => { if (e.GetCurrentPoint(Sticky).Properties.IsRightButtonPressed) StickyMenu(e); };
+        Sticky.Holding += (_, e) => { if (e.HoldingState == Avalonia.Input.HoldingState.Started) StickyMenu(e); };
+        void StickyMenu(Avalonia.Interactivity.RoutedEventArgs e)
         {
-            if (!e.GetCurrentPoint(Sticky).Properties.IsRightButtonPressed || StickyRow is not { } pinned) return;
+            if (StickyRow is not { } pinned) return;
             // The heading is selected for the menu's commands, but the list stays where it is: the heading in it is far above. Turning the follow
             // back on scrolls to the selection at once, so it waits until the selection moves on to another row.
             if (List.AutoScrollToSelectedItem)
@@ -53,7 +55,7 @@ public partial class ExplorerView
             _reveal++; // the selection made here queued a check that would scroll the heading out from under its pinned copy
             MenuRequested?.Invoke(pinned, Sticky);
             e.Handled = true;
-        };
+        }
         Sticky.Tapped += (_, _) =>
         {
             if (StickyRow is not { } row) return;

@@ -1497,6 +1497,7 @@
     "imageBrushSize": "預設筆刷大小",
     "imageRound": "預設圓形筆刷",
     "imageSmooth": "預設平滑繪製",
+    "imagePenPressure": "筆壓改變筆刷大小",
     "imageTolerance": "預設容許度",
     "imageContiguous": "預設僅填滿相鄰區域",
     "imageTextSize": "文字大小與字型",
