@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
+using G3MStudio.Core.Commands;
 using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
 
@@ -69,6 +70,26 @@ public sealed class UiSizingTests
         var hd = UiSizing.AutoScale(new ScreenInfo(1920, 1080, 1.0));
         var uhd = UiSizing.AutoScale(new ScreenInfo(3840, 2160, 1.5));
         Assert.InRange(Math.Abs(hd - uhd), 0, 20);
+    }
+
+    [Fact]
+    public void APhoneIsScaledByItsTextSizeOnly()
+    {
+        AppCommands.PretendMobile = true;
+        try
+        {
+            var phone = new ScreenInfo(2400, 1080, 3);
+            Assert.Equal(100, UiSizing.Effective(0, phone));
+            UiSizing.TextScale = 1.15;
+            Assert.Equal(115, UiSizing.Effective(0, phone));
+            UiSizing.TextScale = 2;
+            Assert.Equal(130, UiSizing.Effective(0, phone)); // more would leave no room for the editor
+            Assert.Equal(90, UiSizing.Effective(90, phone));
+        }
+        finally
+        {
+            (UiSizing.TextScale, AppCommands.PretendMobile) = (1, false);
+        }
     }
 
     [Fact]
@@ -165,4 +186,14 @@ public sealed class UiSizingTests
             finally { window.Close(); }
         });
     }
+
+    [Theory]
+    [InlineData(40, 80, 0, 0)] // shows already
+    [InlineData(200, 244, 0, 132)] // slides up just enough
+    [InlineData(150, 194, 132, 132)] // still shows, so the page stays
+    [InlineData(60, 104, 132, 60)] // back down to a field above
+    [InlineData(100, 400, 0, 100)] // taller than what shows: its top
+    [InlineData(-8, 20, 0, 0)]
+    public void ThePageSlidesUpNoMoreThanTheFieldAboveTheKeyboardNeeds(double top, double bottom, double pan, double expected) =>
+        Assert.Equal(expected, UiSizing.KeyboardPan(top, bottom, 112, pan));
 }

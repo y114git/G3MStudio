@@ -71,7 +71,10 @@ public static partial class AppCommands
     public static readonly string[] Panels = ["Explorer", "Search", "Inspector", "Problems", "Output", "Usages", "Reference", "History", "Git", "OpenEditors"];
 
     /// <summary>True on phones and tablets, which cannot start other programs (the game, the updater, a file manager). Git and xdelta run inside the app there.</summary>
-    public static bool Mobile => OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+    public static bool Mobile => PretendMobile || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
+
+    // Per thread, so a test on the UI thread does not turn the tests running beside it into phones.
+    [field: ThreadStatic] internal static bool PretendMobile { get; set; }
 
     /// <summary>The commands that only warn on <see cref="Mobile"/>: each starts another program.</summary>
     public static readonly string[] DesktopOnly = ["run.game", "run.restart", "run.withRuntime", "run.stop", "run.migrateOptions", "help.checkUpdates", "help.openDataFolder", "help.openLogsFolder"];

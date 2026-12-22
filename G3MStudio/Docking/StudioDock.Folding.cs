@@ -15,14 +15,24 @@ public sealed partial class StudioDock
     /// <summary>Share a folded dock keeps; the chevron buttons of the window sit over this strip.</summary>
     public const double FoldedShare = 0.0;
 
-    /// <summary>Narrowest a panel can be dragged, so checkboxes and captions keep whole words.</summary>
-    public const double MinPanelWidth = 160;
+    /// <summary>Narrowest a panel can be dragged (see <see cref="UiSizing.MinPanelWidth"/>); a new value applies to the open side docks at once.</summary>
+    public double MinPanelWidth
+    {
+        get;
+        set
+        {
+            if (Math.Abs(field - value) < 0.5) return;
+            field = value;
+            foreach (var side in Sides)
+                if (SideOf(side) is { } dock) LimitWidth(dock);
+        }
+    } = UiSizing.MinPanelWidth(null);
 
     /// <summary>Smallest a floating panel window and a bottom dock can be; below it the panel scrolls (see <see cref="PanelHost"/>). A bottom dock needs its header, its tab strip and room for the content between them, or the chrome overlaps.</summary>
     public const double MinFloatWidth = 320, MinFloatHeight = 220, MinBottomHeight = 140;
 
     // A panel is never squeezed below this size: a smaller space scrolls it. The reference needs room for its list beside the detail text.
-    private static MinSizeScroller PanelHost(string? id, Control panel) => id == "Reference" ? new MinSizeScroller(panel, 360, 220) : new MinSizeScroller(panel, MinPanelWidth, 160);
+    private static MinSizeScroller PanelHost(string? id, Control panel) => id == "Reference" ? new MinSizeScroller(panel, 360, 220) : new MinSizeScroller(panel, UiSizing.MinPanelWidth(null), 160);
 
     // The panel of the library rewrites CollapsedProportion on its own layout passes, so the share a dock had before its fold is kept here too.
     private readonly Dictionary<string, double> _openShare = [];
@@ -85,6 +95,7 @@ public sealed partial class StudioDock
     }
 
     // A portrait phone shows one thing at a time: the side docks fold, and one opened from its edge button covers most of the editor like a drawer.
+    private const double MaxSideShares = 0.75, UprightBottomShare = 0.3;
     private bool _portrait;
     private double _drawerShare = UiSizing.DrawerShare;
     private string[] _landscapeOpen = [];
@@ -102,6 +113,9 @@ public sealed partial class StudioDock
         if (portrait == _portrait) return;
         if (portrait) _landscapeOpen = [.. Sides.Where(s => !IsFolded(s))];
         _portrait = portrait;
+        // Shares noted while a narrow screen stretched the docks to their least widths would leave the editor a strip: the default ones are used then.
+        if (!portrait && _landscapeOpen.Sum(s => _openShare.GetValueOrDefault(DockOf(s))) > MaxSideShares)
+            foreach (var side in Sides) _openShare.Remove(DockOf(side));
         foreach (var side in Sides)
         {
             if (SideOf(side) is not { } dock) continue;
@@ -111,6 +125,8 @@ public sealed partial class StudioDock
             LimitWidth(dock);
         }
 
+        // The least height of the bottom dock is a large share of a phone on its side; held upright the editor gets that room back.
+        if (portrait && SideOf("bottom") is { Proportion: > UprightBottomShare } bottom) bottom.Proportion = bottom.CollapsedProportion = UprightBottomShare;
         Balance();
         Changed?.Invoke();
     }
@@ -145,7 +161,7 @@ public sealed partial class StudioDock
     }
 
     // A folded dock must be able to shrink to nothing, so only an open side dock keeps the minimum.
-    private static void LimitWidth(IToolDock dock)
+    private void LimitWidth(IToolDock dock)
     {
         var open = dock.Proportion > FoldedShare;
         dock.MinWidth = dock.Alignment is Alignment.Left or Alignment.Right && open ? MinPanelWidth : 0;

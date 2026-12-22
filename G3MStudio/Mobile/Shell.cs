@@ -1,8 +1,15 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Platform;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Input.TextInput;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace G3MStudio.Mobile;
 
@@ -52,6 +59,9 @@ public sealed class Shell : Panel
 
     public static Shell? Current { get; private set; }
 
+    /// <summary>Follows a new text size of the system settings; a dialog takes it the next time it opens.</summary>
+    public void Rescale() => (_pages.FirstOrDefault() as MainWindow)?.ApplyScale();
+
     public TopLevel? Root => TopLevel.GetTopLevel(this);
 
     public Window? Top => _pages.Count > 0 ? _pages[^1] : null;
@@ -60,8 +70,19 @@ public sealed class Shell : Panel
     {
         _pages.Add(window);
         // The field under a new page keeps focus otherwise, and with it the on-screen keyboard over the dialog. Posted, since a menu that
-        // opened the page gives focus back to that field as it closes.
-        if (_pages.Count > 1) Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (Top == window) Root?.FocusManager?.Focus(null); }, Avalonia.Threading.DispatcherPriority.Background);
+        // opened the page gives focus back to that field as it closes. A page that focuses a field of its own as it opens (Go To) gets it back.
+        if (_pages.Count > 1)
+        {
+            InputElement? own = null;
+            void OnOwn(object? sender, RoutedEventArgs e) => own = e.Source as InputElement;
+            window.AddHandler(GotFocusEvent, OnOwn, RoutingStrategies.Bubble, true);
+            Dispatcher.UIThread.Post(() =>
+            {
+                window.RemoveHandler(GotFocusEvent, OnOwn);
+                if (Top == window && (own is null || !own.IsFocused)) Root?.FocusManager?.Focus(own);
+            }, DispatcherPriority.Background);
+        }
+
         Children.Add(_pages.Count == 1 ? window : new Frame(window, window.SizeToContent != SizeToContent.Manual));
         ShowTopOnly();
     }
@@ -69,6 +90,7 @@ public sealed class Shell : Panel
     internal void Remove(Window window)
     {
         if (!_pages.Remove(window)) return;
+        if (window.IsKeyboardFocusWithin) Root?.FocusManager?.Focus(null); // a field taken away with focus leaves the on-screen keyboard open
         var host = Host(window);
         Children.Remove(host);
         (host as Frame)?.Release();
@@ -111,26 +133,70 @@ public sealed class Shell : Panel
     {
         if (Root is not { } root) return;
         root.BackRequested += OnBack;
+        root.InputPane?.StateChanged += OnKeyboard;
+        root.AddHandler(GotFocusEvent, OnFocus, RoutingStrategies.Bubble, true);
         DetachedFromVisualTree += Detach;
         void Detach(object? sender, VisualTreeAttachmentEventArgs e)
         {
             DetachedFromVisualTree -= Detach;
             root.BackRequested -= OnBack;
+            root.InputPane?.StateChanged -= OnKeyboard;
+            root.RemoveHandler(GotFocusEvent, OnFocus);
             root.InsetsManager?.SafeAreaChanged -= Apply;
             root.ScalingChanged -= Apply;
         }
         if (root.InsetsManager is not { } insets) return;
         // A landscape phone is short: the system bars stay hidden until swiped in, which leaves the camera cutout as the safe area.
         insets.IsSystemBarVisible = false;
-        // Android reports the safe area in device pixels, and before the first layout the scale is still 1: both changes recompute it.
-        void Apply(object? sender, EventArgs e)
-        {
-            var (padding, scale) = (root.InsetsManager?.SafeAreaPadding ?? default, root.RenderScaling);
-            Margin = new Thickness(padding.Left / scale, padding.Top / scale, padding.Right / scale, padding.Bottom / scale);
-        }
+        // Before the first layout the scale the padding is computed with is still 1: a new scale recomputes it.
+        void Apply(object? sender, EventArgs e) => Margin = root.InsetsManager?.SafeAreaPadding ?? default;
         Apply(root, EventArgs.Empty);
         insets.SafeAreaChanged += Apply;
         root.ScalingChanged += Apply;
+    }
+
+    // The on-screen keyboard covers the lower part of the page (in landscape most of it): the page slides up until the typed field shows above it.
+    private double _keyboardTop = double.PositiveInfinity;
+    private double _pan;
+    private Control? _field;
+    private TextInputMethodClient? _typing;
+
+    private void OnKeyboard(object? sender, InputPaneStateEventArgs e)
+    {
+        _keyboardTop = e.NewState == InputPaneState.Open && e.EndRect.Height > 0 ? e.EndRect.Y : double.PositiveInfinity;
+        ShowField();
+    }
+
+    private void OnFocus(object? sender, RoutedEventArgs e)
+    {
+        _typing?.CursorRectangleChanged -= OnCaret;
+        _field = e.Source as Control;
+        var ask = new TextInputMethodClientRequestedEventArgs { RoutedEvent = TextInputMethodClientRequestedEvent };
+        _field?.RaiseEvent(ask);
+        _typing = ask.Client;
+        _typing?.CursorRectangleChanged += OnCaret;
+        OnCaret(sender, e);
+    }
+
+    // The caret moves before the layout that follows it.
+    private void OnCaret(object? sender, EventArgs e) => Dispatcher.UIThread.Post(ShowField, DispatcherPriority.Loaded);
+
+    private void ShowField()
+    {
+        // The layer manager holds the popups too, so a list opened from the field moves with it.
+        if (this.FindAncestorOfType<VisualLayerManager>() is not { } page) return;
+        var pan = 0.0;
+        if (double.IsFinite(_keyboardTop) && _field is { } field && _typing is { } typing && field.TransformToVisual(page) is { } place)
+        {
+            var area = new Rect(field.Bounds.Size).TransformToAABB(place);
+            // Of a field taller than what shows, such as a code editor, the line with the caret counts.
+            if (area.Height > _keyboardTop - 16 && typing.TextViewVisual?.TransformToVisual(page) is { } text) area = typing.CursorRectangle.TransformToAABB(text);
+            pan = Core.Settings.UiSizing.KeyboardPan(area.Top - 8, area.Bottom + 8, _keyboardTop, _pan);
+        }
+
+        if (Math.Abs(pan - _pan) < 0.5) return;
+        _pan = pan;
+        page.RenderTransform = pan > 0 ? new TranslateTransform(0, -pan) : null;
     }
 
     // A paused app's view is laid out at 0 x 0, and the dock would squeeze its middle column to nothing and keep it that way: skip that pass.
@@ -157,7 +223,7 @@ public sealed class Shell : Panel
             IsCard = card;
             var back = new Button { Content = "←", MinWidth = 48, MinHeight = 44, VerticalAlignment = VerticalAlignment.Center };
             back.Click += (_, _) => window.Close();
-            var title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0), TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
+            var title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             title.Bind(TextBlock.TextProperty, window.GetObservable(Window.TitleProperty));
             var bar = new DockPanel { Children = { back, title } };
             DockPanel.SetDock(back, Avalonia.Controls.Dock.Left);
@@ -172,7 +238,7 @@ public sealed class Shell : Panel
             }
 
             // The dim keeps taps off the page under it: a dialog waits for its answer.
-            Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Colors.Black, 0.55);
+            Background = new SolidColorBrush(Colors.Black, 0.55);
             var box = new Border
             {
                 Child = page,
@@ -180,7 +246,7 @@ public sealed class Shell : Panel
                 Margin = new Thickness(16),
                 Padding = new Thickness(4, 0, 4, 8),
                 CornerRadius = new CornerRadius(8),
-                HorizontalAlignment = HorizontalAlignment.Center,
+                HorizontalAlignment = window.SizeToContent == SizeToContent.Height ? HorizontalAlignment.Stretch : HorizontalAlignment.Center, // a fixed width does not follow the content
                 VerticalAlignment = VerticalAlignment.Center,
             };
             box.Bind(Border.BackgroundProperty, box.GetResourceObservable("SystemControlBackgroundAltHighBrush"));

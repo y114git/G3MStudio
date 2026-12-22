@@ -156,6 +156,18 @@ public partial class MainWindow
     private int _shortcutCommands;
     private WeakReference<Workspace>? _decompilerFor; // weak: a closed file must stay collectable
 
+    /// <summary>Applies the interface scale: again when the text size of the phone changes under the automatic one.</summary>
+    internal void ApplyScale()
+    {
+        ZoomFactor = UiSizing.Effective(Workspaces.Settings.Current.UiScale, DialogSizing.ScreenOf(this)) / 100.0;
+        ZoomHost.LayoutTransform = new ScaleTransform(ZoomFactor, ZoomFactor);
+        // 840 x 460 at 100%, grown with the scale but never past the screen: the menu bar and the tab buttons need 840 before the last menu is cut off.
+        var screen = DialogSizing.ScreenOf(this);
+        var (maxWidth, maxHeight) = screen.Scaling > 0 ? (screen.PixelWidth / screen.Scaling, screen.PixelHeight / screen.Scaling) : (double.PositiveInfinity, double.PositiveInfinity);
+        MinWidth = Math.Min(840 * ZoomFactor, maxWidth);
+        MinHeight = Math.Min(460 * ZoomFactor, maxHeight);
+    }
+
     private void ApplySettings()
     {
         var s = Workspaces.Settings.Current;
@@ -165,16 +177,13 @@ public partial class MainWindow
         if (s.Language != Loc.Current.Language && Loc.Current.Languages.ContainsKey(s.Language)) Loc.Current.SetLanguage(s.Language);
         G3MStudio.Theme.Motion.Set(s.ChosenAnimations);
         Editor.UiMotion.Set(G3MStudio.Theme.Motion.Level == Core.Settings.MotionPolicy.Off);
-        if (Changed(x => x.UiScale))
+        if (Changed(x => x.Density))
         {
-            ZoomFactor = UiSizing.Effective(s.UiScale, DialogSizing.ScreenOf(this)) / 100.0;
-            ZoomHost.LayoutTransform = new ScaleTransform(ZoomFactor, ZoomFactor);
-            // 840 x 460 at 100%, grown with the scale but never past the screen: the menu bar and the tab buttons need 840 before the last menu is cut off.
-            var screen = DialogSizing.ScreenOf(this);
-            var (maxWidth, maxHeight) = screen.Scaling > 0 ? (screen.PixelWidth / screen.Scaling, screen.PixelHeight / screen.Scaling) : (double.PositiveInfinity, double.PositiveInfinity);
-            MinWidth = Math.Min(840 * ZoomFactor, maxWidth);
-            MinHeight = Math.Min(460 * ZoomFactor, maxHeight);
+            Classes.Set("touch", s.Density == UiSizing.Touch);
+            Docking.MinPanelWidth = UiSizing.MinPanelWidth(s.Density);
         }
+
+        if (Changed(x => x.UiScale)) ApplyScale();
 
         if (s.FontFamily.Length > 0) FontFamily = Fonts.Resolve(s.FontFamily) ?? new FontFamily(s.FontFamily); else ClearValue(FontFamilyProperty);
         if (Enum.TryParse<FontWeight>(s.FontWeight, out var weight)) FontWeight = weight; else ClearValue(FontWeightProperty);
@@ -301,6 +310,16 @@ public sealed partial class MainWindow
     private PixelPoint _normalPosition;
     private PixelSize _normalSize;
 
+    private static bool IsPortrait(Size size) => size.Width < Math.Max(size.Height, UiSizing.PortraitBelow);
+
+    // The side docks fold before the layout: laid out at the new width first, their least widths would be noted as the shares they had. They open after it (SizeChanged),
+    // since the dock panel first arranges them at the width it had.
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (Core.Commands.AppCommands.Mobile && availableSize.Width >= 1 && double.IsFinite(availableSize.Height) && IsPortrait(availableSize)) Docking.FitPortrait(true, width: availableSize.Width);
+        return base.MeasureOverride(availableSize);
+    }
+
     /// <summary>Puts the window back where it was closed, when the setting is on and that place is still on a screen (a removed monitor must not hide the window).</summary>
     private void RestoreWindowPlacement()
     {
@@ -308,7 +327,10 @@ public sealed partial class MainWindow
         SizeChanged += (_, e) =>
         {
             if (WindowState == WindowState.Normal) _normalSize = PixelSize.FromSize(ClientSize, DesktopScaling);
-            if (Core.Commands.AppCommands.Mobile && e.NewSize.Width > 0) Docking.FitPortrait(e.NewSize.Width < e.NewSize.Height, width: e.NewSize.Width);
+            if (!Core.Commands.AppCommands.Mobile || e.NewSize.Width <= 0) return;
+            Docking.FitPortrait(IsPortrait(e.NewSize), width: e.NewSize.Width);
+            MemoryText.IsVisible = e.NewSize.Width >= UiSizing.PortraitBelow; // the status itself needs the room of a narrow bar
+            AssetIdText.MaxWidth = MemoryText.IsVisible ? double.PositiveInfinity : 0; // the inspector shows the ID too
         };
         _normalPosition = Position;
         _normalSize = PixelSize.FromSize(ClientSize, DesktopScaling);

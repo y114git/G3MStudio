@@ -11,15 +11,26 @@ using Avalonia.Android;
 namespace G3MStudio;
 
 // Landscape until the settings are read: the dock layout of the desktop (explorer, editors, inspector side by side) fits a wide screen as it is.
+// A mouse or keyboard plugged in and a new text size or language must not restart the activity. A new density must: Avalonia reads it only for a new view.
 [Activity(Label = "G3MStudio", Icon = "@mipmap/icon", MainLauncher = true, Exported = true, Theme = "@style/G3MStudio.Theme", ScreenOrientation = ScreenOrientation.SensorLandscape,
-    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.UiMode | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden,
+    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.UiMode | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation | ConfigChanges.Touchscreen | ConfigChanges.FontScale | ConfigChanges.Locale | ConfigChanges.LayoutDirection,
     WindowSoftInputMode = global::Android.Views.SoftInput.AdjustResize)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
     protected override void OnCreate(global::Android.OS.Bundle? savedInstanceState)
     {
         AndroidDevice.Use(this);
+        Core.Settings.UiSizing.TextScale = Resources?.Configuration?.FontScale ?? 1;
         base.OnCreate(savedInstanceState);
+        Mobile.Shell.Current?.Rescale();
+    }
+
+    public override void OnConfigurationChanged(global::Android.Content.Res.Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        if (Math.Abs(Core.Settings.UiSizing.TextScale - newConfig.FontScale) < 0.01) return;
+        Core.Settings.UiSizing.TextScale = newConfig.FontScale;
+        Mobile.Shell.Current?.Rescale();
     }
 
     public override void OnRequestPermissionsResult(int requestCode, string[] permissions, Permission[] grantResults)
@@ -40,7 +51,22 @@ public sealed class MainActivity : AvaloniaMainActivity
 
 // Android 10 keeps plain file paths only with legacy storage; from 11 on the all-files permission gives them.
 [Application(Icon = "@mipmap/icon", RequestLegacyExternalStorage = true)]
-public sealed class StudioApplication(IntPtr javaReference, JniHandleOwnership transfer) : AvaloniaAndroidApplication<App>(javaReference, transfer);
+public sealed class StudioApplication(IntPtr javaReference, JniHandleOwnership transfer) : AvaloniaAndroidApplication<App>(javaReference, transfer)
+{
+    // Avalonia does not find the "monospace" family of the system, so code would be shown in the proportional font. A phone without this file keeps that.
+    private const string MonoFile = "/system/fonts/DroidSansMono.ttf";
+    private static readonly Uri MonoKey = new("fonts:system-mono");
+
+    protected override Avalonia.AppBuilder CustomizeAppBuilder(Avalonia.AppBuilder builder)
+    {
+        builder = base.CustomizeAppBuilder(builder);
+        if (!File.Exists(MonoFile)) return builder;
+        var family = new Avalonia.Media.FontFamily(MonoKey.AbsoluteUri + "#Droid Sans Mono");
+        return builder
+            .With(new Avalonia.Media.FontManagerOptions { FontFamilyMappings = new Dictionary<string, Avalonia.Media.FontFamily> { ["monospace"] = family } })
+            .ConfigureFonts(manager => manager.AddFontCollection(new Avalonia.Media.Fonts.EmbeddedFontCollection(MonoKey, new Uri("file://" + MonoFile))));
+    }
+}
 
 [global::Android.Content.ContentProviderAttribute(["io.github.y114git.g3mstudio.audio"], Exported = false, GrantUriPermissions = true)]
 [MetaData("android.support.FILE_PROVIDER_PATHS", Resource = "@xml/audio_paths")]

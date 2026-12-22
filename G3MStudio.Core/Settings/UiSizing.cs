@@ -14,6 +14,8 @@ public static class UiSizing
     /// so the rest is the height in device-independent units against 1080, applied at half strength (a 4K screen at 100% gets 150%, a 1440p one 117%).</summary>
     public static int AutoScale(ScreenInfo screen)
     {
+        // The units of a phone or tablet already fit its size and distance; what is left is the text size chosen in the system settings.
+        if (Commands.AppCommands.Mobile) return Math.Clamp((int)Math.Round(100 * TextScale), 100, 130);
         if (screen.PixelHeight <= 0 || screen.Scaling <= 0) return 100;
         var ratio = screen.PixelHeight / screen.Scaling / 1080.0;
         var percent = 100 * (1 + (ratio - 1) * 0.5);
@@ -21,6 +23,9 @@ public static class UiSizing
         if (screen.WindowWidth > 0) percent = Math.Min(percent, screen.WindowWidth / 960.0 * 100);
         return Math.Clamp((int)Math.Round(percent / 5) * 5, MinAuto, MaxScale);
     }
+
+    /// <summary>The text size of the system settings of a phone or tablet, 1 being its default.</summary>
+    public static double TextScale { get; set; } = 1;
 
     /// <summary>The percent in force: the chosen one, or the automatic one when the setting is 0.</summary>
     public static int Effective(int uiScale, ScreenInfo screen) => uiScale == 0 ? AutoScale(screen) : Math.Clamp(uiScale, MinManual, MaxScale);
@@ -67,6 +72,12 @@ public static class UiSizing
     public const double InspectorShare = 0.19;
     public const double NarrowExplorerShare = 0.27;
 
+    /// <summary>The thickness of a bar that is dragged to resize something: thin for a mouse, wide enough for a finger on a touch screen.</summary>
+    public static double Grip => Commands.AppCommands.Mobile ? 16 : 5;
+
+    /// <summary>The narrowest a side panel gets: whole words of checkboxes and captions, and with touch sizes the Explorer's button row on one line.</summary>
+    public static double MinPanelWidth(string? density) => density == Touch ? 220 : 160;
+
     /// <summary>The share of the width a side panel takes when it opens over the editor of a phone in portrait.</summary>
     public const double DrawerShare = 0.85;
 
@@ -83,6 +94,18 @@ public static class UiSizing
     }
 
     public const double BottomShare = 0.18;
+
+    /// <summary>
+    /// How far the page slides up so the typed field (<paramref name="top"/> to <paramref name="bottom"/> on the page) shows above a keyboard that leaves <paramref name="visible"/> of the height.
+    /// It moves no more than needed from <paramref name="pan"/>, so the page stays still while the caret walks through what shows; a field taller than that shows its top.
+    /// </summary>
+    public static double KeyboardPan(double top, double bottom, double visible, double pan) => Math.Max(0, Math.Min(top, Math.Max(pan, bottom - visible)));
+
+    /// <summary>A window narrower than this uses the portrait layout even when it is lower than wide: a phone in split screen, or one whose keyboard shrinks the window.</summary>
+    public const double PortraitBelow = 560;
+
+    /// <summary>On a touch screen an editor tab lower than this scrolls as one page instead of splitting its few rows between the header and the properties; the code editor and the settings give up the rows above their content.</summary>
+    public const double OnePageBelow = 420;
 
     /// <summary>A window shorter than this (in layout px, after the interface scale) starts with the bottom dock folded; its panels open from the View menu.</summary>
     public const double FoldBottomBelow = 700;

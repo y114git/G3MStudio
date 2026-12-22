@@ -49,6 +49,7 @@ public static class HeadlessApp
     private static void FreshUserData()
     {
         MainWindow.UrlOpener = _ => true; // no test starts a browser
+        G3MStudio.Core.Commands.AppCommands.PretendMobile = false;
         G3MStudio.Core.Workspace.ProcessMemory.TrimsWorkingSet = false;
         G3MStudio.Localization.Loc.Current.SetLanguage("en"); // a failed test that did not restore the language must not switch every later test to it
         (G3MStudio.Explorer.HoverCards.Enabled, G3MStudio.Explorer.HoverCards.Describe, G3MStudio.Explorer.HoverCards.Picture) = (true, null, null); // the hover cards are shared statics
