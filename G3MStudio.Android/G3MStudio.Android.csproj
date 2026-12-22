@@ -13,11 +13,13 @@
     <ApplicationVersion>1</ApplicationVersion>
     <ApplicationDisplayVersion>$(Version)</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
-    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == ''">android-arm64;android-x64</RuntimeIdentifiers>
     <!-- Release trims, and a trimmed executable would also restore the build machine's runtime (win-x64, linux-x64), which has no Mono pack. -->
     <UseDefaultPublishRuntimeIdentifier>false</UseDefaultPublishRuntimeIdentifier>
     <!-- The default profile covers only the Android framework: Avalonia and the app were compiled at every start, which took twice as long. -->
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <!-- A trimmed Release drops the texts of system errors, and a message would show a name such as Cryptography_Pfx_BadPassword. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
     <DefineConstants>$(DefineConstants);MOBILE</DefineConstants>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
@@ -66,8 +68,8 @@
 
   <!-- libgit2 for Mobile/Git.cs, from native/build-libgit2.sh (LibGit2Sharp has no Android build of it). -->
   <ItemGroup>
-    <AndroidNativeLibrary Include="obj\libgit2\arm64-v8a\libgit2-5853918.so" Abi="arm64-v8a" />
-    <AndroidNativeLibrary Include="obj\libgit2\x86_64\libgit2-5853918.so" Abi="x86_64" />
+    <AndroidNativeLibrary Include="obj\libgit2\arm64-v8a\libgit2-5853918.so" Abi="arm64-v8a" Condition="'$(RuntimeIdentifier)' != 'android-x64'" />
+    <AndroidNativeLibrary Include="obj\libgit2\x86_64\libgit2-5853918.so" Abi="x86_64" Condition="'$(RuntimeIdentifier)' != 'android-arm64'" />
   </ItemGroup>
 
   <ItemGroup>
