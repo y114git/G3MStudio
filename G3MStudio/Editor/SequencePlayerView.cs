@@ -156,7 +156,7 @@ public sealed class SequenceCanvas : Control
         foreach (var (sprite, image) in keys)
         {
             _pictures[(sprite, image)] = null;
-            if (sprite.Textures is { Count: > 0 } && sprite.Textures[image % sprite.Textures.Count].Texture is { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } item)
+            if (sprite.Textures is { Count: > 0 } && sprite.Textures[image % sprite.Textures.Count]?.Texture is { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } item)
                 items[(sprite, image)] = item;
         }
 
@@ -172,7 +172,7 @@ public sealed class SequenceCanvas : Control
         }
         finally
         {
-            InvalidateVisual();
+            Dispatcher.UIThread.Post(InvalidateVisual); // pieces the cache holds arrive during the render that asked for them, and a render must not ask for another one
         }
     }
 
