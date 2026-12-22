@@ -215,6 +215,7 @@ public partial class ExplorerView : UserControl
         if (index < 0 && Model.Reveal(key)) index = Model.Rows.ToList().FindIndex(r => r.IsItem && r.Key == type && r.Text == name);
         if (index < 0) return;
         List.SelectedIndex = index;
+        if (!_shown) return; // the list goes there when the panel opens
         G3MStudio.Theme.Motion.ScrollTo(List, index);
         KeepSelectedClearOfSticky(); // a row scrolled in from above lands under the pinned heading
         if (flash) Flash(key);
