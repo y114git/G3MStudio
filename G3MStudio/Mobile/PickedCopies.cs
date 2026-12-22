@@ -57,7 +57,7 @@ internal static class PickedCopies
 
             return local;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+        catch (Exception e) when (Refused(e))
         {
             return file;
         }
@@ -156,7 +156,7 @@ internal static class PickedCopies
             lock (Originals) Stamps[path] = current;
             return true;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException)
+        catch (Exception e) when (Refused(e))
         {
             return false;
         }
@@ -165,6 +165,13 @@ internal static class PickedCopies
             gate.Release();
         }
     }
+
+    // A cloud provider runs in another app, and its failures (offline, signed out, access withdrawn) arrive as Java exceptions.
+    internal static bool Refused(Exception e) => e is IOException or UnauthorizedAccessException or NotSupportedException or InvalidOperationException
+#if ANDROID
+        or Java.Lang.Throwable
+#endif
+        ;
 
     internal static async Task CopyToAsync(string path, IStorageFile target)
     {
