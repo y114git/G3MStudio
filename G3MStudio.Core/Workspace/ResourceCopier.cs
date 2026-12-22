@@ -29,6 +29,7 @@ public static class ResourceCopier
         CollisionMode defaultMode, IReadOnlyDictionary<string, CollisionMode>? overrides, CancellationToken cancellationToken) =>
         Task.Run(() =>
         {
+            if (withDependencies) source.PrepareReferences(cancellationToken);
             using (source.Lock.Read())
             using (target.Lock.Read())
                 return CopyPlanner.Build(source.Data, target.Data, items, withDependencies, defaultMode, overrides, cancellationToken);
@@ -45,6 +46,7 @@ public static class ResourceCopier
             {
                 var applied = plan.Applied.ToList();
                 var firstFree = FirstFreeInstanceId(target);
+                source.PrepareReferences(cancellationToken);
                 using (source.Lock.Read())
                 {
                     var renames = ExportFolder(source.Data, source.Path, applied, folder, progress, cancellationToken);

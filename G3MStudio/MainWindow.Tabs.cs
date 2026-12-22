@@ -127,7 +127,7 @@ public sealed partial class MainWindow
             {
                 // obj_a also starts the entries of obj_a_b: an entry belongs to the longest name that fits it.
                 var others = workspace.Data.GameObjects.Select(o => $"gml_Object_{o.Name?.Content}_").Concat(workspace.Data.Rooms.SelectMany(o => (string[])[$"gml_Room_{o.Name?.Content}_", $"gml_RoomCC_{o.Name?.Content}_"])).Where(p => !owners.Contains(p)).ToList();
-                foreach (var code in workspace.Data.Code)
+                foreach (var code in workspace.Data.Code ?? [])
                     if (code.Name?.Content is { } entry && prefixes.Any(p => entry.StartsWith(p, StringComparison.Ordinal) && !others.Any(o => o.Length > p.Length && entry.StartsWith(o, StringComparison.Ordinal)))) names.Add(entry);
             }
 
@@ -223,7 +223,7 @@ public sealed partial class MainWindow
     {
         var workspace = Workspaces.Current ?? throw new InvalidOperationException("No workspace is open.");
         // The dialog opens first; the index is made in the background so Rename finds it ready.
-        if (!Memory.IsLow) _ = Task.Run(() => { using (workspace.Lock.Read()) ReferenceCache.Of(workspace.Data).Get(workspace.Data); });
+        if (!Memory.IsLow) _ = Task.Run(() => workspace.PrepareReferences());
         return newName =>
         {
             RenamePreview found;

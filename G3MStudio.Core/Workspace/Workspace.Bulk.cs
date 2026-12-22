@@ -11,7 +11,7 @@ public sealed partial class Workspace
     {
         History.Locks?.CheckBulk();
         if (History.IsDirty && !allowUnsaved) throw new InvalidOperationException("Save or revert the unsaved changes first.");
-        using (Lock.Write())
+        using (Write())
         {
             _decompileContext = null;
             try
@@ -20,6 +20,7 @@ public sealed partial class Workspace
             }
             finally
             {
+                FillEmptyFrames();
                 History.Barrier();
                 _journal?.Reset(Identity, []);
                 JournalSuspended = true;
@@ -48,7 +49,7 @@ public sealed partial class Workspace
         {
             await Task.Run(() =>
             {
-                using (Lock.Write())
+                using (Write())
                 {
                     _decompileContext = null;
                     try
@@ -57,6 +58,7 @@ public sealed partial class Workspace
                     }
                     finally
                     {
+                        FillEmptyFrames();
                         _journal?.Reset(Identity, []);
                     }
                 }
@@ -84,6 +86,14 @@ public sealed partial class Workspace
                 }
             }
         }
+    }
+
+    // A script can leave an empty slot in the frame list of a sprite. The writer skips the slot but counts it, which makes a file nobody can read.
+    private void FillEmptyFrames()
+    {
+        foreach (var frames in (Data.Sprites ?? []).Select(s => s?.Textures).OfType<G3MLib.DataFile.GameMakerSimpleList<G3MLib.DataFile.Models.GameMakerSprite.TextureEntry>>())
+            for (var i = 0; i < frames.Count; i++)
+                frames[i] ??= new G3MLib.DataFile.Models.GameMakerSprite.TextureEntry();
     }
 
     /// <summary>A bulk change finished: a project has to refresh every resource.</summary>

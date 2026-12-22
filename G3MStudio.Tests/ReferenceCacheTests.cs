@@ -30,6 +30,28 @@ public sealed class ReferenceCacheTests
     }
 
     [Fact]
+    public async Task AnEditStopsABuildThatCanStartOver()
+    {
+        using var dir = new TempDir();
+        using var workspace = await Open(dir);
+        var references = ReferenceCache.Of(workspace.Data);
+        var token = references.NextEdit;
+        workspace.Edit(new RenameResourceCommand("objects", "obj_1", "renamed_1"));
+        Assert.True(token.IsCancellationRequested);
+        Assert.False(references.NextEdit.IsCancellationRequested);
+
+        references.Invalidate();
+        var edits = Task.Run(() => { for (var i = 0; i < 50; i++) using (workspace.Write()) { } }, TestContext.Current.CancellationToken);
+        workspace.PrepareReferences(TestContext.Current.CancellationToken);
+        await edits;
+        Assert.True(references.IsBuilt);
+        AssertSameAsFresh(workspace);
+
+        references.Invalidate();
+        Assert.ThrowsAny<OperationCanceledException>(() => workspace.PrepareReferences(new CancellationToken(true)));
+    }
+
+    [Fact]
     public async Task ARenameKeepsTheIndexAndItStillMatchesAFreshOne()
     {
         using var dir = new TempDir();

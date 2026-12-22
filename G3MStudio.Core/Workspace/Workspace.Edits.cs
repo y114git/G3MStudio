@@ -64,11 +64,11 @@ public sealed partial class Workspace
         {
             try
             {
-                using (Lock.Write())
+                Change(() =>
                 {
                     if (!command.KeepsDecompileContext) _decompileContext = null;
                     History.Execute(command);
-                }
+                });
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
@@ -77,24 +77,68 @@ public sealed partial class Workspace
         }
     }
 
+    /// <summary>The write lock of the model. An index build in <see cref="PrepareReferences"/> makes way for it, so an edit does not wait for the build to end.</summary>
+    public IDisposable Write()
+    {
+        ReferenceCache.Of(Data).Interrupt();
+        return Lock.Write();
+    }
+
+    /// <summary>
+    /// Builds the reference index off the UI thread before a read that needs it (takes the read lock itself). An edit made meanwhile goes first, and the build starts over after it.
+    /// </summary>
+    public void PrepareReferences(CancellationToken cancellationToken = default)
+    {
+        var references = ReferenceCache.Of(Data);
+        while (!references.IsBuilt)
+        {
+            using (Lock.Read())
+            {
+                using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, references.NextEdit);
+                try
+                {
+                    references.Get(Data, stop.Token);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // An edit is waiting for the lock.
+                }
+            }
+        }
+    }
+
+    private int _changing; // the managed id of the thread that is changing the model now, 0 when none is
+
+    // The events of the history run inside the lock, so what they set off on this thread must be able to tell that a change is under way.
+    private void Change(Action change)
+    {
+        using (Write())
+        {
+            _changing = Environment.CurrentManagedThreadId;
+            try { change(); }
+            finally { _changing = 0; }
+        }
+    }
+
     /// <summary>
     /// The way UI code makes an edit: under the model write lock, so background readers (decompiling) never see it half done.
-    /// False when the edit was queued because the workspace is saving or exporting.
+    /// False when the edit was queued because the workspace is saving or exporting, or dropped because another change set it off: an undo takes a view away,
+    /// its text box loses the focus and commits the text the undo just replaced.
     /// </summary>
     public bool Edit(EditCommand command)
     {
+        if (_changing == Environment.CurrentManagedThreadId) return false;
         if (History.Frozen)
         {
             _queued.Add(command);
             return false;
         }
 
-        using (Lock.Write())
+        Change(() =>
         {
             if (!command.KeepsDecompileContext) _decompileContext = null;
             History.Execute(command);
-        }
-
+        });
         return true;
     }
 
@@ -134,14 +178,14 @@ public sealed partial class Workspace
             {
                 await Task.Run(() =>
                 {
-                    using (Lock.Write())
+                    using (Write())
                     {
                         _decompileContext = null;
                         command.Apply(Data);
                     }
                 }, CancellationToken.None);
 
-                using (Lock.Write()) History.Commit(command);
+                Change(() => History.Commit(command));
             }
             finally
             {
@@ -177,7 +221,7 @@ public sealed partial class Workspace
             return await Task.Run(() =>
             {
                 var failures = new List<(EditCommand, InvalidOperationException)>();
-                using (Lock.Write())
+                using (Write())
                 {
                     _decompileContext = null;
                     foreach (var command in commands)
@@ -257,32 +301,32 @@ public sealed partial class Workspace
 
     public void Undo()
     {
-        using (Lock.Write())
+        Change(() =>
         {
             // Nothing left to undo is not an error: a held key or an editor that counted its own steps can ask once too often.
             if (!History.CanUndo) return;
             _decompileContext = null;
             History.Undo();
-        }
+        });
     }
 
     public void Redo()
     {
-        using (Lock.Write())
+        Change(() =>
         {
             if (!History.CanRedo) return; // as for undo
             _decompileContext = null;
             History.Redo();
-        }
+        });
     }
 
     /// <summary>Undo or redo to any point of the history list.</summary>
     public void MoveTo(int position)
     {
-        using (Lock.Write())
+        Change(() =>
         {
             _decompileContext = null;
             History.MoveTo(position);
-        }
+        });
     }
 }

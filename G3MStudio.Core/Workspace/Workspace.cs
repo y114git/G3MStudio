@@ -96,14 +96,38 @@ public sealed partial class Workspace(string path, DataFileIdentity identity, Ga
     /// <summary>Completes once the model and the journal are released, which a running job can delay past <see cref="Dispose"/>.</summary>
     internal Task Released => _released.Task;
 
+    // A read that did not register as a job may still hold the lock or wait for it: the release follows it, and only a short one is waited for here.
     private void Release()
+    {
+        var idle = Task.Run(DisposeLock);
+        if (idle.Wait(TimeSpan.FromMilliseconds(250))) ReleaseModel();
+        else _ = idle.ContinueWith(_ => ReleaseModel(), TaskScheduler.Default);
+    }
+
+    private void DisposeLock()
+    {
+        while (true)
+        {
+            using (Write()) { }
+            try
+            {
+                Lock.Dispose();
+                return;
+            }
+            catch (SynchronizationLockException)
+            {
+                // Another read came in between.
+            }
+        }
+    }
+
+    private void ReleaseModel()
     {
         try
         {
             _externalAudio?.Dispose();
             _journal?.Dispose();
             _heldJournal?.Dispose();
-            Lock.Dispose();
             _applying.Dispose();
             Data.Dispose();
             _closing.Dispose();

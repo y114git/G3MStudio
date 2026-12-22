@@ -29,13 +29,14 @@ public static class DeadResources
 
     public static IReadOnlyList<DeadResource> Find(Workspace workspace, QuickAccess quick, CancellationToken cancellationToken = default)
     {
+        workspace.PrepareReferences(cancellationToken);
         using (workspace.Lock.Read())
         {
             var data = workspace.Data;
             var index = ReferenceCache.Of(data).Get(data, cancellationToken);
-            var inits = new HashSet<GameMakerCode>(data.GlobalInitScripts.Select(i => i.Code).OfType<GameMakerCode>());
+            var inits = new HashSet<GameMakerCode>((data.GlobalInitScripts ?? []).Select(i => i.Code).OfType<GameMakerCode>());
             var literals = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var text in data.Strings)
+            foreach (var text in data.Strings ?? [])
                 if (text.Content is { Length: > 0 } content && index.FindUsages(text).Any(r => r.InstructionOffset >= 0)) literals.Add(content);
             var joined = JoinedShortLiterals(data, literals);
             // Older bytecode compiles sprite_index = spr_x or room_goto(rm_y) to plain integers, which the index cannot tell from other numbers.

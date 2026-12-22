@@ -85,7 +85,7 @@ public sealed partial class MainWindow
     /// <summary>Moves the named room to the front of the room order and returns the call that puts the order back. Done under the write lock, outside the undo history, for the length of the save only.</summary>
     private static Action? MoveRoomFirst(Workspace workspace, string room)
     {
-        using (workspace.Lock.Write())
+        using (workspace.Write())
         {
             var order = workspace.Data.GeneralInfo.RoomOrder;
             var at = order.ToList().FindIndex(r => r.Resource?.Name?.Content == room);
@@ -95,7 +95,7 @@ public sealed partial class MainWindow
             order.Insert(0, reference);
             return () =>
             {
-                using (workspace.Lock.Write())
+                using (workspace.Write())
                 {
                     order.Remove(reference);
                     order.Insert(Math.Min(at, order.Count), reference);
@@ -360,7 +360,7 @@ public sealed partial class MainWindow
     /// <summary>Opens the code entry a game error names, at its line.</summary>
     private void OpenRunLocation(GmlLocation location)
     {
-        if (Workspaces.Current is not { } workspace || !workspace.Data.Code.Any(c => c.Name?.Content == location.Entry))
+        if (Workspaces.Current is not { } workspace || workspace.Data.Code?.Any(c => c?.Name?.Content == location.Entry) != true)
         {
             Notify(NotificationLevel.Warning, Loc.Current.Format("live.noEntry", ("entry", CodeShown(location.Entry))));
             return;

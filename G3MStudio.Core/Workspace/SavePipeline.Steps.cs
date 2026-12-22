@@ -274,7 +274,7 @@ public sealed partial class SavePipeline
             }
             finally
             {
-                undo?.Invoke();
+                if (undo is not null) await Task.Run(undo, CancellationToken.None); // it waits for readers of the model, which must not stop the window
             }
         }
         finally

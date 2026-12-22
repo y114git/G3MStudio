@@ -207,7 +207,7 @@ public sealed partial class MainWindow
             // The write lock is awaited off the UI thread so a long background read cannot freeze the window; the swap keeps the same pixels in another format.
             await Task.Run(() =>
             {
-                using (workspace.Lock.Write()) PagePixels.PutBack(page, encoded);
+                using (workspace.Write()) PagePixels.PutBack(page, encoded);
             });
         }
     }

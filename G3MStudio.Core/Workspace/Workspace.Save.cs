@@ -245,7 +245,7 @@ public sealed partial class Workspace
                 {
                     try
                     {
-                        using (Lock.Write())
+                        using (Write())
                             foreach (var (group, path) in original) Data.AudioGroups[group].Path.Content = path;
                     }
                     finally
@@ -257,17 +257,21 @@ public sealed partial class Workspace
 
                 try
                 {
-                    callerUndo = changeModel?.Invoke();
-                    using (Lock.Write())
-                        foreach (var (group, name) in renamed)
-                        {
-                            original[group] = Data.AudioGroups[group].Path.Content;
-                            Data.AudioGroups[group].Path.Content = name; // the same string object: a new one would not be in the string table
-                        }
+                    // Off the caller's thread: the write lock waits for every reader, and a window must not stop for that.
+                    await Task.Run(() =>
+                    {
+                        callerUndo = changeModel?.Invoke();
+                        using (Write())
+                            foreach (var (group, name) in renamed)
+                            {
+                                original[group] = Data.AudioGroups[group].Path.Content;
+                                Data.AudioGroups[group].Path.Content = name; // the same string object: a new one would not be in the string table
+                            }
+                    }, CancellationToken.None);
                 }
                 catch
                 {
-                    Undo();
+                    await Task.Run(Undo, CancellationToken.None);
                     throw;
                 }
 
