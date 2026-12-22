@@ -14,9 +14,10 @@ public sealed record AudioBackend(string Id, string LabelKey, Func<string, int, 
 public static class AudioDevices
 {
     private static readonly Lock Gate = new();
+    private static readonly Lock Opening = new(); // taken before Gate
     private static IAudioOutput? _output;
     private static string _openedWith = "";
-    private static bool _failed, _warned;
+    private static bool _failed, _missing, _warned;
     private static object? _owner;
     private static Action? _takenAway;
 
@@ -46,28 +47,62 @@ public static class AudioDevices
     /// <summary>The file name the OpenAL library has on this system, next to the program.</summary>
     public static string LibraryFile => OperatingSystem.IsWindows() ? "soft_oal.dll" : OperatingSystem.IsMacOS() ? "libopenal.dylib" : "libopenal.so";
 
+    /// <summary>
+    /// Opens the output ahead of <see cref="Acquire"/>, so a window can do the slow part (loading the library, opening the device) on another thread.
+    /// An output that is open with other options is left to <see cref="Acquire"/>, which tells its owner first.
+    /// </summary>
+    public static void Prepare(AudioOptions options)
+    {
+        lock (Opening)
+        {
+            var key = KeyOf(options);
+            lock (Gate)
+                if (_output is not null || (_failed && key == _openedWith)) return;
+            var (output, missing) = OpenOutput(options); // not under Gate, which the window's thread takes to stop a sound
+            Publish(key, output, missing);
+        }
+    }
+
+    private static void Publish(string key, IAudioOutput? output, bool missing)
+    {
+        lock (Gate)
+        {
+            if (_output is null) (_openedWith, _output, _failed, _missing) = (key, output, output is null, missing);
+            else output?.Dispose(); // Acquire opened one in the meantime
+        }
+    }
+
+    private static (IAudioOutput? Output, bool Missing) OpenOutput(AudioOptions options)
+    {
+        var backend = BackendOf(options);
+        var output = backend.Open(options.Device, options.BufferMs);
+        return (output, output is null && !backend.Available());
+    }
+
+    private static string KeyOf(AudioOptions options) => BackendOf(options).Id + "|" + options.Device + "|" + options.BufferMs;
+
     /// <summary>The output for <paramref name="owner"/>, opened with the options on first use or when the device or buffer changed, or null without a device. <paramref name="takenAway"/> runs when another owner asks.</summary>
     public static IAudioOutput? Acquire(AudioOptions options, object owner, Action takenAway)
     {
         lock (Gate)
         {
-            var backend = BackendOf(options);
-            var key = backend.Id + "|" + options.Device + "|" + options.BufferMs;
+            var key = KeyOf(options);
             if (key != _openedWith)
             {
                 CloseOutput();
-                (_openedWith, _failed) = (key, false);
+                (_openedWith, _failed, _missing) = (key, false, false);
             }
 
             if (_output is null && !_failed)
             {
-                _output = backend.Open(options.Device, options.BufferMs);
+                (_output, _missing) = OpenOutput(options);
                 _failed = _output is null;
-                if (_failed && !backend.Available() && !_warned)
-                {
-                    _warned = true;
-                    LibraryMissing?.Invoke(LibraryFile);
-                }
+            }
+
+            if (_missing && !_warned)
+            {
+                _warned = true;
+                LibraryMissing?.Invoke(LibraryFile);
             }
 
             if (_output is not null && !ReferenceEquals(_owner, owner))

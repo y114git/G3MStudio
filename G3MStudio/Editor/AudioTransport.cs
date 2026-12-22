@@ -304,6 +304,8 @@ public sealed partial class AudioTransport : StackPanel
         if (clip is null || _closed) return null; // closed while decoding: do not take the device back
         var options = _options();
         if (AudioDevices.IsSilent(options)) return null; // the user turned sound off
+        await Task.Run(() => AudioDevices.Prepare(options));
+        if (_closed) return null;
         var output = AudioDevices.Acquire(options, this, () => { Unhook(); _output = null; Dispatcher.UIThread.Post(Tick); }); // another player took the device
         if (output is null)
         {
