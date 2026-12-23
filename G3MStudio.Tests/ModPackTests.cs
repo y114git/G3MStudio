@@ -48,6 +48,32 @@ public sealed class ModPackTests : IDisposable
     private static ModPackContent Pack(Workspace baseFile, Workspace modded) =>
         ModPackBuilder.Build(Of(baseFile), Of(modded), Diff(baseFile, modded).Items, new PackInfo("Test mod", "1.2.0", ["me"]), Token).Pack;
 
+    private static GameMakerData WithTools(string? code)
+    {
+        var data = Base();
+        var history = new EditHistory(data);
+        history.Execute(ResourceTemplates.New(data, "scripts", "tools", global: true));
+        history.Execute(new EditCodeCommand("gml_GlobalScript_tools", "function tools(a) { return helper(a); }\nfunction helper(a) { return a * 2; }"));
+        history.Execute(code is null ? new ResourceListCommand("scripts", ResourceListCommand.Delete, "tools") : new EditCodeCommand("gml_GlobalScript_tools", code));
+        return data;
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("function tools(a) { return a; }")]
+    public async Task APackThatTakesAGlobalScriptOrOneOfItsFunctionsOutApplies(string? code)
+    {
+        const string Full = "function tools(a) { return helper(a); }\nfunction helper(a) { return a * 2; }";
+        using var left = await Open("a.win", WithTools(Full));
+        using var right = await Open("b.win", WithTools(code));
+        using var target = await Open("c.win", WithTools(Full));
+        var edit = ModPackApplier.Build(ModPackApplier.Plan(Pack(left, right), target.Data, Token), target.Data, keepCodeUses: true);
+        target.Edit(edit!);
+        Assert.DoesNotContain(target.Data.Scripts, s => s.Name.Content == "gml_Script_helper");
+        Assert.Equal(code is not null, target.Data.Scripts.Any(s => s.Name.Content == "tools"));
+        Assert.Empty(Diff(target, right).Items);
+    }
+
     [Fact]
     public async Task TheDiffListsAddedRemovedAndChangedResourcesOnly()
     {

@@ -4990,6 +4990,10 @@
     "otherFile": "El archivo de datos en uso ya no es el de esta acción. No se escribió nada.",
     "reloadFailed": "No se pudo volver a abrir el archivo de datos tras la escritura. La copia de seguridad {file} conserva el archivo de antes de la escritura."
   },
+  "codeText": {
+    "functionTaken": "La función {name} ya existe en {entry}. Dos scripts no pueden declarar la misma función: cambia el nombre de esta o elimina antes la otra.",
+    "scriptDeclaresItself": "'{name}' es un script simple: su código es el cuerpo de la función, así que una función {name} dentro de él nunca se llama y la llamada devuelve 0. Escribe aquí solo el cuerpo (return argument0 * 2;) o crea un script nuevo con Script global activado."
+  },
   "importText": {
     "notFound": "{path}: no se encontró",
     "folderNotImported": "{name}: esta carpeta no se importa; esta configuración se cambia en su propio editor",

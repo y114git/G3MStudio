@@ -4990,6 +4990,10 @@
     "otherFile": "The data file in use is no longer the one this action started with. Nothing was written.",
     "reloadFailed": "The data file could not be opened again after the write. The backup {file} holds the file from before the write."
   },
+  "codeText": {
+    "functionTaken": "The function {name} already exists in {entry}. Two scripts cannot declare the same function: rename this one or remove the other first.",
+    "scriptDeclaresItself": "'{name}' is a plain script: its code is the body of the function, so a function {name} inside it is never called and the call returns 0. Write only the body here (return argument0 * 2;), or make a new script with Global script on."
+  },
   "importText": {
     "notFound": "{path}: not found",
     "folderNotImported": "{name}: this folder is not imported; change these settings in their own editor",

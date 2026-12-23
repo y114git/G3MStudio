@@ -38,6 +38,8 @@ public sealed class RepairDataCommand : EditCommand
         var snapshot = new Snapshot(data);
         var result = DataIntegrityService.RepairAndValidate(data);
         var repairs = result.Repairs.ToList();
+        var calls = ScriptCalls.Relink(data).Count;
+        if (calls > 0) repairs.Add($"pointed {calls} calls at the function of a global script instead of the script itself");
         var locals = DataRepair.RestoreMissingCodeLocals(data);
         if (locals > 0) repairs.Add($"added code locals to {locals} code entries");
         var counters = (data.VarCount1, data.VarCount2, data.MaxLocalVarCount);

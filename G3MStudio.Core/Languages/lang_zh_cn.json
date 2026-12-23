@@ -4990,6 +4990,10 @@
     "otherFile": "当前打开的数据文件已不是此操作开始时的文件。未写入任何内容。",
     "reloadFailed": "写入后无法重新打开数据文件。写入前的文件保存在备份 {file} 中。"
   },
+  "codeText": {
+    "functionTaken": "函数 {name} 已存在于 {entry} 中。两个脚本不能声明同一个函数：请重命名此函数，或先删除另一个。",
+    "scriptDeclaresItself": "“{name}”是普通脚本：它的代码就是函数体，因此其中的函数 {name} 不会被调用，调用会返回 0。请在这里只写函数体（return argument0 * 2;），或开启“全局脚本”新建一个脚本。"
+  },
   "importText": {
     "notFound": "{path}: 未找到",
     "folderNotImported": "{name}: 不导入此文件夹；请在其专用编辑器中更改这些设置",

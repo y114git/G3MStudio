@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using G3MLib.DataFile.Models;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Localization;
 using G3MStudio.Core.Notifications;
@@ -20,7 +21,7 @@ public partial class MainWindow
         }
 
         var dialog = new RenameWindow("", name => CreateResource(workspace, type, name), Loc.Current.Format("explorer.newTitle", ("type", label)), Loc.Current.Format("explorer.newLabel", ("type", label)), Loc.Current["explorer.newOk"],
-            type == "scripts" ? new RenameOptions(ExtraText: Loc.Current["settings.newScriptGlobal"], ExtraValue: Workspaces.Settings.Current.NewScriptGlobal, SetExtra: on => Workspaces.Settings.Update(x => x with { NewScriptGlobal = on }, notify: false)) : null);
+            type == "scripts" && ScriptCalls.HasFunctions(workspace.Data) ? new RenameOptions(ExtraText: Loc.Current["settings.newScriptGlobal"], ExtraValue: Workspaces.Settings.Current.NewScriptGlobal, SetExtra: on => Workspaces.Settings.Update(x => x with { NewScriptGlobal = on }, notify: false)) : null);
         AskNameAsync(dialog).Forget();
     }
 
@@ -202,6 +203,7 @@ public partial class MainWindow
     /// <summary>Deletes every selected resource as one undo step, after one question that lists what uses them.</summary>
     private async Task DeleteManyAsync(Workspace workspace, IReadOnlyList<(string Type, string Name)> items)
     {
+        using (workspace.Lock.Read()) items = BulkResources.WithoutInner(workspace.Data, items);
         var chosen = items.ToHashSet();
         var used = new List<(string Type, string Name, bool Used)>();
         var places = new List<string>();
@@ -270,6 +272,12 @@ public partial class MainWindow
     {
         var target = ResourceTypes.Find(workspace.Data, key);
         if (target is null) return;
+        if (target is GameMakerScript { Code: { ParentEntry: not null, Name.Content: { } function } })
+        {
+            await DeleteFunctionAsync(workspace, function);
+            return;
+        }
+
         var hits = await UsageSearch.FindAsync(workspace, type, name);
         var places = string.Join(Environment.NewLine, hits.Take(8).Select(h => $"  {h.OwnerType} {workspace.Nicknames.OwnerLabel(h.OwnerType, h.OwnerName)}: {h.Where}")) + (hits.Count > 8 ? Environment.NewLine + $"  ... +{hits.Count - 8}" : "");
         var shown = workspace.Nicknames.Both(type, name);
@@ -278,7 +286,7 @@ public partial class MainWindow
             ? (Loc.Current.Format("explorer.deleteTitle", ("name", shown)), Loc.Current.Format("explorer.deleteBody", ("name", shown)))
             : (Loc.Current.Format("explorer.deleteUsedTitle", ("name", shown)), Loc.Current.Format("explorer.deleteUsed", ("name", shown), ("count", hits.Count), ("places", places)));
         if (!await Confirm(Prompts.DeleteResource, question.Item1, question.Item2, "common.delete")) return;
-        if (!await EditOrForceAsync(workspace, keep => hits.Count == 0 ? new ResourceListCommand(type, ResourceListCommand.Delete, name) : new GroupCommand([new ClearReferencesCommand(type, name, keep), new ResourceListCommand(type, ResourceListCommand.Delete, name)]), name)) return;
+        if (!await EditOrForceAsync(workspace, keep => hits.Count == 0 ? new ResourceListCommand(type, ResourceListCommand.Delete, name, keep) : new GroupCommand([new ClearReferencesCommand(type, name, keep), new ResourceListCommand(type, ResourceListCommand.Delete, name, keep)]), name)) return;
 
         foreach (var tab in Docking.Tabs.Tabs.Where(t => t.Key == key).ToList()) Docking.CloseTab(tab.Id, true);
     }

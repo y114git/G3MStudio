@@ -37,19 +37,25 @@ public sealed class ResourceListCommand : EditCommand
     private List<GameMakerCodeLocals>? _locals;
     private List<GameMakerEmbeddedAudio>? _audio;
     private bool _audioRemoved;
+    private List<GameMakerScript>? _scripts;
+    private List<GameMakerFunction>? _functions;
     private GameMakerSprite? _newSprite;
     private GameMakerTexturePageItem? _newFontSheet;
     private object? _item;
     private List<GameMakerGameObject.Event>? _shifted;
     private int _at = -1;
 
-    private readonly bool _force, _global;
+    private readonly bool _global;
+    private bool _force;
     private List<(IList<GameMakerGameObject.Event> Live, List<GameMakerGameObject.Event> Before)>? _collisionLists;
     private List<(IList<GameMakerGlobalInit> Live, List<GameMakerGlobalInit> Before)>? _inits;
 
-    // force: the owner chose to go on where Studio would refuse: a new name that is unusual or taken (still a safe file name), or a delete that removes the collision events aimed at the object.
+    // force: the owner chose to go on where Studio would refuse: a new name that is unusual or taken (still a safe file name), or a delete that removes the collision events aimed at the object, or a script whose functions other code calls.
     // global: a new script is a global script (code gml_GlobalScript_name, started with the game, its functions callable by plain name) instead of a function body (gml_Script_name).
     public ResourceListCommand(string type, string operation, string name, bool force = false, bool global = false) => (_type, _operation, _name, _force, _global) = (type, operation, name, force, global);
+
+    /// <summary>The scripts the same group deletes: a call from one of them does not hold a script back.</summary>
+    internal IReadOnlySet<string>? LeavingScripts { get; init; }
 
     public override string Kind => Name;
 
@@ -88,7 +94,7 @@ public sealed class ResourceListCommand : EditCommand
     private List<ProjectTouch>? ProjectTouches(GameMakerData data, List<GameMakerCode> codeBefore, int texturesBefore)
     {
         if (_item is null || RenameResourceCommand.ProjectTypes(_item) is not { } types || _audio?.Count != (data.EmbeddedAudio?.Count ?? 0) || texturesBefore != (data.EmbeddedTextures?.Count ?? 0)
-            || _shifted is { Count: > 0 } || _collisionLists is { Count: > 0 } || (_inits ?? []).Any(p => p.Live.Count != p.Before.Count))
+            || _scripts?.Count - data.Scripts.Count > 1 || _shifted is { Count: > 0 } || _collisionLists is { Count: > 0 } || (_inits ?? []).Any(p => p.Live.Count != p.Before.Count))
             return null;
         var code = codeBefore.Except(data.Code ?? []).Concat((data.Code ?? []).Except(codeBefore)).Select(c => c?.Name?.Content).OfType<string>();
         return [.. types.Select(t => new ProjectTouch(t, RenameResourceCommand.WholeFile.Contains(t) ? null : _name)), .. code.Select(n => new ProjectTouch("CodeEntries", n)),
@@ -186,8 +192,10 @@ public sealed class ResourceListCommand : EditCommand
 
     private void AddScript(GameMakerData data, GameMakerString name)
     {
-        var script = new GameMakerScript { Name = name, Code = GameMakerCode.CreateEmptyEntry(data, (_global ? "gml_GlobalScript_" : "gml_Script_") + _name) };
-        if (_global && data.GlobalInitScripts is { } starts)
+        // Before 2.3 a script is always a function body.
+        var global = _global && ScriptCalls.HasFunctions(data);
+        var script = new GameMakerScript { Name = name, Code = GameMakerCode.CreateEmptyEntry(data, (global ? "gml_GlobalScript_" : "gml_Script_") + _name) };
+        if (global && data.GlobalInitScripts is { } starts)
         {
             _inits = [(starts, new List<GameMakerGlobalInit>(starts))];
 #pragma warning disable CA2000 // the list owns the entry
@@ -232,6 +240,12 @@ public sealed class ResourceListCommand : EditCommand
         if (!Deletable.Contains(_type) && !IsTableEntry(_type)) throw new InvalidOperationException($"A {_type} entry cannot be deleted here.");
         var list = ListOf(data);
         _at = list.FindIndex(i => ResourceTypes.NameOf(i) == _name);
+        if (_at < 0 && _type == "functions")
+        {
+            _item = null; // an edit before this one took the last use out, and the entry with it
+            return;
+        }
+
         if (_at < 0) throw new InvalidOperationException($"'{_name}' was not found in {_type}.");
         _item = list[_at];
         _audioRemoved = false;
@@ -250,11 +264,27 @@ public sealed class ResourceListCommand : EditCommand
         }
         else if (_item is GameMakerScript { Code: { } own })
         {
+            if (own.ParentEntry is { } parent && data.Code.Contains(parent)) throw new InvalidOperationException($"'{_name}' is a function in the code of '{parent.Name?.Content}': delete it from the Functions list.");
+            // The functions the script declares go with it: their code, their scripts and their entries in the function list.
+            HashSet<GameMakerCode> inner = [.. own.ChildEntries];
+            var names = inner.Select(c => c.Name?.Content).ToHashSet(StringComparer.Ordinal);
+            var leaving = data.Scripts.Where(s => s is not null && (ReferenceEquals(s, _item) || s.Name?.Content is { } n && LeavingScripts?.Contains(n) == true)).Select(s => s.Code).OfType<GameMakerCode>().ToHashSet();
+            var caller = _force ? null : data.Code.FirstOrDefault(c => c is not null && !leaving.Contains(c.ParentEntry ?? c) && c.Instructions.Any(i => i.ValueFunction?.Name?.Content is { } called && names.Contains(called)));
+            if (caller is not null) throw new CodeUseException($"'{_name}' has a function that the code of '{caller.Name?.Content}' calls: change that code first, or allow risky actions in Settings > Advanced to delete it anyway.");
+            if (LeavingScripts?.Count > 1) _force = true; // checked: the journal replays the delete without the group's list of leaving scripts
+            (_scripts, _functions) = ([.. data.Scripts], [.. data.Functions ?? []]);
+            var used = ScriptCalls.UsedBy(own);
             // The start and end script lists point at the code of a script; an entry left behind would name code that is no longer in the file.
             _inits = [.. new[] { data.GlobalInitScripts, data.GameEndScripts }.OfType<IList<GameMakerGlobalInit>>().Select(l => (l, new List<GameMakerGlobalInit>(l)))];
             foreach (var (live, _) in _inits)
                 foreach (var entry in live.Where(g => ReferenceEquals(g.Code, own)).ToList()) live.Remove(entry);
             Drop(data, own);
+            foreach (var code in inner) Drop(data, code);
+            ScriptCalls.DropUnused(data, used);
+            list.RemoveAt(_at);
+            list.RemoveAll(s => s is GameMakerScript { Code: { } code } && inner.Contains(code));
+            Sync(data, list);
+            return;
         }
         else if (_item is GameMakerSound { AudioFile: { } audio } sound
             && !data.Sounds.Any(s => s is not null && !ReferenceEquals(s, sound) && (ReferenceEquals(s.AudioFile, audio) || (s.AudioFile is null && s.AudioID >= 0 && s.GroupID == data.GetBuiltinSoundGroupID()))))
@@ -330,7 +360,8 @@ public sealed class ResourceListCommand : EditCommand
 
     public override void Revert(GameMakerData data)
     {
-        if (_item is null || _code is null) throw new InvalidOperationException("The edit was never applied.");
+        if (_code is null) throw new InvalidOperationException("The edit was never applied.");
+        if (_item is null) return;
         var list = ListOf(data);
         if (_operation == New && _newSprite is { Textures: [{ Texture: { } item }, ..] }) SpriteTemplate.RemoveItem(data, item);
         if (_operation == New && _newFontSheet is { } sheet) SpriteTemplate.RemoveItem(data, sheet);
@@ -345,9 +376,11 @@ public sealed class ResourceListCommand : EditCommand
             foreach (var shifted in _shifted ?? []) shifted.EventSubtype++;
             foreach (var (live, before) in _collisionLists ?? []) Refill(live, before);
             foreach (var (live, before) in _inits ?? []) Refill(live, before);
-            list.Insert(_at, _item);
+            if (_scripts is null) list.Insert(_at, _item);
         }
         Sync(data, list);
+        if (_scripts is not null) Refill(data.Scripts, _scripts);
+        if (_functions is not null && data.Functions is { } functions) Refill(functions, _functions);
         if (data.Code is { } codes) Refill(codes, _code);
         if (_audio is not null && data.EmbeddedAudio is { } sounds) Refill(sounds, _audio);
         if (_audioRemoved) RenumberAudio(data);

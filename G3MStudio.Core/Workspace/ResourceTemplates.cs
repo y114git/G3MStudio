@@ -1,14 +1,18 @@
 using System.Globalization;
 using G3MLib.DataFile;
+using G3MLib.DataFile.References;
 
 namespace G3MStudio.Core.Workspace;
 
-/// <summary>The edit that makes a new resource from its template: a room of 1024 by 768 with one Instances layer (when the game uses layers), an empty object, script, path or timeline, a second of silence for a sound.</summary>
+/// <summary>The edit that makes a new resource from its template: a room of 1024 by 768 with one Instances layer (when the game uses layers), an empty object, path or timeline, a script (a global one holds its empty function), a second of silence for a sound.</summary>
 public static class ResourceTemplates
 {
     public static EditCommand New(GameMakerData data, string type, string name, bool force = false, bool global = false)
     {
         var create = new ResourceListCommand(type, ResourceListCommand.New, name, force, global);
+        // Like GameMaker's own new script: with its function there from the start, a call written before the body links to the function.
+        if (type == "scripts" && global && ScriptCalls.HasFunctions(data) && RenameService.IsValidName(name) && data.Code?.ByName("gml_GlobalScript_" + name) is null)
+            return new GroupCommand([create, new EditCodeCommand("gml_GlobalScript_" + name, $"function {name}()\n{{\n}}")]);
         if (type != "rooms" || !data.Rooms.Any(r => r?.Layers?.Count > 0)) return create;
         return new GroupCommand([create, new RoomLayerCommand(name, RoomLayerCommand.AddInstances, 0, "Instances")]);
     }

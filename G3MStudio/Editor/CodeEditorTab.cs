@@ -212,6 +212,7 @@ public sealed partial class CodeEditorTab : DockPanel
         CancelLive();
         try
         {
+            if (Mode != CodeMode.Assembly) ScriptCalls.CheckFunctionsFree(_workspace.Data, Target, Editor.Text);
             _workspace.Edit(Mode == CodeMode.Assembly ? new EditAssemblyCommand(Entry, Editor.Text) : new EditCodeCommand(Target, Editor.Text));
             _applied = Editor.Text;
             _workspace.Problems.Clear(Target);

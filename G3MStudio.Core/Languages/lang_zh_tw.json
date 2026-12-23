@@ -4990,6 +4990,10 @@
     "otherFile": "目前開啟的資料檔已不是此操作開始時的檔案。未寫入任何內容。",
     "reloadFailed": "寫入後無法重新開啟資料檔。寫入前的檔案保存在備份 {file} 中。"
   },
+  "codeText": {
+    "functionTaken": "函式 {name} 已存在於 {entry} 中。兩個指令碼不能宣告同一個函式：請重新命名此函式，或先刪除另一個。",
+    "scriptDeclaresItself": "「{name}」是一般指令碼：它的程式碼就是函式主體，因此其中的函式 {name} 不會被呼叫，呼叫會傳回 0。請在這裡只寫函式主體（return argument0 * 2;），或開啟「全域指令碼」建立新的指令碼。"
+  },
   "importText": {
     "notFound": "{path}: 找不到",
     "folderNotImported": "{name}: 不匯入此資料夾；請在其專用編輯器中變更這些設定",

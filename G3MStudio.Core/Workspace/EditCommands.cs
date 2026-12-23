@@ -2,6 +2,7 @@ using G3MLib.DataFile;
 using G3MLib.DataFile.Compiler;
 using G3MLib.DataFile.Models;
 using G3MLib.DataFile.References;
+using G3MStudio.Core.Localization;
 
 namespace G3MStudio.Core.Workspace;
 
@@ -208,6 +209,7 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
     private Snapshot? _before;
     private (IReadOnlyDictionary<string, string>? Macros, bool Set) _macros;
     private List<object>? _owners;
+    private List<(GameMakerCode Code, GameMakerInstruction Instruction, GameMakerFunction Before)> _relinked = [];
 
     public override string Kind => Name;
 
@@ -215,8 +217,8 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
 
     public override IReadOnlyDictionary<string, string> Args { get; } = new Dictionary<string, string> { ["entry"] = entry, ["text"] = text };
 
-    public override IReadOnlyList<ProjectTouch>? Touches { get; } =
-        [new("CodeEntries", entry), new("Strings", null), new("Variables", null), new("Functions", null)];
+    public override IReadOnlyList<ProjectTouch>? Touches =>
+        [new("CodeEntries", entry), .. _relinked.Select(r => r.Code.Name.Content).Distinct().Select(n => new ProjectTouch("CodeEntries", n)), new("Strings", null), new("Variables", null), new("Functions", null)];
 
     public override IReadOnlyList<object>? ChangedOwners => _owners;
 
@@ -225,6 +227,7 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
         var code = data.Code.ByName(entry) ?? throw new InvalidOperationException($"Code entry '{entry}' was not found.");
         var owners = OwnersOf(data, code);
         var before = new Snapshot(data, code);
+        var used = ScriptCalls.UsedBy(code);
         var group = new CodeImportGroup(data);
         group.QueueReplace(code, text);
         // The compile adds the macros this text declares itself; the ones of the other entries come from the registry, and the text's own declaration wins.
@@ -241,9 +244,18 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
             throw CodeCompileException.From(entry, result);
         }
 
+        if (ScriptCalls.DeclaresItself(code))
+        {
+            before.Restore();
+            throw new InvalidOperationException(Localizer.Current.Format("codeText.scriptDeclaresItself", ("name", entry["gml_Script_".Length..])));
+        }
+
         _before = before;
         _macros = (registry.Set(entry, own), true);
         owners.AddRange(OwnersOf(data, code));
+        _relinked = ScriptCalls.Relink(data, code);
+        owners.AddRange(_relinked.Select(r => r.Code).Distinct());
+        ScriptCalls.DropUnused(data, used);
         _owners = owners;
     }
 
@@ -263,6 +275,7 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
 
     public override void Revert(GameMakerData data)
     {
+        foreach (var (_, instruction, function) in _relinked) instruction.ValueFunction = function;
         _before?.Restore();
         if (_macros.Set) MacroRegistry.Of(data).Set(entry, _macros.Macros);
         _macros = default;

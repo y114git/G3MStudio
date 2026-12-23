@@ -103,4 +103,293 @@ public sealed class ScriptNamingTests
         Assert.True(new AppSettings().NewScriptGlobal);
         service.Close();
     }
+
+    private const string Range = "function range(arg0)\n{\n    return arg0 * 2;\n}";
+
+    private static string Called(GameMakerData data, string entry) => data.Code.ByName(entry)!.Instructions.Select(i => i.ValueFunction?.Name?.Content).First(n => n?.EndsWith("range", StringComparison.Ordinal) == true)!;
+
+    [Fact]
+    public void ANewGlobalScriptHoldsItsFunctionSoACallWrittenBeforeTheBodyReachesIt()
+    {
+        using var data = TestData.Create();
+        ResourceTemplates.New(data, "scripts", "range", global: true).Apply(data);
+        new CodeEntryCommand("gml_Script_caller").Apply(data);
+        new EditCodeCommand("gml_Script_caller", "return range(5);").Apply(data);
+        new EditCodeCommand("gml_GlobalScript_range", Range).Apply(data);
+        Assert.Equal("gml_Script_range", Called(data, "gml_Script_caller"));
+    }
+
+    // What 1.2.2 made: an empty global script, called before its function was written.
+    private static GameMakerData WithStaleCall()
+    {
+        var data = TestData.Create();
+        new ResourceListCommand("scripts", ResourceListCommand.New, "range", global: true).Apply(data);
+        new CodeEntryCommand("gml_Script_caller").Apply(data);
+        new EditCodeCommand("gml_Script_caller", "return range(5);").Apply(data);
+        Assert.Equal("range", Called(data, "gml_Script_caller"));
+        return data;
+    }
+
+    [Fact]
+    public void WritingTheFunctionPointsEarlierCallsAtItAndUndoPutsThemBack()
+    {
+        using var data = WithStaleCall();
+        var functions = data.Functions.ToList();
+        var edit = new EditCodeCommand("gml_GlobalScript_range", Range);
+        edit.Apply(data);
+        Assert.Equal("gml_Script_range", Called(data, "gml_Script_caller"));
+        Assert.Null(data.Functions.ByName("range"));
+        Assert.Contains(data.Code.ByName("gml_Script_caller"), edit.ChangedOwners!);
+        Assert.Contains("range(5)", CodeText.Decompile(data, "gml_Script_caller"), StringComparison.Ordinal);
+        edit.Revert(data);
+        Assert.Equal("range", Called(data, "gml_Script_caller"));
+        Assert.Equal(functions, data.Functions);
+        edit.Apply(data);
+        using var again = GameMakerIO.Read(new MemoryStream(TestData.Bytes(data)));
+        Assert.Equal("gml_Script_range", Called(again, "gml_Script_caller"));
+    }
+
+    [Fact]
+    public void RepairPointsTheCallsOfAFileSavedWithThemAtTheFunction()
+    {
+        using var data = WithStaleCall();
+        var edit = new EditCodeCommand("gml_GlobalScript_range", Range);
+        edit.Apply(data);
+        // Back to the file 1.2.2 saved: the function exists, the call still names the script.
+        var call = data.Code.ByName("gml_Script_caller")!.Instructions.First(i => i.ValueFunction is not null);
+        call.ValueFunction = data.Functions.EnsureDefined("range", data.Strings);
+        var repair = new RepairDataCommand();
+        repair.Apply(data);
+        Assert.Equal("gml_Script_range", Called(data, "gml_Script_caller"));
+        Assert.Contains(repair.Repairs, r => r.Contains("1 calls", StringComparison.Ordinal));
+        repair.Revert(data);
+        Assert.Equal("range", Called(data, "gml_Script_caller"));
+    }
+
+    [Fact]
+    public void APlainScriptRefusesAFunctionOfItsOwnNameAndKeepsOtherInnerFunctions()
+    {
+        using var data = TestData.Create();
+        ResourceTemplates.New(data, "scripts", "range").Apply(data);
+        var e = Assert.Throws<InvalidOperationException>(() => new EditCodeCommand("gml_Script_range", Range).Apply(data));
+        Assert.Contains("range", e.Message, StringComparison.Ordinal);
+        Assert.Empty(data.Code.ByName("gml_Script_range")!.ChildEntries);
+        Assert.Empty(data.Code.ByName("gml_Script_range")!.Instructions);
+        new EditCodeCommand("gml_Script_range", "function twice(a) { return a * 2; }\nreturn twice(argument0);").Apply(data);
+        Assert.Single(data.Code.ByName("gml_Script_range")!.ChildEntries);
+    }
+
+    [Fact]
+    public void AGameFromBefore23GetsAFunctionBodyThatDoesNotRunAtTheStart()
+    {
+        using var data = TestData.Create();
+        data.GeneralInfo.Major = 2;
+        data.GeneralInfo.Minor = 2;
+        var starts = data.GlobalInitScripts.Count;
+        ResourceTemplates.New(data, "scripts", "range", global: true).Apply(data);
+        Assert.Equal("gml_Script_range", data.Scripts.ByName("range")!.Code!.Name!.Content);
+        Assert.Equal(starts, data.GlobalInitScripts.Count);
+    }
+
+    [Theory]
+    [InlineData(Range, true)]
+    [InlineData("// function range() {}\nreturn argument0 * 2;", false)]
+    [InlineData("var f = function(a) { return a; };\nreturn f(argument0);", false)]
+    public void AnImportedScriptIsGlobalOnlyWhenItDeclaresAFunction(string text, bool global)
+    {
+        using var data = TestData.Create();
+        Assert.Equal(global, ScriptCalls.DeclaredFunctions(data, text).Count > 0);
+    }
+
+    // A global script "tools" with the function of its name, a helper it calls and a string that holds both names.
+    private static GameMakerData WithTools()
+    {
+        var data = TestData.Create();
+        ResourceTemplates.New(data, "scripts", "tools", global: true).Apply(data);
+        new EditCodeCommand("gml_GlobalScript_tools", "function tools(a)\n{\n    return helper(a) + string_length(\"tools( helper(\");\n}\n\nfunction helper(a)\n{\n    return a * 2;\n}").Apply(data);
+        return data;
+    }
+
+    private static string[] State(GameMakerData data) => [.. data.Code.Select(c => "code " + c.Name.Content), .. data.Scripts.Select(s => "script " + s.Name.Content), .. data.Functions.Select(f => "function " + f.Name.Content), .. data.GlobalInitScripts.Select(g => "start " + g.Code.Name.Content), .. data.CodeLocals?.Select(l => "locals " + l.Name.Content) ?? []];
+
+    private static void Sound(GameMakerData data) => Assert.Empty(G3MLib.Modding.Integrity.DataIntegrityService.ValidateOnly(data).Issues);
+
+    [Fact]
+    public void AFunctionTakenOutOfAScriptLeavesTheFunctionListWithItsLastCall()
+    {
+        using var data = WithTools();
+        ResourceTemplates.New(data, "scripts", "caller", global: true).Apply(data);
+        new EditCodeCommand("gml_GlobalScript_caller", "function caller() { return helper(1); }").Apply(data);
+        new EditCodeCommand("gml_GlobalScript_tools", "function tools(a) { return a; }").Apply(data);
+        Assert.NotNull(data.Functions.ByName("gml_Script_helper")); // the caller still names it
+        new EditCodeCommand("gml_GlobalScript_caller", "function caller() { return tools(1); }").Apply(data);
+        Assert.Null(data.Functions.ByName("gml_Script_helper")); // the game would stop at its start
+        Sound(data);
+        using var again = WithTools();
+        var cut = new EditCodeCommand("gml_GlobalScript_tools", "function tools(a) { return a; }");
+        var full = State(again);
+        cut.Apply(again);
+        Assert.Null(again.Functions.ByName("gml_Script_helper"));
+        cut.Revert(again);
+        Assert.Equal(full, State(again));
+    }
+
+    [Fact]
+    public void DeletingAGlobalScriptTakesItsFunctionsAlongAndUndoBringsThemBack()
+    {
+        using var data = WithTools();
+        var before = State(data);
+        var delete = new ResourceListCommand("scripts", ResourceListCommand.Delete, "tools");
+        delete.Apply(data);
+        Assert.DoesNotContain(State(data), n => n.Contains("tools", StringComparison.Ordinal) || n.Contains("helper", StringComparison.Ordinal));
+        Sound(data);
+        delete.Revert(data);
+        Assert.Equal(before, State(data));
+        Sound(data);
+
+        // Many games list the functions before the script that declares them.
+        foreach (var function in data.Scripts.Where(s => s.Code?.ParentEntry is not null).ToList())
+        {
+            data.Scripts.Remove(function);
+            data.Scripts.Insert(0, function);
+        }
+
+        before = State(data);
+        delete.Apply(data);
+        delete.Revert(data);
+        Assert.Equal(before, State(data));
+    }
+
+    [Fact]
+    public void AGlobalScriptWhoseFunctionIsCalledIsDeletedOnlyByForceAndAFunctionOfItNeverAlone()
+    {
+        using var data = WithTools();
+        ResourceTemplates.New(data, "scripts", "caller", global: true).Apply(data);
+        new EditCodeCommand("gml_GlobalScript_caller", "function caller() { return helper(1); }").Apply(data);
+        var before = State(data);
+        Assert.Throws<CodeUseException>(() => new ResourceListCommand("scripts", ResourceListCommand.Delete, "tools").Apply(data));
+        Assert.Throws<InvalidOperationException>(() => new ResourceListCommand("scripts", ResourceListCommand.Delete, "gml_Script_helper").Apply(data));
+        Assert.Equal(before, State(data));
+        new ResourceListCommand("scripts", ResourceListCommand.Delete, "tools", force: true).Apply(data);
+        Assert.Null(data.Scripts.ByName("gml_Script_helper"));
+        using var again = WithTools();
+        Assert.Equal([("scripts", "tools"), ("objects", "gml_Script_helper")], BulkResources.WithoutInner(again, [("scripts", "tools"), ("scripts", "gml_Script_helper"), ("objects", "gml_Script_helper")]));
+    }
+
+    [Theory]
+    [InlineData("tools", "caller")]
+    [InlineData("caller", "tools")]
+    public void ScriptsThatCallEachOtherAreDeletedTogetherAndTheJournalReplaysIt(string first, string second)
+    {
+        using var data = WithTools();
+        ResourceTemplates.New(data, "scripts", "caller", global: true).Apply(data);
+        new EditCodeCommand("gml_GlobalScript_caller", "function caller() { return helper(1); }").Apply(data);
+        new EditCodeCommand("gml_GlobalScript_tools", "function tools(a) { return caller() + helper(a); }\nfunction helper(a) { return a; }").Apply(data);
+        var before = State(data);
+        var delete = BulkResources.Delete([("scripts", first, false), ("scripts", second, false)]);
+        delete.Apply(data);
+        Assert.DoesNotContain(State(data), n => n.Contains("tools", StringComparison.Ordinal) || n.Contains("helper", StringComparison.Ordinal) || n.Contains("caller", StringComparison.Ordinal));
+        Sound(data);
+        delete.Revert(data);
+        Assert.Equal(before, State(data));
+        EditCommand.Create(delete.Kind, new Dictionary<string, string>(delete.Args)).Apply(data);
+        Sound(data);
+    }
+
+    [Fact]
+    public void AFunctionThatAnotherScriptDeclaresIsRefusedInTheEditorAndTheImport()
+    {
+        using var dir = new TempDir();
+        using var data = WithTools();
+        ResourceTemplates.New(data, "scripts", "second", global: true).Apply(data);
+        const string Text = "function helper(a) { return a; }";
+        Assert.Contains("gml_GlobalScript_tools", Assert.Throws<InvalidOperationException>(() => ScriptCalls.CheckFunctionsFree(data, "gml_GlobalScript_second", Text)).Message, StringComparison.Ordinal);
+        ScriptCalls.CheckFunctionsFree(data, "gml_GlobalScript_tools", Text); // its own function
+        ScriptCalls.CheckFunctionsFree(data, "gml_GlobalScript_second", "function second() { }\nfunction fresh() { }");
+
+        File.WriteAllText(dir.File("one.gml"), "function same() { return 1; }");
+        File.WriteAllText(dir.File("two.gml"), "function same() { return 2; }");
+        File.WriteAllText(dir.File("three.gml"), Text);
+        void Import(params string[] files) => ResourceImport.Build(data, ResourceImport.Scan(data, [.. files.Select(dir.File)]).Items.Select(i => (i, ImportAction.Add)), ImportParts.All);
+        Import("one.gml");
+        Assert.Contains("gml_GlobalScript_one", Assert.Throws<InvalidDataException>(() => Import("one.gml", "two.gml")).Message, StringComparison.Ordinal);
+        Assert.Contains("gml_GlobalScript_tools", Assert.Throws<InvalidDataException>(() => Import("three.gml")).Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("function range(a) { return a * 2; }", true)]
+    [InlineData("/* return */ function twice(a) { if (a) { return a * 2; } } // return 1\nglobal.x = \"return\";", true)]
+    [InlineData("function twice(a) { return a * 2; }\nreturn twice(argument0);", false)]
+    [InlineData("return argument0 * 2;", false)]
+    [InlineData("function twice(a) { LOG return a; }", true)]
+    public void AScriptFileIsGlobalUnlessItIsAFunctionBody(string text, bool global)
+    {
+        using var data = WithTools();
+        new EditCodeCommand("gml_GlobalScript_tools", "#macro LOG show_debug_message(\"x\")\nfunction tools() { LOG }").Apply(data);
+        Assert.Equal(global, ScriptCalls.IsGlobalText(data, "range", text));
+    }
+
+    [Fact]
+    public void ACopyNamedLikeAFunctionOfAnotherScriptIsRefused()
+    {
+        using var data = WithTools();
+        ResourceTemplates.New(data, "scripts", "second", global: true).Apply(data);
+        Assert.Throws<InvalidOperationException>(() => ResourceDuplicate.Build("scripts", "second", "helper").Apply(data));
+    }
+
+    [Fact]
+    public void ANewGlobalScriptUnderATakenNameLeavesTheCodeOfTheOldOneAlone()
+    {
+        using var data = WithTools();
+        var before = CodeText.Decompile(data, "gml_GlobalScript_tools");
+        ResourceTemplates.New(data, "scripts", "tools", force: true, global: true).Apply(data);
+        Assert.Equal(before, CodeText.Decompile(data, "gml_GlobalScript_tools"));
+    }
+
+    [Fact]
+    public void ACopyRenamesFunctionsPassedAsValuesAndInTemplateStringsAndTakesFreeNames()
+    {
+        using var data = WithTools();
+        ResourceTemplates.New(data, "scripts", "taken", global: true).Apply(data);
+        new EditCodeCommand("gml_GlobalScript_taken", "function helper_b() { return 1; }").Apply(data);
+        new EditCodeCommand("gml_GlobalScript_tools", "function tools(a) { var f = helper; show_debug_message($\"helper {helper(a)}\"); return { helper: a, other: helper }; }\nfunction helper(a) { return a * 2; }").Apply(data);
+        ResourceDuplicate.Build("scripts", "tools", "b").Apply(data);
+        var code = data.Code.ByName("gml_GlobalScript_b")!;
+        var called = code.Instructions.Select(i => i.ValueFunction?.Name?.Content).OfType<string>().ToList();
+        Assert.Contains("gml_Script_helper_b2", called);
+        Assert.DoesNotContain("gml_Script_helper", called);
+        Assert.DoesNotContain("gml_Script_helper_b", called);
+        var text = CodeText.Decompile(data, "gml_GlobalScript_b");
+        Assert.Contains("helper {", text, StringComparison.Ordinal);
+        Assert.Contains("helper: ", text, StringComparison.Ordinal);
+        Assert.Contains("other: helper_b2", text, StringComparison.Ordinal);
+        Sound(data);
+    }
+
+    [Fact]
+    public void ACopyOfAGlobalScriptDeclaresFunctionsOfItsOwn()
+    {
+        using var data = WithTools();
+        var before = State(data);
+        var copy = ResourceDuplicate.Build("scripts", "tools", "tools2");
+        copy.Apply(data);
+        var text = CodeText.Decompile(data, "gml_GlobalScript_tools2");
+        Assert.Contains("function tools2(", text, StringComparison.Ordinal);
+        Assert.Contains("function helper_tools2(", text, StringComparison.Ordinal);
+        Assert.Contains("return helper_tools2(", text, StringComparison.Ordinal);
+        Assert.Contains("\"tools( helper(\"", text, StringComparison.Ordinal);
+        Assert.Contains(data.GlobalInitScripts, g => g.Code.Name.Content == "gml_GlobalScript_tools2");
+        Assert.All(data.Functions.Select(f => f.Name.Content!).Where(n => n.StartsWith("gml_Script_", StringComparison.Ordinal)), n => Assert.NotNull(data.Code.ByName(n)));
+        Sound(data);
+        copy.Revert(data);
+        Assert.Equal(before, State(data));
+    }
+
+    [Fact]
+    public void TheFunctionsOfAGlobalScriptAreNotListedAsUnreferencedAssets()
+    {
+        using var data = WithTools();
+        var listed = UsageSearch.UnreferencedAssets(data, ReferenceCache.Of(data).Get(data, TestContext.Current.CancellationToken), cancellationToken: TestContext.Current.CancellationToken).Select(a => ResourceTypes.NameOf(a.Item)).ToList();
+        Assert.DoesNotContain(listed, n => n!.StartsWith("gml_Script_", StringComparison.Ordinal));
+    }
 }
