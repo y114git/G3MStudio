@@ -56,10 +56,7 @@ public sealed class FunctionDeleteTests
     public void ADeleteGroupOfSeveralFunctionEntriesReadsTheReferencesOnce()
     {
         using var data = TestData.Create(1, true);
-        var group = new CodeImportGroup(data);
-        group.QueueReplace("gml_GlobalScript_lib", "function foo() { return 1; }\nfunction bar() { return 2; }\n");
-        group.Import();
-        new EditCodeCommand("gml_GlobalScript_lib", "x = 1;").Apply(data); // nothing defines or calls them any more
+        foreach (var name in new[] { "gml_Script_foo", "gml_Script_bar" }) data.Functions.EnsureDefined(name, data.Strings); // nothing defines or calls them
         var index = ReferenceCache.Of(data).Get(data, TestContext.Current.CancellationToken);
         var delete = new GroupCommand([new ResourceListCommand("functions", ResourceListCommand.Delete, "gml_Script_foo"), new ResourceListCommand("functions", ResourceListCommand.Delete, "gml_Script_bar")]);
         delete.Apply(data);

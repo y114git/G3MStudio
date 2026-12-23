@@ -1,4 +1,5 @@
 using G3MLib.DataFile;
+using G3MLib.DataFile.Models;
 using G3MLib.DataFile.References;
 
 namespace G3MStudio.Core.Workspace;
@@ -12,6 +13,9 @@ public sealed class CloneResourceCommand(string type, string source, string copy
     public const string Name = "cloneResource";
 
     private ResourceClone? _clone;
+    private EditCommand? _script;
+    private List<GameMakerString> _strings = [];
+    private List<GameMakerVariable> _variables = [];
 
     public override string Kind => Name;
 
@@ -26,6 +30,17 @@ public sealed class CloneResourceCommand(string type, string source, string copy
     public override void Apply(GameMakerData data)
     {
         var from = ResourceTypes.Find(data, ResourceTypes.KeyOf(type, source)) as GameMakerNamedResource ?? throw new InvalidOperationException($"'{source}' was not found in {type}.");
+        // The library copies the code of a global script as it is, so the copy would declare the functions of the source again and the game would not start.
+        if (from is GameMakerScript { Code: { } code } script && ScriptCalls.IsGlobal(script))
+        {
+            var duplicate = ScriptCalls.Duplicate(data, source, code, copy);
+            var before = data.Strings.Concat<object>(data.Variables).ToHashSet(ReferenceEqualityComparer.Instance);
+            duplicate.Apply(data);
+            _script = duplicate;
+            (_strings, _variables) = ([.. data.Strings.Where(s => !before.Contains(s))], [.. data.Variables.Where(v => !before.Contains(v))]);
+            return;
+        }
+
         try
         {
             _clone = ResourceCloneService.Clone(data, from, copy);
@@ -38,6 +53,11 @@ public sealed class CloneResourceCommand(string type, string source, string copy
 
     public override void Revert(GameMakerData data)
     {
+        _script?.Revert(data);
+        _script = null;
+        foreach (var added in _strings) data.Strings.Remove(added);
+        foreach (var added in _variables) data.Variables.Remove(added);
+        (_strings, _variables) = ([], []);
         _clone?.Undo();
         _clone = null;
     }

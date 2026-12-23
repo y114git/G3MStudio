@@ -20,7 +20,7 @@ public sealed class CommandReplayTests
         ("new sprite", d => new ResourceListCommand("sprites", ResourceListCommand.New, "spr_replay_new")),
         ("new sound", d => new ResourceListCommand("sounds", ResourceListCommand.New, "snd_replay_new")),
         ("new room", d => new ResourceListCommand("rooms", ResourceListCommand.New, "room_replay_new")),
-        ("delete script", d => d.Scripts.Count > 0 ? new ResourceListCommand("scripts", ResourceListCommand.Delete, d.Scripts[^1].Name.Content!) : null),
+        ("delete script", d => d.Scripts.LastOrDefault(s => s.Code?.ParentEntry is null) is { } s ? new ResourceListCommand("scripts", ResourceListCommand.Delete, s.Name.Content!) : null),
         ("room layer visible", d => FirstLayer(d) is var (room, layer) ? new RoomLayerCommand(room, RoomLayerCommand.Visible, layer, "0") : null),
         ("room layer rename", d => FirstLayer(d) is var (room, layer) ? new RoomLayerCommand(room, RoomLayerCommand.Rename, layer, "renamed") : null),
         ("room layer depth", d => FirstLayer(d) is var (room, layer) ? new RoomLayerCommand(room, RoomLayerCommand.Depth, layer, "42", 42) : null),

@@ -18,6 +18,7 @@ public static partial class ResourceImport
         var choiceList = choices.ToList();
         // A copy's name must not be one that an added resource of this import takes.
         var taken = choiceList.Where(c => c.Action == ImportAction.Add).Select(c => c.Item.Name).ToHashSet(StringComparer.Ordinal);
+        var functions = new Dictionary<string, string>(StringComparer.Ordinal); // declared by the scripts of this import, with their entries
         var keys = new List<string>();
         var yyItems = new List<(ImportItem Item, string Name, bool Replace)>();
         var unchanged = 0;
@@ -53,7 +54,12 @@ public static partial class ResourceImport
                             Sound(data, item, name, own, action == ImportAction.Replace, batch);
                             break;
                         case "scripts" when item.Code is not null:
-                            commands.Add(new GroupCommand([ResourceTemplates.New(data, "scripts", name), new EditCodeCommand("gml_Script_" + name, CodeFileImport.ReadText(item.Code))]));
+                            var source = CodeFileImport.ReadText(item.Code);
+                            var global = ScriptCalls.IsGlobalText(data, name, source);
+                            var entry = (global ? "gml_GlobalScript_" : "gml_Script_") + name;
+                            ScriptCalls.CheckFunctionsFree(data, entry, source);
+                            if (global && ScriptCalls.DeclaredFunctions(data, source).FirstOrDefault(f => !functions.TryAdd(f, entry)) is { } twice) throw new InvalidOperationException(Localizer.Current.Format("codeText.functionTaken", ("name", twice), ("entry", functions[twice])));
+                            commands.Add(new GroupCommand([new ResourceListCommand("scripts", ResourceListCommand.New, name, global: global), new EditCodeCommand(entry, source)]));
                             break;
                         case "code" when item.Code is not null:
                             var assembly = Path.GetExtension(item.Code).Equals(".asm", StringComparison.OrdinalIgnoreCase);

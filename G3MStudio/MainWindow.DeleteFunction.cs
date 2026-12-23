@@ -65,7 +65,7 @@ public sealed partial class MainWindow
         [
             .. plan.Kind != FunctionDeletePlan.Way.OwnScript && text is { } source
                 ? [new EditCodeCommand(plan.Entry, source)]
-                : new EditCommand[] { new ClearReferencesCommand("scripts", plan.Script, keep), new ResourceListCommand("scripts", ResourceListCommand.Delete, plan.Script) },
+                : new EditCommand[] { new ClearReferencesCommand("scripts", plan.Script, keep), new ResourceListCommand("scripts", ResourceListCommand.Delete, plan.Script, keep) },
             .. drop ? [new ResourceListCommand("functions", ResourceListCommand.Delete, name)] : Array.Empty<EditCommand>(),
         ]), name)) return;
 

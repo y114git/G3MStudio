@@ -77,7 +77,7 @@ public static class ModPackApplier
             if (now is null) return Make(PackState.AlreadyApplied, "already gone");
             if (legacy) return MatchLegacy(entry, target, Make);
             if (unread is not null) return Make(PackState.Conflict, unknown);
-            return now == c.BaseHash ? Make(PackState.Apply, "will be removed") : Make(PackState.Conflict, "changed here, removed by the pack");
+            return now == c.BaseHash ? Make(PackState.Apply, c.Type == "scripts" && target.Scripts.ByName(c.Name)?.Code?.ParentEntry is { } parent ? $"goes with the code of {parent.Name?.Content}" : "will be removed") : Make(PackState.Conflict, "changed here, removed by the pack");
         }
 
         if (now is null) return c.Op == "code" ? Make(PackState.Missing, "the code entry does not exist here") : Make(PackState.Apply, "will be added");
@@ -121,14 +121,18 @@ public static class ModPackApplier
         if (plan.Refusal is not null) throw new InvalidOperationException(plan.Refusal);
         var next = ResourceCopier.FirstFreeInstanceId(target);
         var chosen = plan.Items.Select(i => (Item: i, Take: i.State == PackState.Apply || (i.NeedsChoice && ChoiceOf(i, choices) != Resolution.KeepMine))).Where(p => p.Take).Select(p => p.Item).ToList();
-        static int Rank(PackItemPlan i) => i.Entry.Change.Op switch { "remove" => 3, "code" => 2, _ => 0 } * 100 + Array.IndexOf(Order, i.Entry.Change.Type);
+        static int Rank(PackItemPlan i) => i.Entry.Change.Op switch { "code" => 1, _ => 0 } * 100 + Array.IndexOf(Order, i.Entry.Change.Type);
         var commands = new List<EditCommand>();
-        foreach (var item in chosen.OrderBy(Rank))
+        foreach (var item in chosen.Where(i => i.Entry.Change.Op != "remove").OrderBy(Rank))
         {
             var text = item.NeedsChoice && ChoiceOf(item, choices) == Resolution.MergeCode ? item.Merge?.Text : null;
             if (Command(item.Entry, item.InTarget, text, plan.Pack.Manifest.GameVersion, ref next, keepCodeUses) is { } command) commands.Add(command);
         }
 
+        // The removals are one delete, so a script may call another one that also leaves. A function inside other code goes with that code or its change.
+        var removed = chosen.Where(i => i.Entry.Change.Op == "remove" && i.InTarget).OrderBy(Rank).Select(i => (i.Entry.Change.Type, i.Entry.Change.Name, true))
+            .Where(i => i.Type != "scripts" || target.Scripts.ByName(i.Name)?.Code?.ParentEntry is null).ToList();
+        if (removed.Count > 0) commands.Add(BulkResources.Delete(removed, keepCodeUses));
         return commands.Count == 0 ? null : new GroupCommand(commands);
     }
 
