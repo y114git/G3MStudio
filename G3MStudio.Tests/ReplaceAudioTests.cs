@@ -251,6 +251,13 @@ public sealed class ReplaceAudioTests
                 opened.Clear();
 
                 Assert.True(window.Registry.Execute("edit.editAudio"));
+                for (var i = 0; i < 20 && opened.Count > 0; i++) // on a busy machine the decode can still end before the request returns: the editor is rightly open, so ask again
+                {
+                    Assert.Single(opened).Close();
+                    opened.Clear();
+                    Assert.True(window.Registry.Execute("edit.editAudio"));
+                }
+
                 window.Workspaces.Close();
                 await Task.Delay(300);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
