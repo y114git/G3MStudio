@@ -37,6 +37,22 @@ public sealed partial class MainWindow
             return;
         }
 
+        if (command is RepairDataCommand repair)
+        {
+            // The repair tells what it did itself, so its scripts bring no message of their own.
+            foreach (var item in repair.Compiled) FollowRename(op == "do" ? "redo" : op, item);
+            return;
+        }
+
+        if (command is EditCodeCommand { GlobalEntry: { } global } code)
+        {
+            var (from, to) = op == "undo" ? (global, code.Args["entry"]) : (code.Args["entry"], global);
+            foreach (var tab in _codeTabs.Values.Where(t => t.Entry == from)) tab.Follow(to);
+            FollowKey("code", from, to, op, quiet: false);
+            if (op == "do") Notify(NotificationLevel.Info, Loc.Current.Format("code.madeGlobal", ("name", global["gml_GlobalScript_".Length..])));
+            return;
+        }
+
         if (command is not RenameResourceCommand rename) return;
         FollowKey(rename.Args["type"], op == "undo" ? rename.Args["new"] : rename.Args["old"], op == "undo" ? rename.Args["old"] : rename.Args["new"], op, quiet: false);
     }
@@ -46,7 +62,11 @@ public sealed partial class MainWindow
     {
         var (oldKey, newKey) = (ResourceTypes.KeyOf(type, from), ResourceTypes.KeyOf(type, to));
         if (quiet) Docking.Tabs.Rekey(oldKey, newKey);
-        else Docking.Rekey(oldKey, newKey, ForgetTabViews);
+        else Docking.Rekey(oldKey, newKey, id =>
+        {
+            if (_codeTabs.TryGetValue(id, out var tab) && ResourceTypes.KeyOf("code", tab.Entry) == newKey) _followed.Add(id);
+            else ForgetTabViews(id);
+        });
         EditQuick(q => q.Rekey(oldKey, newKey));
         if (op != "undo" && !quiet) Explorer.Flash(newKey);
         EditOrganizer(o => o.Rekey(oldKey, newKey));

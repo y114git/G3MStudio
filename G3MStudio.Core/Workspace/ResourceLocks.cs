@@ -67,7 +67,7 @@ public sealed class ResourceLocks
     public bool Covers(string name) => _keys.Any(k => ResourceTypes.SplitKey(k) is var (_, locked) && Owns(name, locked));
 
     private static bool Owns(string name, string locked) =>
-        name == locked || name == "gml_Script_" + locked || name.StartsWith("gml_Object_" + locked + "_", StringComparison.Ordinal)
+        name == locked || name == "gml_Script_" + locked || name == "gml_GlobalScript_" + locked || name.StartsWith("gml_Object_" + locked + "_", StringComparison.Ordinal)
         || name.StartsWith("gml_Room_" + locked + "_", StringComparison.Ordinal) || name.StartsWith("gml_RoomCC_" + locked + "_", StringComparison.Ordinal);
 
     /// <summary>Throws when the command changes a locked resource. A command names its resources in its arguments; a group is read item by item.</summary>

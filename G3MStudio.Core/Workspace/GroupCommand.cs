@@ -7,11 +7,12 @@ public sealed class GroupCommand : EditCommand
 {
     public const string Name = "group";
 
+    private readonly bool _known; // whether every item could tell what it touches before it ran
+
     public GroupCommand(IReadOnlyList<EditCommand> items)
     {
         Items = items;
-        var touches = items.Select(i => i.Touches).ToList();
-        Touches = touches.Contains(null) ? null : [.. touches.SelectMany(t => t ?? []).Distinct()];
+        _known = items.All(i => i.Touches is not null);
     }
 
     public IReadOnlyList<EditCommand> Items { get; }
@@ -20,7 +21,16 @@ public sealed class GroupCommand : EditCommand
 
     public override string Editor => Items.Count > 0 ? Items[0].Editor : "group";
 
-    public override IReadOnlyList<ProjectTouch>? Touches { get; }
+    /// <summary>Read when asked, like the arguments: code that turns its script into a global one touches more than it named before.</summary>
+    public override IReadOnlyList<ProjectTouch>? Touches
+    {
+        get
+        {
+            if (!_known) return null;
+            var touches = Items.Select(i => i.Touches).ToList();
+            return touches.Contains(null) ? null : [.. touches.SelectMany(t => t ?? []).Distinct()];
+        }
+    }
 
     /// <summary>The items are read when asked, after they applied, because an item may fill in details (a new instance id) while applying.</summary>
     public override IReadOnlyDictionary<string, string> Args => new Dictionary<string, string>

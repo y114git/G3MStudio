@@ -87,7 +87,7 @@ public sealed class CodeIntelIndexTests
             await GmlProjectSymbols.ReadyAsync(workspace);
             await tab.CheckLiveAsync();
             bool Flagged() => workspace.Problems.All.Any(p => p.Source == "gml_Script_probe" && p.Code == GmlLint.UnknownVariable);
-            Assert.True(Flagged());
+            await CodeIntelUiTests.Settle(Flagged); // the typing pause can start a newer check, which shows the findings instead
 
             workspace.Edit(new CodeEntryCommand("gml_Script_config"));
             workspace.Edit(new EditCodeCommand("gml_Script_config", Config));

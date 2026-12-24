@@ -45,6 +45,7 @@ public sealed partial class MainWindow
     private G3MStudio.Explorer.ThumbnailService? _thumbs; // made in WireExplorer
     private readonly OutputPanel _output = new();
     private readonly Dictionary<string, CodeEditorTab> _codeTabs = [];
+    private readonly HashSet<string> _followed = []; // tabs whose editor went on to the new entry name: the dock shows that editor again
     private readonly Dictionary<string, SpriteFramesView> _frameViews = [];
     private readonly Dictionary<string, SpriteEditorView> _spriteViews = [];
     private readonly Dictionary<string, double[]> _savedSprites = []; // a sprite tab built again (language change) takes its zoom and frame back, once
@@ -251,6 +252,7 @@ public sealed partial class MainWindow
             return grid;
         }
 
+        if (_followed.Remove(tab.Id)) return _codeTabs[tab.Id];
         var editor = new CodeEditorTab(workspace, entry);
         ConnectCodeTab(editor, workspace);
         _codeTabs[tab.Id] = editor;

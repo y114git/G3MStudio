@@ -68,11 +68,9 @@ public sealed class AutoRefreshTests
                 Assert.Equal(48u, sprite.Width);
 
                 workspace.Undo();
-                await Settle(canvas.Ready);
-                Assert.Equal((32, 32), canvas.PictureSize);
+                await CodeIntelUiTests.Settle(() => canvas.PictureSize == (32, 32));
                 workspace.Redo();
-                await Settle(canvas.Ready);
-                Assert.Equal((48, 40), canvas.PictureSize);
+                await CodeIntelUiTests.Settle(() => canvas.PictureSize == (48, 40));
                 window.Close();
             });
         }

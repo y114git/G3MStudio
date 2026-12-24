@@ -53,12 +53,14 @@ public static partial class ScriptCalls
     private static partial Regex BodyWord();
 
     /// <summary>Refuses a text for a global script that declares a function other code already declares: the file would hold two functions of one name.</summary>
-    public static void CheckFunctionsFree(GameMakerData data, string entry, string text)
+    public static void CheckFunctionsFree(GameMakerData data, string entry, string text) => CheckFunctionsFree(data, entry, text, null);
+
+    private static void CheckFunctionsFree(GameMakerData data, string entry, string text, GameMakerCode? own)
     {
         if (!entry.StartsWith(GlobalPrefix, StringComparison.Ordinal)) return;
         foreach (var name in DeclaredFunctions(data, text))
         {
-            var owners = data.Code.Where(c => c?.Name?.Content == FunctionPrefix + name).Select(c => (c.ParentEntry ?? c).Name.Content).OfType<string>().ToList();
+            var owners = data.Code.Where(c => c?.Name?.Content == FunctionPrefix + name && !ReferenceEquals(c, own)).Select(c => (c.ParentEntry ?? c).Name.Content).OfType<string>().ToList();
             if (owners.Count > 0 && !owners.Contains(entry)) throw new InvalidOperationException(Localizer.Current.Format("codeText.functionTaken", ("name", name), ("entry", owners[0])));
         }
     }
@@ -141,6 +143,71 @@ public static partial class ScriptCalls
 
         foreach (var stale in targets.Keys) data.Functions.Remove(stale);
         return moved;
+    }
+
+    /// <summary>
+    /// Turns a plain script (code gml_Script_name) into a global one when its new text declares functions, as every script of GameMaker 2.3 and later is: inside a plain script nothing can call them.
+    /// Returns the way back, or null when the script stays as it is.
+    /// </summary>
+    internal static Action? MakeGlobal(GameMakerData data, GameMakerCode code, string text)
+    {
+        if (!HasFunctions(data) || data.GlobalInitScripts is not { } starts || code is not { ParentEntry: null, Name: { Content: { } entry } before } || !entry.StartsWith(FunctionPrefix, StringComparison.Ordinal)) return null;
+        var name = entry[FunctionPrefix.Length..];
+        if (!ReferenceEquals(data.Scripts.ByName(name)?.Code, code) || data.Code.ByName(GlobalPrefix + name) is not null || !IsGlobalText(data, name, text)) return null;
+        // Without a function of its own name the script would leave its callers with nothing to call.
+        if (!DeclaredFunctions(data, text).Contains(name) && data.Code.Any(c => c?.Instructions.Any(i => i.ValueFunction?.Name?.Content is { } called && (called == name || called == entry)) == true)) return null;
+        CheckFunctionsFree(data, GlobalPrefix + name, text, code);
+        var locals = data.CodeLocals?.For(code);
+#pragma warning disable CA2000 // the list owns the entry
+        var start = new GameMakerGlobalInit { Code = code };
+#pragma warning restore CA2000
+        Rename(data.Strings.MakeString(GlobalPrefix + name));
+        starts.Add(start);
+        return () =>
+        {
+            starts.Remove(start);
+            Rename(before);
+        };
+
+        void Rename(GameMakerString to)
+        {
+            code.Name = to;
+            locals?.Name = to;
+        }
+    }
+
+    /// <summary>
+    /// The entries that call a function of <paramref name="only"/> (of any script without it) by a name that meant nothing when they were compiled: the call looks for a variable, and the game stops at it.
+    /// Compiled again they reach the function. A name some code gives a value to is a variable, and its calls are right.
+    /// </summary>
+    internal static List<string> EarlyCallers(GameMakerData data, GameMakerCode? only = null)
+    {
+        if (!HasFunctions(data) || data.Code is null) return [];
+        var names = new Dictionary<string, GameMakerCode>(StringComparer.Ordinal); // with the script that declares each
+        foreach (var script in data.Scripts)
+            if (script is { Name.Content: { } name, Code: { } code } && (only is null || ReferenceEquals(code.ParentEntry ?? code, only)))
+            {
+                if (code.ParentEntry is null && code.Name?.Content == FunctionPrefix + name) names.TryAdd(name, code);
+                else if (code.ParentEntry is { Name.Content: { } parent } && parent.StartsWith(GlobalPrefix, StringComparison.Ordinal) && name.StartsWith(FunctionPrefix, StringComparison.Ordinal)) names.TryAdd(name[FunctionPrefix.Length..], code.ParentEntry);
+            }
+
+        var variables = (data.Variables ?? []).Select(v => v?.Name?.Content).ToHashSet(StringComparer.Ordinal);
+        foreach (var name in names.Keys.Where(n => !variables.Contains(n)).ToList()) names.Remove(name);
+        if (names.Count == 0) return [];
+        var callers = new List<(string Name, string Entry)>();
+        var locals = new HashSet<(string Name, string Entry)>(); // code with a local variable of the name means that one
+        foreach (var code in data.Code.OfType<GameMakerCode>())
+            for (var i = 0; i < code.Instructions.Count; i++)
+            {
+                if (code.Instructions[i].ValueVariable?.Name?.Content is not { } name || !names.TryGetValue(name, out var declares) || ReferenceEquals(code.ParentEntry ?? code, declares)) continue;
+                var entry = (code.ParentEntry ?? code).Name.Content ?? "";
+                if (code.Instructions[i].ValueVariable.InstanceType == GameMakerInstruction.InstanceType.Local) locals.Add((name, entry));
+                else if (code.Instructions[i].Kind == GameMakerInstruction.Opcode.Pop) names.Remove(name);
+                else if (i > 0 && i + 1 < code.Instructions.Count && code.Instructions[i + 1].Kind == GameMakerInstruction.Opcode.CallV && code.Instructions[i - 1].ValueFunction?.Name?.Content == "@@This@@")
+                    callers.Add((name, entry));
+            }
+
+        return [.. callers.Where(c => names.ContainsKey(c.Name) && !locals.Contains(c)).Select(c => c.Entry).Distinct()];
     }
 
     /// <summary>What <see cref="DropUnused"/> has to look at after the entry changes or goes: every function its code names.</summary>

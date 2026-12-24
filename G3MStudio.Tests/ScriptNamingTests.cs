@@ -1,3 +1,5 @@
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using G3MLib.DataFile;
 using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
@@ -166,15 +168,253 @@ public sealed class ScriptNamingTests
         Assert.Equal("range", Called(data, "gml_Script_caller"));
     }
 
+    // The older file kind keeps a list of the locals of every entry; the newer one has none.
+    private static GameMakerData WithPlainScript(string name, bool locals)
+    {
+        var data = TestData.Create();
+        if (locals) (data.GeneralInfo.Major, data.GeneralInfo.Minor) = (2023, 6);
+        else data.FORM.FUNC.CodeLocals = null!;
+        ResourceTemplates.New(data, "scripts", name).Apply(data);
+        new CodeEntryCommand("gml_Script_caller").Apply(data);
+        return data;
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void APlainScriptThatDeclaresItsFunctionBecomesGlobalAndUndoTurnsItBack(bool locals, bool callerFirst)
+    {
+        using var data = WithPlainScript("range", locals);
+        var call = new EditCodeCommand("gml_Script_caller", "return range(5);");
+        if (callerFirst) call.Apply(data);
+        var before = State(data);
+        var edit = new EditCodeCommand("gml_Script_range", Range);
+        var group = new GroupCommand([edit]);
+        Assert.NotNull(group.Touches);
+        edit.Apply(data);
+        Assert.Equal("gml_GlobalScript_range", edit.GlobalEntry);
+        Assert.Null(group.Touches);
+        Assert.Null(edit.Touches); // the project gets the renamed entry
+        if (!callerFirst) call.Apply(data);
+        Assert.Equal("gml_GlobalScript_range", data.Scripts.ByName("range")!.Code!.Name!.Content);
+        Assert.Equal("gml_GlobalScript_range", data.Code.ByName("gml_Script_range")!.ParentEntry!.Name!.Content);
+        Assert.Single(data.GlobalInitScripts, g => g.Code == data.Scripts.ByName("range")!.Code);
+        Assert.Equal("gml_Script_range", Called(data, "gml_Script_caller"));
+        Sound(data);
+        if (!locals) // the older kind is only its lists here, not a file that can be written
+            using (var again = GameMakerIO.Read(new MemoryStream(TestData.Bytes(data))))
+                Assert.Contains("return arg0 * 2", CodeText.Decompile(again, "gml_GlobalScript_range"), StringComparison.Ordinal);
+        if (!callerFirst) call.Revert(data);
+        edit.Revert(data);
+        Assert.Equal(before, State(data));
+        edit.Apply(data);
+        Assert.Equal("gml_Script_range", data.Scripts.ByName("gml_Script_range")!.Code!.Name!.Content);
+    }
+
     [Fact]
-    public void APlainScriptRefusesAFunctionOfItsOwnNameAndKeepsOtherInnerFunctions()
+    public void ATextThatDoesNotCompileLeavesThePlainScriptAsItWas()
+    {
+        using var data = WithPlainScript("range", locals: true);
+        var before = State(data);
+        Assert.ThrowsAny<InvalidOperationException>(() => new EditCodeCommand("gml_Script_range", Range + "\nvar = ;").Apply(data));
+        Assert.ThrowsAny<InvalidOperationException>(() => new EditCodeCommand("gml_Script_range", Range + "\nenum E { A = 1, A = 2 }\nbreak;").Apply(data));
+        Assert.Equal(before, State(data));
+    }
+
+    [Fact]
+    public void TheMacrosOfAScriptThatBecomesGlobalGoWithItsNewName()
+    {
+        using var data = WithPlainScript("range", locals: false);
+        new EditCodeCommand("gml_Script_range", "#macro OLD 1\nreturn OLD;").Apply(data);
+        var edit = new EditCodeCommand("gml_Script_range", "#macro RATE 10\n" + Range);
+        edit.Apply(data);
+        Assert.Equal(["RATE"], MacroRegistry.Of(data).Table().Keys);
+        Assert.Empty(MacroRegistry.Of(data).Table("gml_GlobalScript_range"));
+        edit.Revert(data);
+        Assert.Equal(["OLD"], MacroRegistry.Of(data).Table().Keys);
+        edit.Apply(data);
+        new EditCodeCommand("gml_GlobalScript_range", Range).Apply(data);
+        Assert.Empty(MacroRegistry.Of(data).Table());
+    }
+
+    [Fact]
+    public void APlainScriptOfHelpersBecomesGlobalOnlyWhenNothingCallsTheScriptItself()
+    {
+        const string helpers = "function helper(a) { return a; }";
+        using var data = WithPlainScript("tools", locals: false);
+        var edit = new EditCodeCommand("gml_Script_tools", helpers);
+        edit.Apply(data);
+        Assert.Equal("gml_GlobalScript_tools", edit.GlobalEntry);
+        edit.Revert(data);
+        new EditCodeCommand("gml_Script_caller", "return tools();").Apply(data);
+        edit.Apply(data);
+        Assert.Null(edit.GlobalEntry);
+        Assert.Equal("gml_Script_tools", data.Scripts.ByName("tools")!.Code!.Name!.Content);
+    }
+
+    [Fact]
+    public void ACallWrittenBeforeTheFunctionExistedReachesItAndUndoTakesItBack()
+    {
+        using var data = WithPlainScript("tools", locals: false);
+        // A local variable of the name in other code has nothing to do with the call.
+        new CodeEntryCommand("gml_Script_local").Apply(data);
+        new EditCodeCommand("gml_Script_local", "var helper = argument0;\nreturn helper;").Apply(data);
+        new CodeEntryCommand("gml_Script_own").Apply(data);
+        new EditCodeCommand("gml_Script_own", "var helper = argument0;\nreturn helper(5);").Apply(data);
+        const string early = "#macro FIVE 5\nif (FIVE > 4) { return helper(FIVE); }\nreturn 0;";
+        new EditCodeCommand("gml_Script_caller", early).Apply(data);
+        string[] Calls() => [.. data.Code.ByName("gml_Script_caller")!.Instructions.Select(i => i.ToString())];
+        var before = Calls();
+        Assert.Contains(before, i => i.Contains("helper", StringComparison.Ordinal) && i.StartsWith("push", StringComparison.Ordinal));
+        var edit = new EditCodeCommand("gml_Script_tools", "function helper(a) { return a; }");
+        edit.Apply(data);
+        Assert.Contains(Calls(), i => i.Contains("gml_Script_helper(argc=1)", StringComparison.Ordinal));
+        Assert.DoesNotContain(data.Code.ByName("gml_Script_own")!.Instructions, i => i.ToString().Contains("gml_Script_helper", StringComparison.Ordinal));
+        Assert.Equal("5", MacroRegistry.Of(data).Table()["FIVE"].Trim());
+        Assert.Null(edit.ChangedOwners);
+        Sound(data);
+        edit.Revert(data);
+        Assert.Null(edit.Touches); // the undo changes the caller too
+        Assert.Equal(before, Calls());
+        Assert.Equal("5", MacroRegistry.Of(data).Table()["FIVE"].Trim());
+
+        // A name some code gives a value to is a variable: the game set it on purpose.
+        new CodeEntryCommand("gml_Script_other").Apply(data);
+        new EditCodeCommand("gml_Script_other", "helper = argument0;").Apply(data);
+        edit.Apply(data);
+        Assert.Equal(before, Calls());
+    }
+
+    // What 1.2.2 saved: the function inside the plain script. The rename keeps the command from seeing a script.
+    private static void DeclareInside(GameMakerData data)
+    {
+        data.Scripts.ByName("range").Name = data.Strings.MakeString("other");
+        var group = new G3MLib.DataFile.Compiler.CodeImportGroup(data);
+        group.QueueReplace(data.Code.ByName("gml_Script_range"), Range + "\nfunction helper(a) { return a; }");
+        group.Import();
+        data.Scripts.ByName("other").Name = data.Strings.MakeString("range");
+    }
+
+    [Fact]
+    public async Task TheTabOfAScriptThatRepairMakesGlobalFollowsIt()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                await window.OpenAsync(path);
+                var workspace = window.Workspaces.Current!;
+                workspace.History.Execute(ResourceTemplates.New(workspace.Data, "scripts", "range"));
+                DeclareInside(workspace.Data);
+                window.Docking.OpenTab("code", ResourceTypes.KeyOf("code", "gml_Script_range"), false);
+                string? Shown()
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    return window.GetVisualDescendants().OfType<CodeEditorTab>().Single().Entry;
+                }
+
+                Assert.Equal("gml_Script_range", Shown());
+                workspace.History.Execute(new RepairDataCommand());
+                Assert.Equal("gml_GlobalScript_range", Shown());
+                workspace.History.Undo();
+                Assert.Equal("gml_Script_range", Shown());
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void RepairMakesTheScriptsOfAFileSavedWithThemGlobalAndUndoTurnsThemBack()
+    {
+        using var data = WithPlainScript("range", locals: true);
+        new EditCodeCommand("gml_Script_caller", "return range(helper(5));").Apply(data);
+        DeclareInside(data);
+        MacroRegistry.Of(data).Set("gml_Script_range", new Dictionary<string, string> { ["RATE"] = "10" });
+        var before = State(data);
+        var repair = new RepairDataCommand();
+        repair.Apply(data);
+        Assert.Equal("gml_GlobalScript_range", data.Scripts.ByName("range")!.Code!.Name!.Content);
+        Assert.Equal("gml_Script_range", Called(data, "gml_Script_caller"));
+        Assert.Contains(repair.Repairs, r => r.Contains("1 scripts", StringComparison.Ordinal));
+        Assert.Contains("RATE", MacroRegistry.Of(data).Table().Keys);
+        Sound(data);
+        repair.Revert(data);
+        Assert.Equal(before, State(data));
+        Assert.Equal("range", Called(data, "gml_Script_caller"));
+    }
+
+    [Fact]
+    public async Task TheTabOfAScriptThatBecomesGlobalFollowsItAndSoDoesTheRecoveryAfterACrash()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                await window.OpenAsync(path);
+                var history = window.Workspaces.Current!.History;
+                history.Execute(ResourceTemplates.New(window.Workspaces.Current.Data, "scripts", "range"));
+                window.Docking.OpenTab("code", ResourceTypes.KeyOf("code", "gml_Script_range"), false);
+                async Task<CodeEditorTab> Shown()
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    var tab = window.GetVisualDescendants().OfType<CodeEditorTab>().Single();
+                    await tab.Ready;
+                    return tab;
+                }
+
+                var tab = await Shown();
+                tab.Editor.Text = Range;
+                Assert.True(tab.Apply());
+                tab = await Shown();
+                Assert.Equal("gml_GlobalScript_range", tab.Entry);
+                Assert.Equal(Range, tab.Text);
+                Assert.False(tab.HasPending);
+
+                // Typed text stays when the step is undone and done again under it.
+                tab.Editor.Text = Range + "\n// more";
+                history.Undo();
+                Assert.Equal(("gml_Script_range", Range + "\n// more"), ((await Shown()).Entry, tab.Text));
+                history.Redo();
+                Assert.Same(tab, await Shown());
+                Assert.Equal("gml_GlobalScript_range", tab.Entry);
+
+                // The next edit goes to the global script, also when the journal is replayed.
+                tab.Editor.Text = Range.Replace("* 2", "* 3", StringComparison.Ordinal);
+                Assert.True(tab.Apply());
+                window.Workspaces.Close();
+                await window.OpenAsync(path);
+                var again = window.Workspaces.Current!;
+                Assert.Equal(3, again.RecoveredEdits);
+                Assert.Contains("arg0 * 3", CodeText.Decompile(again.Data, "gml_GlobalScript_range"), StringComparison.Ordinal);
+
+                again.History.Undo();
+                window.Docking.OpenTab("code", ResourceTypes.KeyOf("code", "gml_GlobalScript_range"), false);
+                again.History.Undo();
+                Assert.Equal("gml_Script_range", (await Shown()).Entry);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
+    public void APlainScriptThatIsAFunctionBodyKeepsItsInnerFunctions()
     {
         using var data = TestData.Create();
         ResourceTemplates.New(data, "scripts", "range").Apply(data);
-        var e = Assert.Throws<InvalidOperationException>(() => new EditCodeCommand("gml_Script_range", Range).Apply(data));
-        Assert.Contains("range", e.Message, StringComparison.Ordinal);
-        Assert.Empty(data.Code.ByName("gml_Script_range")!.ChildEntries);
-        Assert.Empty(data.Code.ByName("gml_Script_range")!.Instructions);
         new EditCodeCommand("gml_Script_range", "function twice(a) { return a * 2; }\nreturn twice(argument0);").Apply(data);
         Assert.Single(data.Code.ByName("gml_Script_range")!.ChildEntries);
     }
