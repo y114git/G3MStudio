@@ -2,7 +2,6 @@ using System.IO.Compression;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using G3MLib.DataFile;
-using G3MLib.DataFile.Compiler;
 using G3MLib.Modding.Resources;
 
 namespace G3MStudio.Core.Workspace;
@@ -110,7 +109,7 @@ public static partial class CopyPackage
     private static bool CompileCode(GameMakerData data, string directory, Dictionary<string, HashSet<string>> selection)
     {
         if (!selection.TryGetValue("CodeEntries", out var names)) return false;
-        var group = new CodeImportGroup(data);
+        var group = ScriptCalls.ImportGroup(data);
         // The macros of the files being copied are found when they are queued (together, so one may use another's); the ones the target's own entries declared come with the registry.
         foreach (var (macro, value) in MacroRegistry.Of(data).Table()) group.Macros[macro] = value;
         var queued = false;

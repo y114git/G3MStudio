@@ -22,6 +22,14 @@ public static partial class ScriptCalls
     /// <summary>Whether scripts of this game hold functions; before 2.3 a script is the function body itself.</summary>
     public static bool HasFunctions(GameMakerData data) => data.IsVersionAtLeast(2, 3);
 
+    /// <summary>An import that changes only the code it is given. A G3MLib newer than 1.1.10 also links the earlier calls itself, which undo would not put back: <see cref="Relink"/> does it here.</summary>
+    internal static CodeImportGroup ImportGroup(GameMakerData data) => new(data)
+    {
+#if G3MLIB_SOURCE
+        RelinkScriptCalls = false,
+#endif
+    };
+
     /// <summary>The named functions the text declares outside any other function. Empty for text the parser refuses.</summary>
     public static IReadOnlyCollection<string> DeclaredFunctions(GameMakerData data, string text)
     {

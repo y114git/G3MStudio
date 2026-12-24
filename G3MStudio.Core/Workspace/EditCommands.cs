@@ -245,7 +245,7 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
         Dictionary<string, string> own;
         try
         {
-            var group = new CodeImportGroup(data);
+            var group = ScriptCalls.ImportGroup(data);
             group.QueueReplace(code, text);
             // The compile adds the macros this text declares itself; the ones of the other entries come from the registry, and the text's own declaration wins.
             var scan = new CompileGroup(data, group.GlobalContext);

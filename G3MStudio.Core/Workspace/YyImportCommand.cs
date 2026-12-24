@@ -1,6 +1,5 @@
 using System.Text.Json;
 using G3MLib.DataFile;
-using G3MLib.DataFile.Compiler;
 using G3MLib.DataFile.Interop;
 
 namespace G3MStudio.Core.Workspace;
@@ -86,7 +85,7 @@ public sealed class YyImportCommand : EditCommand
         try
         {
             CopyPackage.Unzip(_package, folder);
-            var group = new CodeImportGroup(data);
+            var group = ScriptCalls.ImportGroup(data);
             foreach (var (macro, value) in MacroRegistry.Of(data).Table()) group.Macros[macro] = value;
             foreach (var type in Order)
                 foreach (var step in Steps.Where(s => s.Type == type))

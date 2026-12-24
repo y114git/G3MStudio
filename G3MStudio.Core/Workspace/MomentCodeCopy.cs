@@ -1,5 +1,4 @@
 using G3MLib.DataFile;
-using G3MLib.DataFile.Compiler;
 using G3MLib.DataFile.Decompiler;
 using G3MLib.DataFile.Models;
 
@@ -20,7 +19,7 @@ internal static class MomentCodeCopy
         if (sources.Count == 0) return null;
         var context = new GlobalDecompileContext(data);
         var before = new EditCodeCommand.Snapshot(data, sources[0].Code);
-        var group = new CodeImportGroup(data);
+        var group = ScriptCalls.ImportGroup(data);
         var names = new List<string>();
         foreach (var (_, _, entry) in sources)
         {
