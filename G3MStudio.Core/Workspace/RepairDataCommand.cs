@@ -1,3 +1,4 @@
+using G3MLib.Analyzer.Decompiler;
 using G3MLib.DataFile;
 using G3MLib.DataFile.Models;
 using G3MLib.Modding.Integrity;
@@ -16,6 +17,7 @@ public sealed class RepairDataCommand : EditCommand
     public const string Name = "repairData";
 
     private Snapshot? _snapshot;
+    private readonly List<EditCodeCommand> _compiled = [];
 
     public override string Kind => Name;
 
@@ -23,7 +25,10 @@ public sealed class RepairDataCommand : EditCommand
 
     public override IReadOnlyDictionary<string, string> Args { get; } = new Dictionary<string, string>();
 
-    public override long RetainedBytes => _snapshot?.Bytes ?? 0;
+    public override long RetainedBytes => (_snapshot?.Bytes ?? 0) + _compiled.Sum(c => c.RetainedBytes);
+
+    /// <summary>The code the last run compiled again, in order: a script it made global has a new entry name.</summary>
+    public IReadOnlyList<EditCodeCommand> Compiled => _compiled;
 
     /// <summary>What the last run changed, one line per kind of repair.</summary>
     public IReadOnlyList<string> Repairs { get; private set; } = [];
@@ -36,21 +41,69 @@ public sealed class RepairDataCommand : EditCommand
     public override void Apply(GameMakerData data)
     {
         var snapshot = new Snapshot(data);
-        var result = DataIntegrityService.RepairAndValidate(data);
-        var repairs = result.Repairs.ToList();
-        var calls = ScriptCalls.Relink(data).Count;
-        if (calls > 0) repairs.Add($"pointed {calls} calls at the function of a global script instead of the script itself");
-        var locals = DataRepair.RestoreMissingCodeLocals(data);
-        if (locals > 0) repairs.Add($"added code locals to {locals} code entries");
-        var counters = (data.VarCount1, data.VarCount2, data.MaxLocalVarCount);
-        DataRepair.ApplyVariableCounters(data);
-        if (counters != (data.VarCount1, data.VarCount2, data.MaxLocalVarCount)) repairs.Add("set the variable counters");
-        Remaining = [.. result.Issues.Where(i => i.Severity == IntegritySeverity.Error)];
+        var repairs = new List<string>();
+        _compiled.Clear();
+        try
+        {
+            var result = DataIntegrityService.RepairAndValidate(data);
+            repairs.AddRange(result.Repairs);
+            MakeScriptsGlobal(data);
+            if (_compiled.Count > 0) repairs.Add($"made {_compiled.Count} scripts that declare functions global scripts");
+            var scripts = _compiled.Count;
+            EditCodeCommand.RecompileCallers(data, ScriptCalls.EarlyCallers(data), _compiled);
+            if (_compiled.Count > scripts) repairs.Add($"compiled {_compiled.Count - scripts} code entries again that call a function made after them");
+            var calls = ScriptCalls.Relink(data).Count;
+            if (calls > 0) repairs.Add($"pointed {calls} calls at the function of a global script instead of the script itself");
+            var locals = DataRepair.RestoreMissingCodeLocals(data);
+            if (locals > 0) repairs.Add($"added code locals to {locals} code entries");
+            var counters = (data.VarCount1, data.VarCount2, data.MaxLocalVarCount);
+            DataRepair.ApplyVariableCounters(data);
+            if (counters != (data.VarCount1, data.VarCount2, data.MaxLocalVarCount)) repairs.Add("set the variable counters");
+            Remaining = [.. result.Issues.Where(i => i.Severity == IntegritySeverity.Error)];
+        }
+        catch
+        {
+            Undo(data, snapshot);
+            throw;
+        }
+
         if (repairs.Count == 0) throw new NothingToRepairException();
         (_snapshot, Repairs) = (snapshot, repairs);
     }
 
-    public override void Revert(GameMakerData data) => _snapshot?.Restore();
+    // A plain script that declares functions: nothing can call them there, and a call of the script itself returns 0.
+    private void MakeScriptsGlobal(GameMakerData data)
+    {
+        if (!ScriptCalls.HasFunctions(data)) return;
+        foreach (var entry in (data.Scripts ?? []).Select(s => s?.Code).OfType<GameMakerCode>().Where(c => c.ParentEntry is null && c.ChildEntries.Count > 0 && c.Name?.Content?.StartsWith("gml_Script_", StringComparison.Ordinal) == true).Select(c => c.Name.Content).OfType<string>().ToList())
+        {
+            try
+            {
+                var edit = new EditCodeCommand(entry, CodeText.Decompile(data, entry));
+                edit.Apply(data);
+                if (edit.GlobalEntry is null)
+                {
+                    edit.Revert(data);
+                    continue;
+                }
+
+                edit.KeepMacros(data);
+                _compiled.Add(edit);
+            }
+            catch (Exception e) when (e is InvalidOperationException or DecompilerException or ArgumentException or NullReferenceException or IndexOutOfRangeException)
+            {
+                // A script that cannot be read or compiled stays as it is.
+            }
+        }
+    }
+
+    public override void Revert(GameMakerData data) => Undo(data, _snapshot);
+
+    private void Undo(GameMakerData data, Snapshot? snapshot)
+    {
+        for (var i = _compiled.Count - 1; i >= 0; i--) _compiled[i].Revert(data);
+        snapshot?.Restore();
+    }
 
     /// <summary>The links the repair can change, and the lists and counters of <see cref="ModelSnapshot"/>.</summary>
     private sealed class Snapshot

@@ -1,3 +1,4 @@
+using G3MLib.Analyzer.Decompiler;
 using G3MLib.DataFile;
 using G3MLib.DataFile.Compiler;
 using G3MLib.DataFile.Models;
@@ -200,6 +201,7 @@ public sealed partial class RenameResourceCommand(string type, string oldName, s
 
 /// <summary>
 /// Replaces the GML of a code entry. The macros other entries declared (see <see cref="MacroRegistry"/>) are expanded in it, and the ones it declares are remembered for them.
+/// A plain script whose new text declares functions becomes a global script (see <see cref="ScriptCalls.MakeGlobal"/>), and code that called a function of the text before it existed is compiled again.
 /// Undo puts back the instructions and the code, script and function lists as they were.
 /// </summary>
 public sealed class EditCodeCommand(string entry, string text) : EditCommand
@@ -209,6 +211,9 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
     private Snapshot? _before;
     private (IReadOnlyDictionary<string, string>? Macros, bool Set) _macros;
     private List<object>? _owners;
+    private Action? _unmakeGlobal;
+    private readonly List<EditCodeCommand> _callers = [];
+    private bool _again; // the entry's own code compiled once more: it brings nothing new to follow
     private List<(GameMakerCode Code, GameMakerInstruction Instruction, GameMakerFunction Before)> _relinked = [];
 
     public override string Kind => Name;
@@ -217,7 +222,12 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
 
     public override IReadOnlyDictionary<string, string> Args { get; } = new Dictionary<string, string> { ["entry"] = entry, ["text"] = text };
 
-    public override IReadOnlyList<ProjectTouch>? Touches =>
+    public override long RetainedBytes => base.RetainedBytes + _callers.Sum(c => c.RetainedBytes);
+
+    /// <summary>The entry's name since the last apply made its plain script a global one, or null.</summary>
+    public string? GlobalEntry { get; private set; }
+
+    public override IReadOnlyList<ProjectTouch>? Touches => GlobalEntry is not null || _callers.Count > 0 ? null :
         [new("CodeEntries", entry), .. _relinked.Select(r => r.Code.Name.Content).Distinct().Select(n => new ProjectTouch("CodeEntries", n)), new("Strings", null), new("Variables", null), new("Functions", null)];
 
     public override IReadOnlyList<object>? ChangedOwners => _owners;
@@ -227,37 +237,66 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
         var code = data.Code.ByName(entry) ?? throw new InvalidOperationException($"Code entry '{entry}' was not found.");
         var owners = OwnersOf(data, code);
         var before = new Snapshot(data, code);
+        _callers.Clear();
+        _unmakeGlobal = _again ? null : ScriptCalls.MakeGlobal(data, code, text);
+        GlobalEntry = _unmakeGlobal is null ? null : code.Name.Content;
         var used = ScriptCalls.UsedBy(code);
-        var group = new CodeImportGroup(data);
-        group.QueueReplace(code, text);
-        // The compile adds the macros this text declares itself; the ones of the other entries come from the registry, and the text's own declaration wins.
-        var scan = new CompileGroup(data, group.GlobalContext);
-        scan.AddMacros(text);
-        var own = scan.Macros;
         var registry = MacroRegistry.Of(data);
-        foreach (var (name, value) in registry.Table(entry))
-            if (!own.ContainsKey(name)) group.Macros[name] = value;
-        var result = group.Import(throwOnFailedCompile: false);
-        if (!result.Successful)
+        Dictionary<string, string> own;
+        try
         {
-            before.Restore();
-            throw CodeCompileException.From(entry, result);
+            var group = new CodeImportGroup(data);
+            group.QueueReplace(code, text);
+            // The compile adds the macros this text declares itself; the ones of the other entries come from the registry, and the text's own declaration wins.
+            var scan = new CompileGroup(data, group.GlobalContext);
+            scan.AddMacros(text);
+            own = scan.Macros;
+            foreach (var (name, value) in registry.Table(entry))
+                if (!own.ContainsKey(name)) group.Macros[name] = value;
+            var result = group.Import(throwOnFailedCompile: false);
+            if (!result.Successful) throw CodeCompileException.From(entry, result);
+            if (ScriptCalls.DeclaresItself(code)) throw new InvalidOperationException(Localizer.Current.Format("codeText.scriptDeclaresItself", ("name", entry["gml_Script_".Length..])));
         }
-
-        if (ScriptCalls.DeclaresItself(code))
+        catch
         {
             before.Restore();
-            throw new InvalidOperationException(Localizer.Current.Format("codeText.scriptDeclaresItself", ("name", entry["gml_Script_".Length..])));
+            _unmakeGlobal?.Invoke();
+            (_unmakeGlobal, GlobalEntry) = (null, null);
+            throw;
         }
 
         _before = before;
-        _macros = (registry.Set(entry, own), true);
+        _macros = (registry.Set(entry, GlobalEntry is null ? own : null), true);
+        if (GlobalEntry is not null) registry.Set(GlobalEntry, own);
         owners.AddRange(OwnersOf(data, code));
         _relinked = ScriptCalls.Relink(data, code);
         owners.AddRange(_relinked.Select(r => r.Code).Distinct());
         ScriptCalls.DropUnused(data, used);
-        _owners = owners;
+        if (!_again) RecompileCallers(data, ScriptCalls.EarlyCallers(data, code), _callers);
+        _owners = GlobalEntry is not null || _callers.Count > 0 ? null : owners;
     }
+
+    /// <summary>Compiles entries again from their own code and adds the edits to <paramref name="done"/>, for undo. An entry that cannot be read or compiled stays as it is.</summary>
+    internal static void RecompileCallers(GameMakerData data, List<string> entries, List<EditCodeCommand> done)
+    {
+        foreach (var name in entries)
+        {
+            try
+            {
+                var edit = new EditCodeCommand(name, CodeText.Decompile(data, name)) { _again = true };
+                edit.Apply(data);
+                edit.KeepMacros(data);
+                done.Add(edit);
+            }
+            catch (Exception e) when (e is InvalidOperationException or DecompilerException or ArgumentException or NullReferenceException or IndexOutOfRangeException)
+            {
+                // The call stays what it was before this edit.
+            }
+        }
+    }
+
+    /// <summary>Remembers the macros the entry had: a text read from the file has none in it.</summary>
+    internal void KeepMacros(GameMakerData data) => MacroRegistry.Of(data).Set(GlobalEntry ?? entry, _macros.Macros);
 
     // What a compile changes in place: the entry and its child entries, their locals, and the scripts and global init entries that point at them.
     // Entries, scripts and functions it adds or removes are found by the index itself.
@@ -275,8 +314,12 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
 
     public override void Revert(GameMakerData data)
     {
+        for (var i = _callers.Count - 1; i >= 0; i--) _callers[i].Revert(data);
         foreach (var (_, instruction, function) in _relinked) instruction.ValueFunction = function;
         _before?.Restore();
+        _unmakeGlobal?.Invoke();
+        _unmakeGlobal = null;
+        if (_macros.Set && GlobalEntry is not null) MacroRegistry.Of(data).Set(GlobalEntry, null);
         if (_macros.Set) MacroRegistry.Of(data).Set(entry, _macros.Macros);
         _macros = default;
     }

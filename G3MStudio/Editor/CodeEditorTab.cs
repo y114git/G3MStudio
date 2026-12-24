@@ -184,7 +184,14 @@ public sealed partial class CodeEditorTab : DockPanel
         return new GmlMemberContext(variables, GmlNames.OwnerObject(Entry, variables));
     }
 
-    public string Entry { get; }
+    public string Entry { get; private set; }
+
+    /// <summary>The entry got another name: the tab goes on with it and keeps the typed text, the caret and the scroll position.</summary>
+    public void Follow(string entry)
+    {
+        _workspace.Problems.Clear(Target);
+        Entry = entry;
+    }
 
     public TextEditor Editor { get; }
 

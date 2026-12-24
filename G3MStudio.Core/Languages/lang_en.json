@@ -1111,6 +1111,7 @@
     "failed": "Could not save the code of '{entry}': {reason}",
     "notApplied": "the text does not compile",
     "showFailed": "Could not show the code of '{entry}': {reason}",
+    "madeGlobal": "'{name}' is now a global script, because its code declares functions. Its functions can be called by name.",
     "outlineKind": {
       "function": "Function",
       "enum": "Enum",

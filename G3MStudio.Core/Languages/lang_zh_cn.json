@@ -1111,6 +1111,7 @@
     "failed": "无法保存“{entry}”的代码：{reason}",
     "notApplied": "文本无法编译",
     "showFailed": "无法显示“{entry}”的代码：{reason}",
+    "madeGlobal": "“{name}”的代码声明了函数，因此已改为全局脚本。其中的函数可按名称调用。",
     "outlineKind": {
       "function": "函数",
       "enum": "枚举",

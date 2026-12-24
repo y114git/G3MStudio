@@ -1111,6 +1111,7 @@
     "failed": "No se pudo guardar el código de «{entry}»: {reason}",
     "notApplied": "el texto no compila",
     "showFailed": "No se pudo mostrar el código de «{entry}»: {reason}",
+    "madeGlobal": "'{name}' ahora es un script global, porque su código declara funciones. Sus funciones se llaman por nombre.",
     "outlineKind": {
       "function": "Función",
       "enum": "Enum",

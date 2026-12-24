@@ -1111,6 +1111,7 @@
     "failed": "無法儲存「{entry}」的程式碼：{reason}",
     "notApplied": "文字無法編譯",
     "showFailed": "無法顯示「{entry}」的程式碼：{reason}",
+    "madeGlobal": "「{name}」的程式碼宣告了函式，因此已改為全域指令碼。其中的函式可依名稱呼叫。",
     "outlineKind": {
       "function": "函式",
       "enum": "列舉",

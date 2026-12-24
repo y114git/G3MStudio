@@ -1111,6 +1111,7 @@
     "failed": "「{entry}」のコードを保存できませんでした: {reason}",
     "notApplied": "テキストがコンパイルできません",
     "showFailed": "「{entry}」のコードを表示できませんでした: {reason}",
+    "madeGlobal": "コードが関数を宣言しているため、「{name}」をグローバルスクリプトにしました。関数は名前で呼び出せます。",
     "outlineKind": {
       "function": "関数",
       "enum": "列挙型",

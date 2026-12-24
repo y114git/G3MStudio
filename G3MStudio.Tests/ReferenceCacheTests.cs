@@ -88,11 +88,14 @@ public sealed class ReferenceCacheTests
     {
         using var dir = new TempDir();
         using var workspace = await Open(dir);
+        // The first functions turn the plain script into a global one under a new name: the index is built again.
+        workspace.Edit(new EditCodeCommand("gml_Script_probe", "function probe_a() { return obj_1; }\n"));
+        AssertSameAsFresh(workspace);
         var first = Index(workspace);
-        workspace.Edit(new EditCodeCommand("gml_Script_probe", "function probe_a() { return obj_1; }\nfunction probe_b() { var t = 2; return t + probe_a(); }\n"));
+        workspace.Edit(new EditCodeCommand("gml_GlobalScript_probe", "function probe_a() { return obj_1; }\nfunction probe_b() { var t = 2; return t + probe_a(); }\n"));
         Assert.Same(first, Index(workspace));
         AssertSameAsFresh(workspace);
-        workspace.Edit(new EditCodeCommand("gml_Script_probe", "function probe_c() { return scr_1; }\n"));
+        workspace.Edit(new EditCodeCommand("gml_GlobalScript_probe", "function probe_c() { return scr_1; }\n"));
         AssertSameAsFresh(workspace);
         workspace.Undo();
         AssertSameAsFresh(workspace);
@@ -100,6 +103,9 @@ public sealed class ReferenceCacheTests
         AssertSameAsFresh(workspace);
         workspace.Redo();
         Assert.Same(first, Index(workspace));
+        AssertSameAsFresh(workspace);
+        workspace.Undo();
+        workspace.Undo();
         AssertSameAsFresh(workspace);
     }
 

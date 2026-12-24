@@ -157,7 +157,7 @@ public static class GmlProjectSymbols
             applied = new Dictionary<string, string>(StringComparer.Ordinal);
             var history = workspace.History;
             for (var i = 0; i < history.Position && i < history.Items.Count; i++)
-                if (history.Items[i] is EditCodeCommand code && code.Args.TryGetValue("entry", out var entry) && code.Args.TryGetValue("text", out var text)) applied[entry] = text;
+                if (history.Items[i] is EditCodeCommand code && code.Args.TryGetValue("entry", out var entry) && code.Args.TryGetValue("text", out var text)) applied[code.GlobalEntry ?? entry] = text;
         }
 
         string[] missing;
