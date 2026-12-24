@@ -82,6 +82,7 @@ public sealed partial class ProjectLink
             foreach (var touch in touches) _touched.Add((touch.Type, touch.Name));
         else
             _full = true;
+        if (command.ListedInstances is { Room.Name.Content: { } room }) _touched.Add(("Rooms", room));
         _lastChange = DateTimeOffset.Now;
     }
 

@@ -159,6 +159,7 @@ public sealed class ResourceListCommand : EditCommand
                 break;
             case "rooms":
                 _item = new GameMakerRoom { Name = name, Width = 1024, Height = 768 };
+                RoomFormat.Fit(data, (GameMakerRoom)_item);
                 data.Rooms.Add((GameMakerRoom)_item);
                 break;
             case "fonts":
