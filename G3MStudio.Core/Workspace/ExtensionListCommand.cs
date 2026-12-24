@@ -1,5 +1,6 @@
 using System.Globalization;
 using G3MLib.DataFile;
+using G3MLib.DataFile.Models;
 
 namespace G3MStudio.Core.Workspace;
 
@@ -22,6 +23,7 @@ public sealed partial class ExtensionListCommand(string extension, string list, 
 
     private object? _removed;
     private int _at = -1;
+    private List<GameMakerFunction>? _functions;
     private IReadOnlyList<ProjectTouch>? _touches;
 
     /// <summary>The kind (DLL, GML, JS, ...) of a file added by this command; empty or unknown means a DLL.</summary>
@@ -70,6 +72,10 @@ public sealed partial class ExtensionListCommand(string extension, string list, 
                 _at = index;
                 _removed = items[index];
                 items.RemoveAt(index);
+                var names = CalledNames(_removed).ToHashSet(StringComparer.Ordinal);
+                if (names.Count == 0) break;
+                _functions = [.. data.Functions ?? []];
+                ScriptCalls.DropUnused(data, [.. _functions.Where(f => f?.Name?.Content is { } name && names.Contains(name))]);
                 break;
             case Move:
                 Check(items, index);
@@ -83,6 +89,6 @@ public sealed partial class ExtensionListCommand(string extension, string list, 
         }
 
         var types = RenameResourceCommand.ProjectTypes(root);
-        _touches = types is null ? null : [.. types.Select(t => new ProjectTouch(t, RenameResourceCommand.WholeFile.Contains(t) ? null : extension)), new ProjectTouch("Strings", null)];
+        _touches = types is null ? null : [.. types.Select(t => new ProjectTouch(t, RenameResourceCommand.WholeFile.Contains(t) ? null : extension)), new ProjectTouch("Strings", null), new ProjectTouch("Functions", null)];
     }
 }

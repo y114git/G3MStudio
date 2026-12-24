@@ -29,6 +29,27 @@ public sealed class ExtensionListTests
         Assert.Equal("Js", EditCommand.Create(js.Kind, js.Args).Args["fileKind"]);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ARemovedExtensionFunctionLeavesTheFunctionListUnlessCodeCallsIt(bool called)
+    {
+        using var data = TestData.Create(1, true);
+        Build(data);
+        new ExtensionListCommand("ext_a", "Files", ExtensionListCommand.Add, -1).Apply(data);
+        new ExtensionListCommand("ext_a", "Files[0].Functions", ExtensionListCommand.Add, -1).Apply(data);
+        new SetPropertyCommand("extensions", "ext_a", "Files[0].Functions[0].Name", "ext_fn").Apply(data);
+        data.Functions.EnsureDefined("ext_fn", data.Strings);
+        if (called) new EditCodeCommand("gml_Script_probe", "return ext_fn();").Apply(data);
+        foreach (var remove in new EditCommand[] { new ExtensionListCommand("ext_a", "Files[0].Functions", ExtensionListCommand.Remove, 0, force: true), new ResourceListCommand("extensions", ResourceListCommand.Delete, "ext_a") })
+        {
+            remove.Apply(data);
+            Assert.Equal(called, data.Functions.Any(f => f.Name.Content == "ext_fn"));
+            remove.Revert(data);
+            Assert.Contains(data.Functions, f => f.Name.Content == "ext_fn");
+        }
+    }
+
     [Fact]
     public void FilesFunctionsArgumentsAndOptionsAreAddedEditedMovedRemovedAndUndone()
     {

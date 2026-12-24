@@ -22,6 +22,12 @@ public sealed partial class ExtensionListCommand
                 break;
             case Remove:
                 items.Insert(Math.Clamp(_at, 0, items.Count), _removed);
+                if (data.Functions is { } functions && _functions is not null)
+                {
+                    functions.Clear();
+                    foreach (var function in _functions) functions.Add(function);
+                }
+
                 break;
             case Move:
                 items.RemoveAt(to);
@@ -36,7 +42,7 @@ public sealed partial class ExtensionListCommand
     }
 
     /// <summary>The GML names a removed entry takes out: the function itself, or every function of a file.</summary>
-    private static IEnumerable<string> CalledNames(object? entry) => entry switch
+    internal static IEnumerable<string> CalledNames(object? entry) => entry switch
     {
         GameMakerExtensionFunction f => f.Name?.Content is { Length: > 0 } n ? [n] : [],
         GameMakerExtensionFile file => file.Functions.SelectMany(CalledNames),

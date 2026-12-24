@@ -273,17 +273,17 @@ public sealed class ResourceListCommand : EditCommand
             if (caller is not null) throw new CodeUseException($"'{_name}' has a function that the code of '{caller.Name?.Content}' calls: change that code first, or allow risky actions in Settings > Advanced to delete it anyway.");
             if (LeavingScripts?.Count > 1) _force = true; // checked: the journal replays the delete without the group's list of leaving scripts
             (_scripts, _functions) = ([.. data.Scripts], [.. data.Functions ?? []]);
-            var used = ScriptCalls.UsedBy(own);
+            HashSet<GameMakerFunction> used = [.. ScriptCalls.UsedBy(own), .. _functions.Where(f => f?.Name?.Content is { } n && (n == _name || n == own.Name?.Content))];
             // The start and end script lists point at the code of a script; an entry left behind would name code that is no longer in the file.
             _inits = [.. new[] { data.GlobalInitScripts, data.GameEndScripts }.OfType<IList<GameMakerGlobalInit>>().Select(l => (l, new List<GameMakerGlobalInit>(l)))];
             foreach (var (live, _) in _inits)
                 foreach (var entry in live.Where(g => ReferenceEquals(g.Code, own)).ToList()) live.Remove(entry);
             Drop(data, own);
             foreach (var code in inner) Drop(data, code);
-            ScriptCalls.DropUnused(data, used);
             list.RemoveAt(_at);
             list.RemoveAll(s => s is GameMakerScript { Code: { } code } && inner.Contains(code));
             Sync(data, list);
+            ScriptCalls.DropUnused(data, used);
             return;
         }
         else if (_item is GameMakerSound { AudioFile: { } audio } sound
@@ -298,6 +298,10 @@ public sealed class ResourceListCommand : EditCommand
 
         list.RemoveAt(_at);
         Sync(data, list);
+        if (_item is not GameMakerExtension extension) return;
+        _functions = [.. data.Functions ?? []];
+        var gone = extension.Files.SelectMany(ExtensionListCommand.CalledNames).ToHashSet(StringComparer.Ordinal);
+        ScriptCalls.DropUnused(data, [.. _functions.Where(f => f?.Name?.Content is { } name && gone.Contains(name))]);
     }
 
     // Sounds of the main audio group keep the number of their entry next to the entry itself, and the library reads that number: it follows the list.

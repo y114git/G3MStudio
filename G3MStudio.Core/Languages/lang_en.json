@@ -515,7 +515,7 @@
     "deleteVariableBody": "No code uses this variable entry. Only the entry is removed. Undo brings it back until you save.",
     "deleteVariableUsed": "{name} is used by code in {count} places, so its entry stays:\n{places}\n\nRemove those uses first.",
     "deleteCodeTitle": "Delete {name} and leave the code that uses it?",
-    "deleteCode": "{reason}\n\nIf you delete it anyway, that code keeps pointing at something that no longer exists. The game can crash or act wrongly when the code runs. Undo brings everything back until you save.",
+    "deleteCode": "{reason}\n\nIf you delete it anyway, that code keeps pointing at something that no longer exists. The game can crash or act wrongly when the code runs, and it does not start at all while code still calls a deleted script. Undo brings everything back until you save.",
     "nameUnusual": "'{name}' is not a plain name (letters, digits and underscores, not starting with a digit). GML code cannot use it, and other tools may fail on it. Press the button again to use it anyway. Undo removes it until you save.",
     "nameTaken": "A resource or code entry named '{name}' exists already. With two of one name, the editor and delete reach only the first. Press the button again to use the name twice anyway. Undo removes it until you save.",
     "typeOne": {

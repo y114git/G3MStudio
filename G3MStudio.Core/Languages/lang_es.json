@@ -515,7 +515,7 @@
     "deleteVariableBody": "Ningún código usa esta entrada de variable. Solo se quita la entrada. Deshacer la devuelve hasta que guardes.",
     "deleteVariableUsed": "{name} se usa en el código en {count} lugares, así que su entrada se queda:\n{places}\n\nQuita primero esos usos.",
     "deleteCodeTitle": "¿Eliminar {name} y dejar el código que lo usa?",
-    "deleteCode": "{reason}\n\nSi lo eliminas igualmente, ese código seguirá apuntando a algo que ya no existe. El juego puede cerrarse o fallar al ejecutar ese código. Deshacer lo devuelve todo hasta que guardes.",
+    "deleteCode": "{reason}\n\nSi lo eliminas igualmente, ese código seguirá apuntando a algo que ya no existe. El juego puede cerrarse o fallar al ejecutar ese código, y no arranca mientras algún código siga llamando a un script eliminado. Deshacer lo devuelve todo hasta que guardes.",
     "nameUnusual": "'{name}' no es un nombre simple (letras, dígitos y guiones bajos, sin empezar por un dígito). El código GML no puede usarlo y otras herramientas pueden fallar. Pulsa el botón otra vez para usarlo igualmente. Deshacer lo quita hasta que guardes.",
     "nameTaken": "Ya existe un recurso o entrada de código llamado '{name}'. Con dos del mismo nombre, el editor y eliminar solo llegan al primero. Pulsa el botón otra vez para usar el nombre dos veces. Deshacer lo quita hasta que guardes.",
     "typeOne": {

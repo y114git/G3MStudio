@@ -213,14 +213,13 @@ public static partial class ScriptCalls
     /// <summary>What <see cref="DropUnused"/> has to look at after the entry changes or goes: every function its code names.</summary>
     internal static HashSet<GameMakerFunction> UsedBy(GameMakerCode code) => [.. code.Instructions.Select(i => i.ValueFunction).OfType<GameMakerFunction>()];
 
-    /// <summary>Removes the script functions of <paramref name="used"/> that no code entry holds and no code calls any more: the game stops at its start when it cannot find a function of the list.</summary>
+    /// <summary>Removes the functions of <paramref name="used"/> that nothing holds and no code calls any more: the game stops at its start when it cannot find a function of the list.</summary>
     internal static void DropUnused(GameMakerData data, HashSet<GameMakerFunction> used)
     {
         if (data.Functions is null) return;
-        used.RemoveWhere(f => f.Name?.Content?.StartsWith(FunctionPrefix, StringComparison.Ordinal) != true);
-        if (used.Count == 0) return;
-        var entries = data.Code.Select(c => c?.Name?.Content).ToHashSet(StringComparer.Ordinal);
-        used.RemoveWhere(f => entries.Contains(f.Name.Content));
+        // A call of a plain script names the script itself, not its code entry.
+        var held = data.Code.Select(c => c?.Name?.Content).Concat(data.Scripts.Select(s => s?.Name?.Content)).ToHashSet(StringComparer.Ordinal);
+        used.RemoveWhere(f => f?.Name?.Content is not { } name || held.Contains(name) || IsOther(data, name));
         if (used.Count == 0) return;
         used.ExceptWith(data.Code.SelectMany(c => c?.Instructions ?? []).Select(i => i.ValueFunction).OfType<GameMakerFunction>());
         foreach (var function in used) data.Functions.Remove(function);
