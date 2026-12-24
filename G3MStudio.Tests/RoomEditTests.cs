@@ -67,6 +67,70 @@ public sealed class RoomEditTests
     }
 
     [Fact]
+    public void TheFirstRoomListsItsInstancesForCreationAndUndoPutsTheListBack()
+    {
+        using var data = GameMakerData.CreateNew2026LTS();
+        RoomFormat.FitNewGame(data);
+        var history = new EditHistory(data);
+        history.Execute(new ResourceListCommand("objects", ResourceListCommand.New, "obj_a"));
+        history.Execute(new ResourceListCommand("rooms", ResourceListCommand.New, "room_b"));
+        foreach (var room in new[] { "room0", "room_b" })
+            history.Execute(new RoomLayerCommand(room, RoomLayerCommand.AddInstances, 0, "Instances"));
+        foreach (var room in new[] { "room0", "room0", "room_b" })
+            history.Execute(new RoomInstanceCommand(room, RoomInstanceCommand.Add, 0, objectName: "obj_a"));
+        var (first, second) = (data.Rooms[0], data.Rooms.ByName("room_b"));
+        uint[] ids = [.. first.GameObjects.Select(i => i.InstanceID)];
+        Assert.Equal(ids, Listed(first));
+        Assert.Empty(Listed(second)); // the runner reads the list of the first room only
+
+        history.Execute(new RoomCreationOrderCommand("room0", ids[1], 0));
+        Assert.Equal([ids[1], ids[0]], Listed(first));
+        history.Execute(new RoomInstanceCommand("room0", RoomInstanceCommand.Delete, ids[1]));
+        Assert.Equal([ids[0]], Listed(first));
+        history.Undo();
+        Assert.Equal([ids[1], ids[0]], Listed(first));
+        history.Undo();
+        Assert.Equal(ids, Listed(first));
+
+        // A game can list its instances in an order of its own: a move takes one of them and leaves the others as they were.
+        history.Execute(new RoomInstanceCommand("room0", RoomInstanceCommand.Add, 0, objectName: "obj_a"));
+        var last = first.GameObjects[^1].InstanceID;
+        first.InstanceCreationOrderIDs = new() { InstanceIDs = [ids[1], ids[0], last] };
+        history.Execute(new RoomCreationOrderCommand("room0", last, 0));
+        Assert.Equal([last, ids[1], ids[0]], Listed(first));
+        Assert.Equal(Listed(first), RoomFormat.CreationOrder(data, first));
+
+        history.Execute(new RoomOrderCommand(RoomOrderCommand.Add, "room_b"));
+        history.Execute(new RoomOrderCommand(RoomOrderCommand.Move, index: 1, to: 0));
+        Assert.Equal(second.GameObjects.Select(i => i.InstanceID), Listed(second));
+
+        // The order holds when the room stops being the first, and one set in a later room holds when that becomes the first.
+        Assert.Equal([last, ids[1], ids[0]], RoomFormat.CreationOrder(data, first));
+        history.Execute(new RoomCreationOrderCommand("room0", ids[0], 0));
+        history.Execute(new RoomOrderCommand(RoomOrderCommand.Move, index: 1, to: 0));
+        Assert.Equal([ids[0], last, ids[1]], RoomFormat.CreationOrder(data, first));
+        while (history.Position > 0) history.Undo();
+        Assert.Empty(Listed(first));
+
+        static uint[] Listed(GameMakerRoom room) => [.. room.InstanceCreationOrderIDs?.InstanceIDs ?? []];
+    }
+
+    [Fact]
+    public void ANewRoomHasTheShapeOfItsGameMakerVersion()
+    {
+        const GameMakerRoom.RoomEntryFlags layered = GameMakerRoom.RoomEntryFlags.IsGMS2 | GameMakerRoom.RoomEntryFlags.IsGMS2_3 | GameMakerRoom.RoomEntryFlags.IsGM2024_13;
+        using var data = GameMakerData.CreateNew2026LTS();
+        new ResourceListCommand("rooms", ResourceListCommand.New, "room_b").Apply(data);
+        Assert.Equal(layered, data.Rooms.ByName("room_b").Flags & layered);
+        Assert.Empty(data.Rooms.ByName("room_b").Backgrounds);
+
+        using var older = GameMakerData.CreateNew();
+        new ResourceListCommand("rooms", ResourceListCommand.New, "room_b").Apply(older);
+        Assert.Equal((GameMakerRoom.RoomEntryFlags)0, older.Rooms.ByName("room_b").Flags & layered);
+        Assert.Equal(8, older.Rooms.ByName("room_b").Backgrounds.Count);
+    }
+
+    [Fact]
     public async Task PathPointsAddMoveAndDeleteUndo()
     {
         var folder = Corpus.Folder;

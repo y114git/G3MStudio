@@ -36,8 +36,12 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
             try
             {
                 using (var data = G3MLib.DataFile.GameMakerData.CreateNew2026LTS())
-                await using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    RoomFormat.FitNewGame(data);
+                    await using var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None);
                     await G3MLib.DataFile.GameMakerIO.WriteAsync(stream, data);
+                }
+
                 File.Move(temp, path, true);
             }
             catch

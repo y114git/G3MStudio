@@ -59,7 +59,14 @@ public sealed class CreationOrderWindow : Window
         Refresh();
     }
 
-    private G3MLib.DataFile.GameMakerPointerList<GameMakerRoom.GameObject> Instances => _room.GameObjects;
+    private List<GameMakerRoom.GameObject> Instances
+    {
+        get
+        {
+            var byId = _room.GameObjects.Where(o => o is not null).ToLookup(o => o.InstanceID);
+            return [.. RoomFormat.CreationOrder(_workspace.Data, _room).Distinct().SelectMany(id => byId[id])];
+        }
+    }
 
     private void Refresh()
     {

@@ -47,6 +47,9 @@ public abstract class EditCommand
 
     public abstract void Revert(GameMakerData data);
 
+    /// <summary>What <see cref="RoomFormat.ListFirstInstances"/> changed after this edit, for undo; the history keeps it here.</summary>
+    internal (GameMakerRoom Room, GameMakerRoom.InstanceIDList? Before)? ListedInstances { get; set; }
+
     /// <summary>Every kind a command class writes to the journal, found from the classes' Name constants.</summary>
     public static IReadOnlyList<string> Kinds { get; } =
     [

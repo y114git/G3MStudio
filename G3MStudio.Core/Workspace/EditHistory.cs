@@ -25,6 +25,7 @@ public sealed partial class EditHistory(GameMakerData data)
     /// <summary>Records a command that was applied already (by <see cref="Workspace.EditInBackground"/>, which applies off the calling thread).</summary>
     internal void Commit(EditCommand command)
     {
+        command.ListedInstances = RoomFormat.ListFirstInstances(data);
         if (_saved > Position) _saved = -1;
         _items.RemoveRange(Position, _items.Count - Position);
         _bytes -= _sizes.Skip(Position).Sum();
@@ -42,6 +43,7 @@ public sealed partial class EditHistory(GameMakerData data)
         ThrowIfFrozen();
         if (Position == 0) throw new InvalidOperationException("Nothing to undo.");
         var command = _items[Position - 1];
+        if (command.ListedInstances is { } listed) listed.Room.InstanceCreationOrderIDs = listed.Before ?? new();
         command.Revert(data);
         Position--;
         Notify("undo", command);
@@ -53,6 +55,7 @@ public sealed partial class EditHistory(GameMakerData data)
         if (Position == _items.Count) throw new InvalidOperationException("Nothing to redo.");
         var command = _items[Position];
         command.Apply(data);
+        command.ListedInstances = RoomFormat.ListFirstInstances(data);
         Position++;
         Notify("redo", command);
     }

@@ -516,6 +516,98 @@ public sealed class ScriptNamingTests
         Assert.Equal([("scripts", "tools"), ("objects", "gml_Script_helper")], BulkResources.WithoutInner(again, [("scripts", "tools"), ("scripts", "gml_Script_helper"), ("objects", "gml_Script_helper")]));
     }
 
+    // The game stops at its start with "Unable to find function" for every entry of the function list that nothing defines.
+    [Theory]
+    [InlineData(true)] // the call goes first, then the script
+    [InlineData(false)] // the script is deleted by force, then the call goes
+    public void ADeletedScriptLeavesNoEntryInTheFunctionListOnceNothingCallsIt(bool callGoesFirst)
+    {
+        using var data = TestData.Create();
+        ResourceTemplates.New(data, "scripts", "range", global: false).Apply(data);
+        new EditCodeCommand("gml_Script_range", "return argument0 * 2;").Apply(data);
+        ResourceTemplates.New(data, "scripts", "caller", global: true).Apply(data);
+        new EditCodeCommand("gml_GlobalScript_caller", "global.a = range(5);").Apply(data);
+        var delete = new ResourceListCommand("scripts", ResourceListCommand.Delete, "range", force: true);
+        var edit = new EditCodeCommand("gml_GlobalScript_caller", "global.a = 5;");
+        EditCommand[] steps = callGoesFirst ? [edit, delete] : [delete, edit];
+        var before = Listed();
+        Assert.Contains("range", before);
+        steps[0].Apply(data);
+        Assert.Contains("range", Listed()); // the script, or the call of it, still needs the entry
+        steps[1].Apply(data);
+        Assert.DoesNotContain("range", Listed());
+        steps[1].Revert(data);
+        steps[0].Revert(data);
+        Assert.Equal(before, Listed());
+
+        string[] Listed() => [.. data.Functions.Select(f => f.Name.Content ?? "")];
+    }
+
+    [Fact]
+    public void RepairTakesFunctionsOutOfTheListThatNothingDefinesOrCalls()
+    {
+        using var data = WithTools();
+        ResourceTemplates.New(data, "scripts", "caller", global: true).Apply(data);
+        new EditCodeCommand("gml_GlobalScript_caller", "global.a = helper(1);").Apply(data);
+        var before = data.Functions.Select(f => f.Name.Content).ToList();
+        data.Functions.EnsureDefined("range", data.Strings); // left behind by an older version
+        data.Functions.EnsureDefined("show_debug_message", data.Strings); // the runner has it
+        var repair = new RepairDataCommand();
+        repair.Apply(data);
+        Assert.Contains(repair.Repairs, r => r.Contains("removed 1 functions", StringComparison.Ordinal));
+        Assert.Equal([.. before, "show_debug_message"], data.Functions.Select(f => f.Name.Content));
+        repair.Revert(data);
+        Assert.Contains(data.Functions, f => f.Name.Content == "range");
+    }
+
+    // Without a script entry the game stops at its start, and a copy that calls the functions of the source changes with it.
+    [Theory]
+    [InlineData("objects", "obj_a", "gml_Object_obj_a_Create_0", "gml_Object_obj_b_Create_0", "obj_b")]
+    [InlineData("scripts", "scr_a", "gml_Script_scr_a", "gml_Script_scr_b", "scr_b")]
+    public void ADuplicateOwnsTheFunctionsInsideItsCode(string type, string source, string entry, string copiedEntry, string copy)
+    {
+        using var data = TestData.Create();
+        ResourceTemplates.New(data, type, source, global: false).Apply(data);
+        if (type == "objects") new ObjectEventCommand(source, ObjectEventCommand.Add, 0, 0).Apply(data);
+        new EditCodeCommand(entry, "twice = function(a) { return a * 2; };\nglobal.a = twice(4);").Apply(data);
+        data.Functions.EnsureDefined("other_" + source, data.Strings); // only looks like a part of the source
+        var before = State();
+        var duplicate = ResourceDuplicate.Build(type, source, copy);
+        duplicate.Apply(data);
+
+        var code = data.Code.ByName(copiedEntry);
+        var inner = Assert.Single(code.ChildEntries);
+        Assert.Single(data.Scripts, s => s.Code == inner && s.Name.Content == inner.Name.Content);
+        Assert.Contains(code.Instructions, i => i.ValueFunction?.Name.Content == inner.Name.Content);
+        Assert.DoesNotContain(code.Instructions, i => i.ValueFunction is { } f && data.Code.ByName(entry).ChildEntries.Any(c => c.Name.Content == f.Name.Content));
+        Assert.DoesNotContain(data.Functions, f => f.Name.Content == "other_" + copy);
+        duplicate.Revert(data);
+        Assert.Equal(before, State());
+
+        string[] State() => [.. data.Functions.Select(f => f.Name.Content ?? ""), .. data.Scripts.Select(x => x.Name.Content ?? ""), .. data.Code.Select(c => c.Name.Content ?? "")];
+    }
+
+    [Fact]
+    public void ADuplicateKeepsUsingAFunctionOfAnotherCodeOfTheSameShape()
+    {
+        using var data = TestData.Create();
+        ResourceTemplates.New(data, "scripts", "zed", global: true).Apply(data);
+        new EditCodeCommand("gml_GlobalScript_zed", "function zed(a) { return a; }").Apply(data);
+        ResourceTemplates.New(data, "scripts", "tools", global: true).Apply(data);
+        new EditCodeCommand("gml_GlobalScript_tools", "global.f = zed;\nfunction helper(a) { return a * 2; }").Apply(data);
+        ResourceTemplates.New(data, "objects", "obj_a", global: false).Apply(data);
+        new ObjectEventCommand("obj_a", ObjectEventCommand.Add, 0, 0).Apply(data);
+        new EditCodeCommand("gml_Object_obj_a_Create_0", "global.f = helper;\nfunction twice(a) { return a * 2; }").Apply(data);
+        Assert.Equal(data.Code.ByName("gml_GlobalScript_tools").Instructions.Count, data.Code.ByName("gml_Object_obj_a_Create_0").Instructions.Count);
+
+        ResourceDuplicate.Build("objects", "obj_a", "obj_b").Apply(data);
+        var copy = data.Code.ByName("gml_Object_obj_b_Create_0");
+        string?[] used = [.. copy.Instructions.Where(i => i.ValueFunction is not null).Select(i => i.ValueFunction.Name.Content)];
+        Assert.Contains("gml_Script_helper", used);
+        Assert.Contains(Assert.Single(copy.ChildEntries).Name.Content, used);
+        Assert.DoesNotContain(data.Code.ByName("gml_Object_obj_a_Create_0").ChildEntries[0].Name.Content, used);
+    }
+
     [Theory]
     [InlineData("tools", "caller")]
     [InlineData("caller", "tools")]

@@ -16,6 +16,7 @@ public sealed class CloneResourceCommand(string type, string source, string copy
     private EditCommand? _script;
     private List<GameMakerString> _strings = [];
     private List<GameMakerVariable> _variables = [];
+    private List<GameMakerScript> _scripts = [];
 
     public override string Kind => Name;
 
@@ -41,9 +42,13 @@ public sealed class CloneResourceCommand(string type, string source, string copy
             return;
         }
 
+        var old = (data.Code ?? []).Concat<object>(data.Functions ?? []).ToHashSet(ReferenceEqualityComparer.Instance);
         try
         {
             _clone = ResourceCloneService.Clone(data, from, copy);
+            if (data.Code is null || data.Functions is null) return; // a file without code
+            foreach (var added in data.Code.Where(c => !old.Contains(c) && c.ChildEntries.Count > 0).ToList()) OwnFunctions(data, added);
+            ScriptCalls.DropUnused(data, [.. data.Functions.Where(f => !old.Contains(f))]);
         }
         catch (Exception e) when (e is RenameException or NotSupportedException)
         {
@@ -51,8 +56,29 @@ public sealed class CloneResourceCommand(string type, string source, string copy
         }
     }
 
+    // G3MLib 1.1.10 copies the functions inside the code but leaves the copy calling those of the source, and gives them no script entry, without which the game stops at its start.
+    private void OwnFunctions(GameMakerData data, GameMakerCode code)
+    {
+        var from = code.Instructions.Where(i => i.Kind != GameMakerInstruction.Opcode.Call && i.ValueFunction is not null).Select(i => data.Code.ByName(i.ValueFunction.Name.Content ?? "")?.ParentEntry)
+            .FirstOrDefault(p => p is not null && p != code && p.Instructions.Select(i => i.ValueFunction).SequenceEqual(code.Instructions.Select(i => i.ValueFunction)));
+        if (from is null) return;
+        var names = new Dictionary<string, GameMakerFunction>(StringComparer.Ordinal);
+        foreach (var (theirs, ours) in from.ChildEntries.Zip(code.ChildEntries))
+        {
+            if (theirs.Name.Content is { } name && data.Functions.ByName(ours.Name.Content ?? "") is { } function) names[name] = function;
+            if (data.Scripts.FirstOrDefault(s => s?.Code == theirs) is not { } script || data.Scripts.Any(s => s?.Code == ours)) continue;
+            _scripts.Add(new GameMakerScript { Name = ours.Name, Code = ours, IsConstructor = script.IsConstructor });
+            data.Scripts.Add(_scripts[^1]);
+        }
+
+        foreach (var instruction in code.ChildEntries.Prepend(code).SelectMany(c => c.Instructions))
+            if (instruction.ValueFunction?.Name?.Content is { } called && names.TryGetValue(called, out var own)) instruction.ValueFunction = own;
+    }
+
     public override void Revert(GameMakerData data)
     {
+        foreach (var added in _scripts) data.Scripts.Remove(added);
+        _scripts = [];
         _script?.Revert(data);
         _script = null;
         foreach (var added in _strings) data.Strings.Remove(added);

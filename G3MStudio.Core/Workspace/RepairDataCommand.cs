@@ -54,6 +54,9 @@ public sealed class RepairDataCommand : EditCommand
             if (_compiled.Count > scripts) repairs.Add($"compiled {_compiled.Count - scripts} code entries again that call a function made after them");
             var calls = ScriptCalls.Relink(data).Count;
             if (calls > 0) repairs.Add($"pointed {calls} calls at the function of a global script instead of the script itself");
+            var functions = data.Functions?.Count ?? 0;
+            ScriptCalls.DropUnused(data, [.. data.Functions ?? []]);
+            if (data.Functions?.Count < functions) repairs.Add($"removed {functions - data.Functions.Count} functions from the function list that no longer exist and nothing calls");
             var locals = DataRepair.RestoreMissingCodeLocals(data);
             if (locals > 0) repairs.Add($"added code locals to {locals} code entries");
             var counters = (data.VarCount1, data.VarCount2, data.MaxLocalVarCount);
