@@ -560,6 +560,54 @@ public sealed class ScriptNamingTests
         Assert.Contains(data.Functions, f => f.Name.Content == "range");
     }
 
+    // Without a script entry the game stops at its start, and a copy that calls the functions of the source changes with it.
+    [Theory]
+    [InlineData("objects", "obj_a", "gml_Object_obj_a_Create_0", "gml_Object_obj_b_Create_0", "obj_b")]
+    [InlineData("scripts", "scr_a", "gml_Script_scr_a", "gml_Script_scr_b", "scr_b")]
+    public void ADuplicateOwnsTheFunctionsInsideItsCode(string type, string source, string entry, string copiedEntry, string copy)
+    {
+        using var data = TestData.Create();
+        ResourceTemplates.New(data, type, source, global: false).Apply(data);
+        if (type == "objects") new ObjectEventCommand(source, ObjectEventCommand.Add, 0, 0).Apply(data);
+        new EditCodeCommand(entry, "twice = function(a) { return a * 2; };\nglobal.a = twice(4);").Apply(data);
+        data.Functions.EnsureDefined("other_" + source, data.Strings); // only looks like a part of the source
+        var before = State();
+        var duplicate = ResourceDuplicate.Build(type, source, copy);
+        duplicate.Apply(data);
+
+        var code = data.Code.ByName(copiedEntry);
+        var inner = Assert.Single(code.ChildEntries);
+        Assert.Single(data.Scripts, s => s.Code == inner && s.Name.Content == inner.Name.Content);
+        Assert.Contains(code.Instructions, i => i.ValueFunction?.Name.Content == inner.Name.Content);
+        Assert.DoesNotContain(code.Instructions, i => i.ValueFunction is { } f && data.Code.ByName(entry).ChildEntries.Any(c => c.Name.Content == f.Name.Content));
+        Assert.DoesNotContain(data.Functions, f => f.Name.Content == "other_" + copy);
+        duplicate.Revert(data);
+        Assert.Equal(before, State());
+
+        string[] State() => [.. data.Functions.Select(f => f.Name.Content ?? ""), .. data.Scripts.Select(x => x.Name.Content ?? ""), .. data.Code.Select(c => c.Name.Content ?? "")];
+    }
+
+    [Fact]
+    public void ADuplicateKeepsUsingAFunctionOfAnotherCodeOfTheSameShape()
+    {
+        using var data = TestData.Create();
+        ResourceTemplates.New(data, "scripts", "zed", global: true).Apply(data);
+        new EditCodeCommand("gml_GlobalScript_zed", "function zed(a) { return a; }").Apply(data);
+        ResourceTemplates.New(data, "scripts", "tools", global: true).Apply(data);
+        new EditCodeCommand("gml_GlobalScript_tools", "global.f = zed;\nfunction helper(a) { return a * 2; }").Apply(data);
+        ResourceTemplates.New(data, "objects", "obj_a", global: false).Apply(data);
+        new ObjectEventCommand("obj_a", ObjectEventCommand.Add, 0, 0).Apply(data);
+        new EditCodeCommand("gml_Object_obj_a_Create_0", "global.f = helper;\nfunction twice(a) { return a * 2; }").Apply(data);
+        Assert.Equal(data.Code.ByName("gml_GlobalScript_tools").Instructions.Count, data.Code.ByName("gml_Object_obj_a_Create_0").Instructions.Count);
+
+        ResourceDuplicate.Build("objects", "obj_a", "obj_b").Apply(data);
+        var copy = data.Code.ByName("gml_Object_obj_b_Create_0");
+        string?[] used = [.. copy.Instructions.Where(i => i.ValueFunction is not null).Select(i => i.ValueFunction.Name.Content)];
+        Assert.Contains("gml_Script_helper", used);
+        Assert.Contains(Assert.Single(copy.ChildEntries).Name.Content, used);
+        Assert.DoesNotContain(data.Code.ByName("gml_Object_obj_a_Create_0").ChildEntries[0].Name.Content, used);
+    }
+
     [Theory]
     [InlineData("tools", "caller")]
     [InlineData("caller", "tools")]

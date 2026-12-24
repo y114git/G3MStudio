@@ -95,6 +95,8 @@ public sealed class OddFileSweepTests
         foreach (var type in ResourceListCommand.Creatable) yield return new ResourceListCommand(type, ResourceListCommand.New, "new_" + type);
         foreach (var type in ResourceTypes.All.Where(t => ResourceListCommand.Deletable.Contains(t.Key)))
             if (type.Items(data)?.FirstOrDefault(i => ResourceTypes.NameOf(i).Length > 0) is { } first) yield return new ResourceListCommand(type.Key, ResourceListCommand.Delete, ResourceTypes.NameOf(first));
+        foreach (var type in ResourceTypes.All.Where(t => ResourceDuplicate.All.Contains(t.Key)))
+            if (type.Items(data)?.Select(ResourceTypes.NameOf).FirstOrDefault(n => n.Length > 0) is { } source) yield return ResourceDuplicate.Build(type.Key, source, "copy_" + type.Key);
         if (data.GameObjects?.Select(o => o?.Name?.Content).FirstOrDefault(n => n is not null) is { } owner)
         {
             yield return new ObjectEventCommand(owner, ObjectEventCommand.Add, (uint)EventType.Destroy, 0);
