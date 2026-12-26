@@ -89,7 +89,7 @@ public sealed partial class UtmtProjectImporter
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
         {
-            // A project whose scripts are not all in its folder can still be converted.
+            // The project can still be looked at, but without a hash its scripts never run.
             scripts = [.. Strings(root, "PreImportScripts"), .. Strings(root, "PreAssetImportScripts"), .. Strings(root, "PostImportScripts")];
         }
 

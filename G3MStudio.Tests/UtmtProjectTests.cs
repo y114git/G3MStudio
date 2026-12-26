@@ -290,6 +290,9 @@ public sealed class UtmtProjectTests
         Assert.False(File.Exists(session.Output));
         await Assert.ThrowsAsync<UtmtImportException>(() => f.Importer.ImportAsync(new(f.Main, f.BaseFile, f.Out, false, true, ScriptHash: consent), cancellationToken: Token));
         Assert.False(Directory.Exists(f.Out));
+        await Assert.ThrowsAsync<UtmtImportException>(() => f.Importer.ImportAsync(new(f.Main, f.BaseFile, f.Out, false, true), cancellationToken: Token));
+        await f.Importer.ImportAsync(new(f.Main, f.BaseFile, f.Out, false, true, ScriptHash: UtmtProjectImporter.Inspect(f.Main).ScriptHash), cancellationToken: Token);
+        await File.WriteAllTextAsync(script, "// the files are free again", Token);
         manifest["Patches"] = new JsonArray(new JsonObject { ["PatchPath"] = "../outside.gmpatch" });
         await File.WriteAllTextAsync(f.Main, manifest.ToJsonString(), Token);
         Assert.NotNull(UtmtProjectImporter.Inspect(f.Main).ScriptHash); // files outside the folder do not turn the check off

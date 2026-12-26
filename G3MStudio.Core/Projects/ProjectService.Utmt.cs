@@ -100,12 +100,7 @@ public sealed partial class ProjectService
             var save = Directory.CreateDirectory(Path.Combine(scratch, "save")).FullName;
             using var data = await GameMakerIO.ReadAsync(source, NoProgress.Instance, cancellationToken);
             var baseline = ProjectLink.UtmtAssets(data).Keys.ToArray();
-            if (scriptHash is not null)
-            {
-                // The scripts run from the folder: held open with the files that name them, they cannot change between this check and their run.
-                foreach (var file in files.Protected) held.Add(new FileStream(UtmtFolder.Under(record.Folder, file), FileMode.Open, FileAccess.Read, FileShare.Read));
-                if (UtmtFolder.Read(record.ProjectFile).Consent != scriptHash) throw new InvalidOperationException(Localizer.Current["utmtText.consent"]);
-            }
+            if (scriptHash is not null) UtmtFolder.HoldScripts(record.ProjectFile, scriptHash, held);
 
             // Sounds of the audio groups are read beside the original, or beside the output when the original is gone.
             var context = await UtmtProjectImporter.ApplyAsync(data, File.Exists(record.Original.Path) ? record.Original.Path : output, save, record.ProjectFile, scriptHash is not null, cancellationToken);

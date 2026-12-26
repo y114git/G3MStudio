@@ -38,13 +38,15 @@ public sealed partial class UtmtProjectImporter(ProjectService projects, IReadOn
         var dataFile = Path.Combine(destination, "build", Path.GetFileName(baseFile));
         var scratch = Directory.CreateTempSubdirectory("g3mstudio-utmt-").FullName;
         var id = Guid.NewGuid().ToString("N")[..8];
+        List<FileStream> held = [];
         try
         {
             stage?.Report("read");
             using var data = await GameMakerIO.ReadAsync(baseFile, NoProgress.Instance, cancellationToken);
             stage?.Report("import");
-            if (request.ScriptHash is not null && Inspect(info.MainFile).ScriptHash != request.ScriptHash) throw new UtmtImportException(Localizer.Current["utmtText.consent"]);
-            var context = await ApplyAsync(data, baseFile, scratch, info.MainFile, request.RunScripts, cancellationToken);
+            var scripts = request.RunScripts && info.Scripts.Count > 0;
+            if (scripts) UtmtFolder.HoldScripts(info.MainFile, request.ScriptHash, held);
+            var context = await ApplyAsync(data, baseFile, scratch, info.MainFile, scripts, cancellationToken);
             stage?.Report("write");
             await WriteBuildAsync(data, dataFile, scratch, cancellationToken);
             stage?.Report("export");
@@ -72,6 +74,7 @@ public sealed partial class UtmtProjectImporter(ProjectService projects, IReadOn
         }
         finally
         {
+            foreach (var file in held) await file.DisposeAsync();
             CopyPackage.TryDelete(scratch);
         }
     }
