@@ -64,10 +64,13 @@ internal sealed class UtmtFolder
 
     internal static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
+    // Editors and Git work in the folder too: looking at a file must not make their save fail. A file read half written is read again, as its stamp changes when it is done.
+    private static FileStream OpenShared(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+
     internal static string? HashOf(string path)
     {
         if (!File.Exists(path)) return null;
-        using var stream = File.OpenRead(path);
+        using var stream = OpenShared(path);
         return Convert.ToHexString(SHA256.HashData(stream));
     }
 
@@ -257,7 +260,8 @@ internal sealed class UtmtFolder
     {
         try
         {
-            return JsonNode.Parse(File.ReadAllText(file), documentOptions: Lenient) as JsonObject ?? throw Unsafe(file);
+            using var reader = new StreamReader(OpenShared(file));
+            return JsonNode.Parse(reader.ReadToEnd(), documentOptions: Lenient) as JsonObject ?? throw Unsafe(file);
         }
         catch (JsonException)
         {

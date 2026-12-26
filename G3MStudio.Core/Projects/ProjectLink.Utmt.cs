@@ -184,7 +184,7 @@ public sealed partial class ProjectLink
     private bool ReadsOnlyAssets()
     {
         try { return ReadFolder() is { Consent: null, WritesFiles: false }; }
-        catch (InvalidOperationException) { return false; } // the reload that is offered instead names the file
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException) { return false; } // the reload that is offered instead names the file
     }
 
     // Replaced, never changed: the window reads them while a write runs.
