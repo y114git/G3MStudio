@@ -151,7 +151,7 @@ public static class AssetNumbersApply
     {
         try
         {
-            using (workspace.Lock.Read()) return CodeText.Decompile(workspace.Data, entry, context);
+            using (workspace.Lock.Read()) return CodeText.Read(workspace, entry, context);
         }
         catch (Exception e) when (e is InvalidOperationException or ArgumentException or NullReferenceException or IndexOutOfRangeException)
         {

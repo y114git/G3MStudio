@@ -74,16 +74,15 @@ public sealed partial class ProjectService(UserData userData, SettingsStore? set
         Registry.Put(link.Record with { Archived = true });
     }
 
-    /// <summary>Turns the project off at once and deletes its folder and snapshots in the background.</summary>
+    /// <summary>Turns the project off at once and deletes its folder and snapshots in the background. Of a UTMT project only what Studio keeps about it goes.</summary>
     public async Task DisableAndDeleteAsync(Workspace.Workspace workspace)
     {
         if (workspace.Project is not { } link) return;
-        link.Record.RequireStudio();
         workspace.Project = null;
         // The record goes last: a folder a program still holds fails here with the project still listed, and a retry finishes the job.
         await ProjectLink.WhenFree(() => Task.Run(() =>
         {
-            SnapshotFiles.Delete(link.Folder);
+            if (!link.IsUtmt) SnapshotFiles.Delete(link.Folder); // a UTMT project folder is the user's, also outside Studio
             SnapshotFiles.Delete(_userData.Combine("projects", link.Record.Id));
             return 0;
         }), CancellationToken.None);

@@ -9,7 +9,7 @@ public sealed partial class ProjectService
 {
     public static string? UtmtScriptHash(string project) => UtmtFolder.Read(UtmtProjectImporter.Detect(project) ?? throw UtmtFolder.Unsafe(project)).Consent;
 
-    public async Task<ProjectRecord> CreateUtmtAsync(string folder, string name, string original, string output, bool replaceOriginal = false, CancellationToken cancellationToken = default)
+    public async Task<ProjectRecord> CreateUtmtAsync(string folder, string name, string original, string output, bool overwrite = false, CancellationToken cancellationToken = default)
     {
         folder = Path.GetFullPath(folder);
         if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) throw UtmtFolder.Unsafe(folder);
@@ -26,20 +26,34 @@ public sealed partial class ProjectService
             }
             finally { CopyPackage.TryDelete(temp.FullName); }
         }
-        return await KeepUtmtAsync(main, original, output, replaceOriginal: replaceOriginal, cancellationToken: cancellationToken);
+        try
+        {
+            return await KeepUtmtAsync(main, original, output, overwrite: overwrite, cancellationToken: cancellationToken);
+        }
+        catch
+        {
+            if (FindUtmt(main) is not null) throw; // the data file is written and the project can be opened again
+            FileCleanup.TryDeleteFile(main);
+            if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+            throw;
+        }
     }
 
-    public async Task<ProjectRecord> KeepUtmtAsync(string project, string original, string output, string? scriptHash = null, bool replaceOriginal = false, CancellationToken cancellationToken = default)
+    /// <summary>The project this computer already works with in place, or null.</summary>
+    public ProjectRecord? FindUtmt(string main) => Registry.Projects.SingleOrDefault(p => p.UtmtMain is not null && PathRules.Same(p.ProjectFile, main));
+
+    /// <summary>Works with a UTMT project where it is: builds <paramref name="output"/> from <paramref name="original"/> and the folder. An output that exists is replaced (with a backup) only with <paramref name="overwrite"/>.</summary>
+    public async Task<ProjectRecord> KeepUtmtAsync(string project, string original, string output, string? scriptHash = null, bool overwrite = false, CancellationToken cancellationToken = default)
     {
         var info = UtmtProjectImporter.Inspect(project, allowEmpty: true);
         output = Path.GetFullPath(output);
-        var existing = Registry.Projects.SingleOrDefault(p => p.UtmtMain is not null && PathRules.Same(p.ProjectFile, info.MainFile));
+        var existing = FindUtmt(info.MainFile);
         if (Registry.FindByPath(output) is { } owner && owner.Id != existing?.Id) throw UtmtFolder.Unsafe(output);
         if (existing is not null)
         {
             if (!PathRules.Same(existing.Synced.Path, output) || !PathRules.Same(existing.Original.Path, original)) throw UtmtFolder.Unsafe(output);
             // Building over a data file that is there would lose edits only it has.
-            if (File.Exists(output) && (ProjectLink.HasUtmtState(_userData, existing) || !replaceOriginal))
+            if (File.Exists(output) && (ProjectLink.HasUtmtState(_userData, existing) || !overwrite))
             {
                 var reopen = existing with { Archived = false };
                 Registry.Put(reopen);
@@ -48,25 +62,34 @@ public sealed partial class ProjectService
             return await BuildUtmtAsync(existing, output, scriptHash, cancellationToken);
         }
 
-        if (File.Exists(output) && !(replaceOriginal && PathRules.Same(original, output))) throw UtmtFolder.Unsafe(output);
+        if (File.Exists(output) && !overwrite) throw UtmtFolder.Unsafe(output);
         var identity = await DataFileIdentity.ComputeAsync(original, cancellationToken);
         var record = new ProjectRecord(Guid.NewGuid().ToString("N"), info.Name, info.Folder, identity, identity with { Path = output }, Settings.Current.Project, UtmtMain: Path.GetFileName(info.MainFile));
         ValidateUtmt(record, output);
-        using (var data = await GameMakerIO.ReadAsync(original, NoProgress.Instance, cancellationToken))
-            await Task.Run(() => KeepOriginal(record.Id, original, data), cancellationToken);
-        return await BuildUtmtAsync(record, output, scriptHash, cancellationToken);
+        try
+        {
+            using (var data = await GameMakerIO.ReadAsync(original, NoProgress.Instance, cancellationToken))
+                await Task.Run(() => KeepOriginal(record.Id, original, data), cancellationToken);
+            return await BuildUtmtAsync(record, output, scriptHash, cancellationToken);
+        }
+        catch
+        {
+            if (Registry.Get(record.Id) is null) ForgetOriginal(record.Id); // with a record the output is already replaced, and opening the project again builds on the kept original
+            throw;
+        }
     }
 
     internal static void ValidateUtmt(ProjectRecord record, string output)
     {
         if (record.Delta || record.UtmtMain is not { Length: > 0 } main || Path.GetFileName(main) != main || !Guid.TryParseExact(record.Id, "N", out _)) throw UtmtFolder.Unsafe(record.Folder);
-        if (output.StartsWith(Path.TrimEndingDirectorySeparator(record.Folder) + Path.DirectorySeparatorChar, PathRules.Comparison)) throw UtmtFolder.Unsafe(output);
+        if (output.StartsWith(UtmtFolder.Prefix(record.Folder), PathRules.Comparison)) throw UtmtFolder.Unsafe(output);
     }
 
     internal async Task<ProjectRecord> BuildUtmtAsync(ProjectRecord record, string output, string? scriptHash, CancellationToken cancellationToken)
     {
         ValidateUtmt(record, output);
         var scratch = Directory.CreateTempSubdirectory().FullName;
+        List<FileStream> scripts = [];
         try
         {
             var files = await Task.Run(() => UtmtFolder.Read(record.ProjectFile), cancellationToken);
@@ -75,7 +98,15 @@ public sealed partial class ProjectService
             var save = Directory.CreateDirectory(Path.Combine(scratch, "save")).FullName;
             using var data = await GameMakerIO.ReadAsync(source, NoProgress.Instance, cancellationToken);
             var baseline = ProjectLink.UtmtAssets(data).Keys.ToArray();
-            var context = await UtmtProjectImporter.ApplyAsync(data, record.Original.Path, save, record.ProjectFile, scriptHash is not null, cancellationToken);
+            if (scriptHash is not null)
+            {
+                // The scripts run from the folder: held open, they cannot change between this check and their run.
+                foreach (var script in files.Scripts) scripts.Add(new FileStream(UtmtFolder.Under(record.Folder, script), FileMode.Open, FileAccess.Read, FileShare.Read));
+                if (UtmtFolder.Read(record.ProjectFile).Consent != scriptHash) throw new InvalidOperationException(Localizer.Current["utmtText.consent"]);
+            }
+
+            // Sounds of the audio groups are read beside the original, or beside the output when the original's folder is gone.
+            var context = await UtmtProjectImporter.ApplyAsync(data, Directory.Exists(Path.GetDirectoryName(record.Original.Path)) ? record.Original.Path : output, save, record.ProjectFile, scriptHash is not null, cancellationToken);
             if (UtmtFolder.Read(record.ProjectFile).Hashes is var now && (now.Count != files.Hashes.Count || now.Except(files.Hashes).Any())) throw new IOException(Localizer.Current["utmtText.conflict"]);
             var folder = Directory.CreateDirectory(UtmtFolder.Parent(output)).FullName;
             List<SidecarWrite> sidecars = [];
@@ -87,8 +118,21 @@ public sealed partial class ProjectService
                 Directory.CreateDirectory(UtmtFolder.Parent(target));
                 sidecars.Add(new(target, temp => File.Copy(file, temp)));
             }
-            var result = await new SavePipeline(_userData).SaveAsync(data, output, sidecars: sidecars, cancellationToken: cancellationToken);
-            if (!result.Saved) throw new IOException(result.Message);
+            // Listed before the data file is replaced, so a failure after that leaves a project that can be opened again.
+            var added = Registry.Get(record.Id) is null;
+            if (added) Registry.Put(record);
+            var saved = false;
+            try
+            {
+                var result = await new SavePipeline(_userData).SaveAsync(data, output, sidecars: sidecars, cancellationToken: cancellationToken);
+                saved = result.Saved;
+                if (!saved) throw new IOException(result.Message);
+            }
+            finally
+            {
+                if (added && !saved) Registry.Remove(record.Id);
+            }
+
             using var built = await GameMakerIO.ReadAsync(output, NoProgress.Instance, CancellationToken.None);
             var next = record with { Synced = await DataFileIdentity.ComputeAsync(output, CancellationToken.None), Archived = false, Writing = false };
             var sources = new Dictionary<string, string>();
@@ -98,6 +142,10 @@ public sealed partial class ProjectService
             Registry.Put(next);
             return next;
         }
-        finally { CopyPackage.TryDelete(scratch); }
+        finally
+        {
+            foreach (var script in scripts) await script.DisposeAsync();
+            CopyPackage.TryDelete(scratch);
+        }
     }
 }

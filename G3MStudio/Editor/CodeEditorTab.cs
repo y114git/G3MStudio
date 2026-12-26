@@ -397,13 +397,12 @@ public sealed partial class CodeEditorTab : DockPanel
         using (_workspace.Lock.Read())
         {
             var data = _workspace.Data;
-            var context = _workspace.DecompileContext();
             var code = data.Code.ByName(Entry);
             var parentName = code?.ParentEntry?.Name?.Content;
             // A function inside another entry has no GML of its own: the assembly is shown with an explanation, not a failed decompile.
             if (code is { ParentEntry: { } parent } && !ShowAssembly) return new CodeLoad(CodeText.Disassemble(data, Entry), CodeMode.Assembly, null, parentName, CodeChild.Of(code, parent));
             if (ShowAssembly) return new CodeLoad(CodeText.Disassemble(data, Entry), CodeMode.Assembly, null, parentName);
-            return CodeLoader.Load(() => CodeText.Decompile(data, Entry, context), () => CodeText.Disassemble(data, Entry), parentName);
+            return CodeLoader.Load(() => CodeText.Read(_workspace, Entry), () => CodeText.Disassemble(data, Entry), parentName);
         }
     }
 

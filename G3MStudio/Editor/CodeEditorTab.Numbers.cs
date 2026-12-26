@@ -60,7 +60,7 @@ public sealed partial class CodeEditorTab
     /// <summary>For the Auto setting: the text of a freshly decompiled entry with its asset numbers written as names. It is not an edit, so the entry stays unchanged until the user edits it.</summary>
     private CodeLoad WithAssetNames(CodeLoad load)
     {
-        if (EditorOptions.AssetNumbers != G3MStudio.Core.Settings.AssetNumberMode.Auto || load.Mode != CodeMode.Decompiled) return load;
+        if (EditorOptions.AssetNumbers != G3MStudio.Core.Settings.AssetNumberMode.Auto || load.Mode != CodeMode.Decompiled || _workspace.Project?.GetCodeSource(Entry) is not null) return load; // a text of the user stays as it was typed
         var edits = AssetNumbersIn(load.Text);
         return edits.Count == 0 ? load : load with { Text = AssetNumberReplacer.Apply(load.Text, edits) };
     }

@@ -157,7 +157,7 @@ public static class GameFunctions
                 if ((script?.Code?.ParentEntry ?? script?.Code)?.Name.Content is { Length: > 0 } entry)
                 {
                     code = entry;
-                    text = CodeText.Decompile(workspace.Data, entry, workspace.DecompileContext());
+                    text = CodeText.Read(workspace, entry);
                 }
             }
 

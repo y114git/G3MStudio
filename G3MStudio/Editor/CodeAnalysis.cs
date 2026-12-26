@@ -280,7 +280,7 @@ public sealed class CodeAnalysis : IDisposable
             using (Workspace.Lock.Read())
             {
                 if (Workspace.Data.Code.ByName(entry) is null) return null;
-                text = CodeText.Decompile(Workspace.Data, entry, Workspace.DecompileContext());
+                text = CodeText.Read(Workspace, entry);
                 gms2 = Workspace.Gms2OrLater;
             }
         }

@@ -51,11 +51,14 @@ internal sealed class UtmtFolder
         }
     }
 
+    // What every path in the folder starts with. A drive root already ends in a separator.
+    internal static string Prefix(string folder) => Path.TrimEndingDirectorySeparator(folder) is var trimmed && Path.EndsInDirectorySeparator(trimmed) ? trimmed : trimmed + Path.DirectorySeparatorChar;
+
     internal static string Under(string folder, string relative)
     {
         folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
         var path = Path.GetFullPath(relative, folder);
-        if (Path.IsPathRooted(relative) || OperatingSystem.IsWindows() && relative.Contains(':', StringComparison.Ordinal) || !path.StartsWith(folder + Path.DirectorySeparatorChar, PathRules.Comparison)) throw Unsafe(relative);
+        if (Path.IsPathRooted(relative) || OperatingSystem.IsWindows() && relative.Contains(':', StringComparison.Ordinal) || !path.StartsWith(Prefix(folder), PathRules.Comparison)) throw Unsafe(relative);
         CheckLinks(folder, path);
         return path;
     }
@@ -289,8 +292,8 @@ internal sealed class UtmtFolder
                 if (content is null)
                 {
                     if (kept is null) continue;
-                    applied.Push((target, kept));
                     File.Delete(target);
+                    applied.Push((target, kept));
                     continue;
                 }
 
@@ -302,8 +305,8 @@ internal sealed class UtmtFolder
                     created.Push(path);
                 }
 
-                applied.Push((target, kept));
-                Replace(target, temp => File.WriteAllBytes(temp, content));
+                Replace(target, temp => temp.Write(content));
+                applied.Push((target, kept)); // after the write: only what was changed is put back
             }
 
             commit();
@@ -312,7 +315,11 @@ internal sealed class UtmtFolder
         {
             foreach (var (target, kept) in applied)
                 if (kept is null) File.Delete(target);
-                else Replace(target, temp => File.Copy(kept, temp));
+                else Replace(target, temp =>
+                {
+                    using var old = File.OpenRead(kept);
+                    old.CopyTo(temp);
+                });
             foreach (var dir in created)
                 if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
             CopyPackage.TryDelete(backup);
@@ -322,12 +329,12 @@ internal sealed class UtmtFolder
         if (Directory.Exists(history))
             foreach (var dir in Directory.EnumerateDirectories(history).OrderDescending(StringComparer.Ordinal).Skip(20)) CopyPackage.TryDelete(dir);
 
-        static void Replace(string target, Action<string> write)
+        static void Replace(string target, Action<Stream> write)
         {
-            var temp = target + ".tmp";
+            var temp = $"{target}.{Guid.NewGuid():N}.tmp";
             try
             {
-                write(temp);
+                using (var stream = new FileStream(temp, FileMode.CreateNew)) write(stream);
                 File.Move(temp, target, true);
             }
             finally { File.Delete(temp); }

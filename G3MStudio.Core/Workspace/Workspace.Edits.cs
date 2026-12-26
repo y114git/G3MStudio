@@ -14,7 +14,7 @@ public sealed partial class Workspace
     internal SemaphoreSlim TemporaryChange { get; } = new(1, 1);
 
     /// <summary>One freeze per save, export, background edit or probe: the history thaws only when the last holder is done.</summary>
-    private void Freeze()
+    internal void Freeze()
     {
         lock (_freezeGate)
         {
@@ -54,6 +54,20 @@ public sealed partial class Workspace
         {
             Leave();
         }
+    }
+
+    /// <summary>Ends a freeze of <paramref name="from"/> and runs the edits that waited in it here: in the same workspace, or in the one that replaced it.</summary>
+    internal void TakeQueued(Workspace from)
+    {
+        if (from == this)
+        {
+            if (Thaw()) ApplyQueued();
+            return;
+        }
+
+        _queued.AddRange(from._queued.Select(c => EditCommand.Create(c.Kind, c.Args.ToDictionary())));
+        from._queued.Clear();
+        ApplyQueued();
     }
 
     private void ApplyQueued()

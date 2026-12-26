@@ -91,8 +91,8 @@ public sealed partial class ProjectService
     /// </summary>
     public async Task<string?> FindClosedAsync(Workspace.Workspace workspace, CancellationToken cancellationToken = default)
     {
-        var closed = Registry.Projects.FirstOrDefault(p => p.Archived && p.UtmtMain is null && (Workspace.PathRules.Same(p.Synced.Path, workspace.Path) || (p.Synced.Md5 == workspace.Identity.Md5 && p.Synced.Size == workspace.Identity.Size)));
-        if (closed is not null) return Path.Combine(closed.Folder, closed.Name + G3MProjectService.FileExtension);
+        var closed = Registry.Projects.FirstOrDefault(p => p.Archived && File.Exists(p.ProjectFile) && (Workspace.PathRules.Same(p.Synced.Path, workspace.Path) || (p.UtmtMain is null && p.Synced.Md5 == workspace.Identity.Md5 && p.Synced.Size == workspace.Identity.Size)));
+        if (closed is not null) return closed.ProjectFile;
         var folder = Path.GetDirectoryName(workspace.Path);
         foreach (var dir in new[] { folder, folder is null ? null : Path.GetDirectoryName(folder) }.OfType<string>())
         {

@@ -120,13 +120,56 @@ public sealed class UtmtProjectTests
         var link = workspace.Project!;
         var before = Files(link.Folder);
         var pipeline = new SavePipeline(session.Fixture.UserData);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Service.Projects.DisableAndDeleteAsync(workspace));
         Assert.Throws<InvalidOperationException>(() => link.Snapshots);
         await Assert.ThrowsAsync<InvalidOperationException>(() => link.ConvertToFullAsync(pipeline, Token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => link.ConvertToDeltaAsync(session.Fixture.BaseFile, pipeline, Token));
         await Assert.ThrowsAsync<InvalidOperationException>(() => link.PlanMergeAsync(cancellationToken: Token));
         Assert.Same(link, workspace.Project);
         Assert.Equal(before, Files(link.Folder));
+        await session.Service.Projects.DisableAndDeleteAsync(workspace);
+        Assert.Null(session.Service.Projects.Registry.Get(link.Record.Id));
+        Assert.Equal(before, Files(link.Folder));
+    }
+
+    [Fact]
+    public async Task AClosedProjectIsFoundAgainAndAnOutsideDataFileCanBeTakenIn()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var pipeline = new SavePipeline(session.Fixture.UserData);
+        session.Service.Projects.Disable(workspace);
+        Assert.Equal(session.Fixture.Main, await session.Service.Projects.FindClosedAsync(workspace, Token));
+        // Another program changes the data file: here the same editor without the project.
+        workspace.Edit(new EditCodeCommand(Entry, "return 42;"));
+        Assert.True((await workspace.SaveAsync(pipeline, cancellationToken: Token)).Saved);
+        session.Service.Close();
+        workspace = await session.Open();
+        var link = workspace.Project!;
+        Assert.True(link.DataFileChanged);
+        await link.AdoptDataFileAsync(Token);
+        session.Service.Close();
+        workspace = await session.Open();
+        link = workspace.Project!;
+        Assert.False(link.DataFileChanged);
+        Assert.Equal(1, await link.SaveToProjectAsync(Token));
+        Assert.Contains("42", await File.ReadAllTextAsync(session.Code, Token), StringComparison.Ordinal);
+        Assert.False(link.Record.Writing);
+        Assert.Contains(link.UnsupportedEdits, a => a.Type == "Data");
+    }
+
+    [Fact]
+    public async Task AFailedStartLeavesNothingBehindAndReplacingAsksFirst()
+    {
+        using var session = new Session();
+        var f = session.Fixture;
+        var folder = f.Dir.File("new");
+        await File.WriteAllTextAsync(Directory.CreateDirectory(f.Dir.File("out")).FullName + "/data.win", "mine", Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Service.Projects.CreateUtmtAsync(folder, "Mod", f.BaseFile, session.Output, cancellationToken: Token));
+        Assert.False(Directory.Exists(folder));
+        Assert.Empty(session.Service.Projects.Registry.Projects);
+        Assert.Equal("mine", await File.ReadAllTextAsync(session.Output, Token));
+        await session.Service.Projects.CreateUtmtAsync(folder, "Mod", f.BaseFile, session.Output, overwrite: true, cancellationToken: Token);
+        Assert.NotNull((await session.Service.OpenAsync(session.Output, cancellationToken: Token)).Project);
     }
 
     private static string[] Files(string folder) => [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
@@ -237,6 +280,36 @@ public sealed class UtmtProjectTests
         Assert.Equal(ProjectKind.Delta, record.Kind);
         Assert.Equal(OutsideChanges.Ask, record.Settings.OutsideChanges);
         Assert.False(record.Settings.Marked);
+    }
+
+    [Fact]
+    public async Task AnEditMadeDuringAReloadIsKept()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var reload = workspace.Project!.ReloadUtmtAsync(session.Service, cancellationToken: Token);
+        workspace.Edit(new EditCodeCommand(Entry, "return 42;"));
+        workspace = await reload;
+        Assert.Equal("return 42;", workspace.Project!.GetCodeSource(Entry));
+        Assert.True(workspace.IsDirty);
+    }
+
+    [Fact]
+    public void AWriteThatFailsHalfwayPutsBackWhatItChangedAndLeavesOtherFiles()
+    {
+        using var dir = new TempDir();
+        var folder = Directory.CreateDirectory(dir.File("mod")).FullName;
+        File.WriteAllText(Path.Combine(folder, "a.gml"), "old");
+        File.WriteAllText(Path.Combine(folder, "a.gml.tmp"), "mine");
+        Directory.CreateDirectory(Path.Combine(folder, "b.gml"));
+        var expected = new Dictionary<string, string> { ["a.gml"] = UtmtFolder.Hash("old"u8.ToArray()) };
+        var changes = new Dictionary<string, byte[]?> { ["a.gml"] = "new"u8.ToArray(), ["b.gml"] = "new"u8.ToArray() };
+        Assert.NotNull(Record.Exception(() => UtmtFolder.Publish(folder, dir.File("history"), changes, expected, () => { })));
+        Assert.Equal("old", File.ReadAllText(Path.Combine(folder, "a.gml")));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(folder, "a.gml.tmp")));
+        Assert.True(Directory.Exists(Path.Combine(folder, "b.gml")));
+        Assert.Equal(3, Directory.EnumerateFileSystemEntries(folder).Count());
+        Assert.Equal(Path.GetPathRoot(folder), UtmtFolder.Prefix(Path.GetPathRoot(folder)!));
     }
 
     [Fact]
@@ -363,7 +436,7 @@ public sealed class UtmtProjectTests
         Assert.Null(workspace.Project);
         Assert.NotNull(session.Service.Projects.AttachFailure);
         session.Service.Close();
-        await session.Service.Projects.KeepUtmtAsync(session.Fixture.Main, session.Fixture.BaseFile, session.Output, replaceOriginal: true, cancellationToken: Token);
+        await session.Service.Projects.KeepUtmtAsync(session.Fixture.Main, session.Fixture.BaseFile, session.Output, overwrite: true, cancellationToken: Token);
         Assert.NotNull((await session.Service.OpenAsync(session.Output, cancellationToken: Token)).Project);
     }
 

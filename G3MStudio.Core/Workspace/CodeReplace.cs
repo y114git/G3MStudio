@@ -32,7 +32,7 @@ public static class CodeReplace
                 string text;
                 try
                 {
-                    using (workspace.Lock.Read()) text = workspace.Project?.GetCodeSource(group.Key) ?? CodeText.Decompile(workspace.Data, group.Key, context);
+                    using (workspace.Lock.Read()) text = CodeText.Read(workspace, group.Key, context);
                 }
                 catch (Exception e) when (e is InvalidOperationException or ArgumentException or NullReferenceException or IndexOutOfRangeException)
                 {

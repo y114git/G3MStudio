@@ -37,7 +37,7 @@ public static class CodeScan
             try
             {
                 string text;
-                using (workspace.Lock.Read()) text = CodeText.Decompile(workspace.Data, entry, context);
+                using (workspace.Lock.Read()) text = CodeText.Read(workspace, entry, context);
                 if (text.Contains(name, StringComparison.Ordinal)) found.Add((entry, text));
             }
             catch (Exception e) when (e is InvalidOperationException or ArgumentException or NullReferenceException or IndexOutOfRangeException or G3MLib.Analyzer.Decompiler.DecompilerException)

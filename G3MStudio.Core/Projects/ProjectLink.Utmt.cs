@@ -315,6 +315,7 @@ public sealed partial class ProjectLink
         _unsupported = [.. Tracked.Unsupported];
         _marked = [];
         _full = false;
+        if (Record.Writing) SetWriting(false);
         _touched.Clear();
         if (!_sourcesStale) return;
         foreach (var entry in _sources.Keys.AsParallel().Where(e => GetCodeSource(e) is null).ToList()) _sources.TryRemove(entry, out _);
@@ -351,13 +352,47 @@ public sealed partial class ProjectLink
         return (UtmtFolder.Read(main).Assets.ToDictionary(f => f.Asset), sources);
     }
 
+    /// <summary>
+    /// Takes a data file that another program changed as the project's own. Open it again afterwards: the next write compares every asset with the folder and brings
+    /// the differences in. What a UTMT project cannot hold stays in the data file only.
+    /// </summary>
+    public async Task AdoptDataFileAsync(CancellationToken cancellationToken = default)
+    {
+        if (!DataFileChanged || IsBusy || _syncing || HasPendingWrite || _workspace.IsDirty) throw new InvalidOperationException(Localizer.Current["utmtText.pending"]);
+        var identity = await DataFileIdentity.ComputeAsync(_workspace.Path, cancellationToken);
+        SaveState(Tracked with { Unsupported = [.. _unsupported.Add(new("Data", ""))] });
+        Record = Record with { Synced = identity, Writing = true };
+        _registry.Put(Record);
+    }
+
+    /// <summary>The game's own data file the project is built on: the file it was made from while that is unchanged (its audio groups lie beside it), else the kept copy, unpacked into <paramref name="scratch"/>.</summary>
+    public async Task<string> OriginalFileAsync(string scratch, CancellationToken cancellationToken = default)
+    {
+        var original = Record.Original;
+        if (File.Exists(original.Path) && string.Equals((await DataFileIdentity.ComputeAsync(original.Path, cancellationToken)).Md5, original.Md5, StringComparison.OrdinalIgnoreCase)) return original.Path;
+        return await Task.Run(() => DeltaProject.ExtractOriginal(_userData, Record.Id, scratch), cancellationToken);
+    }
+
     /// <summary>Builds the data file again from the original and the project folder and opens it. <paramref name="discard"/> gives up edits the folder does not have.</summary>
     public async Task<Workspace.Workspace> ReloadUtmtAsync(WorkspaceService service, string? scriptHash = null, bool discard = false, CancellationToken cancellationToken = default)
     {
         if (!IsUtmt || service.Current != _workspace || IsBusy || _syncing || !discard && (HasPendingWrite || _workspace.IsDirty || DataFileChanged || _unsupported.Count > 0 || Tracked.Unmarked.Length > 0))
             throw new InvalidOperationException(Localizer.Current["utmtText.pending"]);
-        await service.Projects.BuildUtmtAsync(Record, _workspace.Path, scriptHash, cancellationToken);
-        if (discard && !_workspace.DiscardJournal()) throw new IOException(Localizer.Current["utmtText.pending"]);
-        return await service.OpenAsync(_workspace.Path, cancellationToken: CancellationToken.None);
+        _workspace.Freeze();
+        IsBusy = true;
+        try
+        {
+            await service.Projects.BuildUtmtAsync(Record, _workspace.Path, scriptHash, cancellationToken);
+            if (discard && !_workspace.DiscardJournal()) throw new IOException(Localizer.Current["utmtText.pending"]);
+            var next = await service.OpenAsync(_workspace.Path, cancellationToken: CancellationToken.None);
+            next.TakeQueued(_workspace);
+            return next;
+        }
+        catch
+        {
+            IsBusy = false;
+            if (service.Current == _workspace) _workspace.TakeQueued(_workspace);
+            throw;
+        }
     }
 }

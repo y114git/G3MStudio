@@ -170,7 +170,7 @@ public static class GmlProjectSymbols
                 if (!applied.TryGetValue(entry, out var text))
                 {
                     Decompiling?.Invoke(workspace, entry);
-                    using (workspace.Lock.Read()) text = CodeText.Decompile(workspace.Data, entry, context);
+                    using (workspace.Lock.Read()) text = CodeText.Read(workspace, entry, context);
                 }
 
                 read[entry] = Extract(entry, text, workspace.Gms2OrLater);
