@@ -18,9 +18,7 @@ public sealed partial class MainWindow
     private static bool IsProjectFailure(Exception e) =>
         e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or JsonException or ProjectException or GameMakerSerializationException;
 
-    private void RememberUtmtChoice(ProjectKind kind) => Workspaces.Settings.Update(s => kind == ProjectKind.Utmt
-        ? s with { OpenUtmt = OpenUtmt.Keep }
-        : s with { OpenUtmt = OpenUtmt.Convert, NewProjectKind = kind });
+    private void RememberUtmtChoice(ProjectKind kind) => Workspaces.Settings.Update(s => s with { OpenUtmt = kind });
 
     /// <summary>The project just attached to the open file: its state shows in the window.</summary>
     private void FollowProject(ProjectLink link)
@@ -35,7 +33,7 @@ public sealed partial class MainWindow
     /// <summary>A write that stopped because the files changed outside can be settled from its notice.</summary>
     private void NotifyWriteFailed(ProjectLink? link, string text)
     {
-        if (link is { HasUtmtConflict: true }) Notifications.Post(NotificationLevel.Error, text, Loc.Current["project.utmt.resolve"], () => ResolveFrom(link));
+        if (link is { HasUtmtConflict: true }) Notifications.Post(NotificationLevel.Error, text, Loc.Current["project.utmt.resolve"], ResolveFrom(link));
         else Notify(NotificationLevel.Error, text);
     }
 
@@ -104,7 +102,9 @@ public sealed partial class MainWindow
             return;
         }
 
-        Workspaces.Projects.Registry.Put(record with { Archived = false });
+        // Another project may have taken the data file over since; the one opened now gets it back, and asks because the file is not as it left it.
+        if (Workspaces.Projects.Registry.FindByPath(data) is { } owner && owner.Id != record.Id && !LetGo(data)) return;
+        Workspaces.Projects.Registry.TakeOver(record);
         if (Workspaces.Current is not { } current || !PathRules.Same(current.Path, data))
         {
             await OpenAsync(data);
@@ -123,10 +123,8 @@ public sealed partial class MainWindow
     /// <summary>Asks about the project's scripts, which run with the rights of the program. The hash names exactly the scripts asked about; it is null when there are none.</summary>
     private async Task<(bool Go, string? Hash)> AllowScriptsAsync(string project)
     {
-        var hash = await Task.Run(() => ProjectService.UtmtScriptHash(project));
-        if (hash is null) return (true, null);
-        var names = string.Join(", ", UtmtProjectImporter.Inspect(project, allowEmpty: true).Scripts);
-        return (await Confirm(Loc.Current["project.utmt.scriptsTitle"], Loc.Current.Format("project.utmt.scriptsAsk", ("detail", names))), hash);
+        var info = await Task.Run(() => UtmtProjectImporter.Inspect(project, allowEmpty: true));
+        return (info.Scripts.Count == 0 || await Confirm(Loc.Current["project.utmt.scriptsTitle"], Loc.Current.Format("project.utmt.scriptsAsk", ("detail", string.Join(", ", info.Scripts)))), info.ScriptHash);
     }
 
     private void OfferUtmtRebuild(Workspace workspace, string reason)
@@ -181,13 +179,17 @@ public sealed partial class MainWindow
 
         if (_folderPendingShown) return;
         _folderPendingShown = true;
-        Notifications.Post(NotificationLevel.Info, Loc.Current["project.utmt.folderChanged"], Loc.Current["project.utmt.load"], () => ResolveFrom(link));
+        Notifications.Post(NotificationLevel.Info, Loc.Current["project.utmt.folderChanged"], Loc.Current["project.utmt.load"], ResolveFrom(link));
     }
 
-    // A notice can outlive the project it is about.
-    private void ResolveFrom(ProjectLink link)
+    // A notice can outlive the project it is about, and must not keep a closed file in memory.
+    private Action ResolveFrom(ProjectLink link)
     {
-        if (Workspaces.Current?.Project == link) ResolveExternalChange();
+        var id = link.Record.Id;
+        return () =>
+        {
+            if (Workspaces.Current?.Project?.Record.Id == id) ResolveExternalChange();
+        };
     }
 
     /// <summary>Settles what changed outside. Edits that can be written to the project go there first; whatever a reload would lose is named before it runs.</summary>
@@ -197,6 +199,7 @@ public sealed partial class MainWindow
         {
             if (link.DataFileChanged && choice == ExternalChange.BringIn)
             {
+                if (!workspace.IsDirty) await link.SaveToProjectAsync(); // edits undone again have nothing to write any more
                 if (link.HasPendingWrite || workspace.IsDirty)
                 {
                     Notify(NotificationLevel.Warning, Loc.Current["project.utmt.bringDirty"]);
@@ -249,7 +252,18 @@ public sealed partial class MainWindow
             return;
         }
 
-        await WithProgressAsync(name, (_, token) => link.ReloadUtmtAsync(Workspaces, scripts, discard, token));
+        // Text typed or painted from here on would go with the tabs of the old file; a floated tab is not under the progress overlay.
+        List<Control> editors = [.. _codeTabs.Values, .. _imageViews.Values];
+        foreach (var editor in editors) editor.IsEnabled = false;
+        try
+        {
+            await WithProgressAsync(name, (_, token) => link.ReloadUtmtAsync(Workspaces, scripts, discard, token));
+        }
+        finally
+        {
+            foreach (var editor in editors) editor.IsEnabled = true;
+        }
+
         if (Workspaces.Current == workspace) return; // cancelled
         ApplyDecompiler(Workspaces.Settings.Current.Decompiler);
         Notify(NotificationLevel.Info, Loc.Current.Format("project.merged", ("name", name)));

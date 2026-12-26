@@ -759,7 +759,7 @@
       "keepMine": "Keep my edits",
       "takeFolder": "Take the folder files",
       "more": "and {count} more",
-      "bringDirty": "Save your edits first, then bring in the changed data file.",
+      "bringDirty": "The changed data file would replace edits you have not saved. Undo them first, or choose to replace the data file with the project.",
       "lostTitle": "Edits that will be lost",
       "lostAsk": "The data file is built again from the project folder, which does not have these edits. They will be lost:\n\n{names}\n\nContinue?",
       "leftAsk": "These edits are not in the UTMT project, so the new project will not have them:\n\n{names}\n\nContinue?",
@@ -1244,7 +1244,8 @@
   },
   "settings": {
     "openUtmt": "Opening a UTMT project",
-    "openUtmtConvert": "Convert to a G3MStudio project",
+    "openUtmtDelta": "Convert to a Delta project",
+    "openUtmtFull": "Convert to a Full project",
     "openUtmtKeep": "Keep as a UTMT project",
     "utmtOutside": "UTMT project files changed outside",
     "utmtMarked": "In UTMT projects, write only the assets I mark",

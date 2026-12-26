@@ -759,7 +759,7 @@
       "keepMine": "Conservar mis cambios",
       "takeFolder": "Usar los archivos de la carpeta",
       "more": "y {count} más",
-      "bringDirty": "Guarda primero tus cambios y luego incorpora el archivo de datos modificado.",
+      "bringDirty": "El archivo de datos modificado reemplazaría cambios que no has guardado. Usa Deshacer primero o elige reemplazar el archivo de datos con el proyecto.",
       "lostTitle": "Cambios que se perderán",
       "lostAsk": "El archivo de datos se vuelve a crear a partir de la carpeta del proyecto, que no tiene estos cambios. Se perderán:\n\n{names}\n\n¿Continuar?",
       "leftAsk": "Estos cambios no están en el proyecto UTMT, así que el proyecto nuevo no los tendrá:\n\n{names}\n\n¿Continuar?",
@@ -1244,7 +1244,8 @@
   },
   "settings": {
     "openUtmt": "Al abrir un proyecto UTMT",
-    "openUtmtConvert": "Convertir en proyecto de G3MStudio",
+    "openUtmtDelta": "Convertir en proyecto Delta",
+    "openUtmtFull": "Convertir en proyecto completo",
     "openUtmtKeep": "Mantener como proyecto UTMT",
     "utmtOutside": "Archivos del proyecto UTMT cambiados fuera",
     "utmtMarked": "En proyectos UTMT, escribir solo los recursos que marque",

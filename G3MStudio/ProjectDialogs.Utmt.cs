@@ -26,21 +26,16 @@ internal static partial class ProjectDialogs
     /// <summary>The text of one conversion warning, in the language of the program.</summary>
     public static string WarningText(UtmtWarning warning) => Loc.Current.Format(WarningKeys[warning.Key], ("detail", warning.Detail));
 
-    /// <summary>What the open question starts with: the remembered kind, which kinds are offered, who keeps a new default (null: nobody), and the original data file when it is known.</summary>
-    internal sealed record UtmtDefaults(ProjectKind Kind = ProjectKind.Ask, OpenUtmt Open = OpenUtmt.Ask, Action<ProjectKind>? Remember = null, string? Original = null)
+    /// <summary>What the open question starts with: the kind, whether it is asked, who keeps a new default (null: nobody), and the original data file when it is known (the project is converted then).</summary>
+    internal sealed record UtmtDefaults(ProjectKind Kind = ProjectKind.Ask, bool Ask = true, Action<ProjectKind>? Remember = null, string? Original = null)
     {
         // A UTMT project is a change set: a project of only the changes keeps it that way, so that is the choice when none is remembered.
         public KindChoice Picker()
         {
-            var choice = Open switch
-            {
-                OpenUtmt.Keep => KindPicker(Kind, ProjectKind.Utmt),
-                OpenUtmt.Convert => KindPicker(Kind, ProjectKind.Delta, ProjectKind.Full),
-                _ => KindPicker(Kind is ProjectKind.Utmt ? ProjectKind.Ask : Kind, ProjectKind.Delta, ProjectKind.Full, ProjectKind.Utmt),
-            };
-            choice.View.IsVisible = Open != OpenUtmt.Keep;
+            var choice = Original is null ? KindPicker(Kind, ProjectKind.Delta, ProjectKind.Full, ProjectKind.Utmt) : KindPicker(Kind, ProjectKind.Delta, ProjectKind.Full);
+            choice.View.IsVisible = Ask;
             choice.Remember.IsVisible = Remember is not null;
-            choice.Remember.IsChecked = Remember is not null && Kind != ProjectKind.Ask && Open != OpenUtmt.Ask;
+            choice.Remember.IsChecked = false;
             return choice;
         }
     }
@@ -86,7 +81,7 @@ internal static partial class ProjectDialogs
                 return;
             }
 
-            answer = new UtmtImportRequest(info.MainFile, source, place, !keep && git.IsChecked == true, scripts.IsChecked == true, choice.Kind == ProjectKind.Delta, keep);
+            answer = new UtmtImportRequest(info.MainFile, source, place, !keep && git.IsChecked == true, scripts.IsChecked == true, choice.Kind == ProjectKind.Delta, keep, info.ScriptHash);
             if (choice.Remember.IsChecked == true) defaults.Remember?.Invoke(choice.Kind);
             window.Close();
         });

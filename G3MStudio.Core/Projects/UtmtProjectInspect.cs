@@ -81,7 +81,18 @@ public sealed partial class UtmtProjectImporter
         foreach (var key in new[] { "Patches", "ExternalFiles", "FileCopies", "FileDeletes", "SubProjects", "ExcludeDirectories" })
             if (root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > 0) options.Add(key);
         if (Strings(root, "Flags").Any()) options.Add("Flags");
-        List<string> scripts = [.. Strings(root, "PreImportScripts"), .. Strings(root, "PreAssetImportScripts"), .. Strings(root, "PostImportScripts")];
+        IReadOnlyList<string> scripts;
+        string? consent = null;
+        try
+        {
+            (scripts, consent) = UtmtFolder.ScriptsOf(main);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            // A project whose scripts are not all in its folder can still be converted.
+            scripts = [.. Strings(root, "PreImportScripts"), .. Strings(root, "PreAssetImportScripts"), .. Strings(root, "PostImportScripts")];
+        }
+
         var ignored = Directory.EnumerateDirectories(folder).Select(d => Path.GetFileName(d)).Where(d => !d.StartsWith('.') && !AssetFolders.Contains(d) && !excluded.Contains(d)).Order(StringComparer.Ordinal).ToList();
 
         long? size = null;
@@ -99,6 +110,7 @@ public sealed partial class UtmtProjectImporter
             Resources = resources,
             HasGeneralInfo = hasGeneral,
             Scripts = scripts,
+            ScriptHash = consent,
             Options = options,
             IgnoredFolders = ignored,
             BaseSize = size,

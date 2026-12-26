@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -28,6 +29,7 @@ internal static partial class ProjectDialogs
         RadioButton Option(string name, string titleKey, string textKey, ProjectKind kind) => new()
         {
             Name = name,
+            [AutomationProperties.NameProperty] = Loc.Current[titleKey],
             GroupName = "ProjectKind",
             IsChecked = kind == (kinds.Contains(current) ? current : kinds[0]),
             Content = new StackPanel

@@ -759,7 +759,7 @@
       "keepMine": "내 편집 유지",
       "takeFolder": "폴더의 파일 사용",
       "more": "외 {count}개",
-      "bringDirty": "먼저 편집 내용을 저장한 다음 변경된 데이터 파일을 가져오세요.",
+      "bringDirty": "변경된 데이터 파일을 가져오면 저장하지 않은 편집 내용이 사라집니다. 먼저 편집을 실행 취소하거나 데이터 파일을 프로젝트로 바꾸세요.",
       "lostTitle": "사라질 편집 내용",
       "lostAsk": "데이터 파일을 프로젝트 폴더에서 다시 빌드하는데, 다음 편집은 그 폴더에 없습니다. 이 편집은 사라집니다:\n\n{names}\n\n계속할까요?",
       "leftAsk": "다음 편집은 UTMT 프로젝트에 없으므로 새 프로젝트에도 포함되지 않습니다:\n\n{names}\n\n계속할까요?",
@@ -1244,7 +1244,8 @@
   },
   "settings": {
     "openUtmt": "UTMT 프로젝트를 열 때",
-    "openUtmtConvert": "G3MStudio 프로젝트로 변환",
+    "openUtmtDelta": "델타 프로젝트로 변환",
+    "openUtmtFull": "전체 프로젝트로 변환",
     "openUtmtKeep": "UTMT 프로젝트로 유지",
     "utmtOutside": "UTMT 프로젝트 파일이 외부에서 변경될 때",
     "utmtMarked": "UTMT 프로젝트에서는 내가 표시한 에셋만 기록",

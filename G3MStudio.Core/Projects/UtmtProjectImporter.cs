@@ -43,6 +43,7 @@ public sealed partial class UtmtProjectImporter(ProjectService projects, IReadOn
             stage?.Report("read");
             using var data = await GameMakerIO.ReadAsync(baseFile, NoProgress.Instance, cancellationToken);
             stage?.Report("import");
+            if (request.ScriptHash is not null && Inspect(info.MainFile).ScriptHash != request.ScriptHash) throw new UtmtImportException(Localizer.Current["utmtText.consent"]);
             var context = await ApplyAsync(data, baseFile, scratch, info.MainFile, request.RunScripts, cancellationToken);
             stage?.Report("write");
             await WriteBuildAsync(data, dataFile, scratch, cancellationToken);

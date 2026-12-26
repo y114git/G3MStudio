@@ -759,7 +759,7 @@
       "keepMine": "保留我的編輯",
       "takeFolder": "使用資料夾中的檔案",
       "more": "以及另外 {count} 項",
-      "bringDirty": "請先儲存你的編輯，再引入已變更的資料檔案。",
+      "bringDirty": "引入已變更的資料檔案會覆蓋你尚未儲存的編輯。請先復原這些編輯，或選擇用專案取代資料檔案。",
       "lostTitle": "將遺失的編輯",
       "lostAsk": "資料檔案將由專案資料夾重新建置，而其中沒有以下編輯。它們將遺失：\n\n{names}\n\n要繼續嗎？",
       "leftAsk": "以下編輯不在 UTMT 專案中，因此新專案也不會包含它們：\n\n{names}\n\n要繼續嗎？",
@@ -1244,7 +1244,8 @@
   },
   "settings": {
     "openUtmt": "開啟 UTMT 專案時",
-    "openUtmtConvert": "轉換為 G3MStudio 專案",
+    "openUtmtDelta": "轉換為增量專案",
+    "openUtmtFull": "轉換為完整專案",
     "openUtmtKeep": "保持為 UTMT 專案",
     "utmtOutside": "UTMT 專案檔案在外部被變更時",
     "utmtMarked": "在 UTMT 專案中只寫入我標記的資源",

@@ -83,6 +83,46 @@ public sealed class UtmtWindowTests
     }
 
     [Fact]
+    public async Task OfTwoProjectsForOneDataFileOnlyTheOpenedOneOwnsIt()
+    {
+        using var f = new UtmtImportTests.Fixture();
+        await Opened(f, async (window, first) =>
+        {
+            window.CloseProject();
+            var projects = window.Workspaces.Projects;
+            var second = await projects.CreateUtmtAsync(f.Dir.File("second"), "Second", f.BaseFile, Output(f), true, Token);
+            await window.OpenAsync(Output(f));
+            Assert.Equal(second.Id, window.Workspaces.Current!.Project!.Record.Id);
+            var opening = window.OpenProjectAsync(f.Main);
+            await Settle(() => window.Workspaces.Current?.Project?.Record.Id == first.Record.Id, window);
+            Assert.True(window.Workspaces.Current!.Project!.DataFileChanged); // the other project wrote it
+            Assert.Equal(first.Record.Id, Assert.Single(projects.Registry.Projects, p => !p.Archived).Id);
+            foreach (var dialog in window.OwnedWindows.ToList()) dialog.Close();
+            await opening;
+        });
+    }
+
+    [Fact]
+    public async Task ARebuildThatFailsLeavesTheDataFileToItsProject()
+    {
+        using var f = new UtmtImportTests.Fixture();
+        await Opened(f, async (window, first) =>
+        {
+            window.CloseProject();
+            var projects = window.Workspaces.Projects;
+            var second = await projects.CreateUtmtAsync(f.Dir.File("second"), "Second", f.BaseFile, Output(f), true, Token);
+            File.Delete(Output(f));
+            var main = await File.ReadAllTextAsync(f.Main, Token);
+            await File.WriteAllTextAsync(f.Main, main.TrimEnd()[..^1] + ",\"PostImportScripts\":[\"gone.csx\"]}", Token);
+            await window.OpenProjectAsync(f.Main);
+            Assert.Equal(second.Id, projects.Registry.FindByPath(Output(f))?.Id);
+            await File.WriteAllTextAsync(f.Main, main, Token);
+            await window.OpenProjectAsync(f.Main);
+            Assert.Equal(first.Record.Id, Assert.Single(projects.Registry.Projects, p => !p.Archived).Id);
+        });
+    }
+
+    [Fact]
     public async Task AFileInTheWayIsReplacedOnlyAfterAYes()
     {
         using var f = new UtmtImportTests.Fixture();
@@ -165,12 +205,20 @@ public sealed class UtmtWindowTests
                 Assert.Equal(new UtmtImportRequest(@"C:\mods\one\project.json", @"C:\game\data.win", @"C:\game\mine.unx", false, true, Keep: true), await asked);
                 Assert.Equal(ProjectKind.Utmt, remembered);
 
-                var keep = ProjectDialogs.AskUtmtAsync(owner, UtmtImportUiTests.SampleInfo("Mod"), @"C:\out", true, new(Open: OpenUtmt.Keep));
+                var keep = ProjectDialogs.AskUtmtAsync(owner, UtmtImportUiTests.SampleInfo("Mod"), @"C:\out", true, new(ProjectKind.Utmt, Ask: false));
                 dialog = owner.OwnedWindows.Single();
                 Assert.True(Named<TextBox>(dialog, "Output").IsEffectivelyVisible);
                 Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<RadioButton>(), r => r.IsEffectivelyVisible);
                 dialog.Close();
                 Assert.Null(await keep);
+
+                var full = ProjectDialogs.AskUtmtAsync(owner, UtmtImportUiTests.SampleInfo("Mod"), @"C:\out", true, new(ProjectKind.Full, Ask: false));
+                dialog = owner.OwnedWindows.Single();
+                Assert.True(Named<TextBox>(dialog, "Destination").IsEffectivelyVisible);
+                Named<TextBox>(dialog, "DataFile").Text = @"C:\game\data.win";
+                Named<CheckBox>(dialog, "Scripts").IsChecked = true;
+                Click(dialog, "Ok");
+                Assert.True(await full is { Keep: false, Delta: false });
             }
             finally { owner.Close(); }
         });

@@ -29,13 +29,25 @@ public sealed partial class ProjectLink
         _userData = userData;
         DataFileChanged = dataFileChanged;
         // A crash may have left the project behind the model (recovered edits) or half written.
-        _full = workspace.RecoveredEdits > 0 || record.Writing;
+        // One attached to a file with unsaved edits, such as a project closed and opened again, has not seen them either.
+        _full = workspace.RecoveredEdits > 0 || record.Writing || workspace.IsDirty && File.Exists(record.ProjectFile);
         if (IsUtmt) LoadUtmt();
         workspace.History.Recorded += OnRecorded;
         workspace.BulkApplied += OnBulkApplied;
         workspace.ExternalAudioWritten += OnExternalAudioWritten;
-        workspace.History.Changed += () => Changed?.Invoke();
+        workspace.History.Changed += OnHistoryChanged;
     }
+
+    /// <summary>The workspace goes on without the project: nothing it does is followed any more.</summary>
+    internal void Detach()
+    {
+        _workspace.History.Recorded -= OnRecorded;
+        _workspace.BulkApplied -= OnBulkApplied;
+        _workspace.ExternalAudioWritten -= OnExternalAudioWritten;
+        _workspace.History.Changed -= OnHistoryChanged;
+    }
+
+    private void OnHistoryChanged() => Changed?.Invoke();
 
     public ProjectRecord Record { get; private set; }
 
@@ -48,7 +60,7 @@ public sealed partial class ProjectLink
     public ProjectSettings Settings => Record.Settings;
 
     /// <summary>The data file differs from the one the project was last synced with (patched by another tool, game update).</summary>
-    public bool DataFileChanged { get; private set; }
+    public bool DataFileChanged { get => field || IsUtmt && !_syncing && _workspace.ChangedOnDisk; private set; }
 
     /// <summary>An export or sync is running; edits wait.</summary>
     public bool IsBusy { get; private set; }
@@ -204,6 +216,8 @@ public sealed partial class ProjectLink
             Record = Record with { Synced = _workspace.Identity };
             _registry.Put(Record);
             DataFileChanged = false;
+            // Edits that waited for the project write, and audio the save has just put into its group file.
+            if (HasPendingWrite) await SaveToProjectAsync(CancellationToken.None);
             if (_utmt is not null)
             {
                 SaveState(_utmt with { Sources = [.. _sources.Values], Unsupported = [.. _unsupported] });

@@ -9,7 +9,7 @@ namespace G3MStudio.Core.Settings;
 /// </summary>
 public sealed record AppSettings
 {
-    public OpenUtmt OpenUtmt { get; init; }
+    public ProjectKind OpenUtmt { get; init; }
 
     public bool HideUtmtUnsupportedWarning { get; init; }
 
@@ -467,7 +467,7 @@ public sealed record AppSettings
             Repack = (Repack ?? new()).Clamped(),
             Diff = (Diff ?? new()).Clamped(),
             Mods = (Mods ?? new()).Clamped(),
-            OpenUtmt = Enum.IsDefined(OpenUtmt) ? OpenUtmt : OpenUtmt.Ask,
+            OpenUtmt = Enum.IsDefined(OpenUtmt) ? OpenUtmt : ProjectKind.Ask,
             NewProjectKind = Enum.IsDefined(NewProjectKind) ? NewProjectKind : ProjectKind.Ask,
             Project = project with { AutoSaveSeconds = Math.Clamp(project.AutoSaveSeconds, 1, 3600), AutoSyncSeconds = Math.Clamp(project.AutoSyncSeconds, 1, 3600) },
         };

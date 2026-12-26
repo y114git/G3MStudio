@@ -759,7 +759,7 @@
       "keepMine": "保留我的编辑",
       "takeFolder": "使用文件夹中的文件",
       "more": "以及另外 {count} 项",
-      "bringDirty": "请先保存你的编辑，再引入已更改的数据文件。",
+      "bringDirty": "引入已更改的数据文件会覆盖你尚未保存的编辑。请先撤销这些编辑，或选择用项目替换数据文件。",
       "lostTitle": "将丢失的编辑",
       "lostAsk": "数据文件将由项目文件夹重新构建，而其中没有以下编辑。它们将丢失：\n\n{names}\n\n要继续吗？",
       "leftAsk": "以下编辑不在 UTMT 项目中，因此新项目也不会包含它们：\n\n{names}\n\n要继续吗？",
@@ -1244,7 +1244,8 @@
   },
   "settings": {
     "openUtmt": "打开 UTMT 项目时",
-    "openUtmtConvert": "转换为 G3MStudio 项目",
+    "openUtmtDelta": "转换为增量项目",
+    "openUtmtFull": "转换为完整项目",
     "openUtmtKeep": "保持为 UTMT 项目",
     "utmtOutside": "UTMT 项目文件在外部被更改时",
     "utmtMarked": "在 UTMT 项目中只写入我标记的资源",

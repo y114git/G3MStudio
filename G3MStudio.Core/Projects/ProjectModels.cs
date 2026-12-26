@@ -32,8 +32,6 @@ public enum ProjectKind { Ask, Full, Delta, Utmt }
 
 public enum OutsideChanges { Ask, Reload, Ignore }
 
-public enum OpenUtmt { Ask, Convert, Keep }
-
 public enum ProjectState { Synced, NotSynced, Syncing, Exporting, DataFileChanged }
 
 /// <summary>What to do with a data file that changed outside: merge its changes into the project, replace it from the project, or keep both apart.</summary>
@@ -98,6 +96,16 @@ public sealed class ProjectRegistry
     public ProjectRecord? Get(string id)
     {
         lock (_gate) return _content.Projects.FirstOrDefault(p => p.Id == id);
+    }
+
+    /// <summary>Makes the project the only active one of its data file.</summary>
+    public void TakeOver(ProjectRecord record)
+    {
+        lock (_gate)
+        {
+            foreach (var other in _content.Projects.Where(p => !p.Archived && p.Id != record.Id && PathComparer.Equals(p.Synced.Path, record.Synced.Path)).ToList()) Put(other with { Archived = true });
+            Put(record with { Archived = false });
+        }
     }
 
     public void Put(ProjectRecord record)

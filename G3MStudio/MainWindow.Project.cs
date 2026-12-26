@@ -178,7 +178,7 @@ public partial class MainWindow
     {
         if (Workspaces.Current is not { } workspace) return;
         if (workspace.Project is not { } link) Notify(NotificationLevel.Info, Loc.Current["project.none"]);
-        else _ = SaveOrSyncAsync(workspace, async () => await link.SyncAsync(Pipeline));
+        else if (ApplyCodeEditors()) _ = SaveOrSyncAsync(workspace, async () => await link.SyncAsync(Pipeline));
     }
 
     public void ProjectOptions() => _ = ProjectOptionsAsync();

@@ -76,19 +76,21 @@ internal static partial class ProjectDialogs
             };
             window.Close();
         });
-        StackPanel Row(string labelKey, Control combo, Control seconds) => new()
+        TextBlock Caption(string key) => new() { Text = Loc.Current[key], TextWrapping = TextWrapping.Wrap };
+        var outsideCaption = Caption("project.settings.outside");
+        StackPanel Row(TextBlock caption, Control combo, Control seconds) => new()
         {
             Spacing = 4,
-            Children = { new TextBlock { Text = Loc.Current[labelKey] }, new WrapPanel { ItemSpacing = 8, Children = { combo, seconds, new TextBlock { Text = Loc.Current["project.settings.seconds"], VerticalAlignment = VerticalAlignment.Center } } } },
+            Children = { caption, new WrapPanel { ItemSpacing = 8, Children = { combo.LabeledBy(caption), seconds, new TextBlock { Text = Loc.Current["project.settings.seconds"], VerticalAlignment = VerticalAlignment.Center } } } },
         };
         Frame(window, new StackPanel
         {
             Spacing = 12,
             Children =
             {
-                Row("project.settings.autosave", save, saveSeconds),
-                Row("project.settings.autosync", sync, syncSeconds),
-                new StackPanel { Spacing = 4, IsVisible = utmt, Children = { new TextBlock { Text = Loc.Current["project.settings.outside"], TextWrapping = TextWrapping.Wrap }, outside } },
+                Row(Caption("project.settings.autosave"), save, saveSeconds),
+                Row(Caption("project.settings.autosync"), sync, syncSeconds),
+                new StackPanel { Spacing = 4, IsVisible = utmt, Children = { outsideCaption, outside.LabeledBy(outsideCaption) } },
                 marked,
                 Buttons(ok, Btn(window, "common.cancel", "Cancel", window.Close)),
             },

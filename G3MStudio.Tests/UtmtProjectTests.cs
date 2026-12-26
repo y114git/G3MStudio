@@ -251,6 +251,29 @@ public sealed class UtmtProjectTests
     }
 
     [Fact]
+    public async Task IntegerKeyframesLeaveThePublishedSequenceUntouched()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        var before = Files(link.Folder);
+        var data = workspace.Data;
+        var sequence = data.Sequences.Single(s => s.Name.Content == "mod_sequences");
+        await workspace.ApplyBulkAsync(() => sequence.Tracks.Add(new GameMakerSequence.Track
+        {
+            Name = data.Strings.MakeString("value"),
+            ModelName = data.Strings.MakeString("GMIntTrack"),
+            Tags = [],
+            OwnedResources = [],
+            Tracks = [],
+            Keyframes = new GameMakerSequence.IntKeyframes { List = [] }
+        }));
+        Assert.Equal(0, await link.SaveToProjectAsync(Token));
+        Assert.Contains(new UtmtAsset("Sequence", "mod_sequences"), link.UnsupportedEdits);
+        Assert.Equal(before, Files(link.Folder));
+    }
+
+    [Fact]
     public async Task ScriptConsentCoversOnlyTheReviewedBytes()
     {
         using var session = new Session();
@@ -260,11 +283,16 @@ public sealed class UtmtProjectTests
         await File.WriteAllTextAsync(f.Main, manifest.ToJsonString(), Token);
         var script = Path.Combine(f.Project, "run.csx");
         await File.WriteAllTextAsync(script, "// first", Token);
-        var consent = ProjectService.UtmtScriptHash(f.Main);
+        var consent = UtmtProjectImporter.Inspect(f.Main).ScriptHash;
         await Assert.ThrowsAsync<InvalidOperationException>(session.Open);
         await File.WriteAllTextAsync(script, "// second", Token);
         await Assert.ThrowsAsync<InvalidOperationException>(() => session.Service.Projects.KeepUtmtAsync(f.Main, f.BaseFile, session.Output, consent, cancellationToken: Token));
         Assert.False(File.Exists(session.Output));
+        await Assert.ThrowsAsync<UtmtImportException>(() => f.Importer.ImportAsync(new(f.Main, f.BaseFile, f.Out, false, true, ScriptHash: consent), cancellationToken: Token));
+        Assert.False(Directory.Exists(f.Out));
+        manifest["Patches"] = new JsonArray(new JsonObject { ["PatchPath"] = "../outside.gmpatch" });
+        await File.WriteAllTextAsync(f.Main, manifest.ToJsonString(), Token);
+        Assert.NotNull(UtmtProjectImporter.Inspect(f.Main).ScriptHash); // files outside the folder do not turn the check off
     }
 
     [Fact]
@@ -275,13 +303,77 @@ public sealed class UtmtProjectTests
         File.WriteAllText(dir.File("settings.json"), """{"project":{"autoSaveSeconds":8},"newProjectKind":"Delta"}""");
         File.WriteAllText(dir.File("projects.json"), """{"Projects":[{"Id":"old","Name":"old","Folder":"mod","Delta":true,"Settings":{}}],"Offered":[]}""");
         using var store = new SettingsStore(user);
-        Assert.Equal(OpenUtmt.Ask, store.Current.OpenUtmt);
+        Assert.Equal(ProjectKind.Ask, store.Current.OpenUtmt);
         Assert.Equal(8, store.Current.Project.AutoSaveSeconds);
         Assert.Equal(ProjectKind.Delta, store.Current.NewProjectKind);
         var record = Assert.Single(ProjectRegistry.Load(user).Projects);
         Assert.Equal(ProjectKind.Delta, record.Kind);
         Assert.Equal(OutsideChanges.Ask, record.Settings.OutsideChanges);
         Assert.False(record.Settings.Marked);
+    }
+
+    [Fact]
+    public async Task OrderAndCountersAreReportedAndExcludedFoldersAreNotWritten()
+    {
+        using var session = new Session();
+        var f = session.Fixture;
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(f.Main, Token))!;
+        manifest["ExcludeDirectories"] = new JsonArray("objects");
+        await File.WriteAllTextAsync(f.Main, manifest.ToJsonString(), Token);
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        var before = Files(link.Folder);
+        workspace.Edit(new ResourceListCommand("objects", ResourceListCommand.New, "obj_new"));
+        workspace.Edit(new VariableCountsCommand(5, 6, 7));
+        await link.SaveToProjectAsync(Token);
+        Assert.Contains(new UtmtAsset("GameObject", "obj_new"), link.UnsupportedEdits);
+        Assert.Contains(new UtmtAsset("Data", ""), link.UnsupportedEdits);
+        Assert.Equal(before, Files(link.Folder));
+    }
+
+    [Fact]
+    public async Task AnotherProgramsDataFileIsNotReplacedUnasked()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        link.UpdateSettings(link.Settings with { OutsideChanges = OutsideChanges.Reload });
+        Assert.True(link.CanReloadUtmtAutomatically);
+        File.SetLastWriteTimeUtc(session.Output, DateTime.UtcNow.AddMinutes(1));
+        Assert.True(link.DataFileChanged);
+        Assert.False(link.CanReloadUtmtAutomatically);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => link.ReloadUtmtAsync(session.Service, cancellationToken: Token));
+    }
+
+    [Fact]
+    public async Task FilesOfTheProjectBesideTheDataFileNeedAReloadByHand()
+    {
+        using var session = new Session();
+        var f = session.Fixture;
+        var workspace = await session.Open();
+        workspace.Project!.UpdateSettings(workspace.Project.Settings with { OutsideChanges = OutsideChanges.Reload });
+        Assert.True(workspace.Project.CanReloadUtmtAutomatically);
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(f.Main, Token))!;
+        await File.WriteAllTextAsync(Path.Combine(f.Project, "game.dll"), "x", Token);
+        manifest["ExternalFiles"] = new JsonArray(new JsonObject { ["Source"] = "game.dll", ["Destination"] = "game.dll" });
+        await File.WriteAllTextAsync(f.Main, manifest.ToJsonString(), Token);
+        Assert.False(workspace.Project.CanReloadUtmtAutomatically);
+    }
+
+    [Fact]
+    public async Task EditsMadeWhileTheProjectWasClosedAreWrittenAfterwards()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var closed = workspace.Project!;
+        session.Service.Projects.Disable(workspace);
+        workspace.Edit(new ResourceListCommand("objects", ResourceListCommand.New, "obj_between"));
+        Assert.False(closed.HasPendingWrite); // the closed project follows nothing any more
+        session.Service.Projects.Registry.Put(closed.Record with { Archived = false });
+        var link = session.Service.Projects.Attach(workspace)!;
+        Assert.Contains(new UtmtAsset("GameObject", "obj_between"), await link.PendingAssetsAsync(Token));
+        await link.SaveToProjectAsync(Token);
+        Assert.True(File.Exists(Path.Combine(link.Folder, "objects", "obj_between.json")));
     }
 
     [Fact]
@@ -450,14 +542,68 @@ public sealed class UtmtProjectTests
         var sub = Directory.CreateDirectory(Path.Combine(f.Project, ".sub")).FullName;
         await File.WriteAllTextAsync(Path.Combine(sub, "sub.json"), """{"Name":"s","PreImportScripts":["run.csx"]}""", Token);
         await File.WriteAllTextAsync(Path.Combine(sub, "run.csx"), "// x", Token);
-        Assert.Null(ProjectService.UtmtScriptHash(f.Main));
+        Assert.Null(UtmtProjectImporter.Inspect(f.Main).ScriptHash);
         var manifest = JsonNode.Parse(await File.ReadAllTextAsync(f.Main, Token))!;
         manifest["SubProjects"] = new JsonArray(".sub/sub.json");
         await File.WriteAllTextAsync(f.Main, manifest.ToJsonString(), Token);
-        Assert.NotNull(ProjectService.UtmtScriptHash(f.Main));
+        var info = UtmtProjectImporter.Inspect(f.Main);
+        Assert.NotNull(info.ScriptHash);
+        Assert.EndsWith("run.csx", Assert.Single(info.Scripts), StringComparison.Ordinal); // the question names it
         await File.WriteAllTextAsync(Path.Combine(f.Project, "objects", "mod_objects.json"), "<<<<<<< ours", Token);
-        var error = Assert.Throws<InvalidOperationException>(() => ProjectService.UtmtScriptHash(f.Main));
+        var error = Assert.Throws<InvalidOperationException>(() => UtmtFolder.Read(f.Main));
         Assert.Contains("mod_objects.json", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SoundsWithAudioOnlyBesideTheGameAreWrittenAndBuiltAgain()
+    {
+        using var session = new Session();
+        await AddOutsideSounds(session.Fixture.BaseFile);
+        var game = Path.GetDirectoryName(session.Fixture.BaseFile)!;
+        var tone = new PcmAudio([.. Enumerable.Repeat(0.25f, 8000)], 1, 8000);
+        var audio = AudioCodec.Encode(tone, "ogg");
+        ExternalAudioTests.WriteGroup(Path.Combine(game, "audiogroup1.dat"), audio);
+        await File.WriteAllBytesAsync(Path.Combine(game, "tune.ogg"), audio, Token);
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        foreach (var name in new[] { "snd_group", "snd_stream" }) workspace.Edit(new SetPropertyCommand("sounds", name, nameof(GameMakerSound.Volume), "0.5"));
+        workspace.Edit(new ResourceListCommand("objects", ResourceListCommand.New, "added"));
+        Assert.Equal(3, await link.SaveToProjectAsync(Token));
+        Assert.Empty(link.UnsupportedEdits);
+        foreach (var name in new[] { "snd_group", "snd_stream" }) Assert.NotEmpty(Directory.GetFiles(session.Fixture.Project, name + ".ogg", SearchOption.AllDirectories));
+        workspace = await link.ReloadUtmtAsync(session.Service, discard: true, cancellationToken: Token);
+        Assert.All(workspace.Data.Sounds.Where(s => s.Name.Content is "snd_group" or "snd_stream"), s => Assert.Equal(0.5f, s.Volume));
+        Assert.Empty(await workspace.Project!.PendingAssetsAsync(Token));
+    }
+
+    [Fact]
+    public async Task ReplacedGroupAudioIsInTheProjectWhenTheSyncEnds()
+    {
+        using var session = new Session();
+        await AddOutsideSounds(session.Fixture.BaseFile);
+        static byte[] Tone(float level) => AudioCodec.Encode(new PcmAudio([.. Enumerable.Repeat(level, 8000)], 1, 8000), "ogg");
+        ExternalAudioTests.WriteGroup(Path.Combine(Path.GetDirectoryName(session.Fixture.BaseFile)!, "audiogroup1.dat"), Tone(0.25f));
+        Directory.CreateDirectory(Path.GetDirectoryName(session.Output)!);
+        ExternalAudioTests.WriteGroup(Path.Combine(Path.GetDirectoryName(session.Output)!, "audiogroup1.dat"), Tone(0.25f));
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        var replaced = Tone(0.75f);
+        workspace.Edit(new ReplaceAudioCommand("snd_group", replaced));
+        Assert.True((await link.SyncAsync(new SavePipeline(session.Fixture.UserData), cancellationToken: Token)).Saved);
+        Assert.False(link.HasPendingWrite);
+        Assert.Equal(replaced, await File.ReadAllBytesAsync(Directory.GetFiles(link.Folder, "snd_group.ogg", SearchOption.AllDirectories).Single(), Token));
+    }
+
+    private static async Task AddOutsideSounds(string file)
+    {
+#pragma warning disable CA2000 // the data model owns what is added to it
+        using var data = await GameMakerIO.ReadAsync(file, cancellationToken: Token);
+        var group = new GameMakerAudioGroup { Name = data.Strings.MakeString("ag_music"), Path = data.Strings.MakeString("audiogroup1.dat") };
+        data.AudioGroups.Add(group);
+        data.Sounds.Add(new GameMakerSound { Name = data.Strings.MakeString("snd_group"), File = data.Strings.MakeString("snd_group.ogg"), Type = data.Strings.MakeString(".ogg"), AudioGroup = group, GroupID = 1, AudioID = 0, AudioLength = 1, Volume = 1, Flags = GameMakerSound.AudioEntryFlags.IsCompressed | GameMakerSound.AudioEntryFlags.Regular });
+        data.Sounds.Add(new GameMakerSound { Name = data.Strings.MakeString("snd_stream"), File = data.Strings.MakeString("tune.ogg"), Type = data.Strings.MakeString(".ogg"), AudioID = -1, AudioLength = 1, Volume = 1, Flags = GameMakerSound.AudioEntryFlags.Regular });
+        TestData.Write(file, data);
+#pragma warning restore CA2000
     }
 
     [Theory]
@@ -466,16 +612,7 @@ public sealed class UtmtProjectTests
     public async Task ASoundWithAMissingAudioGroupIsReported(bool compareAll)
     {
         using var session = new Session();
-#pragma warning disable CA2000 // the data model owns what is added to it
-        using (var data = await GameMakerIO.ReadAsync(session.Fixture.BaseFile, cancellationToken: Token))
-        {
-            var group = new GameMakerAudioGroup { Name = data.Strings.MakeString("ag_music"), Path = data.Strings.MakeString("audiogroup1.dat") };
-            data.AudioGroups.Add(group);
-            data.Sounds.Add(new GameMakerSound { Name = data.Strings.MakeString("snd_group"), AudioGroup = group, GroupID = 1, AudioID = 0, AudioLength = 1, Volume = 1 });
-            TestData.Write(session.Fixture.BaseFile, data);
-        }
-#pragma warning restore CA2000
-
+        await AddOutsideSounds(session.Fixture.BaseFile);
         var workspace = await session.Open();
         var link = workspace.Project!;
         Assert.Empty(await link.PendingAssetsAsync(Token));

@@ -72,6 +72,7 @@ public sealed partial class ProjectService(UserData userData, SettingsStore? set
     {
         if (workspace.Project is not { } link) return;
         workspace.Project = null;
+        link.Detach();
         Registry.Put(link.Record with { Archived = true });
     }
 
@@ -80,6 +81,7 @@ public sealed partial class ProjectService(UserData userData, SettingsStore? set
     {
         if (workspace.Project is not { } link) return;
         workspace.Project = null;
+        link.Detach();
         // The record goes last: a folder a program still holds fails here with the project still listed, and a retry finishes the job.
         await ProjectLink.WhenFree(() => Task.Run(() =>
         {

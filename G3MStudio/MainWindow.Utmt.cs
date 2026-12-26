@@ -44,17 +44,15 @@ public sealed partial class MainWindow
     private async Task OpenNewUtmtAsync(string path, string? original = null)
     {
         var settings = Workspaces.Settings.Current;
-        var open = original is null ? settings.OpenUtmt : OpenUtmt.Convert;
-        var info = UtmtProjectImporter.Inspect(path, allowEmpty: open != OpenUtmt.Convert);
-        // Taken before the question, so a yes covers the scripts as they are now.
-        var scripts = info.Scripts.Count > 0 ? await Task.Run(() => ProjectService.UtmtScriptHash(info.MainFile)) : null;
-        var request = await (UtmtAsker?.Invoke(info) ?? ProjectDialogs.AskUtmtAsync(this, info, Workspaces.Projects.FreeFolder(info.Name), await GitService.IsInstalledAsync(), new(settings.NewProjectKind, open, original is null ? RememberUtmtChoice : null, original)));
+        var open = original is null ? settings.OpenUtmt : ProjectKind.Ask;
+        var info = await Task.Run(() => UtmtProjectImporter.Inspect(path, allowEmpty: original is null && open is ProjectKind.Ask or ProjectKind.Utmt));
+        var request = await (UtmtAsker?.Invoke(info) ?? ProjectDialogs.AskUtmtAsync(this, info, Workspaces.Projects.FreeFolder(info.Name), await GitService.IsInstalledAsync(), new(open == ProjectKind.Ask ? settings.NewProjectKind : open, open == ProjectKind.Ask, original is null ? RememberUtmtChoice : null, original)));
         if (request is null) return;
         if (File.Exists(request.BaseDataFile) && await UtmtProjectImporter.CheckBaseAsync(info, request.BaseDataFile) == UtmtBaseCheck.Mismatch
             && !await Confirm(Loc.Current["project.utmt.mismatchTitle"], Loc.Current["project.utmt.mismatchAsk"])) return;
         if (request.Keep)
         {
-            await KeepUtmtAsync(info.Name, request, request.RunScripts ? scripts : null);
+            await KeepUtmtAsync(info.Name, request, request.RunScripts ? info.ScriptHash : null);
             return;
         }
 

@@ -50,16 +50,16 @@ public sealed partial class ProjectLink
     private static IEnumerable<Revision> CodeRevisions(GameMakerData data, IEnumerable<UtmtAsset> code, Func<string, string?> source) =>
         code.AsParallel().Select(a => new Revision(a, CodeHash(data, a.Name), source(a.Name))).AsSequential();
 
-    private static IEnumerable<Revision> Revisions(GameMakerData data, string path, Dictionary<UtmtAsset, (string Key, IProjectAsset Item)> assets, Func<string, string?> source)
+    private static IEnumerable<Revision> Revisions(GameMakerData data, string path, string original, Dictionary<UtmtAsset, (string Key, IProjectAsset Item)> assets, Func<string, string?> source)
     {
         foreach (var revision in CodeRevisions(data, assets.Keys.Where(a => a.Type == Code), source)) yield return revision;
-        using var hashes = new Fingerprinter(data, path);
+        using var hashes = new Fingerprinter(data, path, original);
         foreach (var (asset, (key, _)) in assets.Where(a => a.Key.Type != Code)) yield return hashes.Unread(key, asset.Name) is null ? new(asset, hashes.Content(key, asset.Name), null) : new(asset, hashes.Of(key, asset.Name), null, true);
     }
 
     internal static void StartUtmt(UserData userData, ProjectRecord record, UtmtFolder folder, UtmtAsset[] original, GameMakerData built, Dictionary<string, string> sources)
     {
-        var published = Revisions(built, record.Synced.Path, UtmtAssets(built), sources.GetValueOrDefault).ToArray();
+        var published = Revisions(built, record.Synced.Path, record.Original.Path, UtmtAssets(built), sources.GetValueOrDefault).ToArray();
         UserData.WriteAllTextAtomic(StatePath(userData, record), JsonSerializer.Serialize(new UtmtState(folder.Hashes, original, published, [.. published.Where(r => r.Source is not null)], [], [])));
     }
 
@@ -124,6 +124,12 @@ public sealed partial class ProjectLink
     private void NoteAssets(EditCommand command)
     {
         if (command is GroupListCommand) _unsupported = _unsupported.Add(new("Groups", ""));
+        if (command is ResourceMoveCommand or VariableCountsCommand)
+        {
+            _unsupported = _unsupported.Add(new("Data", "")); // the order of a list and the variable counters are in no project file
+            return;
+        }
+
         if (command.Touches is not { } touches)
         {
             _full = true;
@@ -170,10 +176,16 @@ public sealed partial class ProjectLink
         catch (InvalidOperationException) { return true; } // a file that cannot be read as part of a project, such as one with merge markers
     }
 
-    /// <summary>The project can be read again without losing anything or asking: nothing is unsaved, and no script needs a yes.</summary>
+    /// <summary>The project can be read again without losing anything or asking: nothing is unsaved, no script needs a yes, and no other file beside the data file is written.</summary>
     public bool CanReloadUtmtAutomatically => IsUtmt && Settings.OutsideChanges == OutsideChanges.Reload && !IsBusy && !_syncing &&
         !HasPendingWrite && !DataFileChanged && !_workspace.IsDirty && !HasUtmtConflict && _unsupported.Count == 0 && Tracked.Unmarked.Length == 0 &&
-        File.Exists(ProjectFile) && ProjectService.UtmtScriptHash(ProjectFile) is null;
+        File.Exists(ProjectFile) && ReadsOnlyAssets();
+
+    private bool ReadsOnlyAssets()
+    {
+        try { return ReadFolder() is { Consent: null, WritesFiles: false }; }
+        catch (InvalidOperationException) { return false; } // the reload that is offered instead names the file
+    }
 
     // Replaced, never changed: the window reads them while a write runs.
     private ImmutableHashSet<UtmtAsset> _marked = [], _unsupported = [];
@@ -186,7 +198,7 @@ public sealed partial class ProjectLink
 
     public bool HasUtmtConflict => _conflict is not null;
 
-    /// <summary>The project files that were changed outside and that the last write would have replaced.</summary>
+    /// <summary>Files changed outside that the last write would have replaced.</summary>
     public IReadOnlyCollection<string> UtmtConflicts => _conflict?.Keys.ToArray() ?? [];
 
     private bool HasMarkedWrite => _marked.Count > 0 || _utmt is { Unmarked.Length: > 0 } && !Settings.Marked;
@@ -194,30 +206,30 @@ public sealed partial class ProjectLink
     /// <summary>Marks an asset to be written to the project with the next save, changed or not.</summary>
     public void Mark(UtmtAsset asset, bool marked = true)
     {
-        _marked = marked ? _marked.Add(asset) : _marked.Remove(asset);
+        ImmutableInterlocked.Update(ref _marked, m => marked ? m.Add(asset) : m.Remove(asset));
         _lastChange = DateTimeOffset.Now;
         Changed?.Invoke();
     }
 
     // The assets that may differ from the project files, with what they are now (null: gone).
-    private Dictionary<UtmtAsset, Revision?> ChangedAssets(Dictionary<UtmtAsset, (string Key, IProjectAsset Item)> assets)
+    private Dictionary<UtmtAsset, Revision?> ChangedAssets(Dictionary<UtmtAsset, (string Key, IProjectAsset Item)> assets, ImmutableHashSet<UtmtAsset> marks)
     {
         var prior = Tracked.Published.ToDictionary(r => r.Asset);
-        HashSet<UtmtAsset> always = [.. _marked];
-        HashSet<UtmtAsset> keys = [.. _marked, .. Tracked.Unmarked];
+        HashSet<UtmtAsset> always = [.. marks];
+        HashSet<UtmtAsset> keys = [.. marks, .. Tracked.Unmarked];
         IEnumerable<Revision> now;
         if (_full)
         {
             keys.UnionWith(prior.Keys);
             keys.UnionWith(assets.Keys);
-            now = Revisions(_workspace.Data, _workspace.Path, assets, GetCodeSource);
+            now = Revisions(_workspace.Data, _workspace.Path, Record.Original.Path, assets, GetCodeSource);
         }
         else
         {
             foreach (var (type, name) in _touched)
                 if (type == "CodeEntries" && name is null) keys.UnionWith(prior.Keys.Union(assets.Keys).Where(a => a.Type == Code));
                 else if (name is not null && AssetType(type) is { } asset) keys.Add(new(asset, name));
-            using var hashes = new Fingerprinter(_workspace.Data, _workspace.Path);
+            using var hashes = new Fingerprinter(_workspace.Data, _workspace.Path, Record.Original.Path);
             var present = keys.Where(assets.ContainsKey).ToList();
             now = [.. CodeRevisions(_workspace.Data, present.Where(a => a.Type == Code), GetCodeSource), .. present.Where(a => a.Type != Code).Select(a => new Revision(a, "", null, hashes.Unread(assets[a].Key, a.Name) is not null))];
             always.UnionWith(present.Where(a => a.Type != Code));
@@ -229,7 +241,7 @@ public sealed partial class ProjectLink
 
     /// <summary>The changed assets the project folder does not have yet, without the ones it cannot hold.</summary>
     public Task<UtmtAsset[]> PendingAssetsAsync(CancellationToken cancellationToken = default) =>
-        Exclusive(() => ChangedAssets(UtmtAssets(_workspace.Data)).Keys.Except(_unsupported).ToArray(), cancellationToken);
+        Exclusive(() => ChangedAssets(UtmtAssets(_workspace.Data), _marked).Keys.Except(_unsupported).ToArray(), cancellationToken);
 
     /// <summary>Writes over the files listed in <see cref="UtmtConflicts"/>, as long as they are still the ones the user was asked about.</summary>
     public Task<int> OverwriteUtmtAsync(CancellationToken cancellationToken = default) =>
@@ -260,7 +272,8 @@ public sealed partial class ProjectLink
     {
         var state = Tracked;
         var assets = UtmtAssets(_workspace.Data);
-        var changed = ChangedAssets(assets);
+        var marks = _marked; // the user can mark more while this runs
+        var changed = ChangedAssets(assets, marks);
         var published = state.Published.ToDictionary(r => r.Asset);
         var folder = ReadFolder();
         var files = folder.Assets.ToDictionary(f => f.Asset);
@@ -273,20 +286,24 @@ public sealed partial class ProjectLink
             var exists = assets.ContainsKey(key);
             if (exists ? key.Type == nameof(SerializableAssetType.ParticleSystem) || revision is not { Fingerprint: not null, Unread: false } : state.Original.Contains(key)) unsupported.Add(key);
             else if (!exists && !files.ContainsKey(key)) published.Remove(key);
-            else if (Settings.Marked && !_marked.Contains(key)) unmarked.Add(key);
+            else if (Settings.Marked && !marks.Contains(key)) unmarked.Add(key);
             else selected.Add(key);
         }
 
         var scratch = Directory.CreateTempSubdirectory().FullName;
         try
         {
-            var (exported, sources) = StageUtmt(scratch, selected.Where(assets.ContainsKey).Select(k => (k, assets[k].Item)), cancellationToken);
+            Dictionary<UtmtAsset, (string Stage, UtmtFile File)> exported = [];
+            Dictionary<UtmtAsset, string> sources = [];
+            // An export reads audio from one folder: beside the data file, or beside the game's own one when the data file is built somewhere else.
+            foreach (var place in selected.Where(assets.ContainsKey).GroupBy(k => assets[k].Item is GameMakerSound sound && OnlyBesideOriginal(sound) ? Record.Original.Path : _workspace.Path))
+                StageUtmt(Path.Combine(scratch, place.Key == _workspace.Path ? "built" : "original"), place.Key, place.Select(k => (k, assets[k].Item)), exported, sources, cancellationToken);
             foreach (var key in selected)
             {
-                var fresh = exported.GetValueOrDefault(key);
-                var mapped = fresh is null && assets.ContainsKey(key) ? null : UtmtFolder.Map(Folder, scratch, files.GetValueOrDefault(key), fresh, sources.GetValueOrDefault(key));
-                // The place of its files may be taken: by another asset with a file of that name, or by a file the project uses for something else.
-                if (mapped is null || mapped.Keys.Any(f => folder.Protected.Contains(f) || owners.TryGetValue(f, out var owner) && owner != key))
+                var (stage, fresh) = exported.GetValueOrDefault(key);
+                var mapped = fresh is null && assets.ContainsKey(key) ? null : UtmtFolder.Map(Folder, stage, files.GetValueOrDefault(key), fresh, sources.GetValueOrDefault(key));
+                // The place of its files may be taken: by another asset with a file of that name, or by a file the project uses for something else. A folder the project excludes is never read.
+                if (mapped is null || mapped.Any(f => f.Value is not null && folder.Excludes(f.Key)) || mapped.Keys.Any(f => folder.Protected.Contains(f) || owners.TryGetValue(f, out var owner) && owner != key))
                 {
                     unsupported.Add(key);
                     continue;
@@ -306,14 +323,14 @@ public sealed partial class ProjectLink
         var next = state with { Hashes = write.Hashes, Published = [.. published.Values], Unsupported = [.. _unsupported.Except(changed.Keys), .. unsupported], Unmarked = [.. unmarked] };
         if (write.Changes.Count > 0) UtmtFolder.Publish(Folder, _userData.Combine("projects", Record.Id, "publishes"), write.Changes, write.Current, () => SaveState(next));
         else SaveState(next);
-        UtmtPublished();
+        UtmtPublished(marks);
         return written;
     }
 
-    private void UtmtPublished()
+    private void UtmtPublished(ImmutableHashSet<UtmtAsset> marks)
     {
         _unsupported = [.. Tracked.Unsupported];
-        _marked = [];
+        ImmutableInterlocked.Update(ref _marked, m => m.Except(marks));
         _full = false;
         if (Record.Writing) SetWriting(false);
         _touched.Clear();
@@ -322,12 +339,16 @@ public sealed partial class ProjectLink
         _sourcesStale = false;
     }
 
+    private bool OnlyBesideOriginal(GameMakerSound sound) =>
+        ExternalAudio.Locate(_workspace.Data, Path.GetDirectoryName(_workspace.Path), sound) is { Exists: false } &&
+        ExternalAudio.Locate(_workspace.Data, Path.GetDirectoryName(Record.Original.Path), sound) is { Exists: true };
+
     // Writes the assets to an empty folder. One whose code cannot be shown as text is left out.
-    private (Dictionary<UtmtAsset, UtmtFile> Files, Dictionary<UtmtAsset, string> Sources) StageUtmt(string scratch, IEnumerable<(UtmtAsset Key, IProjectAsset Item)> assets, CancellationToken cancellationToken)
+    private void StageUtmt(string stage, string dataFile, IEnumerable<(UtmtAsset Key, IProjectAsset Item)> assets, Dictionary<UtmtAsset, (string Stage, UtmtFile File)> exported, Dictionary<UtmtAsset, string> sources,
+        CancellationToken cancellationToken)
     {
-        var main = Path.Combine(scratch, UtmtProjectImporter.MainFileName);
-        var context = new ProjectContext(_workspace.Data, _workspace.Path, _workspace.Path, main, Record.Name);
-        Dictionary<UtmtAsset, string> sources = [];
+        var main = Path.Combine(stage, UtmtProjectImporter.MainFileName);
+        var context = new ProjectContext(_workspace.Data, dataFile, dataFile, main, Record.Name);
         foreach (var (key, item) in assets)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -349,7 +370,17 @@ public sealed partial class ProjectLink
         }
 
         if (context.HasUnexportedAssets) context.Export(true);
-        return (UtmtFolder.Read(main).Assets.ToDictionary(f => f.Asset), sources);
+        // A streamed sound is exported under the name of its audio file, but an import looks for the name of the asset.
+        foreach (var file in UtmtFolder.Read(main).Assets.Where(f => f.Asset.Type == nameof(SerializableAssetType.Sound) && f.Files.Length == 1))
+            if (_workspace.Data.Sounds.FirstOrDefault(s => s?.Name?.Content == file.Asset.Name)?.File?.Content is { Length: > 0 } name)
+            {
+                var json = Path.Combine(stage, file.Path);
+                var audio = Path.Combine(UtmtFolder.Parent(json), Path.GetFileName(name.Contains('.', StringComparison.Ordinal) ? name : name + ".ogg"));
+                if (File.Exists(audio)) File.Move(audio, Path.ChangeExtension(json, Path.GetExtension(audio)));
+            }
+
+        foreach (var file in UtmtFolder.Read(main).Assets)
+            if (file.Asset.Type != nameof(SerializableAssetType.Sound) || file.Files.Length > 1) exported.Add(file.Asset, (stage, file)); // a sound without its audio file stops the whole build
     }
 
     /// <summary>

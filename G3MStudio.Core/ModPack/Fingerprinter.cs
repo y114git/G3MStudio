@@ -13,8 +13,9 @@ namespace G3MStudio.Core.ModPack;
 /// A content hash of one resource, taken from the library's hash of the whole file (every property, room layers and tiles, audio bytes, glyphs, masks,
 /// events, code). Pictures are hashed by pixels, not by their place on the texture page, so a repacked page changes nothing. The library hashes the whole
 /// file at once, so the first lookup is slow on a big file: call it off the UI thread. <paramref name="path"/> is the data file on disk; it lets the hash read sound data kept in audio group files beside it.
+/// Files that are not there are looked for beside <paramref name="original"/>, the data file this one was built from.
 /// </summary>
-public sealed class Fingerprinter(GameMakerData data, string? path = null) : IDisposable
+public sealed class Fingerprinter(GameMakerData data, string? path = null, string? original = null) : IDisposable
 {
     /// <summary>What <see cref="Unread"/> names: the pictures of a sprite, tile set or font, or the audio of a sound.</summary>
     public const string Pictures = "pictures", Audio = "audio";
@@ -131,6 +132,7 @@ public sealed class Fingerprinter(GameMakerData data, string? path = null) : IDi
     private (bool Readable, ExternalSource? Source) AudioAt(GameMakerSound sound)
     {
         if (ExternalAudio.Locate(data, _folder, sound) is not { } source) return (true, null);
+        if (!source.Exists && original is not null && ExternalAudio.Locate(data, Path.GetDirectoryName(original), sound) is { Exists: true } other) source = other;
         if (source.Kind == ExternalKind.Group && ExternalAudio.Of(data)?.Held(sound) is not null) return (true, source);
         if (!source.Exists) return (false, source);
         return (source.Kind == ExternalKind.Streamed || sound.AudioID < GroupCount(source.Path), source);

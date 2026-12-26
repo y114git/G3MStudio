@@ -7,8 +7,6 @@ namespace G3MStudio.Core.Projects;
 
 public sealed partial class ProjectService
 {
-    public static string? UtmtScriptHash(string project) => UtmtFolder.Read(UtmtProjectImporter.Detect(project) ?? throw UtmtFolder.Unsafe(project)).Consent;
-
     public async Task<ProjectRecord> CreateUtmtAsync(string folder, string name, string original, string output, bool overwrite = false, CancellationToken cancellationToken = default)
     {
         folder = Path.GetFullPath(folder);
@@ -85,23 +83,27 @@ public sealed partial class ProjectService
         if (output.StartsWith(UtmtFolder.Prefix(record.Folder), PathRules.Comparison)) throw UtmtFolder.Unsafe(output);
     }
 
-    internal async Task<ProjectRecord> BuildUtmtAsync(ProjectRecord record, string output, string? scriptHash, CancellationToken cancellationToken)
+    // Off the caller's thread as a whole: reading the folder and comparing the built file take seconds in a big project.
+    internal Task<ProjectRecord> BuildUtmtAsync(ProjectRecord record, string output, string? scriptHash, CancellationToken cancellationToken) =>
+        Task.Run(() => BuildUtmtCoreAsync(record, output, scriptHash, cancellationToken), cancellationToken);
+
+    private async Task<ProjectRecord> BuildUtmtCoreAsync(ProjectRecord record, string output, string? scriptHash, CancellationToken cancellationToken)
     {
         ValidateUtmt(record, output);
         var scratch = Directory.CreateTempSubdirectory().FullName;
-        List<FileStream> scripts = [];
+        List<FileStream> held = [];
         try
         {
-            var files = await Task.Run(() => UtmtFolder.Read(record.ProjectFile), cancellationToken);
+            var files = UtmtFolder.Read(record.ProjectFile);
             if (files.Consent != scriptHash) throw new InvalidOperationException(Localizer.Current["utmtText.consent"]);
-            var source = await Task.Run(() => DeltaProject.ExtractOriginal(_userData, record.Id, Path.Combine(scratch, "base")), cancellationToken);
+            var source = DeltaProject.ExtractOriginal(_userData, record.Id, Path.Combine(scratch, "base"));
             var save = Directory.CreateDirectory(Path.Combine(scratch, "save")).FullName;
             using var data = await GameMakerIO.ReadAsync(source, NoProgress.Instance, cancellationToken);
             var baseline = ProjectLink.UtmtAssets(data).Keys.ToArray();
             if (scriptHash is not null)
             {
-                // The scripts run from the folder: held open, they cannot change between this check and their run.
-                foreach (var script in files.Scripts) scripts.Add(new FileStream(UtmtFolder.Under(record.Folder, script), FileMode.Open, FileAccess.Read, FileShare.Read));
+                // The scripts run from the folder: held open with the files that name them, they cannot change between this check and their run.
+                foreach (var file in files.Protected) held.Add(new FileStream(UtmtFolder.Under(record.Folder, file), FileMode.Open, FileAccess.Read, FileShare.Read));
                 if (UtmtFolder.Read(record.ProjectFile).Consent != scriptHash) throw new InvalidOperationException(Localizer.Current["utmtText.consent"]);
             }
 
@@ -139,12 +141,12 @@ public sealed partial class ProjectService
             foreach (var code in data.Code)
                 if (code?.Name?.Content is { } name && context.TryGetCodeSource(code, out var text)) sources.TryAdd(name, text);
             ProjectLink.StartUtmt(_userData, next, files, baseline, built, sources);
-            Registry.Put(next);
+            Registry.TakeOver(next);
             return next;
         }
         finally
         {
-            foreach (var script in scripts) await script.DisposeAsync();
+            foreach (var file in held) await file.DisposeAsync();
             CopyPackage.TryDelete(scratch);
         }
     }

@@ -52,6 +52,13 @@ internal sealed class UtmtFolder
     public List<string> Scripts { get; } = [];
     public HashSet<string> Protected { get; } = new(PathRules.Comparer);
 
+    /// <summary>The project has files of its own to put beside the data file, or patches.</summary>
+    public bool WritesFiles { get; private set; }
+
+    private HashSet<string> _excluded = [];
+
+    public bool Excludes(string relative) => _excluded.Contains(relative.Split(Path.DirectorySeparatorChar)[0]);
+
     /// <summary>What a yes to the project's scripts covers: their names and content. Null when there are none.</summary>
     public string? Consent => Scripts.Count == 0 ? null : Hash(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(Scripts.Select(s => new[] { s, Hashes[s] }))));
 
@@ -120,6 +127,7 @@ internal sealed class UtmtFolder
         var folder = Path.TrimEndingDirectorySeparator(Parent(Path.GetFullPath(main)));
         var result = new UtmtFolder();
         result.ReadOptions(folder, main, [], out var excluded);
+        result._excluded = excluded;
         var general = Path.Combine(folder, "general-info-options.json");
         if (File.Exists(general)) result.Add(folder, general, true);
         var owned = new HashSet<string>(PathRules.Comparer);
@@ -140,24 +148,33 @@ internal sealed class UtmtFolder
         return result;
     }
 
+    /// <summary>The scripts the project and its sub-projects run, and the hash a yes to them covers.</summary>
+    internal static (IReadOnlyList<string> Names, string? Consent) ScriptsOf(string main)
+    {
+        var result = new UtmtFolder();
+        result.ReadOptions(Path.TrimEndingDirectorySeparator(Parent(Path.GetFullPath(main))), main, [], out _, true);
+        return (result.Scripts, result.Consent);
+    }
+
     // Sub-projects do not touch the data file that is open, but their files and scripts belong to the project.
-    private void ReadOptions(string folder, string main, HashSet<string> seen, out HashSet<string> excluded)
+    private void ReadOptions(string folder, string main, HashSet<string> seen, out HashSet<string> excluded, bool scriptsOnly = false)
     {
         if (!seen.Add(Path.GetFullPath(main)) || !File.Exists(main)) throw Unsafe(main);
         var own = Parent(main);
         var options = Parse(main);
+        WritesFiles |= Items("Patches").Concat(Items("ExternalFiles")).Concat(Items("FileCopies")).Concat(Items("FileDeletes")).Any();
         Add(folder, main, true);
         foreach (var script in Items("PreImportScripts")) AddScript(script);
-        foreach (var sub in Items("SubProjects")) ReadOptions(folder, Under(own, Text(sub, main)), seen, out _);
+        foreach (var sub in Items("SubProjects")) ReadOptions(folder, Under(own, Text(sub, main)), seen, out _, scriptsOnly);
         foreach (var script in Items("PreAssetImportScripts").Concat(Items("PostImportScripts"))) AddScript(script);
+        excluded = [.. Items("ExcludeDirectories").Select(n => Text(n, main))];
+        if (scriptsOnly) return;
         foreach (var patch in Items("Patches")) Add(folder, Under(own, Text((patch as JsonObject)?["PatchPath"], main)), true);
         foreach (var item in Items("ExternalFiles"))
         {
             var source = Under(own, Text(item is JsonObject pair ? pair["Source"] : item, main));
             foreach (var file in Directory.Exists(source) ? Walk(folder, source) : [source]) Add(folder, file, true);
         }
-
-        excluded = [.. Items("ExcludeDirectories").Select(n => Text(n, main))];
 
         IEnumerable<JsonNode?> Items(string key) => options[key] switch { null => [], JsonArray array => array, _ => throw Unsafe(main) };
         void AddScript(JsonNode? script) => Scripts.Add(Add(folder, Under(own, Text(script, main)), true));
