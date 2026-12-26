@@ -49,7 +49,7 @@ public sealed class ExplorerFoldTests
     }
 
     [Fact]
-    public async Task TheCollapseAllButtonFoldsEveryTypeInOneClick()
+    public async Task TheFoldAllButtonFoldsEverythingAndThenOpensEverything()
     {
         await HeadlessApp.Run(() =>
         {
@@ -70,6 +70,19 @@ public sealed class ExplorerFoldTests
                 button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 Assert.DoesNotContain(view.Model.Rows, r => r.IsItem);
                 Assert.DoesNotContain(view.Model.Rows, r => r.Key is Core.Workspace.ExplorerModel.QuickRecent or Core.Workspace.ExplorerModel.QuickFavourites);
+
+                // Nothing is left to fold, so the button now opens everything.
+                Assert.Equal(Localization.Loc.Current["explorer.expandAll"], ToolTip.GetTip(button));
+                button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Assert.DoesNotContain(view.Model.Rows, r => r.Chevron == "►");
+                Assert.Equal(Localization.Loc.Current["explorer.collapseAll"], ToolTip.GetTip(button));
+
+                // One open heading is enough to fold again.
+                view.Model.FoldAll(false);
+                view.Model.Toggle("sprites");
+                Assert.Equal(Localization.Loc.Current["explorer.collapseAll"], ToolTip.GetTip(button));
+                view.Model.Toggle("sprites");
+                Assert.Equal(Localization.Loc.Current["explorer.expandAll"], ToolTip.GetTip(button));
             }
             finally { window.Close(); }
             return Task.CompletedTask;

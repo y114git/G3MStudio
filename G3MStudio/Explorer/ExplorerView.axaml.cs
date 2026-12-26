@@ -36,9 +36,8 @@ public partial class ExplorerView : UserControl
         HiddenCount.Tapped += (_, _) => ShowFilterOptions();
         ViewToggle.Click += (_, _) => ViewToggleRequested?.Invoke();
         FilterOptions.Content = G3MStudio.Theme.GlyphIcons.Chevron(Avalonia.Layout.Orientation.Vertical, true);
-        CollapseAll.Content = G3MStudio.Theme.GlyphIcons.CollapseAll();
-        CollapseAll.Click += (_, _) => Model.FoldAll(false);
-        CollapseAll.Labeled("explorer.collapseAll");
+        CollapseAll.Click += (_, _) => Model.FoldAll(!Model.AnyOpen);
+        ShowFoldAll();
         OptionsFold.Click += (_, _) => OptionsFolded = !OptionsFolded;
         ApplyFold();
         Model.Changed += ShowRows;
@@ -407,12 +406,24 @@ public partial class ExplorerView : UserControl
         NoMatch.Text = Loc.Current.Format("explorer.noMatch", ("filter", Model.Filter));
     }
 
+    private bool? _foldAllOpens;
+
+    // The button folds everything while a heading is open, and opens everything once none is.
+    private void ShowFoldAll()
+    {
+        var opens = !Model.AnyOpen;
+        CollapseAll.Labeled(opens ? "explorer.expandAll" : "explorer.collapseAll");
+        if (_foldAllOpens == opens) return;
+        _foldAllOpens = opens;
+        CollapseAll.Content = opens ? G3MStudio.Theme.GlyphIcons.ExpandAll() : G3MStudio.Theme.GlyphIcons.CollapseAll();
+    }
+
     private void ShowBreadcrumb()
     {
         ApplyFold();
         var word = Loc.Current[Model.FolderView ? "explorer.viewFolders" : "explorer.viewTypes"];
         if (!Equals(ViewToggle.Content, word)) ViewToggle.Content = word;
-        CollapseAll.Labeled("explorer.collapseAll");
+        ShowFoldAll();
         ToolTip.SetTip(ViewToggle, Loc.Current["explorer.viewToggle"]);
         Avalonia.Automation.AutomationProperties.SetName(ViewToggle, Loc.Current["explorer.viewToggle"]);
         BreadcrumbScroll.IsVisible = Model.Scope is not null;

@@ -18,6 +18,7 @@ public static class GlyphIcons
     private const string Ticks = "M5.6,13.4 L7,12 L11.6,16.6 L21.6,6.6 L23,8 L11.6,19.4 Z M10.2,14.2 L17.6,6.8 L19,8.2 L11.6,15.6 Z M0.4,13.4 L1.8,12 L7.4,17.6 L6,19 Z";
 
     private const string Collapse = "M1.5,5.2 L6,0.7 L10.5,5.2 L9.6,6.1 L6,2.5 L2.4,6.1 Z M1.5,10.7 L6,6.2 L10.5,10.7 L9.6,11.6 L6,8 L2.4,11.6 Z";
+    private const string Expand = "M1.5,7.1 L6,11.6 L10.5,7.1 L9.6,6.2 L6,9.8 L2.4,6.2 Z M1.5,1.6 L6,6.1 L10.5,1.6 L9.6,0.7 L6,4.3 L2.4,0.7 Z";
 
     private const string Left = "M8.5,1.5 L4,6 L8.5,10.5 L9.6,9.4 L6.2,6 L9.6,2.6 Z";
     private const string Right = "M3.5,1.5 L8,6 L3.5,10.5 L2.4,9.4 L5.8,6 L2.4,2.6 Z";
@@ -26,6 +27,9 @@ public static class GlyphIcons
 
     /// <summary>Two chevrons pointing up: fold everything.</summary>
     public static Control CollapseAll() => Make(Collapse);
+
+    /// <summary>Two chevrons pointing down: open everything.</summary>
+    public static Control ExpandAll() => Make(Expand);
 
     public static Control Close() => Make(Cross);
 

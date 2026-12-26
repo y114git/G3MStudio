@@ -153,6 +153,9 @@ public sealed partial class ExplorerModel
     /// <summary>True for the key of a resource or data type of the loaded file, the headings that hold entries.</summary>
     public bool IsType(string key) => _sections.Any(s => s.Type.Key == key);
 
+    /// <summary>True when the list shows a heading that is open and can be folded.</summary>
+    public bool AnyOpen => Rows.Any(r => r.Expanded && r.Chevron.Length > 0);
+
     /// <summary>Opens or folds every type heading, the data group, the Quick Access group, the folders and the collections at once.</summary>
     public void FoldAll(bool open)
     {
