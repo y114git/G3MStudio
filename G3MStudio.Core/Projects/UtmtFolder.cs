@@ -166,10 +166,16 @@ internal sealed class UtmtFolder
     internal static void HoldScripts(string main, string? consent, List<FileStream> held)
     {
         var folder = Path.TrimEndingDirectorySeparator(Parent(Path.GetFullPath(main)));
-        var files = new UtmtFolder();
-        files.ReadOptions(folder, main, [], out _, true);
+        var files = Scripted();
         foreach (var file in files.Protected) held.Add(new FileStream(Under(folder, file), FileMode.Open, FileAccess.Read, FileShare.Read));
-        if (consent is null || ScriptsOf(main).Consent != consent) throw new InvalidOperationException(Localizer.Current["utmtText.consent"]);
+        if (consent is null || Scripted() is var now && (now.Consent != consent || !now.Protected.SetEquals(files.Protected))) throw new InvalidOperationException(Localizer.Current["utmtText.consent"]);
+
+        UtmtFolder Scripted()
+        {
+            var read = new UtmtFolder();
+            read.ReadOptions(folder, main, [], out _, true);
+            return read;
+        }
     }
 
     // Sub-projects do not touch the data file that is open, but their files and scripts belong to the project.

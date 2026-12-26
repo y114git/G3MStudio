@@ -60,6 +60,9 @@ public sealed class UtmtProjectTests
         workspace = await session.Open();
         Assert.Equal(2, workspace.RecoveredEdits);
         Assert.Equal(second, workspace.Project!.GetCodeSource(Entry));
+        workspace.Undo();
+        Assert.Equal(text, workspace.Project.GetCodeSource(Entry));
+        workspace.Redo();
         Assert.Equal(0, await workspace.Project.SaveToProjectAsync(Token));
         Assert.True((await workspace.Project.SyncAsync(new SavePipeline(session.Fixture.UserData), cancellationToken: Token)).Saved);
         session.Service.Close();
@@ -595,6 +598,11 @@ public sealed class UtmtProjectTests
         Assert.True((await link.SyncAsync(new SavePipeline(session.Fixture.UserData), cancellationToken: Token)).Saved);
         Assert.False(link.HasPendingWrite);
         Assert.Equal(replaced, await File.ReadAllBytesAsync(Directory.GetFiles(link.Folder, "snd_group.ogg", SearchOption.AllDirectories).Single(), Token));
+
+        // Somewhere else the replaced audio comes along, not the one of the game.
+        await link.RelocateAsync(session.Fixture.Dir.File("moved/data.win"), RelocateMode.Copy, new SavePipeline(session.Fixture.UserData), Token);
+        Assert.Empty(await link.PendingAssetsAsync(Token));
+        Assert.Equal(replaced, workspace.ExternalAudio.Load(workspace.Data.Sounds.Single(s => s.Name.Content == "snd_group")));
     }
 
     private static async Task AddOutsideSounds(string file)

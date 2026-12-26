@@ -67,6 +67,7 @@ public sealed partial class Workspace
 
         _queued.AddRange(from._queued.Select(c => EditCommand.Create(c.Kind, c.Args.ToDictionary())));
         from._queued.Clear();
+        from.Thaw(); // jobs waiting for it go on, and end because it is closed
         ApplyQueued();
     }
 

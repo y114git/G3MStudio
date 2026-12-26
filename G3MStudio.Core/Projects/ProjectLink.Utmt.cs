@@ -71,11 +71,18 @@ public sealed partial class ProjectLink
         _utmt = state with { Hashes = new(state.Hashes, PathRules.Comparer) };
         _unsupported = [.. state.Unsupported];
         foreach (var revision in state.Sources) _sources[revision.Asset.Name] = revision;
+        // The data is already as the last edit left it, so the code of the edits before it is only known once they are undone.
+        _replaying = true;
         foreach (var command in _workspace.History.Items.Take(_workspace.History.Position)) RecordUtmt("do", command);
+        _replaying = false;
+        foreach (var (entry, source) in _sources) SetSource(entry, WithFingerprint(source));
     }
+
+    private Revision? WithFingerprint(Revision? source) => source is not { Fingerprint: null } ? source : _workspace.Data.Code.ByName(source.Asset.Name) is null ? null : source with { Fingerprint = CodeHash(_workspace.Data, source.Asset.Name) };
 
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Revision> _sources = [];
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EditCommand, Dictionary<string, Revision?>> _before = [];
+    private bool _replaying;
     private bool _sourcesStale; // something other than a code edit may have changed code since the sources were last checked
 
     private void RecordUtmt(string op, EditCommand command)
@@ -97,7 +104,7 @@ public sealed partial class ProjectLink
         var before = _before.GetOrCreateValue(command);
         if (op == "undo")
         {
-            foreach (var (entry, old) in before) SetSource(entry, old);
+            foreach (var (entry, old) in before) SetSource(entry, WithFingerprint(old));
             before.Clear();
             return;
         }
@@ -106,12 +113,12 @@ public sealed partial class ProjectLink
         foreach (var entry in edit?.Recompiled ?? [])
         {
             before[entry] = _sources.GetValueOrDefault(entry);
-            SetSource(entry, _sourcesStale || _workspace.Data.Code.ByName(entry) is null ? null : before[entry] is { } known ? known with { Fingerprint = CodeHash(_workspace.Data, entry) } : null);
+            SetSource(entry, _sourcesStale || _workspace.Data.Code.ByName(entry) is null ? null : before[entry] is { } known ? known with { Fingerprint = _replaying ? null : CodeHash(_workspace.Data, entry) } : null);
         }
 
         var name = edit?.GlobalEntry ?? command.Args["entry"];
         before.TryAdd(name, _sources.GetValueOrDefault(name));
-        SetSource(name, edit is not null && _workspace.Data.Code.ByName(name) is not null ? new(new(Code, name), CodeHash(_workspace.Data, name), command.Args["text"]) : null);
+        SetSource(name, edit is not null && _workspace.Data.Code.ByName(name) is not null ? new(new(Code, name), _replaying ? null : CodeHash(_workspace.Data, name), command.Args["text"]) : null);
     }
 
     private void SetSource(string entry, Revision? source)
@@ -343,6 +350,18 @@ public sealed partial class ProjectLink
         ExternalAudio.Locate(_workspace.Data, Path.GetDirectoryName(_workspace.Path), sound) is { Exists: false } &&
         ExternalAudio.Locate(_workspace.Data, Path.GetDirectoryName(Record.Original.Path), sound) is { Exists: true };
 
+    // The audio files beside the data file, copied along with it: without them the sounds would be taken from beside the original.
+    private void CopyAudio(string from, string to)
+    {
+        foreach (var source in _workspace.Data.Sounds.Where(s => s is not null).Select(s => ExternalAudio.Locate(_workspace.Data, from, s)).OfType<ExternalSource>().Where(s => s.Exists).Select(s => s.Path).Distinct(PathRules.Comparer))
+        {
+            var target = Path.Combine(to, Path.GetRelativePath(from, source));
+            if (File.Exists(target)) continue;
+            Directory.CreateDirectory(UtmtFolder.Parent(target));
+            File.Copy(source, target);
+        }
+    }
+
     // Writes the assets to an empty folder. One whose code cannot be shown as text is left out.
     private void StageUtmt(string stage, string dataFile, IEnumerable<(UtmtAsset Key, IProjectAsset Item)> assets, Dictionary<UtmtAsset, (string Stage, UtmtFile File)> exported, Dictionary<UtmtAsset, string> sources,
         CancellationToken cancellationToken)
@@ -369,7 +388,8 @@ public sealed partial class ProjectLink
             context.MarkAssetForExport(item);
         }
 
-        if (context.HasUnexportedAssets) context.Export(true);
+        if (!context.HasUnexportedAssets) return;
+        context.Export(true);
         // A streamed sound is exported under the name of its audio file, but an import looks for the name of the asset.
         foreach (var file in UtmtFolder.Read(main).Assets.Where(f => f.Asset.Type == nameof(SerializableAssetType.Sound) && f.Files.Length == 1))
             if (_workspace.Data.Sounds.FirstOrDefault(s => s?.Name?.Content == file.Asset.Name)?.File?.Content is { Length: > 0 } name)

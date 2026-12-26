@@ -348,6 +348,7 @@ public sealed partial class ProjectLink
         {
             if (mode == RelocateMode.Recreate) G3MProjectService.Build(ProjectFile, old, newPath);
             else File.Copy(old, newPath);
+            if (IsUtmt) CopyAudio(UtmtFolder.Parent(old), UtmtFolder.Parent(newPath));
         }, cancellationToken);
         if (mode == RelocateMode.Move)
         {
