@@ -19,11 +19,12 @@ public sealed partial class ProjectService(UserData userData, SettingsStore? set
     public string SuggestedRoot => Registry.RememberedRoot ?? DefaultRoot;
 
     /// <summary>A new or empty folder for a project of this name in the projects folder: the name, then the name with -2, -3 and so on.</summary>
-    public string FreeFolder(string name)
+    public string FreeFolder(string name, string? root = null)
     {
+        root ??= SuggestedRoot;
         var safe = SafeName(name);
-        var folder = Path.Combine(SuggestedRoot, safe);
-        for (var n = 2; Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any(); n++) folder = Path.Combine(SuggestedRoot, $"{safe}-{n}");
+        var folder = Path.Combine(root, safe);
+        for (var n = 2; Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any(); n++) folder = Path.Combine(root, $"{safe}-{n}");
         return folder;
     }
 

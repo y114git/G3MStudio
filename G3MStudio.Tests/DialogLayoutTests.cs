@@ -41,7 +41,9 @@ public sealed class DialogLayoutTests
             try
             {
                 var file = Corpus.Files(Corpus.Fixtures).First();
-                await owner.OpenAsync(file);
+                var utmt = dir.File("utmt.win");
+                await owner.Workspaces.Projects.CreateUtmtAsync(dir.File("utmt"), "mod", file, utmt);
+                await owner.OpenAsync(utmt);
                 var workspace = owner.Workspaces.Current!;
                 owner.Workspaces.Settings.Update(x => x with { UiScale = scale });
                 Loc.Current.SetLanguage(language);
@@ -91,6 +93,10 @@ public sealed class DialogLayoutTests
                     ("ProjectSettings", () => Ask(() => ProjectDialogs.AskSettingsAsync(owner, new ProjectSettings()))),
                     ("ProjectMove", () => Ask(() => ProjectDialogs.AskMoveAsync(owner, @"C:\projects\one", (_, _) => Task.FromResult<string?>(null)))),
                     ("ProjectDisable", () => Ask(() => ProjectDialogs.AskDisableAsync(owner))),
+                    ("ProjectSettingsUtmt", () => Ask(() => ProjectDialogs.AskSettingsAsync(owner, new ProjectSettings(), true))),
+                    ("ProjectDisableUtmt", () => Ask(() => ProjectDialogs.AskDisableAsync(owner, true))),
+                    ("UtmtConflict", () => Ask(() => ProjectDialogs.AskUtmtConflictAsync(owner, [.. Enumerable.Range(0, 20).Select(i => $"code/{wide}_{i}.gml")]))),
+                    ("UtmtAssets", () => new UtmtAssetsWindow(workspace.Project!)),
                     ("ProjectExternal", () => Ask(() => ProjectDialogs.AskExternalChangeAsync(owner, "data.win"))),
                     ("ProjectConflicts", () => Ask(() => ProjectDialogs.AskConflictsAsync(owner, [new MergeConflict(wide, "sprites", "a"), new MergeConflict("objects/obj_b.json", "objects", "b")]))),
                     ("ProjectConfirm", () => Ask(() => ProjectDialogs.AskConfirmAsync(owner, "Confirm", wide + " " + wide))),

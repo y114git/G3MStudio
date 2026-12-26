@@ -12,8 +12,8 @@ namespace G3MStudio.Core.Projects;
 
 public sealed partial class ProjectLink
 {
-    // Fingerprint: null when the content cannot be read, "" when it was written without comparing (the next full comparison writes it again if needed).
-    private sealed record Revision(UtmtAsset Asset, string? Fingerprint, string? Source);
+    // Unread: part of the content cannot be read, such as a sound whose audio group file is missing; the fingerprint is then of the rest. Fingerprint: "" when it was written without comparing (the next full comparison writes it again if needed).
+    private sealed record Revision(UtmtAsset Asset, string? Fingerprint, string? Source, bool Unread = false);
 
     // Hashes: the project files as Studio last read or wrote them. Unsupported and Unmarked: edits that only the data file has.
     private sealed record UtmtState(Dictionary<string, string> Hashes, UtmtAsset[] Original, Revision[] Published, Revision[] Sources, UtmtAsset[] Unsupported, UtmtAsset[] Unmarked);
@@ -54,7 +54,7 @@ public sealed partial class ProjectLink
     {
         foreach (var revision in CodeRevisions(data, assets.Keys.Where(a => a.Type == Code), source)) yield return revision;
         using var hashes = new Fingerprinter(data, path);
-        foreach (var (asset, (key, _)) in assets.Where(a => a.Key.Type != Code)) yield return new(asset, hashes.Content(key, asset.Name), null);
+        foreach (var (asset, (key, _)) in assets.Where(a => a.Key.Type != Code)) yield return hashes.Unread(key, asset.Name) is null ? new(asset, hashes.Content(key, asset.Name), null) : new(asset, hashes.Of(key, asset.Name), null, true);
     }
 
     internal static void StartUtmt(UserData userData, ProjectRecord record, UtmtFolder folder, UtmtAsset[] original, GameMakerData built, Dictionary<string, string> sources)
@@ -159,7 +159,7 @@ public sealed partial class ProjectLink
 
     private bool UtmtChanged()
     {
-        if (Settings.OutsideChanges == OutsideChanges.Ignore || IsBusy || _syncing) return false;
+        if (IsBusy || _syncing) return false;
         if (!File.Exists(ProjectFile)) return true;
         try
         {
@@ -219,7 +219,7 @@ public sealed partial class ProjectLink
                 else if (name is not null && AssetType(type) is { } asset) keys.Add(new(asset, name));
             using var hashes = new Fingerprinter(_workspace.Data, _workspace.Path);
             var present = keys.Where(assets.ContainsKey).ToList();
-            now = [.. CodeRevisions(_workspace.Data, present.Where(a => a.Type == Code), GetCodeSource), .. present.Where(a => a.Type != Code).Select(a => new Revision(a, hashes.Unread(assets[a].Key, a.Name) is null ? "" : null, null))];
+            now = [.. CodeRevisions(_workspace.Data, present.Where(a => a.Type == Code), GetCodeSource), .. present.Where(a => a.Type != Code).Select(a => new Revision(a, "", null, hashes.Unread(assets[a].Key, a.Name) is not null))];
             always.UnionWith(present.Where(a => a.Type != Code));
         }
 
@@ -271,7 +271,7 @@ public sealed partial class ProjectLink
         foreach (var (key, revision) in changed)
         {
             var exists = assets.ContainsKey(key);
-            if (exists ? key.Type == nameof(SerializableAssetType.ParticleSystem) || revision?.Fingerprint is null : state.Original.Contains(key)) unsupported.Add(key);
+            if (exists ? key.Type == nameof(SerializableAssetType.ParticleSystem) || revision is not { Fingerprint: not null, Unread: false } : state.Original.Contains(key)) unsupported.Add(key);
             else if (!exists && !files.ContainsKey(key)) published.Remove(key);
             else if (Settings.Marked && !_marked.Contains(key)) unmarked.Add(key);
             else selected.Add(key);
@@ -360,6 +360,7 @@ public sealed partial class ProjectLink
     {
         if (!DataFileChanged || IsBusy || _syncing || HasPendingWrite || _workspace.IsDirty) throw new InvalidOperationException(Localizer.Current["utmtText.pending"]);
         var identity = await DataFileIdentity.ComputeAsync(_workspace.Path, cancellationToken);
+        if (IsBusy || _syncing || HasPendingWrite || _workspace.IsDirty) throw new InvalidOperationException(Localizer.Current["utmtText.pending"]); // edited while the file was read
         SaveState(Tracked with { Unsupported = [.. _unsupported.Add(new("Data", ""))] });
         Record = Record with { Synced = identity, Writing = true };
         _registry.Put(Record);

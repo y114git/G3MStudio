@@ -79,7 +79,7 @@ public sealed partial class MainWindow
         }
 
 
-        // A dropped UTMT project (its folder or project.json) is converted, not opened.
+        // A dropped UTMT project (its folder or project.json) opens as a project, not as a data file.
         if (list is [var project] && UtmtProjectImporter.Detect(project) is not null)
         {
             OpenUtmtProjectAsync(project).Forget();
@@ -290,7 +290,7 @@ public sealed partial class MainWindow
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or G3MLib.DataFile.GameMakerSerializationException)
         {
-            Notify(NotificationLevel.Error, Loc.Current.Format("save.failed", ("name", name), ("reason", e.Message)));
+            NotifyWriteFailed(workspace.Project, Loc.Current.Format("save.failed", ("name", name), ("reason", e.Message)));
             return false;
         }
     }

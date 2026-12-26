@@ -5,7 +5,7 @@ using G3MStudio.Localization;
 
 namespace G3MStudio;
 
-/// <summary>Project > Change Project Type: a Full project becomes Delta and back.</summary>
+/// <summary>Project > Change Project Type: a Full project becomes Delta and back; a UTMT project is converted into a new folder.</summary>
 public sealed partial class MainWindow
 {
     public void ConvertProject() => ConvertProjectAsync().Forget();
@@ -15,6 +15,12 @@ public sealed partial class MainWindow
         if (Workspaces.Current is not { Project: { } link } workspace)
         {
             Notify(NotificationLevel.Info, Loc.Current["project.none"]);
+            return;
+        }
+
+        if (link.IsUtmt)
+        {
+            await ConvertOpenUtmtAsync(link);
             return;
         }
 

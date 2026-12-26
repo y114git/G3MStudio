@@ -11,14 +11,14 @@ namespace G3MStudio;
 /// <summary>The Project menu for people who know UTMT: Open Project, New Project, Close Project, recent projects, and a tip on every item that is off.</summary>
 public sealed partial class MainWindow
 {
-    private static readonly string[] ProjectTipIds = ["project.new", "project.enable", "project.close", "project.sync", "project.options", "project.convert", "project.resolve", "project.moveDataFile", "project.disable"];
+    private static readonly string[] ProjectTipIds = ["project.new", "project.enable", "project.close", "project.sync", "project.options", "project.convert", "project.resolve", "project.pending", "project.moveDataFile", "project.disable"];
 
     private readonly MenuItem _recentProjectsMenu = new() { Name = "RecentProjects" };
 
     public void OpenProject() => OpenProjectAsync().Forget();
 
     /// <summary>
-    /// Opens a project from its <c>.g3mproj</c> file, its folder, or a UTMT project (folder or project.json, which is converted). A project the program
+    /// Opens a project from its <c>.g3mproj</c> file, its folder, or a UTMT project (folder or project.json). A project the program
     /// knows opens its data file; otherwise the data file is asked for and must be the one the project was last synced with.
     /// </summary>
     public async Task OpenProjectAsync(string? given = null)
@@ -83,9 +83,7 @@ public sealed partial class MainWindow
         // The file that is already open only needs the project attached; any other file opens and finds it.
         if (Workspaces.Current is { Project: null } current && PathRules.Same(current.Path, data) && projects.Attach(current) is { } link)
         {
-            link.Changed += UpdateTexts;
-            BindGit();
-            UpdateTexts();
+            FollowProject(link);
         }
         else await OpenAsync(data);
     }
@@ -131,7 +129,7 @@ public sealed partial class MainWindow
         {
             var item = new MenuItem { Header = record.Name, Tag = record.Folder };
             ToolTip.SetTip(item, record.Folder);
-            item.Click += (_, _) => OpenProjectAsync(Path.Combine(record.Folder, record.Name + G3MProjectService.FileExtension)).Forget();
+            item.Click += (_, _) => OpenProjectAsync(record.ProjectFile).Forget();
             _recentProjectsMenu.Items.Add(item);
         }
 
@@ -153,7 +151,7 @@ public sealed partial class MainWindow
                 continue;
             }
 
-            var why = !Registry.HasContext(AppCommands.WorkspaceOpen) ? "project.why.noFile" : command.When == AppCommands.ProjectOff ? "project.why.hasProject" : "project.why.noProject";
+            var why = !Registry.HasContext(AppCommands.WorkspaceOpen) ? "project.why.noFile" : command.When == AppCommands.ProjectOff ? "project.why.hasProject" : Registry.HasContext(AppCommands.ProjectOn) ? "project.why.notUtmt" : "project.why.noProject";
             ToolTip.SetTip(item, Loc.Current[why]);
             ToolTip.SetShowOnDisabled(item, true);
         }

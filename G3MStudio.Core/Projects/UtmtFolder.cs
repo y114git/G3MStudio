@@ -7,7 +7,38 @@ using G3MStudio.Core.Workspace;
 
 namespace G3MStudio.Core.Projects;
 
-public sealed record UtmtAsset(string Type, string Name);
+/// <summary><see cref="Type"/> is a type of the project format, or for an edit a project cannot hold the list it is in; "Data" stands for anything in the data file.</summary>
+public sealed record UtmtAsset(string Type, string Name)
+{
+    private static readonly Dictionary<string, string> Keys = new()
+    {
+        ["GameObject"] = "objects",
+        ["Path"] = "paths",
+        ["Code"] = "code",
+        ["Script"] = "scripts",
+        ["Sound"] = "sounds",
+        ["Room"] = "rooms",
+        ["Background"] = "tileSets",
+        ["Sprite"] = "sprites",
+        ["Sequence"] = "sequences",
+        ["AnimationCurve"] = "animationCurves",
+        ["Font"] = "fonts",
+        ["Shader"] = "shaders",
+        ["ParticleSystem"] = "particleSystems",
+        ["Timelines"] = "timelines",
+        ["Extensions"] = "extensions",
+        ["GeneralInfo"] = "general",
+        ["Options"] = "general",
+    };
+
+    /// <summary>The Explorer's key of the type.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string TypeKey => Keys.GetValueOrDefault(Type, "data");
+
+    /// <summary>The asset of an entry of the Explorer, or null when a project has no files for its type.</summary>
+    public static UtmtAsset? Of(string typeKey, string name) =>
+        Keys.FirstOrDefault(k => k.Value == typeKey).Key is { } type && type != "ParticleSystem" && Enum.IsDefined(typeof(G3MLib.DataFile.Project.SerializableAssetType), type) ? new(type, name) : null;
+}
 
 internal sealed record UtmtFile(UtmtAsset Asset, string Path, int Order, string[] Files);
 
@@ -331,7 +362,7 @@ internal sealed class UtmtFolder
 
         static void Replace(string target, Action<Stream> write)
         {
-            var temp = $"{target}.{Guid.NewGuid():N}.tmp";
+            var temp = Path.Combine(Parent(target), $"{Guid.NewGuid():N}.tmp");
             try
             {
                 using (var stream = new FileStream(temp, FileMode.CreateNew)) write(stream);

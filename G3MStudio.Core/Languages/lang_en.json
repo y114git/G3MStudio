@@ -220,6 +220,7 @@
       "zoomReset": "Reset Zoom"
     },
     "project": {
+      "pending": "Assets to Write...",
       "enable": "Enable Project",
       "sync": "Sync to Data File",
       "options": "Project Settings...",
@@ -710,7 +711,22 @@
     "packagePick": "Save {name} as a package"
   },
   "project": {
+    "outside": {
+      "ask": "Ask",
+      "reload": "Load automatically",
+      "ignore": "Ignore"
+    },
+    "pending": {
+      "none": "Every edit is written.",
+      "title": "Assets to write",
+      "hint": "These edits are not in the project folder yet.",
+      "hintMarked": "Only the marked edits are written to the project folder. The others stay in the data file.",
+      "unsupported": "Only in the data file, because a UTMT project cannot store them:",
+      "write": "Write now",
+      "written": "Assets written: {count}"
+    },
       "why": {
+      "notUtmt": "Only for UTMT projects.",
         "noFile": "Open a data file first.",
         "hasProject": "This file already has a project.",
         "noProject": "This file has no project yet. Use New Project first."
@@ -729,8 +745,31 @@
         "none": "No recent projects."
       },
     "utmt": {
+      "keep": "Open",
+      "output": "Data file to build and work in",
+      "needOutput": "Choose the original data file and the data file to build first.",
+      "pickOutput": "Choose the folder for the data file",
+      "replaceAsk": "{path} already exists and will be replaced by the file built from the project. A backup copy is kept. Continue?",
+      "scriptsTitle": "Project scripts",
+      "scriptsAsk": "Building this project runs its scripts ({detail}). They run with your user rights. Allow them only if you trust the project. Continue?",
+      "folderChanged": "The project files changed outside G3MStudio.",
+      "load": "Load changes",
+      "resolve": "Resolve...",
+      "conflict": "These files changed both here and outside G3MStudio. Which version should stay? The other one is lost.",
+      "keepMine": "Keep my edits",
+      "takeFolder": "Take the folder files",
+      "more": "and {count} more",
+      "bringDirty": "Save your edits first, then bring in the changed data file.",
+      "lostTitle": "Edits that will be lost",
+      "lostAsk": "The data file is built again from the project folder, which does not have these edits. They will be lost:\n\n{names}\n\nContinue?",
+      "leftAsk": "These edits are not in the UTMT project, so the new project will not have them:\n\n{names}\n\nContinue?",
+      "unsupported": "A UTMT project cannot store this edit. It stays in the data file only. Project > {command} lists such edits.",
+      "hideWarning": "Don't show again",
+      "mark": "Mark for the Project",
+      "unmark": "Unmark for the Project",
+      "otherEdits": "Other edits of the data file",
       "title": "Open UTMT project",
-      "intro": "Convert this UndertaleModTool project into a G3MStudio project. The UTMT folder is not changed.",
+      "intro": "Choose how to continue with this UndertaleModTool project: convert it into a new G3MStudio project, or keep working in the same folder.",
       "project": "Project: {name}, {count} resources",
       "dataFile": "Original data file of the game",
       "browse": "Browse...",
@@ -741,7 +780,7 @@
       "pickData": "Choose the original data file",
       "pickFolder": "Choose the new project folder",
       "mismatchTitle": "Different data file",
-      "mismatchAsk": "This data file is not the one the project was made from. Convert anyway?",
+      "mismatchAsk": "This data file is not the one the project was made from. Continue anyway?",
       "stage": {
         "read": "reading the data file",
         "import": "applying the project",
@@ -749,7 +788,7 @@
         "export": "writing the project",
         "git": "setting up Git"
       },
-      "failed": "Could not convert the project: {reason}",
+      "failed": "Could not open the UTMT project: {reason}",
       "needFields": "Choose the data file and the new project folder first.",
       "report": {
         "title": "UTMT project converted",
@@ -775,6 +814,7 @@
       }
     },
     "state": {
+      "conflict": "Files changed on both sides",
       "synced": "Synced",
       "syncing": "Syncing...",
       "exporting": "Exporting project...",
@@ -804,6 +844,8 @@
     "queueFailed": "A queued edit could not be applied: {reason}",
     "dataWriteFailed": "The G3MStudio data folder could not be written, so crash recovery and remembered settings may be out of date. Your edits stay in memory: {reason}",
     "settings": {
+      "outside": "When the project files change outside G3MStudio",
+      "marked": "Write only the assets I mark",
       "title": "Project settings",
       "autosave": "Autosave to the project",
       "autosync": "Autosync to the data file",
@@ -825,6 +867,8 @@
       "failed": "Could not change the location: {reason}"
     },
     "disable": {
+      "forget": "Remove project",
+      "utmtMessage": "Keep the project (archived, it can be enabled again) or remove it from G3MStudio? The UTMT project folder and the data file are not touched.",
       "title": "Disable project",
       "message": "Keep the project (archived, it can be enabled again) or delete it to free disk space? The data file is not touched.",
       "keep": "Keep project",
@@ -848,13 +892,15 @@
       "failed": "Could not change the project type: {reason}"
     },
     "kind": {
+      "utmt": "UTMT (for advanced users)",
+      "utmtText": "The folder stays an UndertaleModTool project that UndertaleModTool can open too. Your edits are written to its files. Some edits have no place in this format, such as deleting or renaming an asset of the game: they stay in the data file only, and G3MStudio warns about them.",
       "title": "Project type",
       "dialogTitle": "New project",
       "full": "Full",
       "fullText": "Every resource of the game is written to the project folder as files. Good for reading and searching the whole game outside G3MStudio, for a Git history of everything, and for rebuilding a lost data file. The first export takes a while and a lot of disk space, and sharing the folder shares all of the game's assets.",
       "delta": "Delta",
       "deltaText": "Only what you add, change or delete is written to the project folder, as in a UTMT project. It is small and quick, holds no untouched game assets, so it is safe to share, and your changes can be built over another version of the game. G3MStudio keeps one compressed copy of the game's own data file to compare with. The folder does not show the rest of the game, and building it needs the game's data file.",
-      "remember": "Remember my choice (Settings > Projects > New project type)",
+      "remember": "Remember my choice (Settings > Projects)",
       "usedOriginal": "{name} was changed before. The project compares with the copy of the original that G3MStudio kept when the file was first opened."
     },
     "external": {
@@ -1197,6 +1243,12 @@
     }
   },
   "settings": {
+    "openUtmt": "Opening a UTMT project",
+    "openUtmtConvert": "Convert to a G3MStudio project",
+    "openUtmtKeep": "Keep as a UTMT project",
+    "utmtOutside": "UTMT project files changed outside",
+    "utmtMarked": "In UTMT projects, write only the assets I mark",
+    "utmtWarning": "Warn about edits a UTMT project cannot store",
     "apkKey": "Signing key for built packages",
     "apkKeyTip": "A .p12, .pfx, .jks, .keystore or .pem file. A package signed with the key of an installed app updates it without uninstalling. Leave empty to use G3MStudio's own key. The password is asked once per session and never saved.",
     "apkSuffix": "Package name suffix",
@@ -5040,9 +5092,9 @@
   },
   "utmtText": {
     "studioOnly": "This action is unavailable for UTMT projects.",
-    "conflict": "The project changed outside Studio. Reload it or confirm which files to overwrite.",
+    "conflict": "The project changed outside G3MStudio. Reload it or confirm which files to overwrite.",
     "unsafePath": "Cannot use this path in a UTMT project: {path}",
-    "consent": "Allow the current project scripts before rebuilding.",
+    "consent": "Allow the project's scripts first. They are new or changed since they were last allowed.",
     "pending": "Save or discard pending changes before reloading.",
     "dataFileMissing": "The data file \"{file}\" does not exist.",
     "runsScripts": "The project runs scripts ({scripts}). Allow the scripts to convert it, or remove them from the project options.",

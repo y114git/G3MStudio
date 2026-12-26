@@ -105,8 +105,8 @@ public sealed partial class ProjectService
                 if (UtmtFolder.Read(record.ProjectFile).Consent != scriptHash) throw new InvalidOperationException(Localizer.Current["utmtText.consent"]);
             }
 
-            // Sounds of the audio groups are read beside the original, or beside the output when the original's folder is gone.
-            var context = await UtmtProjectImporter.ApplyAsync(data, Directory.Exists(Path.GetDirectoryName(record.Original.Path)) ? record.Original.Path : output, save, record.ProjectFile, scriptHash is not null, cancellationToken);
+            // Sounds of the audio groups are read beside the original, or beside the output when the original is gone.
+            var context = await UtmtProjectImporter.ApplyAsync(data, File.Exists(record.Original.Path) ? record.Original.Path : output, save, record.ProjectFile, scriptHash is not null, cancellationToken);
             if (UtmtFolder.Read(record.ProjectFile).Hashes is var now && (now.Count != files.Hashes.Count || now.Except(files.Hashes).Any())) throw new IOException(Localizer.Current["utmtText.conflict"]);
             var folder = Directory.CreateDirectory(UtmtFolder.Parent(output)).FullName;
             List<SidecarWrite> sidecars = [];

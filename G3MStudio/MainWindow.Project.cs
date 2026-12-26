@@ -27,7 +27,7 @@ public partial class MainWindow
             if (Workspaces.Current?.Project is { } pulled && PathRules.Same(pulled.Folder, folder)) _ = CheckFolderAsync();
         };
         Activated += (_, _) => ScheduleFolderCheck();
-        ProjectButton.Click += (_, _) => Registry.Execute(Workspaces.Current?.Project is null ? "project.enable" : Workspaces.Current.Project.DataFileChanged ? "project.resolve" : "project.sync");
+        ProjectButton.Click += (_, _) => Registry.Execute(Workspaces.Current?.Project is null ? "project.enable" : Workspaces.Current.Project is { DataFileChanged: true } or { HasUtmtConflict: true } ? "project.resolve" : "project.sync");
         _projectTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => _ = RunProjectAsync(link => link.TickAsync(DateTimeOffset.Now, Pipeline)));
         _projectTimer.Start();
         Deactivated += (_, _) => _ = RunProjectAsync(link => link.FocusLostAsync(Pipeline));
@@ -51,14 +51,17 @@ public partial class MainWindow
         workspace.DataWriteFailed += e => Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Warning, Loc.Current.Format("project.dataWriteFailed", ("reason", e.Message))));
         workspace.QueuedEditFailed += (_, e) => Notify(NotificationLevel.Error, Loc.Current.Format("project.queueFailed", ("reason", e.Message)));
         BindGit();
+        (_reloadFailed, _folderPendingShown) = (false, false); // they were about the file before
         _plugins?.Notify(new G3MStudio.Core.Plugins.PluginEvent("workspace.opened"));
         if (workspace.Project is { } link)
         {
             link.Changed += UpdateTexts;
+            WarnOfUnsupported(link);
             // A changed data file asks what to do; a project folder changed outside (a pull in another app) is taken in without a question.
             if (link.DataFileChanged) Dispatcher.UIThread.Post(() => _ = ResolveExternalChangeAsync());
             else ScheduleFolderCheck();
         }
+        else if (Workspaces.Projects.AttachFailure is { } reason) OfferUtmtRebuild(workspace, reason);
         else _offer = OfferProjectAsync(workspace);
     }
 
@@ -70,6 +73,7 @@ public partial class MainWindow
         if (workspace.Project is not { } link) return Loc.Current["project.state.enable"];
         return link.State switch
         {
+            _ when link.HasUtmtConflict => Loc.Current["project.state.conflict"],
             ProjectState.Syncing => Loc.Current["project.state.syncing"],
             ProjectState.Exporting => Loc.Current["project.state.exporting"],
             ProjectState.DataFileChanged => Loc.Current["project.state.changed"],
@@ -88,7 +92,7 @@ public partial class MainWindow
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException)
         {
-            Notify(NotificationLevel.Error, Loc.Current.Format("project.writeFailed", ("reason", e.Message)));
+            NotifyWriteFailed(link, Loc.Current.Format("project.writeFailed", ("reason", e.Message)));
         }
     }
 
@@ -107,15 +111,22 @@ public partial class MainWindow
         string? root = null;
         var remember = false;
         var kind = Workspaces.Settings.Current.NewProjectKind;
-        var delta = kind == ProjectKind.Delta;
         var askRoot = ask || projects.Registry.NeedsLocationQuestion;
         var askKind = ask || kind == ProjectKind.Ask;
         if (askRoot || askKind)
         {
             if (await ProjectDialogs.AskNewProjectAsync(this, projects.SuggestedRoot, askRoot, askKind, kind) is not { } answer) return;
-            (root, remember, delta) = (answer.Root, answer.RememberRoot, answer.Delta);
-            if (answer.RememberKind) Workspaces.Settings.Update(s => s with { NewProjectKind = delta ? ProjectKind.Delta : ProjectKind.Full });
+            (root, remember, kind) = (answer.Root, answer.RememberRoot, answer.Kind);
+            if (answer.RememberKind) Workspaces.Settings.Update(s => s with { NewProjectKind = kind });
         }
+
+        if (kind == ProjectKind.Utmt)
+        {
+            await NewUtmtAsync(workspace, root, remember);
+            return;
+        }
+
+        var delta = kind == ProjectKind.Delta;
 
         (_exportName, _exportDone, _exportTotal) = (workspace.Name, 0, 0);
         using var source = _exporting = new CancellationTokenSource();
@@ -180,7 +191,7 @@ public partial class MainWindow
             return;
         }
 
-        if (await ProjectDialogs.AskSettingsAsync(this, link.Settings) is { } settings) link.UpdateSettings(settings);
+        if (await ProjectDialogs.AskSettingsAsync(this, link.Settings, link.IsUtmt) is { } settings) link.UpdateSettings(settings);
     }
 
     public void MoveDataFile() => _ = MoveDataFileAsync();
@@ -212,20 +223,20 @@ public partial class MainWindow
             FlushView();
             Notify(NotificationLevel.Info, Loc.Current.Format("project.move.done", ("path", workspace.Path)));
             return null;
-        });
+        }, recreate: !link.IsUtmt);
     }
 
     public void DisableProject() => _ = DisableProjectAsync();
 
     private async Task DisableProjectAsync()
     {
-        if (Workspaces.Current is not { Project: not null } workspace)
+        if (Workspaces.Current is not { Project: { } link } workspace)
         {
             Notify(NotificationLevel.Info, Loc.Current["project.none"]);
             return;
         }
 
-        if (await ProjectDialogs.AskDisableAsync(this) is not { } delete) return;
+        if (await ProjectDialogs.AskDisableAsync(this, link.IsUtmt) is not { } delete) return;
         var deleting = Task.CompletedTask;
         if (delete) deleting = Workspaces.Projects.DisableAndDeleteAsync(workspace);
         else Workspaces.Projects.Disable(workspace);
@@ -268,7 +279,11 @@ public partial class MainWindow
                 // Git rewrites its own folder on every status read; only project files count.
                 var relative = Path.GetRelativePath(folder, path);
                 if (relative == ".git" || relative.StartsWith(".git" + Path.DirectorySeparatorChar, StringComparison.Ordinal)) return;
-                Dispatcher.UIThread.Post(ScheduleFolderCheck);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    _reloadFailed = false; // the folder is not what it was then
+                    ScheduleFolderCheck();
+                });
             }
 
             watch.Changed += (_, e) => Changed(e.FullPath);
@@ -315,6 +330,12 @@ public partial class MainWindow
 
         await _git.RefreshAsync();
         if (!changed || Workspaces.Current != workspace) return;
+        if (link.IsUtmt)
+        {
+            await TakeUtmtFolderAsync(workspace, link);
+            return;
+        }
+
         if (link.NotSynced > 0 || workspace.IsDirty)
         {
             // Edits not synced yet stay as they are until the owner asks: Resolve writes them first, then takes the folder in.
@@ -328,7 +349,7 @@ public partial class MainWindow
         await ResolveExternalChangeAsync(quiet: true);
     }
 
-    public void ResolveExternalChange() => _ = ResolveExternalChangeAsync();
+    public void ResolveExternalChange() => ResolveExternalChangeAsync().Forget();
 
     // Quiet: started by the app itself, so "nothing changed" is not reported.
 
@@ -350,7 +371,14 @@ public partial class MainWindow
         if (choice == ExternalChange.KeepBoth)
         {
             Workspaces.Projects.Disable(workspace);
+            BindGit();
             UpdateTexts();
+            return;
+        }
+
+        if (link.IsUtmt)
+        {
+            await ResolveUtmtAsync(workspace, link, choice);
             return;
         }
 
@@ -437,6 +465,12 @@ public partial class MainWindow
     {
         if (Workspaces.Projects.Registry.FindByPath(path) is not { } record) return;
         if (!await ProjectDialogs.AskRebuildAsync(this, Path.GetFileName(path))) return;
+        if (record.UtmtMain is not null)
+        {
+            await RebuildUtmtAsync(record);
+            return;
+        }
+
         var baseFile = Workspaces.Projects.NewestBackup(path);
         if (baseFile is null && StorageProvider.CanOpen)
         {

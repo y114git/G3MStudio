@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using G3MLib.DataFile;
+using G3MLib.DataFile.Models;
 using G3MLib.DataFile.Project;
 using G3MStudio.Core.Projects;
 using G3MStudio.Core.Settings;
@@ -85,7 +86,8 @@ public sealed class UtmtProjectTests
         link.UpdateSettings(link.Settings with { OutsideChanges = policy });
         workspace.Edit(new EditCodeCommand(Entry, "return 42;"));
         await File.WriteAllTextAsync(session.Code, "return 9;", Token);
-        Assert.Equal(policy != OutsideChanges.Ignore, await link.FolderChangedAsync(Token));
+        Assert.Equal(policy != OutsideChanges.Ignore, await link.FolderMayHaveChangedAsync(Token));
+        Assert.True(await link.FolderChangedAsync(Token)); // Resolve finds it with every setting
         Assert.False(link.CanReloadUtmtAutomatically);
         await Assert.ThrowsAsync<IOException>(() => link.SaveToProjectAsync(Token));
         Assert.Equal("return 9;", await File.ReadAllTextAsync(session.Code, Token));
@@ -456,5 +458,31 @@ public sealed class UtmtProjectTests
         await File.WriteAllTextAsync(Path.Combine(f.Project, "objects", "mod_objects.json"), "<<<<<<< ours", Token);
         var error = Assert.Throws<InvalidOperationException>(() => ProjectService.UtmtScriptHash(f.Main));
         Assert.Contains("mod_objects.json", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASoundWithAMissingAudioGroupIsReported(bool compareAll)
+    {
+        using var session = new Session();
+#pragma warning disable CA2000 // the data model owns what is added to it
+        using (var data = await GameMakerIO.ReadAsync(session.Fixture.BaseFile, cancellationToken: Token))
+        {
+            var group = new GameMakerAudioGroup { Name = data.Strings.MakeString("ag_music"), Path = data.Strings.MakeString("audiogroup1.dat") };
+            data.AudioGroups.Add(group);
+            data.Sounds.Add(new GameMakerSound { Name = data.Strings.MakeString("snd_group"), AudioGroup = group, GroupID = 1, AudioID = 0, AudioLength = 1, Volume = 1 });
+            TestData.Write(session.Fixture.BaseFile, data);
+        }
+#pragma warning restore CA2000
+
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        Assert.Empty(await link.PendingAssetsAsync(Token));
+        var sound = workspace.Data.Sounds.Single(s => s.Name.Content == "snd_group");
+        if (compareAll) await workspace.ApplyBulkAsync(() => sound.Volume = 0.5f);
+        else workspace.Edit(new SetPropertyCommand("sounds", "snd_group", nameof(GameMakerSound.Volume), "0.5"));
+        Assert.Equal(0, await link.SaveToProjectAsync(Token));
+        Assert.Contains(new UtmtAsset("Sound", "snd_group"), link.UnsupportedEdits);
     }
 }

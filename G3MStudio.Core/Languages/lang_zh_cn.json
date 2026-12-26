@@ -220,6 +220,7 @@
       "zoomReset": "重置缩放"
     },
     "project": {
+      "pending": "待写入的资源...",
       "enable": "启用项目",
       "sync": "同步到数据文件",
       "options": "项目设置...",
@@ -710,7 +711,22 @@
     "packagePick": "将 {name} 保存为包"
   },
   "project": {
+    "outside": {
+      "ask": "询问",
+      "reload": "自动加载",
+      "ignore": "忽略"
+    },
+    "pending": {
+      "none": "所有编辑都已写入。",
+      "title": "待写入的资源",
+      "hint": "这些编辑还没有写入项目文件夹。",
+      "hintMarked": "只有标记的编辑会写入项目文件夹，其余保留在数据文件中。",
+      "unsupported": "仅在数据文件中，因为 UTMT 项目无法保存它们：",
+      "write": "立即写入",
+      "written": "已写入的资源：{count}"
+    },
       "why": {
+      "notUtmt": "仅适用于 UTMT 项目。",
         "noFile": "请先打开数据文件。",
         "hasProject": "此文件已有项目。",
         "noProject": "此文件还没有项目。请先使用“新建项目”。"
@@ -729,8 +745,31 @@
         "none": "没有最近的项目。"
       },
     "utmt": {
+      "keep": "打开",
+      "output": "要构建并用于工作的数据文件",
+      "needOutput": "请先选择原始数据文件和要构建的数据文件。",
+      "pickOutput": "选择存放数据文件的文件夹",
+      "replaceAsk": "{path} 已存在，将被由项目构建的文件替换。会保留备份。要继续吗？",
+      "scriptsTitle": "项目脚本",
+      "scriptsAsk": "构建此项目会运行其脚本（{detail}）。它们以你的用户权限运行，仅在信任该项目时允许。要继续吗？",
+      "folderChanged": "项目文件在 G3MStudio 之外被更改。",
+      "load": "加载更改",
+      "resolve": "解决...",
+      "conflict": "这些文件在此处和 G3MStudio 之外都被更改。保留哪个版本？另一个版本将丢失。",
+      "keepMine": "保留我的编辑",
+      "takeFolder": "使用文件夹中的文件",
+      "more": "以及另外 {count} 项",
+      "bringDirty": "请先保存你的编辑，再引入已更改的数据文件。",
+      "lostTitle": "将丢失的编辑",
+      "lostAsk": "数据文件将由项目文件夹重新构建，而其中没有以下编辑。它们将丢失：\n\n{names}\n\n要继续吗？",
+      "leftAsk": "以下编辑不在 UTMT 项目中，因此新项目也不会包含它们：\n\n{names}\n\n要继续吗？",
+      "unsupported": "UTMT 项目无法保存此编辑，它只保留在数据文件中。可在“项目 > {command}”查看此类编辑。",
+      "hideWarning": "不再显示",
+      "mark": "标记到项目",
+      "unmark": "取消项目标记",
+      "otherEdits": "数据文件的其他编辑",
       "title": "打开 UTMT 项目",
-      "intro": "将此 UndertaleModTool 项目转换为 G3MStudio 项目。UTMT 文件夹不会被修改。",
+      "intro": "选择如何继续使用这个 UndertaleModTool 项目：转换为新的 G3MStudio 项目，或继续在同一文件夹中工作。",
       "project": "项目: {name}，{count} 个资源",
       "dataFile": "游戏的原始数据文件",
       "browse": "浏览...",
@@ -741,7 +780,7 @@
       "pickData": "选择原始数据文件",
       "pickFolder": "选择新项目文件夹",
       "mismatchTitle": "数据文件不同",
-      "mismatchAsk": "此数据文件不是创建项目时所用的文件。仍要转换吗？",
+      "mismatchAsk": "此数据文件不是创建该项目时使用的文件。仍要继续吗？",
       "stage": {
         "read": "读取数据文件",
         "import": "应用项目",
@@ -749,7 +788,7 @@
         "export": "写入项目",
         "git": "设置 Git"
       },
-      "failed": "无法转换项目: {reason}",
+      "failed": "无法打开 UTMT 项目：{reason}",
       "needFields": "请先选择数据文件和新项目文件夹。",
       "report": {
         "title": "UTMT 项目已转换",
@@ -775,6 +814,7 @@
       }
     },
     "state": {
+      "conflict": "两边都更改了文件",
       "synced": "已同步",
       "syncing": "正在同步...",
       "exporting": "正在导出项目...",
@@ -804,6 +844,8 @@
     "queueFailed": "无法应用排队的编辑：{reason}",
     "dataWriteFailed": "无法写入 G3MStudio 数据文件夹，崩溃恢复和已记住的设置可能不是最新的。你的编辑仍保留在内存中：{reason}",
     "settings": {
+      "outside": "项目文件在 G3MStudio 之外被更改时",
+      "marked": "只写入我标记的资源",
       "title": "项目设置",
       "autosave": "自动保存到项目",
       "autosync": "自动同步到数据文件",
@@ -825,6 +867,8 @@
       "failed": "无法更改位置：{reason}"
     },
     "disable": {
+      "forget": "移除项目",
+      "utmtMessage": "保留项目（归档，可再次启用）还是将其从 G3MStudio 移除？UTMT 项目文件夹和数据文件不会改动。",
       "title": "停用项目",
       "message": "保留项目（归档，可再次启用），还是删除以释放磁盘空间？数据文件不会被改动。",
       "keep": "保留项目",
@@ -848,13 +892,15 @@
       "failed": "无法更改项目类型：{reason}"
     },
     "kind": {
+      "utmt": "UTMT（适合高级用户）",
+      "utmtText": "文件夹仍是 UndertaleModTool 项目，也能用 UndertaleModTool 打开。你的编辑会写入其中的文件。有些编辑无法存入此格式，例如删除或重命名游戏的资源：它们只保留在数据文件中，G3MStudio 会发出警告。",
       "title": "项目类型",
       "dialogTitle": "新建项目",
       "full": "完整",
       "fullText": "游戏的每个资源都以文件形式写入项目文件夹。适合在 G3MStudio 之外阅读和搜索整个游戏、用 Git 记录全部历史，以及重建丢失的数据文件。首次导出耗时较长且占用大量磁盘空间，共享文件夹也会共享游戏的全部素材。",
       "delta": "增量",
       "deltaText": "只有你添加、更改或删除的内容会写入项目文件夹，与 UTMT 项目相同。它小而快，不含未改动的游戏素材，因此可以放心共享，而且你的更改可以构建到游戏的其他版本上。G3MStudio 会保留一份游戏原始数据文件的压缩副本用于比较。文件夹中看不到游戏的其余部分，构建时需要游戏的数据文件。",
-      "remember": "记住我的选择（设置 > 项目 > 新项目类型）",
+      "remember": "记住我的选择（设置 > 项目）",
       "usedOriginal": "{name} 之前已被修改。项目会与 G3MStudio 首次打开该文件时保留的原始副本进行比较。"
     },
     "external": {
@@ -1197,6 +1243,12 @@
     }
   },
   "settings": {
+    "openUtmt": "打开 UTMT 项目时",
+    "openUtmtConvert": "转换为 G3MStudio 项目",
+    "openUtmtKeep": "保持为 UTMT 项目",
+    "utmtOutside": "UTMT 项目文件在外部被更改时",
+    "utmtMarked": "在 UTMT 项目中只写入我标记的资源",
+    "utmtWarning": "对 UTMT 项目无法保存的编辑发出警告",
     "apkKey": "构建的软件包所用的签名密钥",
     "apkKeyTip": ".p12、.pfx、.jks、.keystore 或 .pem 文件。用已安装应用的密钥签名的软件包可直接更新该应用，无需卸载。留空则使用 G3MStudio 自己的密钥。每次会话只询问一次密码，且不会保存。",
     "apkSuffix": "包名后缀",
@@ -5040,9 +5092,9 @@
   },
   "utmtText": {
     "studioOnly": "UTMT 项目不支持此操作。",
-    "conflict": "项目已在 Studio 外部更改。请重新加载或确认要覆盖的文件。",
+    "conflict": "项目已在 G3MStudio 外部更改。请重新加载或确认要覆盖的文件。",
     "unsafePath": "UTMT 项目无法使用此路径：{path}",
-    "consent": "请先允许运行当前项目脚本，再重新构建。",
+    "consent": "请先允许项目的脚本。它们是新增的，或自上次允许后已更改。",
     "pending": "重新加载前请保存或放弃更改。",
     "dataFileMissing": "数据文件 \"{file}\" 不存在。",
     "runsScripts": "该项目会运行脚本 ({scripts})。请允许脚本以进行转换，或将其从项目选项中移除。",

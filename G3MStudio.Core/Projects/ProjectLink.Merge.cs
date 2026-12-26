@@ -191,7 +191,7 @@ public sealed partial class ProjectLink
     /// </summary>
     public Task<bool> FolderMayHaveChangedAsync(CancellationToken cancellationToken = default) => Task.Run(() =>
     {
-        if (IsUtmt) return UtmtChanged();
+        if (IsUtmt) return Settings.OutsideChanges != OutsideChanges.Ignore && UtmtChanged();
         if (_syncing || _reading || IsBusy || !File.Exists(ProjectFile)) return false;
         var known = Known;
         if (known is null) return false;

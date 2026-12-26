@@ -41,9 +41,10 @@ public sealed record UtmtProjectInfo
 /// <summary>
 /// <c>ProjectPath</c> is the project folder or its main file. <c>BaseDataFile</c> is the data file the project was made for (the project is a change set over it).
 /// <c>Destination</c> is a new or empty folder that becomes the G3MStudio project; the UTMT folder is never written to. <c>Delta</c> makes a project of only
-/// what the UTMT project changes, built over <c>BaseDataFile</c>, like the UTMT project itself.
+/// what the UTMT project changes, built over <c>BaseDataFile</c>, like the UTMT project itself. <c>Keep</c> converts nothing: the UTMT project is worked with where it is, and <c>Destination</c> is the
+/// data file to build from it.
 /// </summary>
-public sealed record UtmtImportRequest(string ProjectPath, string BaseDataFile, string Destination, bool InitGit = true, bool RunScripts = false, bool Delta = false);
+public sealed record UtmtImportRequest(string ProjectPath, string BaseDataFile, string Destination, bool InitGit = true, bool RunScripts = false, bool Delta = false, bool Keep = false);
 
 public enum UtmtGitState { None, Initialized, Existing }
 
