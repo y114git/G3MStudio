@@ -1,0 +1,363 @@
+using System.Collections.Immutable;
+using System.Text;
+using System.Text.Json;
+using G3MLib.DataFile;
+using G3MLib.DataFile.Models;
+using G3MLib.DataFile.Project;
+using G3MStudio.Core.Localization;
+using G3MStudio.Core.ModPack;
+using G3MStudio.Core.Workspace;
+
+namespace G3MStudio.Core.Projects;
+
+public sealed partial class ProjectLink
+{
+    // Fingerprint: null when the content cannot be read, "" when it was written without comparing (the next full comparison writes it again if needed).
+    private sealed record Revision(UtmtAsset Asset, string? Fingerprint, string? Source);
+
+    // Hashes: the project files as Studio last read or wrote them. Unsupported and Unmarked: edits that only the data file has.
+    private sealed record UtmtState(Dictionary<string, string> Hashes, UtmtAsset[] Original, Revision[] Published, Revision[] Sources, UtmtAsset[] Unsupported, UtmtAsset[] Unmarked);
+
+    private UtmtState? _utmt;
+
+    private UtmtState Tracked => _utmt ?? throw new InvalidOperationException(Localizer.Current["utmtText.studioOnly"]);
+
+    private static string StatePath(UserData userData, ProjectRecord record) => userData.Combine("projects", record.Id, "utmt.json");
+
+    internal static bool HasUtmtState(UserData userData, ProjectRecord record) => File.Exists(StatePath(userData, record));
+
+    internal static Dictionary<UtmtAsset, (string Key, IProjectAsset Item)> UtmtAssets(GameMakerData data)
+    {
+        Dictionary<UtmtAsset, (string, IProjectAsset)> assets = [];
+        foreach (var type in ResourceTypes.All)
+            foreach (var item in type.Items(data) ?? [])
+                if (item is IProjectAsset { ProjectExportable: true } asset)
+                    assets.TryAdd(new(asset.ProjectAssetType.ToString(), ResourceTypes.NameOf(item)), (type.Key, asset));
+        return assets;
+    }
+
+    // The asset type of a touched project type, or null for one a UTMT project has no files for.
+    private static string? AssetType(string touched)
+    {
+        var name = touched switch { "CodeEntries" => Code, "Tilesets" => "Background", _ => touched.TrimEnd('s') };
+        return Enum.IsDefined(typeof(SerializableAssetType), name) ? name : null;
+    }
+
+    private const string Code = nameof(SerializableAssetType.Code);
+
+    private static string CodeHash(GameMakerData data, string name) => UtmtFolder.Hash(Encoding.UTF8.GetBytes(CodeText.Disassemble(data, name)));
+
+    private static IEnumerable<Revision> CodeRevisions(GameMakerData data, IEnumerable<UtmtAsset> code, Func<string, string?> source) =>
+        code.AsParallel().Select(a => new Revision(a, CodeHash(data, a.Name), source(a.Name))).AsSequential();
+
+    private static IEnumerable<Revision> Revisions(GameMakerData data, string path, Dictionary<UtmtAsset, (string Key, IProjectAsset Item)> assets, Func<string, string?> source)
+    {
+        foreach (var revision in CodeRevisions(data, assets.Keys.Where(a => a.Type == Code), source)) yield return revision;
+        using var hashes = new Fingerprinter(data, path);
+        foreach (var (asset, (key, _)) in assets.Where(a => a.Key.Type != Code)) yield return new(asset, hashes.Content(key, asset.Name), null);
+    }
+
+    internal static void StartUtmt(UserData userData, ProjectRecord record, UtmtFolder folder, UtmtAsset[] original, GameMakerData built, Dictionary<string, string> sources)
+    {
+        var published = Revisions(built, record.Synced.Path, UtmtAssets(built), sources.GetValueOrDefault).ToArray();
+        UserData.WriteAllTextAtomic(StatePath(userData, record), JsonSerializer.Serialize(new UtmtState(folder.Hashes, original, published, [.. published.Where(r => r.Source is not null)], [], [])));
+    }
+
+    private void LoadUtmt()
+    {
+        ProjectService.ValidateUtmt(Record, _workspace.Path);
+        var state = JsonSerializer.Deserialize<UtmtState>(File.ReadAllText(StatePath(_userData, Record)));
+        if (state is not { Hashes: not null, Original: not null, Published: not null, Sources: not null, Unsupported: not null, Unmarked: not null }) throw new InvalidDataException();
+        _utmt = state with { Hashes = new(state.Hashes, PathRules.Comparer) };
+        _unsupported = [.. state.Unsupported];
+        foreach (var revision in state.Sources) _sources[revision.Asset.Name] = revision;
+        foreach (var command in _workspace.History.Items.Take(_workspace.History.Position)) RecordUtmt("do", command);
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Revision> _sources = [];
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EditCommand, Dictionary<string, Revision?>> _before = [];
+    private bool _sourcesStale; // something other than a code edit may have changed code since the sources were last checked
+
+    private void RecordUtmt(string op, EditCommand command)
+    {
+        if (command is GroupCommand group)
+        {
+            foreach (var item in op == "undo" ? group.Items.Reverse() : group.Items) RecordUtmt(op, item);
+            return;
+        }
+
+        NoteAssets(command);
+        if (command is not (EditCodeCommand or EditAssemblyCommand))
+        {
+            _sourcesStale |= command is not (ResourceListCommand or ObjectEventCommand) && (command.Touches?.Any(t => t.Type == "CodeEntries") ?? true); // those two only add and remove entries
+            return;
+        }
+
+        var edit = command as EditCodeCommand;
+        var before = _before.GetOrCreateValue(command);
+        if (op == "undo")
+        {
+            foreach (var (entry, old) in before) SetSource(entry, old);
+            before.Clear();
+            return;
+        }
+
+        // Code compiled again because this edit made or removed a function it calls: its text is still what the user wrote.
+        foreach (var entry in edit?.Recompiled ?? [])
+        {
+            before[entry] = _sources.GetValueOrDefault(entry);
+            SetSource(entry, _sourcesStale || _workspace.Data.Code.ByName(entry) is null ? null : before[entry] is { } known ? known with { Fingerprint = CodeHash(_workspace.Data, entry) } : null);
+        }
+
+        var name = edit?.GlobalEntry ?? command.Args["entry"];
+        before.TryAdd(name, _sources.GetValueOrDefault(name));
+        SetSource(name, edit is not null && _workspace.Data.Code.ByName(name) is not null ? new(new(Code, name), CodeHash(_workspace.Data, name), command.Args["text"]) : null);
+    }
+
+    private void SetSource(string entry, Revision? source)
+    {
+        if (source is null) _sources.TryRemove(entry, out _);
+        else _sources[entry] = source;
+    }
+
+    // Which assets the edit changes. One that names none of them needs a full comparison, unless a UTMT project cannot hold what it changes at all.
+    private void NoteAssets(EditCommand command)
+    {
+        if (command is GroupListCommand) _unsupported = _unsupported.Add(new("Groups", ""));
+        if (command.Touches is not { } touches)
+        {
+            _full = true;
+            return;
+        }
+
+        var known = touches.Any(t => AssetType(t.Type) is not null && (t.Name is not null || t.Type == "CodeEntries"));
+        var lost = touches.Where(t => t.Type is "Timelines" or "Extensions" || !known && t.Type is ("GeneralInfo" or "Options")).Select(t => new UtmtAsset(t.Type, t.Name ?? "")).ToList();
+        _full |= !known && lost.Count == 0;
+        _unsupported = _unsupported.Union(lost);
+    }
+
+    /// <summary>The project's own text of a code entry, or null when it has none or the code was changed some other way since: decompile it then.</summary>
+    public string? GetCodeSource(string entry) =>
+        _sources.TryGetValue(entry, out var revision) && _workspace.Data.Code.ByName(entry) is not null && revision.Fingerprint == CodeHash(_workspace.Data, entry) ? revision.Source : null;
+
+    private void SaveState(UtmtState state)
+    {
+        UserData.WriteAllTextAtomic(StatePath(_userData, Record), JsonSerializer.Serialize(state));
+        _utmt = state;
+    }
+
+    private (string Stamp, UtmtFolder Folder)? _folder;
+
+    private UtmtFolder ReadFolder()
+    {
+        var stamp = UtmtFolder.Stamp(Folder);
+        if (_folder is { } known && known.Stamp == stamp) return known.Folder;
+        var folder = UtmtFolder.Read(ProjectFile);
+        _folder = (stamp, folder);
+        return folder;
+    }
+
+    private bool UtmtChanged()
+    {
+        if (Settings.OutsideChanges == OutsideChanges.Ignore || IsBusy || _syncing) return false;
+        if (!File.Exists(ProjectFile)) return true;
+        try
+        {
+            var files = ReadFolder().Hashes;
+            var known = Tracked.Hashes;
+            return files.Any(f => known.GetValueOrDefault(f.Key) != f.Value) || known.Any(f => !files.ContainsKey(f.Key) && UtmtFolder.HashOf(Path.Combine(Folder, f.Key)) != f.Value);
+        }
+        catch (InvalidOperationException) { return true; } // a file that cannot be read as part of a project, such as one with merge markers
+    }
+
+    /// <summary>The project can be read again without losing anything or asking: nothing is unsaved, and no script needs a yes.</summary>
+    public bool CanReloadUtmtAutomatically => IsUtmt && Settings.OutsideChanges == OutsideChanges.Reload && !IsBusy && !_syncing &&
+        !HasPendingWrite && !DataFileChanged && !_workspace.IsDirty && !HasUtmtConflict && _unsupported.Count == 0 && Tracked.Unmarked.Length == 0 &&
+        File.Exists(ProjectFile) && ProjectService.UtmtScriptHash(ProjectFile) is null;
+
+    // Replaced, never changed: the window reads them while a write runs.
+    private ImmutableHashSet<UtmtAsset> _marked = [], _unsupported = [];
+    private Dictionary<string, string>? _conflict;
+
+    /// <summary>Edits a UTMT project has no place for. They are only in the data file, and a reload loses them.</summary>
+    public IReadOnlyCollection<UtmtAsset> UnsupportedEdits => _unsupported;
+
+    public IReadOnlyCollection<UtmtAsset> MarkedAssets => _marked;
+
+    public bool HasUtmtConflict => _conflict is not null;
+
+    /// <summary>The project files that were changed outside and that the last write would have replaced.</summary>
+    public IReadOnlyCollection<string> UtmtConflicts => _conflict?.Keys.ToArray() ?? [];
+
+    private bool HasMarkedWrite => _marked.Count > 0 || _utmt is { Unmarked.Length: > 0 } && !Settings.Marked;
+
+    /// <summary>Marks an asset to be written to the project with the next save, changed or not.</summary>
+    public void Mark(UtmtAsset asset, bool marked = true)
+    {
+        _marked = marked ? _marked.Add(asset) : _marked.Remove(asset);
+        _lastChange = DateTimeOffset.Now;
+        Changed?.Invoke();
+    }
+
+    // The assets that may differ from the project files, with what they are now (null: gone).
+    private Dictionary<UtmtAsset, Revision?> ChangedAssets(Dictionary<UtmtAsset, (string Key, IProjectAsset Item)> assets)
+    {
+        var prior = Tracked.Published.ToDictionary(r => r.Asset);
+        HashSet<UtmtAsset> always = [.. _marked];
+        HashSet<UtmtAsset> keys = [.. _marked, .. Tracked.Unmarked];
+        IEnumerable<Revision> now;
+        if (_full)
+        {
+            keys.UnionWith(prior.Keys);
+            keys.UnionWith(assets.Keys);
+            now = Revisions(_workspace.Data, _workspace.Path, assets, GetCodeSource);
+        }
+        else
+        {
+            foreach (var (type, name) in _touched)
+                if (type == "CodeEntries" && name is null) keys.UnionWith(prior.Keys.Union(assets.Keys).Where(a => a.Type == Code));
+                else if (name is not null && AssetType(type) is { } asset) keys.Add(new(asset, name));
+            using var hashes = new Fingerprinter(_workspace.Data, _workspace.Path);
+            var present = keys.Where(assets.ContainsKey).ToList();
+            now = [.. CodeRevisions(_workspace.Data, present.Where(a => a.Type == Code), GetCodeSource), .. present.Where(a => a.Type != Code).Select(a => new Revision(a, hashes.Unread(assets[a].Key, a.Name) is null ? "" : null, null))];
+            always.UnionWith(present.Where(a => a.Type != Code));
+        }
+
+        var live = now.ToDictionary(r => r.Asset);
+        return keys.Where(k => always.Contains(k) || prior.GetValueOrDefault(k) != live.GetValueOrDefault(k)).ToDictionary(k => k, live.GetValueOrDefault);
+    }
+
+    /// <summary>The changed assets the project folder does not have yet, without the ones it cannot hold.</summary>
+    public Task<UtmtAsset[]> PendingAssetsAsync(CancellationToken cancellationToken = default) =>
+        Exclusive(() => ChangedAssets(UtmtAssets(_workspace.Data)).Keys.Except(_unsupported).ToArray(), cancellationToken);
+
+    /// <summary>Writes over the files listed in <see cref="UtmtConflicts"/>, as long as they are still the ones the user was asked about.</summary>
+    public Task<int> OverwriteUtmtAsync(CancellationToken cancellationToken = default) =>
+        Exclusive(() => PublishUtmt(_conflict ?? throw new InvalidOperationException(Localizer.Current["utmtText.conflict"]), cancellationToken), cancellationToken);
+
+    // The files one write changes: their new content (null: removed), their hashes on disk now, and every file's hash afterwards.
+    private sealed class UtmtWrite(string folder, Dictionary<string, string> known, Dictionary<string, string>? approved)
+    {
+        public Dictionary<string, byte[]?> Changes { get; } = new(PathRules.Comparer);
+        public Dictionary<string, string> Current { get; } = new(PathRules.Comparer);
+        public Dictionary<string, string> Hashes { get; } = new(known, PathRules.Comparer);
+        public Dictionary<string, string> Conflicts { get; } = new(PathRules.Comparer);
+
+        public void Add(string relative, byte[]? content)
+        {
+            var now = UtmtFolder.HashOf(UtmtFolder.Under(folder, relative));
+            var next = content is null ? null : UtmtFolder.Hash(content);
+            if (next is null) Hashes.Remove(relative);
+            else Hashes[relative] = next;
+            if (now == next) return;
+            if (now != known.GetValueOrDefault(relative) && approved?.GetValueOrDefault(relative) != (now ?? "")) Conflicts[relative] = now ?? "";
+            if (now is not null) Current[relative] = now;
+            Changes[relative] = content;
+        }
+    }
+
+    private int PublishUtmt(Dictionary<string, string>? approved, CancellationToken cancellationToken)
+    {
+        var state = Tracked;
+        var assets = UtmtAssets(_workspace.Data);
+        var changed = ChangedAssets(assets);
+        var published = state.Published.ToDictionary(r => r.Asset);
+        var folder = ReadFolder();
+        var files = folder.Assets.ToDictionary(f => f.Asset);
+        var owners = folder.Assets.SelectMany(a => a.Files.Select(f => (File: f, a.Asset))).ToDictionary(p => p.File, p => p.Asset, PathRules.Comparer);
+        var write = new UtmtWrite(Folder, state.Hashes, approved);
+        List<UtmtAsset> unsupported = [], unmarked = [], selected = [];
+        var written = 0;
+        foreach (var (key, revision) in changed)
+        {
+            var exists = assets.ContainsKey(key);
+            if (exists ? key.Type == nameof(SerializableAssetType.ParticleSystem) || revision?.Fingerprint is null : state.Original.Contains(key)) unsupported.Add(key);
+            else if (!exists && !files.ContainsKey(key)) published.Remove(key);
+            else if (Settings.Marked && !_marked.Contains(key)) unmarked.Add(key);
+            else selected.Add(key);
+        }
+
+        var scratch = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var (exported, sources) = StageUtmt(scratch, selected.Where(assets.ContainsKey).Select(k => (k, assets[k].Item)), cancellationToken);
+            foreach (var key in selected)
+            {
+                var fresh = exported.GetValueOrDefault(key);
+                var mapped = fresh is null && assets.ContainsKey(key) ? null : UtmtFolder.Map(Folder, scratch, files.GetValueOrDefault(key), fresh, sources.GetValueOrDefault(key));
+                // The place of its files may be taken: by another asset with a file of that name, or by a file the project uses for something else.
+                if (mapped is null || mapped.Keys.Any(f => folder.Protected.Contains(f) || owners.TryGetValue(f, out var owner) && owner != key))
+                {
+                    unsupported.Add(key);
+                    continue;
+                }
+
+                foreach (var (relative, content) in mapped) write.Add(relative, content);
+                if (changed[key] is { } value) published[key] = value;
+                else published.Remove(key);
+                written++;
+            }
+        }
+        finally { CopyPackage.TryDelete(scratch); }
+
+        _conflict = write.Conflicts.Count > 0 ? write.Conflicts : null;
+        if (_conflict is not null) throw new IOException(Localizer.Current["utmtText.conflict"]);
+        cancellationToken.ThrowIfCancellationRequested();
+        var next = state with { Hashes = write.Hashes, Published = [.. published.Values], Unsupported = [.. _unsupported.Except(changed.Keys), .. unsupported], Unmarked = [.. unmarked] };
+        if (write.Changes.Count > 0) UtmtFolder.Publish(Folder, _userData.Combine("projects", Record.Id, "publishes"), write.Changes, write.Current, () => SaveState(next));
+        else SaveState(next);
+        UtmtPublished();
+        return written;
+    }
+
+    private void UtmtPublished()
+    {
+        _unsupported = [.. Tracked.Unsupported];
+        _marked = [];
+        _full = false;
+        _touched.Clear();
+        if (!_sourcesStale) return;
+        foreach (var entry in _sources.Keys.AsParallel().Where(e => GetCodeSource(e) is null).ToList()) _sources.TryRemove(entry, out _);
+        _sourcesStale = false;
+    }
+
+    // Writes the assets to an empty folder. One whose code cannot be shown as text is left out.
+    private (Dictionary<UtmtAsset, UtmtFile> Files, Dictionary<UtmtAsset, string> Sources) StageUtmt(string scratch, IEnumerable<(UtmtAsset Key, IProjectAsset Item)> assets, CancellationToken cancellationToken)
+    {
+        var main = Path.Combine(scratch, UtmtProjectImporter.MainFileName);
+        var context = new ProjectContext(_workspace.Data, _workspace.Path, _workspace.Path, main, Record.Name);
+        Dictionary<UtmtAsset, string> sources = [];
+        foreach (var (key, item) in assets)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (item is GameMakerCode code)
+            {
+                try
+                {
+                    sources[key] = GetCodeSource(key.Name) ?? CodeText.Decompile(_workspace.Data, key.Name);
+                }
+                catch (Exception e) when (e is InvalidOperationException or ArgumentException or NullReferenceException or IndexOutOfRangeException)
+                {
+                    continue;
+                }
+
+                context.UpdateCodeSource(code, sources[key]);
+            }
+
+            context.MarkAssetForExport(item);
+        }
+
+        if (context.HasUnexportedAssets) context.Export(true);
+        return (UtmtFolder.Read(main).Assets.ToDictionary(f => f.Asset), sources);
+    }
+
+    /// <summary>Builds the data file again from the original and the project folder and opens it. <paramref name="discard"/> gives up edits the folder does not have.</summary>
+    public async Task<Workspace.Workspace> ReloadUtmtAsync(WorkspaceService service, string? scriptHash = null, bool discard = false, CancellationToken cancellationToken = default)
+    {
+        if (!IsUtmt || service.Current != _workspace || IsBusy || _syncing || !discard && (HasPendingWrite || _workspace.IsDirty || DataFileChanged || _unsupported.Count > 0 || Tracked.Unmarked.Length > 0))
+            throw new InvalidOperationException(Localizer.Current["utmtText.pending"]);
+        await service.Projects.BuildUtmtAsync(Record, _workspace.Path, scriptHash, cancellationToken);
+        if (discard && !_workspace.DiscardJournal()) throw new IOException(Localizer.Current["utmtText.pending"]);
+        return await service.OpenAsync(_workspace.Path, cancellationToken: CancellationToken.None);
+    }
+}

@@ -43,7 +43,7 @@ public sealed partial class UtmtProjectImporter
     }
 
     /// <summary>Reads and checks the project. Throws <see cref="UtmtImportException"/> when it is not a UTMT project or holds nothing to convert.</summary>
-    public static UtmtProjectInfo Inspect(string path)
+    public static UtmtProjectInfo Inspect(string path, bool allowEmpty = false)
     {
         var main = Detect(path) ?? throw new UtmtImportException(Localizer.Current.Format("utmtText.notUtmt", ("path", path)));
         JsonElement root;
@@ -69,7 +69,7 @@ public sealed partial class UtmtProjectImporter
         }
 
         var hasGeneral = File.Exists(Path.Combine(folder, "general-info-options.json"));
-        if (resources.Count == 0 && !hasGeneral)
+        if (!allowEmpty && resources.Count == 0 && !hasGeneral)
         {
             var subProjects = Strings(root, "SubProjects").Where(s => s.Length > 0).ToList();
             throw new UtmtImportException(subProjects.Count > 0

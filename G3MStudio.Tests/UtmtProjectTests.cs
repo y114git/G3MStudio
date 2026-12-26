@@ -1,0 +1,387 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using G3MLib.DataFile;
+using G3MLib.DataFile.Project;
+using G3MStudio.Core.Projects;
+using G3MStudio.Core.Settings;
+using G3MStudio.Core.Workspace;
+
+namespace G3MStudio.Tests;
+
+public sealed class UtmtProjectTests
+{
+    private const string Entry = "gml_Script_mod_scripts";
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private sealed class Session : IDisposable
+    {
+        public UtmtImportTests.Fixture Fixture { get; } = new();
+        public WorkspaceService Service { get; }
+        public string Output => Fixture.Dir.File("out/data.win");
+        public string Code => Path.Combine(Fixture.Project, "code", Entry + ".gml");
+
+        public Session() => Service = new(Fixture.UserData, RecentFiles.Load(Fixture.UserData));
+
+        public async Task<Workspace> Open()
+        {
+            await Service.Projects.KeepUtmtAsync(Fixture.Main, Fixture.BaseFile, Output, cancellationToken: Token);
+            return await Service.OpenAsync(Output, cancellationToken: Token);
+        }
+
+        public void Dispose()
+        {
+            Service.Close();
+            Fixture.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task CodeKeepsTypedTextAndReplaysOnce()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var original = await File.ReadAllTextAsync(session.Code, Token);
+        const string text = "// first\r\nreturn 8;\r\n\r\n";
+        const string second = "// second\nreturn 8;";
+        var link = workspace.Project!;
+        workspace.Edit(new EditCodeCommand(Entry, text));
+        workspace.Edit(new EditCodeCommand(Entry, second));
+        workspace.Undo();
+        Assert.Equal(text, link.GetCodeSource(Entry));
+        workspace.Redo();
+        Assert.Equal(second, link.GetCodeSource(Entry));
+        Assert.NotNull(Record.Exception(() => workspace.Edit(new EditCodeCommand(Entry, "return ("))));
+        Assert.Equal(second, link.GetCodeSource(Entry));
+        Assert.Equal(1, await link.SaveToProjectAsync(Token));
+        Assert.Equal(second, await File.ReadAllTextAsync(session.Code, Token));
+        session.Service.Close();
+        workspace = await session.Open();
+        Assert.Equal(2, workspace.RecoveredEdits);
+        Assert.Equal(second, workspace.Project!.GetCodeSource(Entry));
+        Assert.Equal(0, await workspace.Project.SaveToProjectAsync(Token));
+        Assert.True((await workspace.Project.SyncAsync(new SavePipeline(session.Fixture.UserData), cancellationToken: Token)).Saved);
+        session.Service.Close();
+        workspace = await session.Open();
+        Assert.Equal(0, workspace.RecoveredEdits);
+        Assert.Equal(second, workspace.Project!.GetCodeSource(Entry));
+        workspace.Edit(new EditAssemblyCommand(Entry, CodeText.Disassemble(workspace.Data, Entry)));
+        Assert.Null(workspace.Project.GetCodeSource(Entry));
+        workspace.Undo();
+        Assert.Equal(second, workspace.Project.GetCodeSource(Entry));
+        await workspace.ApplyBulkAsync(() => new EditCodeCommand(Entry, "return 42;").Apply(workspace.Data));
+        Assert.Null(workspace.Project.GetCodeSource(Entry));
+    }
+
+    [Theory]
+    [InlineData(OutsideChanges.Ask)]
+    [InlineData(OutsideChanges.Reload)]
+    [InlineData(OutsideChanges.Ignore)]
+    public async Task OutsideEditRequiresAnAnswer(OutsideChanges policy)
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        link.UpdateSettings(link.Settings with { OutsideChanges = policy });
+        workspace.Edit(new EditCodeCommand(Entry, "return 42;"));
+        await File.WriteAllTextAsync(session.Code, "return 9;", Token);
+        Assert.Equal(policy != OutsideChanges.Ignore, await link.FolderChangedAsync(Token));
+        Assert.False(link.CanReloadUtmtAutomatically);
+        await Assert.ThrowsAsync<IOException>(() => link.SaveToProjectAsync(Token));
+        Assert.Equal("return 9;", await File.ReadAllTextAsync(session.Code, Token));
+        Assert.True(link.HasUtmtConflict);
+        Assert.Equal(1, await link.OverwriteUtmtAsync(Token));
+        Assert.Equal("return 42;", await File.ReadAllTextAsync(session.Code, Token));
+    }
+
+    [Fact]
+    public async Task NewProjectWritesOnlyMarkedAssets()
+    {
+        using var session = new Session();
+        var f = session.Fixture;
+        var record = await session.Service.Projects.CreateUtmtAsync(f.Dir.File("new"), "Mod", f.BaseFile, session.Output, cancellationToken: Token);
+        Assert.DoesNotContain("G3M", await File.ReadAllTextAsync(record.ProjectFile, Token), StringComparison.Ordinal);
+        var workspace = await session.Service.OpenAsync(session.Output, cancellationToken: Token);
+        var link = workspace.Project!;
+        link.UpdateSettings(link.Settings with { Marked = true });
+        foreach (var name in new[] { "added", "later" }) workspace.Edit(new ResourceListCommand("objects", ResourceListCommand.New, name));
+        link.Mark(new("GameObject", "added"));
+        Assert.Equal(1, await link.SaveToProjectAsync(Token));
+        Assert.True(File.Exists(Path.Combine(record.Folder, "objects", "added.json")));
+        Assert.False(File.Exists(Path.Combine(record.Folder, "objects", "later.json")));
+        Assert.Equal("later", Assert.Single(await link.PendingAssetsAsync(Token)).Name);
+    }
+
+    [Fact]
+    public async Task StudioActionsCannotChangeTheProject()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        var before = Files(link.Folder);
+        var pipeline = new SavePipeline(session.Fixture.UserData);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Service.Projects.DisableAndDeleteAsync(workspace));
+        Assert.Throws<InvalidOperationException>(() => link.Snapshots);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => link.ConvertToFullAsync(pipeline, Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => link.ConvertToDeltaAsync(session.Fixture.BaseFile, pipeline, Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => link.PlanMergeAsync(cancellationToken: Token));
+        Assert.Same(link, workspace.Project);
+        Assert.Equal(before, Files(link.Folder));
+    }
+
+    private static string[] Files(string folder) => [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+        .Order(StringComparer.Ordinal).Select(path => path + Convert.ToBase64String(File.ReadAllBytes(path)))];
+
+    [Fact]
+    public async Task CustomLayoutChangesOnlyTheEditedObject()
+    {
+        using var session = new Session();
+        var f = session.Fixture;
+        var original = Path.Combine(f.Project, "objects", "mod_objects.json");
+        var custom = Path.Combine(Directory.CreateDirectory(Path.Combine(f.Project, "custom", "nested")).FullName, "file.json");
+        var json = JsonNode.Parse(await File.ReadAllTextAsync(original, Token))!;
+        json["DataName"] = "mod_objects";
+        json["OverrideOrder"] = 17;
+        await File.WriteAllTextAsync(custom, json.ToJsonString(new JsonSerializerOptions { WriteIndented = true }).ReplaceLineEndings("\r\n") + "\r\n", Encoding.UTF8, Token);
+        File.Delete(original);
+        await File.WriteAllTextAsync(session.Code, "// bare\nreturn 7;\n", Token);
+        var before = Files(f.Project);
+        var workspace = await session.Open();
+        var item = workspace.Data.GameObjects.Single(o => o.Name.Content == "mod_objects");
+        workspace.Edit(new SetPropertyCommand("objects", "mod_objects", "Visible", item.Visible ? "false" : "true"));
+        Assert.Equal(1, await workspace.Project!.SaveToProjectAsync(Token));
+        var changed = Assert.Single(Files(f.Project).Except(before));
+        Assert.StartsWith(custom, changed, StringComparison.Ordinal);
+        var bytes = await File.ReadAllBytesAsync(custom, Token);
+        Assert.True(bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble));
+        var text = await File.ReadAllTextAsync(custom, Token);
+        Assert.EndsWith("\r\n", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\n", text.Replace("\r\n", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Equal(17, JsonNode.Parse(text)!["OverrideOrder"]!.GetValue<int>());
+        using var rebuilt = await GameMakerIO.ReadAsync(f.BaseFile, NoProgress.Instance, Token);
+        var context = ProjectContext.CreateWithDirectories(Path.GetDirectoryName(f.BaseFile)!, Directory.CreateDirectory(f.Dir.File("check")).FullName, f.Main);
+        context.AllowScripts = false;
+        context.Import(rebuilt, new GameFileNoOpBackup());
+        Assert.Equal(item.Visible, rebuilt.GameObjects.Single(o => o.Name.Content == "mod_objects").Visible);
+    }
+
+    [Fact]
+    public async Task FailedSecondWriteRestoresTheFirst()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var folder = session.Fixture.Project;
+        var before = Files(folder);
+        foreach (var name in new[] { "obj_0", "mod_objects" })
+        {
+            var item = workspace.Data.GameObjects.Single(o => o.Name.Content == name);
+            workspace.Edit(new SetPropertyCommand("objects", name, "Visible", item.Visible ? "false" : "true"));
+        }
+        var locked = Path.Combine(folder, "objects", "mod_objects.json");
+        File.SetAttributes(locked, FileAttributes.ReadOnly);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => workspace.Project!.SaveToProjectAsync(Token));
+        Assert.Equal(before, Files(folder));
+        File.SetAttributes(locked, FileAttributes.Normal);
+        Assert.Equal(2, await workspace.Project!.SaveToProjectAsync(Token));
+    }
+
+    [Fact]
+    public async Task RemovedOverridesAndUnsupportedEditsStaySeparate()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        workspace.Edit(new RenameResourceCommand("objects", "mod_objects", "renamed"));
+        await link.SaveToProjectAsync(Token);
+        Assert.False(File.Exists(Path.Combine(link.Folder, "objects", "mod_objects.json")));
+        Assert.True(File.Exists(Path.Combine(link.Folder, "objects", "renamed.json")));
+        workspace.Edit(new ResourceListCommand("objects", ResourceListCommand.Delete, "renamed"));
+        workspace.Edit(new ResourceListCommand("objects", ResourceListCommand.Delete, "obj_0"));
+        workspace.Edit(ResourceTemplates.New(workspace.Data, "particleSystems", "new_particles"));
+        await link.SaveToProjectAsync(Token);
+        Assert.False(File.Exists(Path.Combine(link.Folder, "objects", "renamed.json")));
+        Assert.False(File.Exists(Path.Combine(link.Folder, "particlesystems", "new_particles.json")));
+        Assert.Contains(new UtmtAsset("GameObject", "obj_0"), link.UnsupportedEdits);
+        Assert.Contains(new UtmtAsset("ParticleSystem", "new_particles"), link.UnsupportedEdits);
+    }
+
+    [Fact]
+    public async Task ScriptConsentCoversOnlyTheReviewedBytes()
+    {
+        using var session = new Session();
+        var f = session.Fixture;
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(f.Main, Token))!;
+        manifest["PreImportScripts"] = new JsonArray("run.csx");
+        await File.WriteAllTextAsync(f.Main, manifest.ToJsonString(), Token);
+        var script = Path.Combine(f.Project, "run.csx");
+        await File.WriteAllTextAsync(script, "// first", Token);
+        var consent = ProjectService.UtmtScriptHash(f.Main);
+        await Assert.ThrowsAsync<InvalidOperationException>(session.Open);
+        await File.WriteAllTextAsync(script, "// second", Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Service.Projects.KeepUtmtAsync(f.Main, f.BaseFile, session.Output, consent, cancellationToken: Token));
+        Assert.False(File.Exists(session.Output));
+    }
+
+    [Fact]
+    public void OlderSettingsAndRegistryKeepTheirDefaults()
+    {
+        using var dir = new TempDir();
+        var user = new UserData(dir.Path);
+        File.WriteAllText(dir.File("settings.json"), """{"project":{"autoSaveSeconds":8},"newProjectKind":"Delta"}""");
+        File.WriteAllText(dir.File("projects.json"), """{"Projects":[{"Id":"old","Name":"old","Folder":"mod","Delta":true,"Settings":{}}],"Offered":[]}""");
+        using var store = new SettingsStore(user);
+        Assert.Equal(OpenUtmt.Ask, store.Current.OpenUtmt);
+        Assert.Equal(8, store.Current.Project.AutoSaveSeconds);
+        Assert.Equal(ProjectKind.Delta, store.Current.NewProjectKind);
+        var record = Assert.Single(ProjectRegistry.Load(user).Projects);
+        Assert.Equal(ProjectKind.Delta, record.Kind);
+        Assert.Equal(OutsideChanges.Ask, record.Settings.OutsideChanges);
+        Assert.False(record.Settings.Marked);
+    }
+
+    [Fact]
+    public async Task ReloadUsesTheKeptOriginal()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var pages = workspace.Data.EmbeddedTextures.Count;
+        Assert.Equal(await File.ReadAllTextAsync(session.Code, Token), workspace.Project!.GetCodeSource(Entry));
+        for (var i = 0; i < 2; i++)
+        {
+            workspace = await workspace.Project!.ReloadUtmtAsync(session.Service, cancellationToken: Token);
+            Assert.Equal(pages, workspace.Data.EmbeddedTextures.Count);
+        }
+    }
+
+    [Fact]
+    public async Task AnUnrelatedOutsideChangeDoesNotStopASave()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        var other = Path.Combine(link.Folder, "objects", "mod_objects.json");
+        var text = await File.ReadAllTextAsync(other, Token) + " ";
+        await File.WriteAllTextAsync(other, text, Token);
+        workspace.Edit(new EditCodeCommand(Entry, "return 42;"));
+        Assert.Equal(1, await link.SaveToProjectAsync(Token));
+        Assert.Equal(text, await File.ReadAllTextAsync(other, Token));
+        Assert.True(await link.FolderChangedAsync(Token));
+
+        // The file already holds what would be written, as after a crash between two files: nothing to ask.
+        await File.WriteAllTextAsync(session.Code, "return 43;", Token);
+        workspace.Edit(new EditCodeCommand(Entry, "return 43;"));
+        Assert.Equal(1, await link.SaveToProjectAsync(Token));
+        Assert.False(link.HasUtmtConflict);
+    }
+
+    [Fact]
+    public async Task EveryStorableTypeIsWrittenAndThenUnchanged()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        foreach (var type in new[] { "sprites", "sounds", "fonts", "paths", "rooms", "shaders", "animationCurves", "sequences", "scripts" })
+            workspace.Edit(ResourceTemplates.New(workspace.Data, type, "new_" + type));
+        await link.SaveToProjectAsync(Token);
+        Assert.DoesNotContain(link.UnsupportedEdits, a => a.Name.StartsWith("new_", StringComparison.Ordinal));
+        Assert.False(await link.FolderChangedAsync(Token));
+        var before = Files(link.Folder);
+        workspace.Edit(new EditStringCommand(0, workspace.Data.Strings[0].Content + "!"));
+        workspace.Undo();
+        await link.SaveToProjectAsync(Token);
+        Assert.Equal(before, Files(link.Folder));
+        workspace = await link.ReloadUtmtAsync(session.Service, discard: true, cancellationToken: Token);
+        Assert.Contains(workspace.Data.Rooms, r => r.Name.Content == "new_rooms");
+        Assert.Contains(workspace.Data.Sprites, r => r.Name.Content == "new_sprites");
+    }
+
+    [Fact]
+    public async Task CodeLinkedToANewFunctionKeepsItsText()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        const string text = "// mine\nreturn late_function();";
+        workspace.Edit(new EditCodeCommand(Entry, text));
+        workspace.Edit(ResourceTemplates.New(workspace.Data, "scripts", "late_function"));
+        var code = workspace.Data.Scripts.Single(s => s.Name.Content == "late_function").Code!.Name!.Content ?? "";
+        workspace.Edit(new EditCodeCommand(code, "return 5;"));
+        Assert.Equal(text, workspace.Project!.GetCodeSource(Entry));
+        workspace.Undo();
+        Assert.Equal(text, workspace.Project.GetCodeSource(Entry));
+    }
+
+    [Fact]
+    public async Task EditsWithoutAPlaceAreKeptInMindUntilAReload()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        link.UpdateSettings(link.Settings with { OutsideChanges = OutsideChanges.Reload });
+        Assert.True(link.CanReloadUtmtAutomatically);
+        workspace.Edit(ResourceTemplates.New(workspace.Data, "timelines", "new_timeline"));
+        Assert.True((await link.SyncAsync(new SavePipeline(session.Fixture.UserData), cancellationToken: Token)).Saved);
+        session.Service.Close();
+        workspace = await session.Open();
+        link = workspace.Project!;
+        Assert.Contains(link.UnsupportedEdits, a => a.Type == "Timelines");
+        Assert.False(link.CanReloadUtmtAutomatically);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => link.ReloadUtmtAsync(session.Service, cancellationToken: Token));
+        workspace = await link.ReloadUtmtAsync(session.Service, discard: true, cancellationToken: Token);
+        Assert.Empty(workspace.Project!.UnsupportedEdits);
+    }
+
+    [Fact]
+    public async Task UnmarkedEditsWaitAndFollowTheSetting()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        var original = await File.ReadAllTextAsync(session.Code, Token);
+        link.UpdateSettings(link.Settings with { Marked = true });
+        workspace.Edit(new EditCodeCommand(Entry, "return 42;"));
+        Assert.Equal(0, await link.SaveToProjectAsync(Token));
+        Assert.False(link.HasPendingWrite);
+        Assert.Equal(original, await File.ReadAllTextAsync(session.Code, Token));
+        Assert.Equal(Entry, Assert.Single(await link.PendingAssetsAsync(Token)).Name);
+        link.UpdateSettings(link.Settings with { Marked = false });
+        Assert.Equal(1, await link.SaveToProjectAsync(Token));
+        Assert.Equal("return 42;", await File.ReadAllTextAsync(session.Code, Token));
+        link.Mark(new("GameObject", "obj_0")); // unchanged, but wanted in the project
+        Assert.Equal(1, await link.SaveToProjectAsync(Token));
+        Assert.True(File.Exists(Path.Combine(link.Folder, "objects", "obj_0.json")));
+    }
+
+    [Fact]
+    public async Task ALostStateOpensTheDataFileWithoutTheProject()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var state = session.Fixture.UserData.Combine("projects", workspace.Project!.Record.Id, "utmt.json");
+        session.Service.Close();
+        File.Delete(state);
+        workspace = await session.Open();
+        Assert.Null(workspace.Project);
+        Assert.NotNull(session.Service.Projects.AttachFailure);
+        session.Service.Close();
+        await session.Service.Projects.KeepUtmtAsync(session.Fixture.Main, session.Fixture.BaseFile, session.Output, replaceOriginal: true, cancellationToken: Token);
+        Assert.NotNull((await session.Service.OpenAsync(session.Output, cancellationToken: Token)).Project);
+    }
+
+    [Fact]
+    public async Task SubProjectScriptsNeedConsentAndBrokenFilesAreNamed()
+    {
+        using var session = new Session();
+        var f = session.Fixture;
+        var sub = Directory.CreateDirectory(Path.Combine(f.Project, ".sub")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(sub, "sub.json"), """{"Name":"s","PreImportScripts":["run.csx"]}""", Token);
+        await File.WriteAllTextAsync(Path.Combine(sub, "run.csx"), "// x", Token);
+        Assert.Null(ProjectService.UtmtScriptHash(f.Main));
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(f.Main, Token))!;
+        manifest["SubProjects"] = new JsonArray(".sub/sub.json");
+        await File.WriteAllTextAsync(f.Main, manifest.ToJsonString(), Token);
+        Assert.NotNull(ProjectService.UtmtScriptHash(f.Main));
+        await File.WriteAllTextAsync(Path.Combine(f.Project, "objects", "mod_objects.json"), "<<<<<<< ours", Token);
+        var error = Assert.Throws<InvalidOperationException>(() => ProjectService.UtmtScriptHash(f.Main));
+        Assert.Contains("mod_objects.json", error.Message, StringComparison.Ordinal);
+    }
+}

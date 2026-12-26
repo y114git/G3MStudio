@@ -446,7 +446,7 @@ public partial class MainWindow
 
         try
         {
-            await WithProgressAsync(Path.GetFileName(path), (_, token) => Workspaces.Projects.RebuildAsync(record, baseFile, token));
+            await WithProgressAsync(Path.GetFileName(path), (_, token) => Workspaces.Projects.RebuildAsync(record, baseFile, cancellationToken: token));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException)
         {

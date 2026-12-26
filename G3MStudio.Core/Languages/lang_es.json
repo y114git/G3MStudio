@@ -5039,6 +5039,11 @@
     "yyLayersLeftOut": "Estas capas se omiten, la biblioteca no puede leer su tipo: {layers}."
   },
   "utmtText": {
+    "studioOnly": "Esta acción no está disponible para proyectos UTMT.",
+    "conflict": "El proyecto cambió fuera de Studio. Vuelve a cargarlo o confirma qué archivos sobrescribir.",
+    "unsafePath": "No se puede usar esta ruta en un proyecto UTMT: {path}",
+    "consent": "Autoriza los scripts actuales del proyecto antes de recompilar.",
+    "pending": "Guarda o descarta los cambios antes de volver a cargar.",
     "dataFileMissing": "El archivo de datos \"{file}\" no existe.",
     "runsScripts": "El proyecto ejecuta scripts ({scripts}). Permite los scripts para convertirlo, o quítalos de las opciones del proyecto.",
     "notUtmt": "\"{path}\" no es un proyecto UTMT: no hay ningún project.json con un nombre de proyecto y opciones.",

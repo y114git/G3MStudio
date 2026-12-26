@@ -5039,6 +5039,11 @@
     "yyLayersLeftOut": "以下图层被略过，库无法读取其类型: {layers}。"
   },
   "utmtText": {
+    "studioOnly": "UTMT 项目不支持此操作。",
+    "conflict": "项目已在 Studio 外部更改。请重新加载或确认要覆盖的文件。",
+    "unsafePath": "UTMT 项目无法使用此路径：{path}",
+    "consent": "请先允许运行当前项目脚本，再重新构建。",
+    "pending": "重新加载前请保存或放弃更改。",
     "dataFileMissing": "数据文件 \"{file}\" 不存在。",
     "runsScripts": "该项目会运行脚本 ({scripts})。请允许脚本以进行转换，或将其从项目选项中移除。",
     "notUtmt": "\"{path}\" 不是 UTMT 项目: 没有包含项目名称和选项的 project.json。",

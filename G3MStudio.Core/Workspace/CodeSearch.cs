@@ -128,7 +128,7 @@ public static partial class CodeSearch
                     var current = workspace.History.Version == version && workspace.DecompilerRevision == revision;
                     if (!current || !cache.Texts.TryGetValue(entry, out text))
                     {
-                        text = CodeText.Decompile(workspace.Data, entry, context);
+                        text = workspace.Project?.GetCodeSource(entry) ?? CodeText.Decompile(workspace.Data, entry, context);
                         if (current && Interlocked.Add(ref cache.Chars, text.Length) <= CacheCapChars) cache.Texts[entry] = text;
                     }
                 }

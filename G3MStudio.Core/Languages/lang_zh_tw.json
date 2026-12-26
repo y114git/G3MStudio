@@ -5039,6 +5039,11 @@
     "yyLayersLeftOut": "以下圖層被略過，程式庫無法讀取其類型: {layers}。"
   },
   "utmtText": {
+    "studioOnly": "UTMT 專案不支援此操作。",
+    "conflict": "專案已在 Studio 外部變更。請重新載入或確認要覆寫的檔案。",
+    "unsafePath": "UTMT 專案無法使用此路徑：{path}",
+    "consent": "請先允許執行目前的專案指令碼，再重新建置。",
+    "pending": "重新載入前請儲存或捨棄變更。",
     "dataFileMissing": "資料檔案 \"{file}\" 不存在。",
     "runsScripts": "該專案會執行指令碼 ({scripts})。請允許指令碼以進行轉換，或將其從專案選項中移除。",
     "notUtmt": "\"{path}\" 不是 UTMT 專案: 沒有包含專案名稱和選項的 project.json。",

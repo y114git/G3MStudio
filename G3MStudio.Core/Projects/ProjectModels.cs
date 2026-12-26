@@ -7,16 +7,32 @@ namespace G3MStudio.Core.Projects;
 public enum Trigger { Off, AfterDelay, OnFocusLoss, OnSave }
 
 /// <summary>Autosave writes changed resources into the project; autosync writes the data file. They are separate settings.</summary>
-public sealed record ProjectSettings(Trigger AutoSave = Trigger.AfterDelay, int AutoSaveSeconds = 2, Trigger AutoSync = Trigger.OnSave, int AutoSyncSeconds = 30);
+public sealed record ProjectSettings(Trigger AutoSave = Trigger.AfterDelay, int AutoSaveSeconds = 2, Trigger AutoSync = Trigger.OnSave, int AutoSyncSeconds = 30, OutsideChanges OutsideChanges = OutsideChanges.Ask, bool Marked = false);
 
 /// <summary>
 /// One project the app knows. <see cref="Original"/> is the data file at enable time, <see cref="Synced"/> the data file after the last sync.
 /// <see cref="Delta"/> projects hold only what differs from the game's own data file (see <see cref="DeltaProject"/>).
 /// </summary>
-public sealed record ProjectRecord(string Id, string Name, string Folder, DataFileIdentity Original, DataFileIdentity Synced, ProjectSettings Settings, bool Archived = false, bool Writing = false, bool Delta = false);
+public sealed record ProjectRecord(string Id, string Name, string Folder, DataFileIdentity Original, DataFileIdentity Synced, ProjectSettings Settings, bool Archived = false, bool Writing = false, bool Delta = false, string? UtmtMain = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public ProjectKind Kind => UtmtMain is not null ? ProjectKind.Utmt : Delta ? ProjectKind.Delta : ProjectKind.Full;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string ProjectFile => Path.Combine(Folder, UtmtMain ?? Name + ".g3mproj");
+
+    internal void RequireStudio()
+    {
+        if (UtmtMain is not null) throw new InvalidOperationException(Localization.Localizer.Current["utmtText.studioOnly"]);
+    }
+}
 
 /// <summary>The kind of a new project: ask each time, a full project (every resource), or only the changes against the game's own data file.</summary>
-public enum ProjectKind { Ask, Full, Delta }
+public enum ProjectKind { Ask, Full, Delta, Utmt }
+
+public enum OutsideChanges { Ask, Reload, Ignore }
+
+public enum OpenUtmt { Ask, Convert, Keep }
 
 public enum ProjectState { Synced, NotSynced, Syncing, Exporting, DataFileChanged }
 
@@ -69,7 +85,7 @@ public sealed class ProjectRegistry
     {
         lock (_gate)
             return _content.Projects.FirstOrDefault(p => !p.Archived && PathComparer.Equals(p.Synced.Path, identity.Path))
-                ?? _content.Projects.FirstOrDefault(p => !p.Archived && (Same(p.Synced, identity) || Same(p.Original, identity)));
+                ?? _content.Projects.FirstOrDefault(p => !p.Archived && p.UtmtMain is null && (Same(p.Synced, identity) || Same(p.Original, identity)));
     }
 
     /// <summary>The active project last synced to this path, for a data file that is missing or does not read.</summary>

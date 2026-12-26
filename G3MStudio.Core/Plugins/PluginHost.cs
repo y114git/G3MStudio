@@ -640,7 +640,7 @@ public sealed class PluginHost
             if (host._workspace() is not { } workspace) return null;
             try
             {
-                using (workspace.Lock.Read()) return CodeText.Decompile(workspace.Data, entry, workspace.DecompileContext());
+                using (workspace.Lock.Read()) return workspace.Project?.GetCodeSource(entry) ?? CodeText.Decompile(workspace.Data, entry, workspace.DecompileContext());
             }
             catch (Exception e) when (e is InvalidOperationException or ArgumentException or NullReferenceException or IndexOutOfRangeException)
             {

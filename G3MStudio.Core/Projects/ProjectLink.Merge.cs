@@ -74,6 +74,7 @@ public sealed partial class ProjectLink
     /// </summary>
     public async Task<MergePlan> PlanMergeAsync(IProgress<BatchProgress>? progress = null, CancellationToken cancellationToken = default)
     {
+        Record.RequireStudio();
         var theirsDir = Path.Combine(MergeDir, "theirs");
         await Task.Run(() => CopyPackage.TryDelete(theirsDir), CancellationToken.None); // a folder of thousands of files takes seconds to delete: never on the UI thread
         if (Directory.Exists(theirsDir)) theirsDir += "-" + Guid.NewGuid().ToString("N")[..8]; // still held by a scanner: use a fresh name
@@ -119,6 +120,7 @@ public sealed partial class ProjectLink
     /// </summary>
     public Task<SaveResult> BringInAsync(MergePlan plan, IReadOnlyDictionary<string, MergeSide> choices, SavePipeline pipeline, CancellationToken cancellationToken = default)
     {
+        Record.RequireStudio();
         var theirs = plan.TakeTheirs.Concat(plan.Conflicts.Where(c => choices.GetValueOrDefault(c.Path) == MergeSide.Theirs).Select(c => c.Path)).ToList();
         var deleted = plan.OursDeleted.Concat(plan.Conflicts.Where(c => choices.GetValueOrDefault(c.Path) != MergeSide.Theirs && !Directory.Exists(Path.Combine(Folder, c.Path)) && !File.Exists(Path.Combine(Folder, c.Path))).Select(c => c.Path)).ToList();
         return ReplaceDataFileAsync(theirs, deleted, plan.Info, pipeline, cancellationToken);
@@ -131,6 +133,7 @@ public sealed partial class ProjectLink
     /// </summary>
     public async Task<SaveResult> OverwriteDataFileAsync(SavePipeline pipeline, CancellationToken cancellationToken = default)
     {
+        Record.RequireStudio();
         if (IsDelta && DataFileChanged) await RebaseOriginalAsync(cancellationToken);
         return await OverwriteDataFileAsync(pipeline, [], cancellationToken);
     }
@@ -161,6 +164,7 @@ public sealed partial class ProjectLink
     /// </summary>
     public async Task<SaveResult?> BringInFolderAsync(SavePipeline pipeline, CancellationToken cancellationToken = default)
     {
+        Record.RequireStudio();
         if (DataFileChanged) return await OverwriteDataFileAsync(pipeline, cancellationToken);
         var started = DateTime.UtcNow;
         // shortcut: a write of everything (_full) cannot spare single resources, so it still overwrites the pasted folder; upgrade when such edits show up in practice.
@@ -187,6 +191,7 @@ public sealed partial class ProjectLink
     /// </summary>
     public Task<bool> FolderMayHaveChangedAsync(CancellationToken cancellationToken = default) => Task.Run(() =>
     {
+        if (IsUtmt) return UtmtChanged();
         if (_syncing || _reading || IsBusy || !File.Exists(ProjectFile)) return false;
         var known = Known;
         if (known is null) return false;
@@ -208,6 +213,7 @@ public sealed partial class ProjectLink
     /// </summary>
     public async Task<bool> FolderChangedAsync(CancellationToken cancellationToken = default)
     {
+        if (IsUtmt) return await Task.Run(UtmtChanged, cancellationToken);
         var started = DateTime.UtcNow;
         if ((await FoldersChangedOutsideAsync(cancellationToken)).Count > 0 || await HasNewFoldersAsync(cancellationToken)) return true;
         await Exclusive(() =>

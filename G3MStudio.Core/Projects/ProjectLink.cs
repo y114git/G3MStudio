@@ -30,6 +30,7 @@ public sealed partial class ProjectLink
         DataFileChanged = dataFileChanged;
         // A crash may have left the project behind the model (recovered edits) or half written.
         _full = workspace.RecoveredEdits > 0 || record.Writing;
+        if (IsUtmt) LoadUtmt();
         workspace.History.Recorded += OnRecorded;
         workspace.BulkApplied += OnBulkApplied;
         workspace.ExternalAudioWritten += OnExternalAudioWritten;
@@ -40,7 +41,9 @@ public sealed partial class ProjectLink
 
     public string Folder => Record.Folder;
 
-    public string ProjectFile => Path.Combine(Folder, Record.Name + G3MProjectService.FileExtension);
+    public string ProjectFile => Record.ProjectFile;
+
+    public bool IsUtmt => Record.Kind == ProjectKind.Utmt;
 
     public ProjectSettings Settings => Record.Settings;
 
@@ -54,18 +57,27 @@ public sealed partial class ProjectLink
     public int NotSynced => _workspace.History.UnsavedCount;
 
     /// <summary>Changes that are not in the project folder yet.</summary>
-    public bool HasPendingWrite => _full || _touched.Count > 0;
+    public bool HasPendingWrite => _full || _touched.Count > 0 || HasMarkedWrite;
 
     public ProjectState State =>
         _syncing ? ProjectState.Syncing : IsBusy ? ProjectState.Exporting : DataFileChanged ? ProjectState.DataFileChanged : NotSynced > 0 ? ProjectState.NotSynced : ProjectState.Synced;
 
     public event Action? Changed;
 
-    public SnapshotStore Snapshots => new(_userData.Combine("projects", Record.Id));
+    public SnapshotStore Snapshots
+    {
+        get
+        {
+            Record.RequireStudio();
+            return new(_userData.Combine("projects", Record.Id));
+        }
+    }
 
     private void OnBulkApplied()
     {
         _full = true;
+        _sourcesStale = true;
+        if (IsUtmt) _unsupported = _unsupported.Add(new("Data", "")); // a script or patch may have changed anything
         _lastChange = DateTimeOffset.Now;
     }
 
@@ -82,6 +94,7 @@ public sealed partial class ProjectLink
             foreach (var touch in touches) _touched.Add((touch.Type, touch.Name));
         else
             _full = true;
+        if (IsUtmt) RecordUtmt(op, command);
         if (command.ListedInstances is { Room.Name.Content: { } room }) _touched.Add(("Rooms", room));
         _lastChange = DateTimeOffset.Now;
     }
@@ -105,6 +118,7 @@ public sealed partial class ProjectLink
     /// <summary>Autosave: writes the resources changed since the last write. Returns how many resources were written.</summary>
     public async Task<int> SaveToProjectAsync(CancellationToken cancellationToken = default)
     {
+        if (IsUtmt) return HasPendingWrite ? await Exclusive(() => PublishUtmt(null, cancellationToken), cancellationToken, repeatable: true) : 0;
         if (!HasPendingWrite) return 0;
         var full = _full;
         var touches = _touched.ToList();
@@ -190,6 +204,11 @@ public sealed partial class ProjectLink
             Record = Record with { Synced = _workspace.Identity };
             _registry.Put(Record);
             DataFileChanged = false;
+            if (_utmt is not null)
+            {
+                SaveState(_utmt with { Sources = [.. _sources.Values], Unsupported = [.. _unsupported] });
+                return result;
+            }
             var identity = _workspace.Identity;
             await WhenFree(() => Task.Run(() =>
             {
@@ -250,7 +269,7 @@ public sealed partial class ProjectLink
     /// <summary>Call about once a second: runs the writes whose timer ran out.</summary>
     public async Task TickAsync(DateTimeOffset now, SavePipeline pipeline)
     {
-        if (IsBusy || _syncing || _reading || now < _retryAt) return;
+        if (IsBusy || _syncing || _reading || HasUtmtConflict || now < _retryAt) return;
         try
         {
             if (Settings is { AutoSave: Trigger.AfterDelay } && HasPendingWrite && _lastChange is { } changed && now - changed >= TimeSpan.FromSeconds(Settings.AutoSaveSeconds))
@@ -280,7 +299,7 @@ public sealed partial class ProjectLink
     /// <summary>The window lost focus: writes what the autosave or autosync setting ties to that event.</summary>
     public async Task FocusLostAsync(SavePipeline pipeline)
     {
-        if (IsBusy || _syncing || _reading) return;
+        if (IsBusy || _syncing || _reading || HasUtmtConflict) return;
         if (Settings.AutoSync == Trigger.OnFocusLoss && NotSynced > 0 && !DataFileChanged) Succeeded(await SyncCoreAsync(pipeline, null, false, CancellationToken.None));
         else if (Settings.AutoSave == Trigger.OnFocusLoss) await SaveToProjectAsync();
     }
@@ -300,6 +319,8 @@ public sealed partial class ProjectLink
     public async Task RelocateAsync(string newPath, RelocateMode mode, SavePipeline pipeline, CancellationToken cancellationToken = default)
     {
         newPath = Path.GetFullPath(newPath);
+        if (mode == RelocateMode.Recreate) Record.RequireStudio();
+        if (IsUtmt) ProjectService.ValidateUtmt(Record, newPath);
         if (File.Exists(newPath)) throw new IOException($"'{newPath}' already exists.");
         if (_workspace.IsDirty || HasPendingWrite)
         {

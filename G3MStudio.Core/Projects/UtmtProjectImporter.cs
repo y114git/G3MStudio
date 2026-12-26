@@ -16,6 +16,15 @@ public sealed partial class UtmtProjectImporter(ProjectService projects, IReadOn
     /// <summary>The free bytes on the drive of a folder; the real drive when none is set (tests set it).</summary>
     public Func<string, long?>? FreeSpace { get; init; }
 
+    internal static async Task<ProjectContext> ApplyAsync(GameMakerData data, string baseFile, string scratch, string main, bool scripts, CancellationToken cancellationToken)
+    {
+        var context = ProjectContext.CreateWithDirectories(Path.GetDirectoryName(baseFile) ?? ".", scratch, main);
+        context.AllowScripts = scripts;
+        // The scratch folder takes what the project writes next to the data file (audio groups, external files); nothing is backed up or restored.
+        await Task.Run(() => context.Import(data, new GameFileNoOpBackup()), cancellationToken);
+        return context;
+    }
+
     public async Task<UtmtImportReport> ImportAsync(UtmtImportRequest request, IProgress<string>? stage = null, IProgress<BatchProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         var info = Inspect(request.ProjectPath);
@@ -34,10 +43,7 @@ public sealed partial class UtmtProjectImporter(ProjectService projects, IReadOn
             stage?.Report("read");
             using var data = await GameMakerIO.ReadAsync(baseFile, NoProgress.Instance, cancellationToken);
             stage?.Report("import");
-            var context = ProjectContext.CreateWithDirectories(Path.GetDirectoryName(baseFile) ?? ".", scratch, info.MainFile);
-            context.AllowScripts = request.RunScripts;
-            // The scratch folder takes what the project writes next to the data file (audio groups, external files); nothing is backed up or restored.
-            await Task.Run(() => context.Import(data, new GameFileNoOpBackup()), cancellationToken);
+            var context = await ApplyAsync(data, baseFile, scratch, info.MainFile, request.RunScripts, cancellationToken);
             stage?.Report("write");
             await WriteBuildAsync(data, dataFile, scratch, cancellationToken);
             stage?.Report("export");

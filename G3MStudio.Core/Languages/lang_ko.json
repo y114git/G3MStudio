@@ -5039,6 +5039,11 @@
     "yyLayersLeftOut": "다음 레이어는 제외됩니다. 라이브러리가 그 종류를 읽을 수 없습니다: {layers}."
   },
   "utmtText": {
+    "studioOnly": "UTMT 프로젝트에서는 이 작업을 사용할 수 없습니다.",
+    "conflict": "Studio 외부에서 프로젝트가 변경되었습니다. 다시 불러오거나 덮어쓸 파일을 확인하세요.",
+    "unsafePath": "UTMT 프로젝트에서 사용할 수 없는 경로입니다: {path}",
+    "consent": "다시 빌드하기 전에 현재 프로젝트 스크립트 실행을 허용하세요.",
+    "pending": "다시 불러오기 전에 변경 사항을 저장하거나 취소하세요.",
     "dataFileMissing": "데이터 파일 \"{file}\"이(가) 없습니다.",
     "runsScripts": "프로젝트가 스크립트를 실행합니다 ({scripts}). 변환하려면 스크립트를 허용하거나 프로젝트 옵션에서 제거하세요.",
     "notUtmt": "\"{path}\"은(는) UTMT 프로젝트가 아닙니다. 프로젝트 이름과 옵션이 있는 project.json이 없습니다.",

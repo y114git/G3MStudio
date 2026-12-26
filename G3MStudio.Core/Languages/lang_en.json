@@ -5039,6 +5039,11 @@
     "yyLayersLeftOut": "These layers are left out, the library cannot read their kind: {layers}."
   },
   "utmtText": {
+    "studioOnly": "This action is unavailable for UTMT projects.",
+    "conflict": "The project changed outside Studio. Reload it or confirm which files to overwrite.",
+    "unsafePath": "Cannot use this path in a UTMT project: {path}",
+    "consent": "Allow the current project scripts before rebuilding.",
+    "pending": "Save or discard pending changes before reloading.",
     "dataFileMissing": "The data file \"{file}\" does not exist.",
     "runsScripts": "The project runs scripts ({scripts}). Allow the scripts to convert it, or remove them from the project options.",
     "notUtmt": "\"{path}\" is not a UTMT project: there is no project.json with a project name and options.",
