@@ -21,7 +21,12 @@ public sealed partial class UtmtProjectImporter(ProjectService projects, IReadOn
         var context = ProjectContext.CreateWithDirectories(Path.GetDirectoryName(baseFile) ?? ".", scratch, main);
         context.AllowScripts = scripts;
         // The scratch folder takes what the project writes next to the data file (audio groups, external files); nothing is backed up or restored.
-        await Task.Run(() => context.Import(data, new GameFileNoOpBackup()), cancellationToken);
+        await Task.Run(() =>
+        {
+            var rooms = UtmtRooms.Keep(data);
+            context.Import(data, new GameFileNoOpBackup());
+            UtmtRooms.Restore(data, rooms);
+        }, cancellationToken);
         return context;
     }
 

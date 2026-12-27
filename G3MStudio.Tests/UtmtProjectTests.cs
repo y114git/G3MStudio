@@ -580,6 +580,42 @@ public sealed class UtmtProjectTests
     }
 
     [Fact]
+    public async Task ARoomKeepsItsInstanceIdsAndEffectsWhenItIsBuiltAgain()
+    {
+        using var session = new Session();
+        var f = session.Fixture;
+        using (var game = await GameMakerIO.ReadAsync(f.BaseFile, cancellationToken: Token))
+        {
+            var room = game.Rooms.ByName("room0");
+            var instances = Enumerable.Range(1, 4).Select(i => new GameMakerRoom.GameObject { InstanceID = (uint)(100000 + i), ObjectDefinition = game.GameObjects[0], X = i, Y = i }).ToList();
+            foreach (var instance in instances) room.GameObjects.Add(instance);
+#pragma warning disable CA2000 // the room owns them
+            GameMakerRoom.Layer Layer(string name, GameMakerRoom.LayerType type, GameMakerRoom.Layer.LayerData content, bool effect) => new() { LayerId = effect ? 1u : 2u, LayerName = game.Strings.MakeString(name), LayerType = type, ParentRoom = room, Data = content, EffectEnabled = effect, EffectType = game.Strings.MakeString("_filter_" + name), EffectProperties = [new() { Name = game.Strings.MakeString("amount"), Value = game.Strings.MakeString("3") }] };
+#pragma warning restore CA2000
+            room.Layers.Add(Layer("on", GameMakerRoom.LayerType.Instances, new GameMakerRoom.Layer.LayerInstancesData { Instances = [.. instances] }, true));
+            room.Layers.Add(Layer("off", GameMakerRoom.LayerType.Background, new GameMakerRoom.Layer.LayerBackgroundData(), false));
+            var own = Layer("own", GameMakerRoom.LayerType.Effect, new GameMakerRoom.Layer.LayerEffectData(), true);
+            own.LayerId = 3;
+            room.Layers.Add(own);
+            game.GeneralInfo.LastObj = 100010;
+            TestData.Write(f.BaseFile, game);
+        }
+
+        File.Delete(Path.Combine(f.Project, "rooms", "room0.json")); // the project has not changed this room yet
+        var workspace = await session.Open();
+        workspace.Edit(new SetPropertyCommand("rooms", "room0", "Width", "777"));
+        workspace.Edit(new RoomInstanceCommand("room0", RoomInstanceCommand.Move, 100003, 50, 60));
+        workspace.Edit(new RoomLayerCommand("room0", RoomLayerCommand.Rename, 2, "renamed"));
+        await workspace.Project!.SaveToProjectAsync(Token);
+        workspace = await workspace.Project.ReloadUtmtAsync(session.Service, null, true, Token);
+        var built = workspace.Data.Rooms.ByName("room0");
+        Assert.Equal(777u, built.Width);
+        Assert.Equal([(100001u, 1), (100002u, 2), (100003u, 50), (100004u, 4)], built.GameObjects.Select(i => (i.InstanceID, i.X)));
+        Assert.Equal([(true, "_filter_on"), (false, "_filter_off"), (true, "_filter_own")], built.Layers.Select(l => (l.EffectEnabled, l.EffectType.Content)));
+        Assert.All(built.Layers, l => Assert.Equal("3", Assert.Single(l.EffectProperties).Value.Content));
+    }
+
+    [Fact]
     public async Task SoundsWithAudioOnlyBesideTheGameAreWrittenAndBuiltAgain()
     {
         using var session = new Session();
