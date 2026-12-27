@@ -295,7 +295,7 @@ public sealed partial class MainWindow
             {
                 try
                 {
-                    using (workspace.Lock.Read()) return CodeText.Decompile(workspace.Data, hit.OwnerName, workspace.DecompileContext());
+                    using (workspace.Lock.Read()) return CodeText.Read(workspace, hit.OwnerName);
                 }
                 catch (Exception e) when (e is InvalidOperationException or NotSupportedException or ArgumentException) { return ""; }
             }));

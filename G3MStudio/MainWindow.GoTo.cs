@@ -168,7 +168,7 @@ public sealed partial class MainWindow
                 var data = workspace.Data;
                 // Like its tab: a function inside another entry has no GML of its own, and an entry the decompiler gives up on shows its assembly.
                 if (data.Code.ByName(name)?.ParentEntry is not null) return CodeText.Disassemble(data, name);
-                return CodeLoader.Load(() => CodeText.Decompile(data, name, workspace.DecompileContext()), () => CodeText.Disassemble(data, name)).Text;
+                return CodeLoader.Load(() => CodeText.Read(workspace, name), () => CodeText.Disassemble(data, name)).Text;
             }
         });
         return string.Join('\n', text.Split('\n', PreviewLines + 1).Take(PreviewLines));

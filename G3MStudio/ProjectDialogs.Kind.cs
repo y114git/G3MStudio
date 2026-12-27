@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -9,24 +10,28 @@ using G3MStudio.Theme;
 namespace G3MStudio;
 
 /// <summary>The answer of the new project dialog. <see cref="Root"/> is null when the remembered folder is used.</summary>
-public sealed record NewProjectAnswer(string? Root, bool RememberRoot, bool Delta, bool RememberKind);
+public sealed record NewProjectAnswer(string? Root, bool RememberRoot, ProjectKind Kind, bool RememberKind);
 
-/// <summary>The two kinds of project, each with what it is good and bad at, so the choice is made where it matters.</summary>
+/// <summary>The kinds of project, each with what it is good and bad at, so the choice is made where it matters.</summary>
 internal static partial class ProjectDialogs
 {
-    /// <summary>The kind choice: two options with their explanations and "remember my choice".</summary>
-    internal sealed record KindChoice(Control View, RadioButton Changes, CheckBox Remember)
+    /// <summary>The kind choice: the options with their explanations and "remember my choice".</summary>
+    internal sealed record KindChoice(Control View, IReadOnlyDictionary<ProjectKind, RadioButton> Options, CheckBox Remember)
     {
-        public bool Delta => Changes.IsChecked == true;
+        public ProjectKind Kind => Options.First(o => o.Value.IsChecked == true).Key;
+
+        public Control[] Fields => [.. Options.Values, Remember];
     }
 
-    internal static KindChoice KindPicker(ProjectKind current)
+    /// <summary>The first of <paramref name="kinds"/> is chosen when <paramref name="current"/> is not among them.</summary>
+    internal static KindChoice KindPicker(ProjectKind current, params ProjectKind[] kinds)
     {
-        static RadioButton Option(string name, string titleKey, string textKey, bool chosen) => new()
+        RadioButton Option(string name, string titleKey, string textKey, ProjectKind kind) => new()
         {
             Name = name,
+            [AutomationProperties.NameProperty] = Loc.Current[titleKey],
             GroupName = "ProjectKind",
-            IsChecked = chosen,
+            IsChecked = kind == (kinds.Contains(current) ? current : kinds[0]),
             Content = new StackPanel
             {
                 Spacing = 2,
@@ -38,16 +43,22 @@ internal static partial class ProjectDialogs
             },
         };
 
-        var full = Option("KindFull", "project.kind.full", "project.kind.fullText", current != ProjectKind.Delta);
-        var changes = Option("KindDelta", "project.kind.delta", "project.kind.deltaText", current == ProjectKind.Delta);
+        var options = kinds.ToDictionary(k => k, k => k switch
+        {
+            ProjectKind.Delta => Option("KindDelta", "project.kind.delta", "project.kind.deltaText", k),
+            ProjectKind.Utmt => Option("KindUtmt", "project.kind.utmt", "project.kind.utmtText", k),
+            _ => Option("KindFull", "project.kind.full", "project.kind.fullText", k),
+        });
         var remember = new CheckBox { Name = "RememberKind", Content = Loc.Current["project.kind.remember"], IsChecked = current != ProjectKind.Ask };
         var view = new StackPanel
         {
             Name = "ProjectKind",
             Spacing = Mods.ModsUi.Space(2),
-            Children = { new TextBlock { Text = Loc.Current["project.kind.title"], FontWeight = FontWeight.SemiBold }, full, changes, remember },
+            Children = { new TextBlock { Text = Loc.Current["project.kind.title"], FontWeight = FontWeight.SemiBold } },
         };
-        return new KindChoice(view, changes, remember);
+        view.Children.AddRange(options.Values);
+        view.Children.Add(remember);
+        return new KindChoice(view, options, remember);
     }
 
     /// <summary>
@@ -59,7 +70,7 @@ internal static partial class ProjectDialogs
         var caption = new TextBlock { Text = Loc.Current["project.location.label"] };
         var path = new TextBox { Name = "Folder", Text = suggested, MinWidth = 300 }.LabeledBy(caption);
         var remember = new CheckBox { Name = "Remember", Content = Loc.Current["project.location.remember"], IsChecked = true };
-        var choice = KindPicker(kind);
+        var choice = KindPicker(kind, ProjectKind.Full, ProjectKind.Delta, ProjectKind.Utmt);
         NewProjectAnswer? answer = null;
         var browse = Btn(window, "project.location.browse", "Browse", async () =>
         {
@@ -71,7 +82,7 @@ internal static partial class ProjectDialogs
         var ok = Btn(window, "project.enable.button", "Ok", () =>
         {
             if (askRoot && string.IsNullOrWhiteSpace(path.Text)) return;
-            answer = new NewProjectAnswer(askRoot ? (path.Text ?? "").Trim() : null, askRoot && remember.IsChecked == true, askKind ? choice.Delta : kind == ProjectKind.Delta, askKind && choice.Remember.IsChecked == true);
+            answer = new NewProjectAnswer(askRoot ? (path.Text ?? "").Trim() : null, askRoot && remember.IsChecked == true, askKind ? choice.Kind : kind, askKind && choice.Remember.IsChecked == true);
             window.Close();
         });
         var body = new StackPanel { Spacing = Mods.ModsUi.Space(3) };
@@ -84,7 +95,7 @@ internal static partial class ProjectDialogs
         }
 
         body.Children.Add(Buttons(ok, Btn(window, "common.cancel", "Cancel", window.Close)));
-        Frame(window, body, DialogFrame.Snapshot(path, remember, choice.Changes, choice.Remember));
+        Frame(window, body, DialogFrame.Snapshot([path, remember, .. choice.Fields]));
         await window.ShowDialog(owner);
         return answer;
     }

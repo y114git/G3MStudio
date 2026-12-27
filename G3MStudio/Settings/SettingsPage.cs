@@ -192,7 +192,7 @@ public sealed partial class SettingsPage : UserControl
             x => x with { AutoTile = d.AutoTile },
             x => x with { Decompiler = d.Decompiler },
             x => x with { BackupCount = d.BackupCount, ApkKeyPath = d.ApkKeyPath, ApkKeyAlias = d.ApkKeyAlias, ApkPackageSuffix = d.ApkPackageSuffix, CheckBeforeSave = d.CheckBeforeSave, ReplaceSize = d.ReplaceSize, SizeCollision = d.SizeCollision, SizeAnchor = d.SizeAnchor, AskOnClose = d.AskOnClose, RememberWindow = d.RememberWindow, UpdatePrereleases = d.UpdatePrereleases },
-            x => x with { Project = d.Project, NewProjectKind = d.NewProjectKind, GitName = d.GitName, GitEmail = d.GitEmail },
+            x => x with { Project = d.Project, NewProjectKind = d.NewProjectKind, GitName = d.GitName, GitEmail = d.GitEmail, OpenUtmt = d.OpenUtmt, HideUtmtUnsupportedWarning = d.HideUtmtUnsupportedWarning },
             x => x with { RuntimeFolders = d.RuntimeFolders, RunRunner = d.RunRunner, RunArguments = d.RunArguments, RunDebugOutput = d.RunDebugOutput, RunWorkingDir = d.RunWorkingDir, RunLinks = d.RunLinks, RunEnvironment = d.RunEnvironment, RunCompat = d.RunCompat, RunCompatProgram = d.RunCompatProgram, RunWinePrefix = d.RunWinePrefix, RunCompatCommand = d.RunCompatCommand, RunSaveInPlace = d.RunSaveInPlace, RunAutoRestart = d.RunAutoRestart, RunStopSeconds = d.RunStopSeconds, WarnTempRun = d.WarnTempRun, RunOptionsLocation = d.RunOptionsLocation, ActiveRunProfile = d.ActiveRunProfile },
             x => x with { Overrides = d.Overrides, MemoryLimitMb = d.MemoryLimitMb, UndoLimitMb = d.UndoLimitMb, AskRiskyActions = d.AskRiskyActions, AllowUnsafeSilently = d.AllowUnsafeSilently },
             x => x with { CrashReports = d.CrashReports, UsageStats = d.UsageStats },

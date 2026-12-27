@@ -43,7 +43,7 @@ public sealed partial class UtmtProjectImporter
     }
 
     /// <summary>Reads and checks the project. Throws <see cref="UtmtImportException"/> when it is not a UTMT project or holds nothing to convert.</summary>
-    public static UtmtProjectInfo Inspect(string path)
+    public static UtmtProjectInfo Inspect(string path, bool allowEmpty = false)
     {
         var main = Detect(path) ?? throw new UtmtImportException(Localizer.Current.Format("utmtText.notUtmt", ("path", path)));
         JsonElement root;
@@ -69,7 +69,7 @@ public sealed partial class UtmtProjectImporter
         }
 
         var hasGeneral = File.Exists(Path.Combine(folder, "general-info-options.json"));
-        if (resources.Count == 0 && !hasGeneral)
+        if (!allowEmpty && resources.Count == 0 && !hasGeneral)
         {
             var subProjects = Strings(root, "SubProjects").Where(s => s.Length > 0).ToList();
             throw new UtmtImportException(subProjects.Count > 0
@@ -81,7 +81,18 @@ public sealed partial class UtmtProjectImporter
         foreach (var key in new[] { "Patches", "ExternalFiles", "FileCopies", "FileDeletes", "SubProjects", "ExcludeDirectories" })
             if (root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > 0) options.Add(key);
         if (Strings(root, "Flags").Any()) options.Add("Flags");
-        List<string> scripts = [.. Strings(root, "PreImportScripts"), .. Strings(root, "PreAssetImportScripts"), .. Strings(root, "PostImportScripts")];
+        IReadOnlyList<string> scripts;
+        string? consent = null;
+        try
+        {
+            (scripts, consent) = UtmtFolder.ScriptsOf(main);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            // The project can still be looked at, but without a hash its scripts never run.
+            scripts = [.. Strings(root, "PreImportScripts"), .. Strings(root, "PreAssetImportScripts"), .. Strings(root, "PostImportScripts")];
+        }
+
         var ignored = Directory.EnumerateDirectories(folder).Select(d => Path.GetFileName(d)).Where(d => !d.StartsWith('.') && !AssetFolders.Contains(d) && !excluded.Contains(d)).Order(StringComparer.Ordinal).ToList();
 
         long? size = null;
@@ -99,6 +110,7 @@ public sealed partial class UtmtProjectImporter
             Resources = resources,
             HasGeneralInfo = hasGeneral,
             Scripts = scripts,
+            ScriptHash = consent,
             Options = options,
             IgnoredFolders = ignored,
             BaseSize = size,

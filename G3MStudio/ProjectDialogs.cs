@@ -49,7 +49,7 @@ internal static partial class ProjectDialogs
     }
 
     /// <summary>Autosave and autosync are separate settings, each with a trigger and a delay.</summary>
-    public static async Task<ProjectSettings?> AskSettingsAsync(Window owner, ProjectSettings current)
+    public static async Task<ProjectSettings?> AskSettingsAsync(Window owner, ProjectSettings current, bool utmt = false)
     {
         var window = Shell("project.settings.title");
         var triggers = Enum.GetValues<Trigger>();
@@ -59,28 +59,51 @@ internal static partial class ProjectDialogs
         var saveSeconds = Seconds("AutoSaveSeconds", current.AutoSaveSeconds);
         var sync = Combo("AutoSync", current.AutoSync);
         var syncSeconds = Seconds("AutoSyncSeconds", current.AutoSyncSeconds);
+        var changes = Enum.GetValues<OutsideChanges>();
+        var outside = new ComboBox { Name = "OutsideChanges", ItemsSource = OutsideTexts(), SelectedIndex = Array.IndexOf(changes, current.OutsideChanges), MinWidth = 220 };
+        var marked = new CheckBox { Name = "Marked", Content = Loc.Current["project.settings.marked"], IsChecked = current.Marked, IsVisible = utmt };
         ProjectSettings? answer = null;
         var ok = Btn(window, "common.ok", "Ok", () =>
         {
-            answer = new ProjectSettings(triggers[save.SelectedIndex], (int)(saveSeconds.Value ?? current.AutoSaveSeconds), triggers[sync.SelectedIndex], (int)(syncSeconds.Value ?? current.AutoSyncSeconds));
+            answer = current with
+            {
+                AutoSave = triggers[save.SelectedIndex],
+                AutoSaveSeconds = (int)(saveSeconds.Value ?? current.AutoSaveSeconds),
+                AutoSync = triggers[sync.SelectedIndex],
+                AutoSyncSeconds = (int)(syncSeconds.Value ?? current.AutoSyncSeconds),
+                OutsideChanges = changes[outside.SelectedIndex],
+                Marked = marked.IsChecked == true,
+            };
             window.Close();
         });
-        StackPanel Row(string labelKey, Control combo, Control seconds) => new()
+        TextBlock Caption(string key) => new() { Text = Loc.Current[key], TextWrapping = TextWrapping.Wrap };
+        var outsideCaption = Caption("project.settings.outside");
+        StackPanel Row(TextBlock caption, Control combo, Control seconds) => new()
         {
             Spacing = 4,
-            Children = { new TextBlock { Text = Loc.Current[labelKey] }, new WrapPanel { ItemSpacing = 8, Children = { combo, seconds, new TextBlock { Text = Loc.Current["project.settings.seconds"], VerticalAlignment = VerticalAlignment.Center } } } },
+            Children = { caption, new WrapPanel { ItemSpacing = 8, Children = { combo.LabeledBy(caption), seconds, new TextBlock { Text = Loc.Current["project.settings.seconds"], VerticalAlignment = VerticalAlignment.Center } } } },
         };
         Frame(window, new StackPanel
         {
             Spacing = 12,
-            Children = { Row("project.settings.autosave", save, saveSeconds), Row("project.settings.autosync", sync, syncSeconds), Buttons(ok, Btn(window, "common.cancel", "Cancel", window.Close)) },
-        }, DialogFrame.Snapshot(save, saveSeconds, sync, syncSeconds));
+            Children =
+            {
+                Row(Caption("project.settings.autosave"), save, saveSeconds),
+                Row(Caption("project.settings.autosync"), sync, syncSeconds),
+                new StackPanel { Spacing = 4, IsVisible = utmt, Children = { outsideCaption, outside.LabeledBy(outsideCaption) } },
+                marked,
+                Buttons(ok, Btn(window, "common.cancel", "Cancel", window.Close)),
+            },
+        }, DialogFrame.Snapshot(save, saveSeconds, sync, syncSeconds, outside, marked));
         await window.ShowDialog(owner);
         return answer;
     }
 
+    /// <summary>The names of <see cref="OutsideChanges"/>, in its order.</summary>
+    internal static List<string> OutsideTexts() => [Loc.Current["project.outside.ask"], Loc.Current["project.outside.reload"], Loc.Current["project.outside.ignore"]];
+
     /// <summary>Move, Copy or Recreate from the project. <paramref name="apply"/> returns the reason it failed, or null when done.</summary>
-    public static async Task AskMoveAsync(Window owner, string current, Func<string, RelocateMode, Task<string?>> apply)
+    public static async Task AskMoveAsync(Window owner, string current, Func<string, RelocateMode, Task<string?>> apply, bool recreate = true)
     {
         var window = Shell("project.move.title", 600);
         var caption = new TextBlock { Text = Loc.Current["project.move.path"] };
@@ -102,6 +125,8 @@ internal static partial class ProjectDialogs
             return button;
         }
 
+        var again = Mode("project.move.recreate", RelocateMode.Recreate);
+        again.IsVisible = recreate;
         Frame(window, new StackPanel
         {
             Spacing = Mods.ModsUi.Space(3),
@@ -110,14 +135,14 @@ internal static partial class ProjectDialogs
                 caption,
                 path,
                 error,
-                Buttons(Mode("project.move.move", RelocateMode.Move), Mode("project.move.copy", RelocateMode.Copy), Mode("project.move.recreate", RelocateMode.Recreate), Btn(window, "common.cancel", "Cancel", window.Close)),
+                Buttons(Mode("project.move.move", RelocateMode.Move), Mode("project.move.copy", RelocateMode.Copy), again, Btn(window, "common.cancel", "Cancel", window.Close)),
             },
         }, DialogFrame.Snapshot(path));
         await window.ShowDialog(owner);
     }
 
     /// <summary>Disable project: keep it archived, delete it, or cancel. True means delete; null means cancel.</summary>
-    public static async Task<bool?> AskDisableAsync(Window owner)
+    public static async Task<bool?> AskDisableAsync(Window owner, bool utmt = false)
     {
         var window = Shell("project.disable.title");
         bool? answer = null;
@@ -126,10 +151,10 @@ internal static partial class ProjectDialogs
             Spacing = 16,
             Children =
             {
-                new TextBlock { Text = Loc.Current["project.disable.message"], TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Text = Loc.Current[utmt ? "project.disable.utmtMessage" : "project.disable.message"], TextWrapping = TextWrapping.Wrap },
                 Buttons(
                     Btn(window, "project.disable.keep", "Keep", () => { answer = false; window.Close(); }),
-                    Btn(window, "project.disable.delete", "Delete", () => { answer = true; window.Close(); }),
+                    Btn(window, utmt ? "project.disable.forget" : "project.disable.delete", "Delete", () => { answer = true; window.Close(); }),
                     Btn(window, "common.cancel", "Cancel", window.Close)),
             },
         });

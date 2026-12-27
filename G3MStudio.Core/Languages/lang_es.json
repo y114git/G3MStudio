@@ -222,6 +222,7 @@
       "zoomReset": "Restablecer zoom"
     },
     "project": {
+      "pending": "Recursos por escribir...",
       "enable": "Activar proyecto",
       "sync": "Sincronizar con el archivo de datos",
       "options": "Configuración del proyecto...",
@@ -712,7 +713,22 @@
     "packagePick": "Guardar {name} como paquete"
   },
   "project": {
+    "outside": {
+      "ask": "Preguntar",
+      "reload": "Cargar automáticamente",
+      "ignore": "Ignorar"
+    },
+    "pending": {
+      "none": "Todos los cambios están escritos.",
+      "title": "Recursos por escribir",
+      "hint": "Estos cambios aún no están en la carpeta del proyecto.",
+      "hintMarked": "Solo los cambios marcados se escriben en la carpeta del proyecto. Los demás se quedan en el archivo de datos.",
+      "unsupported": "Solo en el archivo de datos, porque un proyecto UTMT no puede guardarlos:",
+      "write": "Escribir ahora",
+      "written": "Recursos escritos: {count}"
+    },
       "why": {
+      "notUtmt": "Solo para proyectos UTMT.",
         "noFile": "Abre primero un archivo de datos.",
         "hasProject": "Este archivo ya tiene un proyecto.",
         "noProject": "Este archivo aún no tiene proyecto. Usa primero Nuevo proyecto."
@@ -731,8 +747,31 @@
         "none": "No hay proyectos recientes."
       },
     "utmt": {
+      "keep": "Abrir",
+      "output": "Archivo de datos que se creará para trabajar",
+      "needOutput": "Elige primero el archivo de datos original y el que se creará.",
+      "pickOutput": "Elige la carpeta para el archivo de datos",
+      "replaceAsk": "{path} ya existe y se reemplazará por el archivo creado a partir del proyecto. Se guarda una copia de seguridad. ¿Continuar?",
+      "scriptsTitle": "Scripts del proyecto",
+      "scriptsAsk": "Al crear este proyecto se ejecutan sus scripts ({detail}). Se ejecutan con tus permisos de usuario. Permítelos solo si confías en el proyecto. ¿Continuar?",
+      "folderChanged": "Los archivos del proyecto cambiaron fuera de G3MStudio.",
+      "load": "Cargar cambios",
+      "resolve": "Resolver...",
+      "conflict": "Estos archivos cambiaron aquí y también fuera de G3MStudio. ¿Qué versión se queda? La otra se pierde.",
+      "keepMine": "Conservar mis cambios",
+      "takeFolder": "Usar los archivos de la carpeta",
+      "more": "y {count} más",
+      "bringDirty": "El archivo de datos modificado reemplazaría cambios que no has guardado. Usa Deshacer primero o elige reemplazar el archivo de datos con el proyecto.",
+      "lostTitle": "Cambios que se perderán",
+      "lostAsk": "El archivo de datos se vuelve a crear a partir de la carpeta del proyecto, que no tiene estos cambios. Se perderán:\n\n{names}\n\n¿Continuar?",
+      "leftAsk": "Estos cambios no están en el proyecto UTMT, así que el proyecto nuevo no los tendrá:\n\n{names}\n\n¿Continuar?",
+      "unsupported": "Un proyecto UTMT no puede guardar este cambio. Se queda solo en el archivo de datos. Proyecto > {command} muestra estos cambios.",
+      "hideWarning": "No volver a mostrar",
+      "mark": "Marcar para el proyecto",
+      "unmark": "Desmarcar para el proyecto",
+      "otherEdits": "Otros cambios del archivo de datos",
       "title": "Abrir proyecto UTMT",
-      "intro": "Convierte este proyecto de UndertaleModTool en un proyecto de G3MStudio. La carpeta de UTMT no se modifica.",
+      "intro": "Elige cómo seguir con este proyecto de UndertaleModTool: convertirlo en un proyecto nuevo de G3MStudio o seguir trabajando en la misma carpeta.",
       "project": "Proyecto: {name}, {count} recursos",
       "dataFile": "Archivo de datos original del juego",
       "browse": "Examinar...",
@@ -743,7 +782,7 @@
       "pickData": "Elige el archivo de datos original",
       "pickFolder": "Elige la carpeta del proyecto nuevo",
       "mismatchTitle": "Archivo de datos distinto",
-      "mismatchAsk": "Este archivo de datos no es el que se usó para crear el proyecto. ¿Convertir de todos modos?",
+      "mismatchAsk": "Este archivo de datos no es el que se usó para crear el proyecto. ¿Continuar de todos modos?",
       "stage": {
         "read": "leyendo el archivo de datos",
         "import": "aplicando el proyecto",
@@ -751,7 +790,7 @@
         "export": "escribiendo el proyecto",
         "git": "configurando Git"
       },
-      "failed": "No se pudo convertir el proyecto: {reason}",
+      "failed": "No se pudo abrir el proyecto UTMT: {reason}",
       "needFields": "Elige primero el archivo de datos y la carpeta del proyecto nuevo.",
       "report": {
         "title": "Proyecto UTMT convertido",
@@ -777,6 +816,7 @@
       }
     },
     "state": {
+      "conflict": "Archivos cambiados en ambos lados",
       "synced": "Sincronizado",
       "syncing": "Sincronizando...",
       "exporting": "Exportando proyecto...",
@@ -806,6 +846,8 @@
     "queueFailed": "No se pudo aplicar una edición en cola: {reason}",
     "dataWriteFailed": "No se pudo escribir en la carpeta de datos de G3MStudio, así que la recuperación tras un fallo y la configuración recordada pueden estar desactualizadas. Tus ediciones siguen en memoria: {reason}",
     "settings": {
+      "outside": "Cuando los archivos del proyecto cambian fuera de G3MStudio",
+      "marked": "Escribir solo los recursos que marque",
       "title": "Configuración del proyecto",
       "autosave": "Autoguardado en el proyecto",
       "autosync": "Autosincronización con el archivo de datos",
@@ -827,6 +869,8 @@
       "failed": "No se pudo cambiar la ubicación: {reason}"
     },
     "disable": {
+      "forget": "Quitar proyecto",
+      "utmtMessage": "¿Conservar el proyecto (archivado, se puede volver a activar) o quitarlo de G3MStudio? La carpeta del proyecto UTMT y el archivo de datos no se tocan.",
       "title": "Desactivar proyecto",
       "message": "¿Conservar el proyecto (archivado, se puede volver a activar) o eliminarlo para liberar espacio en disco? El archivo de datos no se toca.",
       "keep": "Conservar proyecto",
@@ -843,6 +887,10 @@
       "title": "Cambiar tipo de proyecto",
       "toDelta": "¿Convertir {name} en un proyecto Delta? En la carpeta del proyecto solo queda lo que difiere del archivo de datos original del juego. Los cambios aún no sincronizados se sincronizan primero y los archivos de Git de la carpeta se conservan.",
       "toFull": "¿Convertir {name} en un proyecto completo? Cada recurso del juego se escribe de nuevo en la carpeta del proyecto. Los cambios aún no sincronizados se sincronizan primero y los archivos de Git de la carpeta se conservan.",
+      "toUtmt": "¿Continuar {name} como proyecto UTMT? Lo que difiere del archivo de datos original del juego se escribe en una carpeta nueva y este archivo de datos pertenece a ese proyecto desde entonces. La carpeta de este proyecto se queda como está. Los cambios aún no sincronizados se sincronizan primero.",
+      "pick": "Elige el nuevo tipo de {name}.",
+      "doneUtmt": "El proyecto UTMT está en {folder}. La carpeta del proyecto anterior no cambió.",
+      "leftOut": "Un proyecto UTMT no tiene lugar para algunos cambios, que se quedan solo en el archivo de datos: {names}",
       "button": "Convertir",
       "pickOriginal": "Elige el archivo de datos original del juego, sin ningún mod",
       "done": "{name} ahora es un proyecto {kind}.",
@@ -850,13 +898,15 @@
       "failed": "No se pudo cambiar el tipo de proyecto: {reason}"
     },
     "kind": {
+      "utmt": "UTMT (para usuarios avanzados)",
+      "utmtText": "La carpeta sigue siendo un proyecto de UndertaleModTool que también se abre en él. Tus cambios se escriben en sus archivos. Algunos cambios no caben en este formato, como eliminar o renombrar un recurso del juego: se quedan solo en el archivo de datos y G3MStudio avisa de ellos.",
       "title": "Tipo de proyecto",
       "dialogTitle": "Nuevo proyecto",
       "full": "Completo",
       "fullText": "Cada recurso del juego se escribe en la carpeta del proyecto como archivos. Sirve para leer y buscar en todo el juego fuera de G3MStudio, para un historial de Git de todo y para reconstruir un archivo de datos perdido. La primera exportación tarda y ocupa mucho espacio en disco, y compartir la carpeta comparte todos los recursos del juego.",
       "delta": "Delta",
       "deltaText": "Solo lo que añades, cambias o eliminas se escribe en la carpeta del proyecto, como en un proyecto de UTMT. Es pequeño y rápido, no contiene recursos del juego sin tocar, así que es seguro compartirlo, y tus cambios se pueden construir sobre otra versión del juego. G3MStudio guarda una copia comprimida del archivo de datos original del juego para comparar. La carpeta no muestra el resto del juego, y para construirla hace falta el archivo de datos del juego.",
-      "remember": "Recordar mi elección (Configuración > Proyectos > Tipo de proyecto nuevo)",
+      "remember": "Recordar mi elección (Configuración > Proyectos)",
       "usedOriginal": "{name} ya había sido cambiado. El proyecto se compara con la copia del original que G3MStudio guardó al abrir el archivo por primera vez."
     },
     "external": {
@@ -1199,6 +1249,13 @@
     }
   },
   "settings": {
+    "openUtmt": "Al abrir un proyecto UTMT",
+    "openUtmtDelta": "Convertir en proyecto Delta",
+    "openUtmtFull": "Convertir en proyecto completo",
+    "openUtmtKeep": "Mantener como proyecto UTMT",
+    "utmtOutside": "Archivos del proyecto UTMT cambiados fuera",
+    "utmtMarked": "En proyectos UTMT, escribir solo los recursos que marque",
+    "utmtWarning": "Avisar de cambios que un proyecto UTMT no puede guardar",
     "apkKey": "Clave de firma para los paquetes creados",
     "apkKeyTip": "Un archivo .p12, .pfx, .jks, .keystore o .pem. Un paquete firmado con la clave de una aplicación instalada la actualiza sin desinstalarla. Déjalo vacío para usar la clave propia de G3MStudio. La contraseña se pide una vez por sesión y nunca se guarda.",
     "apkSuffix": "Sufijo del nombre del paquete",
@@ -5056,6 +5113,12 @@
     "yyLayersLeftOut": "Estas capas se omiten, la biblioteca no puede leer su tipo: {layers}."
   },
   "utmtText": {
+    "studioOnly": "Esta acción no está disponible para proyectos UTMT.",
+    "conflict": "El proyecto cambió fuera de G3MStudio. Vuelve a cargarlo o confirma qué archivos sobrescribir.",
+    "unsafePath": "No se puede usar esta ruta en un proyecto UTMT: {path}",
+    "twice": "Dos archivos del proyecto contienen {name}: {first} y {second}. Conserva uno y elimina o cambia el nombre del otro.",
+    "consent": "Permite primero los scripts del proyecto. Son nuevos o han cambiado desde la última vez que los permitiste.",
+    "pending": "Guarda o descarta los cambios antes de volver a cargar.",
     "dataFileMissing": "El archivo de datos \"{file}\" no existe.",
     "runsScripts": "El proyecto ejecuta scripts ({scripts}). Permite los scripts para convertirlo, o quítalos de las opciones del proyecto.",
     "notUtmt": "\"{path}\" no es un proyecto UTMT: no hay ningún project.json con un nombre de proyecto y opciones.",

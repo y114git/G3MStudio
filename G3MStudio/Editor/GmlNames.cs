@@ -176,7 +176,7 @@ public static class GmlNames
         {
             try
             {
-                foreach (var variable in GmlMembers.AssignedNames(CodeText.Decompile(workspace.Data, code, context), workspace.Gms2OrLater)) entries.TryAdd(variable, code);
+                foreach (var variable in GmlMembers.AssignedNames(CodeText.Read(workspace, code, context), workspace.Gms2OrLater)) entries.TryAdd(variable, code);
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {

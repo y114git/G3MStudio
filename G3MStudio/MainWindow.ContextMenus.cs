@@ -68,6 +68,7 @@ public sealed partial class MainWindow
         if (type == "sprites") items.Add(RegistryItem("edit.resizeSprite"));
         if (SpriteItem(key) is { } goSprite) items.Insert(0, goSprite);
 
+        if (MarkItem(key) is { } mark) items.Add(mark);
         return items;
     }
 

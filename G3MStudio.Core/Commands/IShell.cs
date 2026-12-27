@@ -320,6 +320,9 @@ public interface IShell : IOrganizeShell
     /// <summary>Asks how to handle a data file that changed outside.</summary>
     void ResolveExternalChange();
 
+    /// <summary>Lists the edits the open UTMT project does not have yet.</summary>
+    void ShowPendingAssets();
+
     void DisableProject();
 
     /// <summary>Turns the open project from Full into Delta or back.</summary>

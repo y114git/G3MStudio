@@ -11,7 +11,7 @@ public static partial class AppCommands
     public const string ResourceSelected = "resourceSelected";
 
     /// <summary>Set while the tab in front is a sprite, a room, a sound, a font or a tile set, which the commands of the Sprite, Room, Sound, Font and Tile Set menus work on.</summary>
-    public const string SpriteTab = "spriteTab", PictureTab = "pictureTab", SoundTab = "soundTab", RoomTab = "roomTab", FontTab = "fontTab", TileSetTab = "tileSetTab", ProjectOn = "projectOn", ProjectOff = "projectOff";
+    public const string SpriteTab = "spriteTab", PictureTab = "pictureTab", SoundTab = "soundTab", RoomTab = "roomTab", FontTab = "fontTab", TileSetTab = "tileSetTab", ProjectOn = "projectOn", ProjectOff = "projectOff", UtmtOn = "utmtOn";
 
     /// <summary>
     /// The macOS defaults of the commands whose usual keys the system takes there. In shortcut text Ctrl reads as Cmd on macOS and Control is the Control key itself.
@@ -157,6 +157,7 @@ public static partial class AppCommands
         Add("project.options", null, shell.ProjectOptions, ProjectOn);
         Add("project.convert", null, shell.ConvertProject, ProjectOn);
         Add("project.resolve", null, shell.ResolveExternalChange, ProjectOn);
+        Add("project.pending", null, shell.ShowPendingAssets, UtmtOn);
         Add("project.moveDataFile", null, shell.MoveDataFile, ProjectOn);
         Add("project.disable", null, shell.DisableProject, ProjectOn);
         foreach (var panel in Panels) Add("view.panel." + panel.ToLowerInvariant(), null, () => shell.ShowPanel(panel));

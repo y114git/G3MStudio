@@ -33,9 +33,12 @@ public sealed partial class Workspace
     /// </summary>
     public Func<Task<bool>>? ConfirmOverwriteChanged { get; set; }
 
+    /// <summary>Another program replaced the file since it was opened or last saved.</summary>
+    internal bool ChangedOnDisk => _stamp is { } known && FileStamp.Of(Path) is { } now && now != known;
+
     private async Task<SaveResult?> RefuseIfChangedOnDiskAsync(bool interactive)
     {
-        if (_stamp is not { } known || FileStamp.Of(Path) is not { } now || now == known) return null;
+        if (!ChangedOnDisk) return null;
         // A save nobody asked for (autosync) never opens a dialog: it is refused and the caller remembers the change.
         if (interactive && ConfirmOverwriteChanged is { } ask && await ask()) return null;
         return new SaveResult(false, SaveFailure.ChangedOnDisk, "The file was changed outside G3MStudio since it was opened or saved.");

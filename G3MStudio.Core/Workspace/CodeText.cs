@@ -12,6 +12,10 @@ public static class CodeText
     /// <summary>GML of one code entry, decompiled from the model. Hold <see cref="Workspace.Lock"/> for reading when called off the UI thread.</summary>
     public static string Decompile(GameMakerData data, string entry) => Decompile(data, entry, new GlobalDecompileContext(data));
 
+    /// <summary>The text of an entry as the user knows it: the project's own when it has one (a UTMT project), else the decompiled code. Call it under the read lock.</summary>
+    public static string Read(Workspace workspace, string entry, GlobalDecompileContext? context = null) =>
+        workspace.Project?.GetCodeSource(entry) ?? Decompile(workspace.Data, entry, context ?? workspace.DecompileContext());
+
     /// <summary>The VM assembly of one code entry (UTMT-CODE-04). Hold <see cref="Workspace.Lock"/> for reading when called off the UI thread.</summary>
     public static string Disassemble(GameMakerData data, string entry)
     {

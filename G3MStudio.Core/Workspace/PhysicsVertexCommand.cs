@@ -27,7 +27,7 @@ public sealed class PhysicsVertexCommand(string obj, string operation, int index
         ["y"] = y.ToString("R", CultureInfo.InvariantCulture),
     };
 
-    public override IReadOnlyList<ProjectTouch>? Touches => [new("Objects", obj)];
+    public override IReadOnlyList<ProjectTouch>? Touches => [new("GameObjects", obj)];
 
     public static PhysicsVertexCommand FromArgs(IReadOnlyDictionary<string, string> a) =>
         new(a["object"], a["operation"], int.Parse(a["index"], CultureInfo.InvariantCulture), float.Parse(a["x"], CultureInfo.InvariantCulture), float.Parse(a["y"], CultureInfo.InvariantCulture));

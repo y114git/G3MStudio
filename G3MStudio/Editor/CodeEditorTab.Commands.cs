@@ -176,7 +176,7 @@ public sealed partial class CodeEditorTab
         else if (GmlNames.Definitions(_workspace)(word) is { } key && ResourceTypes.SplitKey(key) is ("code", var entry))
         {
             title = _workspace.Nicknames.CodeLabel(entry) is var label && label != entry ? $"{label} ({entry})" : null;
-            shown = await Task.Run(() => { using (_workspace.Lock.Read()) return CodeText.Decompile(_workspace.Data, entry, _workspace.DecompileContext()); });
+            shown = await Task.Run(() => { using (_workspace.Lock.Read()) return CodeText.Read(_workspace, entry); });
             at = DefinitionIn(shown, GmlNames.Real(_workspace, word));
         }
         else { GoToDefinition(Editor.CaretOffset); return; }

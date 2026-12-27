@@ -109,5 +109,5 @@ public sealed class HistoryView : UserControl
     private static IEnumerable<EditCommand> Flatten(GroupCommand group) => group.Items.SelectMany(i => i is GroupCommand inner ? Flatten(inner) : [i]);
 
     // Types that cannot be created have no singular name of their own, so they use the name of their list.
-    private static string TypeLabel(string type) => Loc.Current["explorer.typeOne." + type] is var one && one != "explorer.typeOne." + type ? one : Loc.Current["explorer.type." + type];
+    internal static string TypeLabel(string type) => Loc.Current["explorer.typeOne." + type] is var one && one != "explorer.typeOne." + type ? one : Loc.Current["explorer.type." + type];
 }

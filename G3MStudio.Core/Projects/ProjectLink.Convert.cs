@@ -11,6 +11,7 @@ public sealed partial class ProjectLink
     /// <summary>A delta project becomes full: every resource is written, the recorded deletions are cleared and the kept original is dropped.</summary>
     public async Task ConvertToFullAsync(SavePipeline pipeline, CancellationToken cancellationToken = default)
     {
+        Record.RequireStudio();
         if (!IsDelta) return;
         await SyncFirstAsync(pipeline, cancellationToken);
         await Exclusive(() =>
@@ -32,6 +33,7 @@ public sealed partial class ProjectLink
     /// </summary>
     public async Task<int> ConvertToDeltaAsync(string original, SavePipeline pipeline, CancellationToken cancellationToken = default)
     {
+        Record.RequireStudio();
         if (IsDelta) return 0;
         await SyncFirstAsync(pipeline, cancellationToken);
         original = Path.GetFullPath(original);
@@ -83,7 +85,7 @@ public sealed partial class ProjectLink
         }
     }
 
-    private async Task SyncFirstAsync(SavePipeline pipeline, CancellationToken cancellationToken)
+    internal async Task SyncFirstAsync(SavePipeline pipeline, CancellationToken cancellationToken)
     {
         if (DataFileChanged) throw new InvalidOperationException("The data file changed outside. Choose how to bring in or replace its changes first.");
         if (!_workspace.IsDirty && NotSynced == 0 && !HasPendingWrite) return;

@@ -79,6 +79,7 @@ public sealed partial class ProjectService
     {
         folder = Path.GetFullPath(folder);
         if (Registry.Projects.FirstOrDefault(p => Workspace.PathRules.Same(p.Folder, folder)) is not { } record) return Adopt(folder, name, identity);
+        record.RequireStudio();
         record = record with { Synced = identity, Archived = false };
         Registry.Put(record);
         return record;
@@ -90,8 +91,8 @@ public sealed partial class ProjectService
     /// </summary>
     public async Task<string?> FindClosedAsync(Workspace.Workspace workspace, CancellationToken cancellationToken = default)
     {
-        var closed = Registry.Projects.FirstOrDefault(p => p.Archived && (Workspace.PathRules.Same(p.Synced.Path, workspace.Path) || (p.Synced.Md5 == workspace.Identity.Md5 && p.Synced.Size == workspace.Identity.Size)));
-        if (closed is not null) return Path.Combine(closed.Folder, closed.Name + G3MProjectService.FileExtension);
+        var closed = Registry.Projects.FirstOrDefault(p => p.Archived && File.Exists(p.ProjectFile) && (Workspace.PathRules.Same(p.Synced.Path, workspace.Path) || (p.UtmtMain is null && p.Synced.Md5 == workspace.Identity.Md5 && p.Synced.Size == workspace.Identity.Size)));
+        if (closed is not null) return closed.ProjectFile;
         var folder = Path.GetDirectoryName(workspace.Path);
         foreach (var dir in new[] { folder, folder is null ? null : Path.GetDirectoryName(folder) }.OfType<string>())
         {
@@ -124,8 +125,9 @@ public sealed partial class ProjectService
     /// given, else the newest rotating backup. A file that is in the way is kept as <c>.corrupt</c>. The project record then points at
     /// the new file, so opening it finds the project.
     /// </summary>
-    public async Task<string> RebuildAsync(ProjectRecord record, string? baseFile = null, CancellationToken cancellationToken = default)
+    public async Task<string> RebuildAsync(ProjectRecord record, string? baseFile = null, string? scriptHash = null, CancellationToken cancellationToken = default)
     {
+        if (record.UtmtMain is not null) return (await BuildUtmtAsync(record, record.Synced.Path, scriptHash, cancellationToken)).Synced.Path;
         var target = record.Synced.Path;
         // A delta project is built over the game's own file it keeps.
         var scratch = baseFile is null && record.Delta && DeltaProject.HasOriginal(_userData, record.Id) ? Directory.CreateTempSubdirectory("g3mstudio-original-").FullName : null;
@@ -167,6 +169,7 @@ public sealed partial class ProjectService
     /// </summary>
     public async Task ApplyDeltaAsync(ProjectRecord record, CancellationToken cancellationToken = default)
     {
+        record.RequireStudio();
         var target = record.Synced.Path;
         var temp = target + SavePipeline.NextSuffix;
         await Task.Run(() => G3MProjectService.Build(Path.Combine(record.Folder, record.Name + G3MProjectService.FileExtension), target, temp), cancellationToken);

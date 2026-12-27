@@ -222,6 +222,7 @@
       "zoomReset": "重設縮放"
     },
     "project": {
+      "pending": "待寫入的資源...",
       "enable": "啟用專案",
       "sync": "同步到資料檔案",
       "options": "專案設定...",
@@ -712,7 +713,22 @@
     "packagePick": "將 {name} 儲存為套件"
   },
   "project": {
+    "outside": {
+      "ask": "詢問",
+      "reload": "自動載入",
+      "ignore": "忽略"
+    },
+    "pending": {
+      "none": "所有編輯都已寫入。",
+      "title": "待寫入的資源",
+      "hint": "這些編輯還沒有寫入專案資料夾。",
+      "hintMarked": "只有標記的編輯會寫入專案資料夾，其餘保留在資料檔案中。",
+      "unsupported": "僅在資料檔案中，因為 UTMT 專案無法儲存它們：",
+      "write": "立即寫入",
+      "written": "已寫入的資源：{count}"
+    },
       "why": {
+      "notUtmt": "僅適用於 UTMT 專案。",
         "noFile": "請先開啟資料檔案。",
         "hasProject": "此檔案已有專案。",
         "noProject": "此檔案還沒有專案。請先使用「新增專案」。"
@@ -731,8 +747,31 @@
         "none": "沒有最近的專案。"
       },
     "utmt": {
+      "keep": "開啟",
+      "output": "要建置並用於工作的資料檔案",
+      "needOutput": "請先選擇原始資料檔案和要建置的資料檔案。",
+      "pickOutput": "選擇存放資料檔案的資料夾",
+      "replaceAsk": "{path} 已存在，將被由專案建置的檔案取代。會保留備份。要繼續嗎？",
+      "scriptsTitle": "專案指令碼",
+      "scriptsAsk": "建置此專案會執行其指令碼（{detail}）。它們以你的使用者權限執行，僅在信任該專案時允許。要繼續嗎？",
+      "folderChanged": "專案檔案在 G3MStudio 之外被變更。",
+      "load": "載入變更",
+      "resolve": "解決...",
+      "conflict": "這些檔案在此處和 G3MStudio 之外都被變更。保留哪個版本？另一個版本將遺失。",
+      "keepMine": "保留我的編輯",
+      "takeFolder": "使用資料夾中的檔案",
+      "more": "以及另外 {count} 項",
+      "bringDirty": "引入已變更的資料檔案會覆蓋你尚未儲存的編輯。請先復原這些編輯，或選擇用專案取代資料檔案。",
+      "lostTitle": "將遺失的編輯",
+      "lostAsk": "資料檔案將由專案資料夾重新建置，而其中沒有以下編輯。它們將遺失：\n\n{names}\n\n要繼續嗎？",
+      "leftAsk": "以下編輯不在 UTMT 專案中，因此新專案也不會包含它們：\n\n{names}\n\n要繼續嗎？",
+      "unsupported": "UTMT 專案無法儲存此編輯，它只保留在資料檔案中。可在「專案 > {command}」查看此類編輯。",
+      "hideWarning": "不再顯示",
+      "mark": "標記到專案",
+      "unmark": "取消專案標記",
+      "otherEdits": "資料檔案的其他編輯",
       "title": "開啟 UTMT 專案",
-      "intro": "將此 UndertaleModTool 專案轉換為 G3MStudio 專案。UTMT 資料夾不會被修改。",
+      "intro": "選擇如何繼續使用這個 UndertaleModTool 專案：轉換為新的 G3MStudio 專案，或繼續在同一資料夾中工作。",
       "project": "專案: {name}，{count} 個資源",
       "dataFile": "遊戲的原始資料檔案",
       "browse": "瀏覽...",
@@ -743,7 +782,7 @@
       "pickData": "選擇原始資料檔案",
       "pickFolder": "選擇新專案資料夾",
       "mismatchTitle": "資料檔案不同",
-      "mismatchAsk": "此資料檔案不是建立專案時所用的檔案。仍要轉換嗎？",
+      "mismatchAsk": "此資料檔案不是建立該專案時使用的檔案。仍要繼續嗎？",
       "stage": {
         "read": "讀取資料檔案",
         "import": "套用專案",
@@ -751,7 +790,7 @@
         "export": "寫入專案",
         "git": "設定 Git"
       },
-      "failed": "無法轉換專案: {reason}",
+      "failed": "無法開啟 UTMT 專案：{reason}",
       "needFields": "請先選擇資料檔案和新專案資料夾。",
       "report": {
         "title": "UTMT 專案已轉換",
@@ -777,6 +816,7 @@
       }
     },
     "state": {
+      "conflict": "兩邊都變更了檔案",
       "synced": "已同步",
       "syncing": "正在同步...",
       "exporting": "正在匯出專案...",
@@ -806,6 +846,8 @@
     "queueFailed": "無法套用佇列中的編輯：{reason}",
     "dataWriteFailed": "無法寫入 G3MStudio 的資料夾，當機復原與已記住的設定可能不是最新的。你的編輯仍保留在記憶體中：{reason}",
     "settings": {
+      "outside": "專案檔案在 G3MStudio 之外被變更時",
+      "marked": "只寫入我標記的資源",
       "title": "專案設定",
       "autosave": "自動儲存到專案",
       "autosync": "自動同步到資料檔案",
@@ -827,6 +869,8 @@
       "failed": "無法變更位置：{reason}"
     },
     "disable": {
+      "forget": "移除專案",
+      "utmtMessage": "保留專案（封存，可再次啟用）還是將其從 G3MStudio 移除？UTMT 專案資料夾和資料檔案不會變動。",
       "title": "停用專案",
       "message": "保留專案（封存，可再次啟用），還是刪除以釋放磁碟空間？資料檔案不會被更動。",
       "keep": "保留專案",
@@ -843,6 +887,10 @@
       "title": "變更專案類型",
       "toDelta": "將 {name} 轉為增量專案？專案資料夾中只保留與遊戲原始資料檔案不同的內容。尚未同步的編輯會先同步，資料夾中的 Git 檔案保留。",
       "toFull": "將 {name} 轉為完整專案？遊戲的每個資源都會重新寫入專案資料夾。尚未同步的編輯會先同步，資料夾中的 Git 檔案保留。",
+      "toUtmt": "將 {name} 作為 UTMT 專案繼續？與遊戲原始資料檔案不同的內容會寫入新資料夾，開啟的資料檔案此後屬於該專案。目前專案的資料夾保持不變。尚未同步的編輯會先同步。",
+      "pick": "選擇 {name} 的新類型。",
+      "doneUtmt": "UTMT 專案位於 {folder}。原專案資料夾未變更。",
+      "leftOut": "部分變更無法存入 UTMT 專案，只保留在資料檔案中：{names}",
       "button": "轉換",
       "pickOriginal": "選擇遊戲原始資料檔案（不含任何模組）",
       "done": "{name} 現在是{kind}專案。",
@@ -850,13 +898,15 @@
       "failed": "無法變更專案類型：{reason}"
     },
     "kind": {
+      "utmt": "UTMT（適合進階使用者）",
+      "utmtText": "資料夾仍是 UndertaleModTool 專案，也能用 UndertaleModTool 開啟。你的編輯會寫入其中的檔案。有些編輯無法存入此格式，例如刪除或重新命名遊戲的資源：它們只保留在資料檔案中，G3MStudio 會發出警告。",
       "title": "專案類型",
       "dialogTitle": "新增專案",
       "full": "完整",
       "fullText": "遊戲的每個資源都會以檔案形式寫入專案資料夾。適合在 G3MStudio 之外閱讀與搜尋整個遊戲、用 Git 記錄全部歷史，以及重建遺失的資料檔案。首次匯出耗時較長且佔用大量磁碟空間，分享資料夾也會分享遊戲的全部素材。",
       "delta": "增量",
       "deltaText": "只有你新增、變更或刪除的內容會寫入專案資料夾，與 UTMT 專案相同。它小而快，不含未改動的遊戲素材，因此可以放心分享，而且你的變更可以建置到遊戲的其他版本上。G3MStudio 會保留一份遊戲原始資料檔案的壓縮副本用於比較。資料夾中看不到遊戲的其餘部分，建置時需要遊戲的資料檔案。",
-      "remember": "記住我的選擇（設定 > 專案 > 新專案類型）",
+      "remember": "記住我的選擇（設定 > 專案）",
       "usedOriginal": "{name} 之前已被修改。專案會與 G3MStudio 首次開啟該檔案時保留的原始副本進行比較。"
     },
     "external": {
@@ -1199,6 +1249,13 @@
     }
   },
   "settings": {
+    "openUtmt": "開啟 UTMT 專案時",
+    "openUtmtDelta": "轉換為增量專案",
+    "openUtmtFull": "轉換為完整專案",
+    "openUtmtKeep": "保持為 UTMT 專案",
+    "utmtOutside": "UTMT 專案檔案在外部被變更時",
+    "utmtMarked": "在 UTMT 專案中只寫入我標記的資源",
+    "utmtWarning": "對 UTMT 專案無法儲存的編輯發出警告",
     "apkKey": "建置套件所用的簽署金鑰",
     "apkKeyTip": ".p12、.pfx、.jks、.keystore 或 .pem 檔案。以已安裝應用程式的金鑰簽署的套件可直接更新該應用程式，無須解除安裝。留空則使用 G3MStudio 自己的金鑰。每次工作階段只詢問一次密碼，且不會儲存。",
     "apkSuffix": "套件名稱後綴",
@@ -5056,6 +5113,12 @@
     "yyLayersLeftOut": "以下圖層被略過，程式庫無法讀取其類型: {layers}。"
   },
   "utmtText": {
+    "studioOnly": "UTMT 專案不支援此操作。",
+    "conflict": "專案已在 G3MStudio 外部變更。請重新載入或確認要覆寫的檔案。",
+    "unsafePath": "UTMT 專案無法使用此路徑：{path}",
+    "twice": "專案中有兩個檔案包含 {name}：{first} 和 {second}。請保留其中一個，並刪除或重新命名另一個。",
+    "consent": "請先允許專案的指令碼。它們是新增的，或自上次允許後已變更。",
+    "pending": "重新載入前請儲存或捨棄變更。",
     "dataFileMissing": "資料檔案 \"{file}\" 不存在。",
     "runsScripts": "該專案會執行指令碼 ({scripts})。請允許指令碼以進行轉換，或將其從專案選項中移除。",
     "notUtmt": "\"{path}\" 不是 UTMT 專案: 沒有包含專案名稱和選項的 project.json。",

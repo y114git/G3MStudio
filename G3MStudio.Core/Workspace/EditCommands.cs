@@ -230,6 +230,9 @@ public sealed class EditCodeCommand(string entry, string text) : EditCommand
     /// <summary>The entry's name since the last apply made its plain script a global one, or null.</summary>
     public string? GlobalEntry { get; private set; }
 
+    /// <summary>The other entries the last apply compiled or linked again; their text did not change.</summary>
+    public IEnumerable<string> Recompiled => _relinked.Select(r => r.Code.Name.Content ?? "").Concat(_callers.Select(c => c.Args["entry"])).Distinct();
+
     public override IReadOnlyList<ProjectTouch>? Touches => GlobalEntry is not null || _callers.Count > 0 ? null :
         [new("CodeEntries", entry), .. _relinked.Select(r => r.Code.Name.Content).Distinct().Select(n => new ProjectTouch("CodeEntries", n)), new("Strings", null), new("Variables", null), new("Functions", null)];
 
