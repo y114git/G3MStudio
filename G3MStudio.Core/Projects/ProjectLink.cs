@@ -347,8 +347,11 @@ public sealed partial class ProjectLink
         await Task.Run(() =>
         {
             if (mode == RelocateMode.Recreate) G3MProjectService.Build(ProjectFile, old, newPath);
-            else File.Copy(old, newPath);
-            if (IsUtmt) CopyAudio(UtmtFolder.Parent(old), UtmtFolder.Parent(newPath));
+            else
+            {
+                if (IsUtmt) CopyAudio(UtmtFolder.Parent(old), UtmtFolder.Parent(newPath)); // first: after a failure the move can be tried again
+                File.Copy(old, newPath);
+            }
         }, cancellationToken);
         if (mode == RelocateMode.Move)
         {

@@ -95,7 +95,10 @@ public sealed partial class ProjectLink
         NoteAssets(command);
         if (command is not (EditCodeCommand or EditAssemblyCommand))
         {
-            _sourcesStale |= command is not (ResourceListCommand or ObjectEventCommand) && (command.Touches?.Any(t => t.Type == "CodeEntries") ?? true); // those two only add and remove entries
+            if (command is ResourceListCommand or ObjectEventCommand || command.Touches?.Any(t => t.Type == "CodeEntries") == false) return; // those two only add and remove entries
+            _sourcesStale = true;
+            // While edits are replayed, a text without a fingerprint cannot be checked against the code any more.
+            if (_replaying) foreach (var (entry, source) in _sources) if (source.Fingerprint is null) SetSource(entry, null);
             return;
         }
 

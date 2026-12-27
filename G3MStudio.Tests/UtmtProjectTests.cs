@@ -77,6 +77,25 @@ public sealed class UtmtProjectTests
         Assert.Null(workspace.Project.GetCodeSource(Entry));
     }
 
+    [Fact]
+    public async Task RecoveryDoesNotBringBackTextThatAnotherEditMadeStale()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        workspace.Edit(new EditCodeCommand(Entry, "return \"before\";"));
+        workspace.Edit(new EditStringCommand(workspace.Data.Strings.IndexOf(workspace.Data.Strings.First(s => s.Content == "before")), "after"));
+        Assert.Null(workspace.Project!.GetCodeSource(Entry));
+        session.Service.Close();
+        workspace = await session.Open();
+        Assert.Equal(2, workspace.RecoveredEdits);
+        Assert.Null(workspace.Project!.GetCodeSource(Entry));
+        workspace.Edit(new EditCodeCommand(Entry, "return 9;"));
+        session.Service.Close();
+        workspace = await session.Open();
+        workspace.Undo();
+        Assert.Null(workspace.Project!.GetCodeSource(Entry));
+    }
+
     [Theory]
     [InlineData(OutsideChanges.Ask)]
     [InlineData(OutsideChanges.Reload)]
