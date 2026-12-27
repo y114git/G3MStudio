@@ -50,7 +50,9 @@
             <Button Name="CancelButton" HorizontalAlignment="Center" Content="{loc:Tr explorer.cancel}" />
           </StackPanel>
         </Border>
-        <notify:ToastHost Name="Toasts" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8" />
+        <ScrollViewer HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8">
+          <notify:ToastHost Name="Toasts" />
+        </ScrollViewer>
       </Grid>
     </DockPanel>
   </LayoutTransformControl>
