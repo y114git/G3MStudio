@@ -53,14 +53,17 @@ public sealed partial class ProjectLink
     {
         foreach (var revision in CodeRevisions(data, assets.Keys.Where(a => a.Type == Code), source)) yield return revision;
         using var hashes = new Fingerprinter(data, path, original);
-        foreach (var (asset, (key, _)) in assets.Where(a => a.Key.Type != Code)) yield return hashes.Unread(key, asset.Name) is null ? new(asset, hashes.Content(key, asset.Name), null) : new(asset, hashes.Of(key, asset.Name), null, true);
+        foreach (var (asset, (key, _)) in assets.Where(a => a.Key.Type != Code)) yield return Take(hashes, asset, key);
     }
 
-    internal static void StartUtmt(UserData userData, ProjectRecord record, UtmtFolder folder, UtmtAsset[] original, GameMakerData built, Dictionary<string, string> sources)
-    {
-        var published = Revisions(built, record.Synced.Path, record.Original.Path, UtmtAssets(built), sources.GetValueOrDefault).ToArray();
-        UserData.WriteAllTextAtomic(StatePath(userData, record), JsonSerializer.Serialize(new UtmtState(folder.Hashes, original, published, [.. published.Where(r => r.Source is not null)], [], [])));
-    }
+    private static Revision Take(Fingerprinter hashes, UtmtAsset asset, string key) =>
+        hashes.Unread(key, asset.Name) is null ? new(asset, hashes.Content(key, asset.Name), null) : new(asset, hashes.Of(key, asset.Name), null, true);
+
+    internal static void StartUtmt(UserData userData, ProjectRecord record, UtmtFolder folder, UtmtAsset[] original, GameMakerData built, Dictionary<string, string> sources) =>
+        StartUtmt(userData, record, folder, original, [.. Revisions(built, record.Synced.Path, record.Original.Path, UtmtAssets(built), sources.GetValueOrDefault)], []);
+
+    private static void StartUtmt(UserData userData, ProjectRecord record, UtmtFolder folder, UtmtAsset[] original, Revision[] published, UtmtAsset[] unsupported) =>
+        UserData.WriteAllTextAtomic(StatePath(userData, record), JsonSerializer.Serialize(new UtmtState(folder.Hashes, original, published, [.. published.Where(r => r.Source is not null)], unsupported, [])));
 
     private void LoadUtmt()
     {
@@ -132,10 +135,11 @@ public sealed partial class ProjectLink
     // Which assets the edit changes. One that names none of them needs a full comparison, unless a UTMT project cannot hold what it changes at all.
     private void NoteAssets(EditCommand command)
     {
-        if (command is GroupListCommand) _unsupported = _unsupported.Add(new("Groups", ""));
-        if (command is ResourceMoveCommand or VariableCountsCommand)
+        if (command.Editor is "textureGroups" || command is { Editor: "audioGroups" } and not AudioGroupMoveCommand) _unsupported = _unsupported.Add(new("Groups", ""));
+        if (command is SetPropertyCommand { Editor: "rooms" } && command.Args["path"].Contains("Effect", StringComparison.Ordinal)) _unsupported = _unsupported.Add(new("Data", "")); // see UtmtRooms
+        if (command is ResourceMoveCommand or VariableCountsCommand or { Editor: "uiLayers" or "filterEffects" } or { Editor: "general", Touches: null })
         {
-            _unsupported = _unsupported.Add(new("Data", "")); // the order of a list and the variable counters are in no project file
+            _unsupported = _unsupported.Add(new("Data", "")); // the order of a list, the variable counters, UI layers, filters and tags are in no project file
             return;
         }
 

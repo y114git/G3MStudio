@@ -317,6 +317,37 @@ public sealed class UtmtWindowTests
     }
 
     [Fact]
+    public async Task ChangeProjectTypeContinuesAProjectAsAUtmtProject()
+    {
+        using var f = new UtmtImportTests.Fixture();
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(f.Dir);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Output(f))!);
+                File.Copy(f.BaseFile, Output(f));
+                await window.OpenAsync(Output(f));
+                var old = await window.Workspaces.Projects.EnableAsync(window.Workspaces.Current!, f.Dir.File("projects"), cancellationToken: Token);
+                Assert.Equal(0, await old.ConvertToDeltaAsync(f.BaseFile, new SavePipeline(window.Workspaces.UserData), Token)); // keeps the original, so no file is asked for
+                window.Workspaces.Current!.Edit(new ResourceListCommand("objects", ResourceListCommand.New, "mine"));
+                window.Confirmer = (_, _) => Task.FromResult(true);
+                Assert.True(window.Registry.Execute("project.convert"));
+                await Settle(() => window.OwnedWindows.Count == 1, window);
+                var dialog = window.OwnedWindows[0];
+                Named<ListBox>(dialog, "ChoiceList").SelectedIndex = 1;
+                Click(dialog, "Ok");
+                await Settle(() => window.Workspaces.Current?.Project is { IsUtmt: true, HasPendingWrite: false, IsBusy: false }, window);
+                var link = window.Workspaces.Current!.Project!;
+                Assert.Equal(Path.Combine(f.Dir.File("projects"), old.Record.Name.Replace(' ', '_') + "-utmt"), link.Folder);
+                Assert.True(File.Exists(Path.Combine(link.Folder, "objects", "mine.json")));
+                Assert.True(File.Exists(old.ProjectFile));
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task ConvertingTheOpenProjectMakesANewOneAndLeavesTheFolderAlone()
     {
         using var f = new UtmtImportTests.Fixture();

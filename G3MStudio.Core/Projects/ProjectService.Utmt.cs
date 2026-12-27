@@ -12,18 +12,7 @@ public sealed partial class ProjectService
         folder = Path.GetFullPath(folder);
         if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) throw UtmtFolder.Unsafe(folder);
         var main = Path.Combine(folder, UtmtProjectImporter.MainFileName);
-        using (var data = await GameMakerIO.ReadAsync(original, NoProgress.Instance, cancellationToken))
-        {
-            var temp = Directory.CreateTempSubdirectory();
-            try
-            {
-                var manifest = Path.Combine(temp.FullName, UtmtProjectImporter.MainFileName);
-                _ = new ProjectContext(data, original, output, manifest, name);
-                Directory.CreateDirectory(folder);
-                File.Copy(manifest, main);
-            }
-            finally { CopyPackage.TryDelete(temp.FullName); }
-        }
+        using (var data = await GameMakerIO.ReadAsync(original, NoProgress.Instance, cancellationToken)) WriteMain(data, original, output, main, name);
         try
         {
             return await KeepUtmtAsync(main, original, output, overwrite: overwrite, cancellationToken: cancellationToken);
@@ -35,6 +24,66 @@ public sealed partial class ProjectService
             if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
             throw;
         }
+    }
+
+    private static void WriteMain(GameMakerData data, string original, string output, string main, string name)
+    {
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            var manifest = Path.Combine(temp.FullName, UtmtProjectImporter.MainFileName);
+            _ = new ProjectContext(data, original, output, manifest, name);
+            Directory.CreateDirectory(UtmtFolder.Parent(main));
+            File.Copy(manifest, main);
+        }
+        finally { CopyPackage.TryDelete(temp.FullName); }
+    }
+
+    /// <summary>
+    /// Starts a UTMT project in <paramref name="folder"/> for the data file of a Full or Delta project, which stays in its folder, archived. Open the data file again afterwards:
+    /// the first write brings in everything that differs from <paramref name="original"/>, the game's own data file (null: the one a Delta project keeps).
+    /// </summary>
+    public async Task<ProjectRecord> ConvertToUtmtAsync(ProjectLink link, string folder, string? original, SavePipeline pipeline, CancellationToken cancellationToken = default)
+    {
+        link.Record.RequireStudio();
+        folder = Path.GetFullPath(folder);
+        if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) throw UtmtFolder.Unsafe(folder);
+        await link.SyncFirstAsync(pipeline, cancellationToken);
+        var scratch = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var source = original is null ? DeltaProject.ExtractOriginal(_userData, link.Record.Id, scratch) : Path.GetFullPath(original);
+            var identity = await DataFileIdentity.ComputeAsync(source, cancellationToken);
+            var (old, main) = (link.Record, Path.Combine(folder, UtmtProjectImporter.MainFileName));
+            // Writing: the folder has none of the changes yet, so the first write compares everything.
+            var record = new ProjectRecord(Guid.NewGuid().ToString("N"), old.Name, folder, identity, old.Synced, old.Settings with { Marked = false }, Writing: true, UtmtMain: UtmtProjectImporter.MainFileName);
+            ValidateUtmt(record, old.Synced.Path);
+            using var data = await GameMakerIO.ReadAsync(source, NoProgress.Instance, cancellationToken);
+            var outside = await Task.Run(() =>
+            {
+                var changed = link.ChangedOutsideAssets(data);
+                WriteMain(data, source, old.Synced.Path, main, old.Name);
+                return changed;
+            }, cancellationToken);
+            try
+            {
+                await Task.Run(async () =>
+                {
+                    KeepOriginal(record.Id, source, data);
+                    await link.StartConvertedAsync(record, UtmtFolder.Read(main), data, outside);
+                }, cancellationToken);
+            }
+            catch
+            {
+                FileCleanup.TryDeleteFile(main);
+                ForgetOriginal(record.Id);
+                throw;
+            }
+
+            Registry.TakeOver(record);
+            return record;
+        }
+        finally { CopyPackage.TryDelete(scratch); }
     }
 
     /// <summary>The project this computer already works with in place, or null.</summary>

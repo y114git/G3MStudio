@@ -85,7 +85,7 @@ public sealed partial class ProjectLink
         }
     }
 
-    private async Task SyncFirstAsync(SavePipeline pipeline, CancellationToken cancellationToken)
+    internal async Task SyncFirstAsync(SavePipeline pipeline, CancellationToken cancellationToken)
     {
         if (DataFileChanged) throw new InvalidOperationException("The data file changed outside. Choose how to bring in or replace its changes first.");
         if (!_workspace.IsDirty && NotSynced == 0 && !HasPendingWrite) return;

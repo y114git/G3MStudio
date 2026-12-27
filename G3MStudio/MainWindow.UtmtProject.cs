@@ -252,21 +252,25 @@ public sealed partial class MainWindow
             return;
         }
 
-        // Text typed or painted from here on would go with the tabs of the old file; a floated tab is not under the progress overlay.
+        await WithLockedEditorsAsync(name, token => link.ReloadUtmtAsync(Workspaces, scripts, discard, token));
+        if (Workspaces.Current == workspace) return; // cancelled
+        ApplyDecompiler(Workspaces.Settings.Current.Decompiler);
+        Notify(NotificationLevel.Info, Loc.Current.Format("project.merged", ("name", name)));
+    }
+
+    // Text typed or painted from here on would go with the tabs of the old file; a floated tab is not under the progress overlay.
+    private async Task WithLockedEditorsAsync(string name, Func<CancellationToken, Task> work)
+    {
         List<Control> editors = [.. _codeTabs.Values, .. _imageViews.Values];
         foreach (var editor in editors) editor.IsEnabled = false;
         try
         {
-            await WithProgressAsync(name, (_, token) => link.ReloadUtmtAsync(Workspaces, scripts, discard, token));
+            await WithProgressAsync(name, (_, token) => work(token));
         }
         finally
         {
             foreach (var editor in editors) editor.IsEnabled = true;
         }
-
-        if (Workspaces.Current == workspace) return; // cancelled
-        ApplyDecompiler(Workspaces.Settings.Current.Decompiler);
-        Notify(NotificationLevel.Info, Loc.Current.Format("project.merged", ("name", name)));
     }
 
     /// <summary>Change Project Type of a UTMT project: converts it into a new folder and leaves this one as it is.</summary>
@@ -289,6 +293,20 @@ public sealed partial class MainWindow
         {
             CopyPackage.TryDelete(scratch);
         }
+    }
+
+    /// <summary>Change Project Type of a Full or Delta project to UTMT: the open data file goes on with a new UTMT project, and the old folder stays as it is.</summary>
+    private async Task ConvertToUtmtAsync(Workspace workspace, ProjectLink link, string? original)
+    {
+        if (!ApplyCodeEditors()) return;
+        var name = workspace.Name;
+        await WithLockedEditorsAsync(name, token => link.ConvertToUtmtAsync(Workspaces, Workspaces.Projects.FreeFolder(link.Record.Name + "-utmt", Path.GetDirectoryName(link.Folder)), original, Pipeline, token));
+        if (Workspaces.Current?.Project is not { IsUtmt: true } converted) return; // cancelled
+        ApplyDecompiler(Workspaces.Settings.Current.Decompiler);
+        await WithProgressAsync(name, (_, token) => converted.SaveToProjectAsync(token));
+        if (converted.HasPendingWrite) return; // cancelled, the project says that it waits
+        Notify(NotificationLevel.Info, Loc.Current.Format("project.convert.doneUtmt", ("folder", converted.Folder)));
+        if (converted.UnsupportedEdits.Count > 0) Notifications.Post(NotificationLevel.Warning, Loc.Current.Format("project.convert.leftOut", ("names", string.Join(", ", ProjectDialogs.Shorten([.. converted.UnsupportedEdits.Select(UtmtAssetsWindow.Text)]).Split(Environment.NewLine)))), Loc.Current["cmd.project.pending"].TrimEnd('.'), ShowPendingAssets);
     }
 
     /// <summary>Tells once per opened project that an edit has no place in it. The list of such edits stays in Assets to Write.</summary>

@@ -77,6 +77,134 @@ public sealed class UtmtProjectTests
         Assert.Null(workspace.Project.GetCodeSource(Entry));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AStudioProjectContinuesAsAUtmtProjectAndBuildsTheSame(bool delta)
+    {
+        using var session = new Session();
+        var (f, projects) = (session.Fixture, session.Service.Projects);
+        var pipeline = new SavePipeline(f.UserData);
+        Directory.CreateDirectory(f.Dir.File("out"));
+        File.Copy(f.BaseFile, session.Output);
+        var workspace = await session.Service.OpenAsync(session.Output, cancellationToken: Token);
+        var old = await projects.EnableAsync(workspace, f.Dir.File("projects"), cancellationToken: Token);
+        if (delta) Assert.Equal(0, await old.ConvertToDeltaAsync(f.BaseFile, pipeline, Token));
+        old.UpdateSettings(old.Settings with { Marked = true });
+        foreach (var type in new[] { "objects", "scripts", "rooms", "paths" }) workspace.Edit(new ResourceListCommand(type, ResourceListCommand.New, "mine_" + type));
+        workspace.Edit(new EditCodeCommand("gml_Script_mine_scripts", "return 5;"));
+        workspace.Edit(new SetPropertyCommand("objects", "obj_0", "Visible", workspace.Data.GameObjects.ByName("obj_0").Visible ? "false" : "true"));
+
+        var record = await projects.ConvertToUtmtAsync(old, f.Dir.File("converted"), delta ? null : f.BaseFile, pipeline, Token);
+        Assert.True(projects.Registry.Get(old.Record.Id)!.Archived);
+        Assert.True(File.Exists(old.ProjectFile));
+        session.Service.Close();
+        workspace = await session.Service.OpenAsync(session.Output, cancellationToken: Token);
+        var link = workspace.Project!;
+        Assert.Equal(record.Id, link.Record.Id);
+        Assert.False(link.DataFileChanged);
+        await link.SaveToProjectAsync(Token);
+        Assert.Empty(link.UnsupportedEdits);
+        Assert.Empty(await link.PendingAssetsAsync(Token));
+        Assert.False(File.Exists(Path.Combine(link.Folder, "rooms", "room0.json"))); // only what differs from the original
+
+        // Someone else builds the folder over the game's own file.
+        var built = f.Dir.File("other/data.win");
+        await new ProjectService(new UserData(f.Dir.File("other-user"))).KeepUtmtAsync(link.ProjectFile, f.BaseFile, built, cancellationToken: Token);
+        using var theirs = await GameMakerIO.ReadAsync(built, cancellationToken: Token);
+        Assert.Empty(G3MStudio.Core.ModPack.DataDiff.Compare(theirs, workspace.Data, built, session.Output, Token).Items);
+    }
+
+    [Fact]
+    public async Task ConvertingNamesWhatAUtmtProjectCannotHold()
+    {
+        using var session = new Session();
+        var (f, projects) = (session.Fixture, session.Service.Projects);
+        Directory.CreateDirectory(f.Dir.File("out"));
+        File.Copy(f.BaseFile, session.Output);
+        var workspace = await session.Service.OpenAsync(session.Output, cancellationToken: Token);
+        var old = await projects.EnableAsync(workspace, f.Dir.File("projects"), cancellationToken: Token);
+        workspace.Edit(new RenameResourceCommand("objects", "obj_0", "obj_renamed"));
+        workspace.Edit(new RoomOrderCommand(RoomOrderCommand.Add, "room0"));
+        workspace.Edit(new GroupListCommand(true, GroupListCommand.New, "mine_group"));
+        workspace.Edit(new SetPropertyCommand("general", ResourceTypes.GameOptionsName, "WindowColor", "255"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => projects.ConvertToUtmtAsync(old, old.Folder, f.BaseFile, new SavePipeline(f.UserData), Token));
+        await projects.ConvertToUtmtAsync(old, f.Dir.File("converted"), f.BaseFile, new SavePipeline(f.UserData), Token);
+        session.Service.Close();
+        workspace = await session.Service.OpenAsync(session.Output, cancellationToken: Token);
+        await workspace.Project!.SaveToProjectAsync(Token);
+        Assert.Equal(["GameObject", "GeneralInfo", "Groups", "Options"], workspace.Project.UnsupportedEdits.Select(a => a.Type).Order()); // the project format cannot remove a resource of the game
+        Assert.True(File.Exists(Path.Combine(workspace.Project.Folder, "objects", "obj_renamed.json")));
+    }
+
+    [Fact]
+    public async Task AnEditMadeWhileTheProjectIsConvertedIsInTheNewOne()
+    {
+        using var session = new Session();
+        var (f, projects) = (session.Fixture, session.Service.Projects);
+        Directory.CreateDirectory(f.Dir.File("out"));
+        File.Copy(f.BaseFile, session.Output);
+        var workspace = await session.Service.OpenAsync(session.Output, cancellationToken: Token);
+        var old = await projects.EnableAsync(workspace, f.Dir.File("projects"), cancellationToken: Token);
+        var converting = old.ConvertToUtmtAsync(session.Service, f.Dir.File("converted"), f.BaseFile, new SavePipeline(f.UserData), Token);
+        workspace.Edit(new SetPropertyCommand("rooms", "room0", "Width", "777"));
+        var next = await converting;
+        Assert.True(next.Project!.IsUtmt);
+        Assert.Equal(777u, next.Data.Rooms.ByName("room0").Width);
+        Assert.Equal(1, next.History.Position);
+        await Assert.ThrowsAnyAsync<Exception>(() => next.Project.ConvertToUtmtAsync(session.Service, f.Dir.File("again"), f.BaseFile, new SavePipeline(f.UserData), Token));
+        next.Undo(); // a refused conversion leaves the file open for edits
+        Assert.NotEqual(777u, next.Data.Rooms.ByName("room0").Width);
+    }
+
+    [Fact]
+    public async Task EditsOfGroupsTagsAndSettingsAreNamedAsLeftOut()
+    {
+        using var session = new Session();
+        using (var game = await GameMakerIO.ReadAsync(session.Fixture.BaseFile, cancellationToken: Token))
+        {
+            new GroupListCommand(false, GroupListCommand.New, "tex").Apply(game);
+            TestData.Write(session.Fixture.BaseFile, game);
+        }
+
+        var workspace = await session.Open();
+        var link = workspace.Project!;
+        using var same = await GameMakerIO.ReadAsync(session.Output, cancellationToken: Token);
+        same.Rooms.Add(null!); // GameMaker leaves empty slots
+        Assert.Empty(link.ChangedOutsideAssets(same));
+        same.Tags.Tags.Add(same.Strings.MakeString("a tag"));
+        same.TextureGroupInfo[0].LoadType = GameMakerTextureGroupInfo.TextureGroupLoadType.SeparateGroup;
+        same.GeneralInfo.GMS2GameGUID = [.. Enumerable.Range(1, 16).Select(i => (byte)i)];
+        var timeline = ResourceTemplates.New(same, "timelines", "new_timeline");
+        timeline.Apply(same);
+        Assert.Equal(["GeneralInfo", "Groups", "Data", "Timelines"], link.ChangedOutsideAssets(same).Select(a => a.Type));
+
+        Assert.Empty(link.UnsupportedEdits);
+        workspace.Edit(new SetPropertyCommand("textureGroups", ResourceTypes.NameOf(workspace.Data.TextureGroupInfo[0]), "LoadType", "SeparateGroup"));
+        Assert.Contains(new UtmtAsset("Groups", ""), link.UnsupportedEdits);
+    }
+
+    [Fact]
+    public async Task ANewAssetBeforeAnOldOneAndANewEndScriptAreNamedAsLeftOut()
+    {
+        using var session = new Session();
+        var data = (await session.Open()).Data;
+        var link = session.Service.Current!.Project!;
+        using var original = await GameMakerIO.ReadAsync(session.Output, cancellationToken: Token);
+        new ResourceListCommand("objects", ResourceListCommand.New, "obj_new").Apply(data);
+        Assert.Empty(link.ChangedOutsideAssets(original));
+        var move = ResourceMoveCommand.To("objects", "obj_new", ResourceMoveCommand.Top);
+        move.Apply(data);
+        Assert.Equal([new UtmtAsset("Data", "")], link.ChangedOutsideAssets(original));
+        move.Revert(data);
+
+        new ResourceListCommand("scripts", ResourceListCommand.New, "ending").Apply(data);
+        data.FORM.Chunks["GMEN"] = new GameMakerChunkGMEN();
+        Assert.Empty(link.ChangedOutsideAssets(original));
+        new EntryScriptsCommand(EntryScriptsCommand.GameEnd, EntryScriptsCommand.Add, data.Code[^1].Name.Content!).Apply(data);
+        Assert.Equal([new UtmtAsset("Data", "")], link.ChangedOutsideAssets(original));
+    }
+
     [Fact]
     public async Task RecoveryDoesNotBringBackTextThatAnotherEditMadeStale()
     {
@@ -613,6 +741,23 @@ public sealed class UtmtProjectTests
         Assert.Equal([(100001u, 1), (100002u, 2), (100003u, 50), (100004u, 4)], built.GameObjects.Select(i => (i.InstanceID, i.X)));
         Assert.Equal([(true, "_filter_on"), (false, "_filter_off"), (true, "_filter_own")], built.Layers.Select(l => (l.EffectEnabled, l.EffectType.Content)));
         Assert.All(built.Layers, l => Assert.Equal("3", Assert.Single(l.EffectProperties).Value.Content));
+
+        Assert.Empty(workspace.Project!.UnsupportedEdits);
+        workspace.Edit(new SetPropertyCommand("rooms", "room0", "Layers[0].EffectEnabled", "false"));
+        Assert.Contains(new UtmtAsset("Data", ""), workspace.Project.UnsupportedEdits);
+    }
+
+    [Fact]
+    public void AnAssetInTwoFilesIsNamedWithBoth()
+    {
+        using var session = new Session();
+        var objects = Path.Combine(session.Fixture.Project, "objects");
+        var node = JsonNode.Parse(File.ReadAllText(Path.Combine(objects, "mod_objects.json")))!;
+        node["DataName"] = "mod_objects";
+        File.WriteAllText(Path.Combine(objects, "mod_objects_2.json"), node.ToJsonString()); // what UndertaleModTool writes when it does not know the first one
+        var error = Assert.Throws<InvalidOperationException>(() => UtmtFolder.Read(session.Fixture.Main));
+        Assert.Contains("mod_objects.json", error.Message, StringComparison.Ordinal);
+        Assert.Contains("mod_objects_2.json", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -658,6 +803,33 @@ public sealed class UtmtProjectTests
         await link.RelocateAsync(session.Fixture.Dir.File("moved/data.win"), RelocateMode.Copy, new SavePipeline(session.Fixture.UserData), Token);
         Assert.Empty(await link.PendingAssetsAsync(Token));
         Assert.Equal(replaced, workspace.ExternalAudio.Load(workspace.Data.Sounds.Single(s => s.Name.Content == "snd_group")));
+    }
+
+    [Fact]
+    public async Task ConvertingLeavesOutSoundsTheProjectDidNotChange()
+    {
+        using var session = new Session();
+        var f = session.Fixture;
+        await AddOutsideSounds(f.BaseFile);
+        var audio = AudioCodec.Encode(new PcmAudio([.. Enumerable.Repeat(0.25f, 8000)], 1, 8000), "ogg");
+        var folder = Path.GetDirectoryName(session.Output)!;
+        Directory.CreateDirectory(folder);
+        File.Copy(f.BaseFile, session.Output);
+        foreach (var beside in new[] { folder, Path.GetDirectoryName(f.BaseFile)! })
+        {
+            ExternalAudioTests.WriteGroup(Path.Combine(beside, "audiogroup1.dat"), audio);
+            await File.WriteAllBytesAsync(Path.Combine(beside, "tune.ogg"), audio, Token);
+        }
+
+        var workspace = await session.Service.OpenAsync(session.Output, cancellationToken: Token);
+        var old = await session.Service.Projects.EnableAsync(workspace, f.Dir.File("projects"), cancellationToken: Token);
+        var pipeline = new SavePipeline(f.UserData);
+        Assert.Equal(0, await old.ConvertToDeltaAsync(f.BaseFile, pipeline, Token)); // keeps the data file alone, without the audio beside it
+        workspace.Edit(new SetPropertyCommand("sounds", "snd_stream", nameof(GameMakerSound.Volume), "0.5"));
+        workspace = await old.ConvertToUtmtAsync(session.Service, f.Dir.File("converted"), null, pipeline, Token);
+        await workspace.Project!.SaveToProjectAsync(Token);
+        Assert.Equal(["snd_stream.json"], Directory.GetFiles(workspace.Project.Folder, "snd_*.json", SearchOption.AllDirectories).Select(Path.GetFileName));
+        Assert.Empty(await workspace.Project.PendingAssetsAsync(Token));
     }
 
     private static async Task AddOutsideSounds(string file)

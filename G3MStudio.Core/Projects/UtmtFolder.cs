@@ -134,7 +134,7 @@ internal sealed class UtmtFolder
         var general = Path.Combine(folder, "general-info-options.json");
         if (File.Exists(general)) result.Add(folder, general, true);
         var owned = new HashSet<string>(PathRules.Comparer);
-        var known = new HashSet<UtmtAsset>();
+        var known = new Dictionary<UtmtAsset, string>();
         foreach (var dir in new DirectoryInfo(folder).EnumerateDirectories())
         {
             if (dir.Name.StartsWith('.') || excluded.Contains(dir.Name) || (dir.Attributes & (FileAttributes.Hidden | FileAttributes.System)) != 0) continue;
@@ -143,7 +143,9 @@ internal sealed class UtmtFolder
                 var json = string.Equals(Path.GetExtension(file), ".json", PathRules.Comparison);
                 if (!json && (!string.Equals(Path.GetExtension(file), ".gml", PathRules.Comparison) || File.Exists(Path.ChangeExtension(file, ".json")))) continue;
                 var asset = result.ReadAsset(folder, file, json);
-                if (!known.Add(asset.Asset) || asset.Files.Any(f => !owned.Add(f))) throw Unsafe(file);
+                // UndertaleModTool writes a second file when the folder got an asset of that name after it read the project, and then neither program can build it.
+                if (!known.TryAdd(asset.Asset, asset.Path)) throw new InvalidOperationException(Localizer.Current.Format("utmtText.twice", ("name", asset.Asset.Name), ("first", known[asset.Asset]), ("second", asset.Path)));
+                if (asset.Files.Any(f => !owned.Add(f))) throw Unsafe(file);
                 result.Assets.Add(asset);
             }
         }
