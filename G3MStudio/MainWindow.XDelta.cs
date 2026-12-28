@@ -42,7 +42,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        await RunXDeltaAsync("mods.xdelta.applying", "mods.xdelta.applied", output, (service, target) => service.ApplyPatchAsync(data, patch, target), program, openResult: true);
+        await RunXDeltaAsync("mods.xdelta.applying", "mods.xdelta.applied", output, (service, target, token) => service.ApplyPatchAsync(data, patch, target, token), program, openResult: true);
     }
 
     /// <summary>Makes an xdelta patch from the original data file to the open (saved) data file, or to a file picked when none is open.</summary>
@@ -71,7 +71,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            await RunXDeltaAsync("mods.xdelta.creating", "mods.xdelta.created", output, (service, target) => service.CreatePatchAsync(original, modified, target), program, openResult: false);
+            await RunXDeltaAsync("mods.xdelta.creating", "mods.xdelta.created", output, (service, target, token) => service.CreatePatchAsync(original, modified, target, token), program, openResult: false);
         }
         finally
         {
@@ -81,13 +81,13 @@ public sealed partial class MainWindow
 
     /// <summary>
     /// Runs the program into a temporary file next to <paramref name="output"/> and moves it over the output when it worked: xdelta3 refuses to write onto a file that exists,
-    /// and a failed run leaves no half file. Cancel takes effect when the program ends; the library cannot stop it earlier.
+    /// and a failed or cancelled run leaves no half file.
     /// </summary>
-    private Task RunXDeltaAsync(string titleKey, string doneKey, string output, Func<XDeltaService, string, Task<XDeltaResult>> run, string program, bool openResult) =>
+    private Task RunXDeltaAsync(string titleKey, string doneKey, string output, Func<XDeltaService, string, CancellationToken, Task<XDeltaResult>> run, string program, bool openResult) =>
         RunPatchAsync(titleKey, async token =>
         {
             using var temp = new TempOutput(output);
-            var result = await run(new XDeltaService(program, XDeltaTimeout), temp.Path);
+            var result = await run(new XDeltaService(program, XDeltaTimeout), temp.Path, token);
             token.ThrowIfCancellationRequested();
             if (!result.Success) return (false, result.Error);
             temp.MoveOverOutput();
