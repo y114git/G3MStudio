@@ -16,14 +16,15 @@ public sealed class UpdaterTests
     public void FeedPicksTheHighestEligibleZipForThisSystem()
     {
         const string hash = "AB12";
+        static string Extension(string os) => os == "Android" ? "apk" : "zip";
         string Asset(string version, string os = "Windows", string arch = "x64", string? digest = "sha256:" + hash, string host = "https://github.com/o/r/releases/download/") =>
-            $$"""{"name":"G3MStudio-{{os}}-{{arch}}-{{version}}.zip","browser_download_url":"{{host}}v{{version}}/G3MStudio-{{os}}-{{arch}}-{{version}}.zip","size":10{{(digest is null ? "" : $",\"digest\":\"{digest}\"")}}}""";
+            $$"""{"name":"G3MStudio-{{os}}-{{arch}}-{{version}}.{{Extension(os)}}","browser_download_url":"{{host}}v{{version}}/G3MStudio-{{os}}-{{arch}}-{{version}}.{{Extension(os)}}","size":10{{(digest is null ? "" : $",\"digest\":\"{digest}\"")}}}""";
         string Release(string version, string asset, bool pre = false, bool draft = false) =>
             $$"""{"tag_name":"{{version}}","prerelease":{{pre.ToString().ToLowerInvariant()}},"draft":{{draft.ToString().ToLowerInvariant()}},"assets":[{{asset}}]}""";
         var feed = UpdateFeed.GitHub("o/r");
         var json = "[" + string.Join(",",
             Release("1.0.0", Asset("1.0.0")),
-            Release("1.1.0", Asset("1.1.0")),
+            Release("1.1.0", Asset("1.1.0") + "," + Asset("1.1.0", os: "Android", arch: "arm64")),
             Release("1.2.0", Asset("1.2.0", digest: null)),
             Release("1.3.0", Asset("1.3.0", arch: "arm64")),
             Release("1.4.0", Asset("1.4.0", host: "https://evil.example/")),
@@ -33,6 +34,7 @@ public sealed class UpdaterTests
         var stable = feed.Pick(json, Current, false, "Windows", "x64");
         Assert.Equal("1.1.0", stable?.Version.ToString());
         Assert.Equal(hash.ToLowerInvariant(), stable?.Sha256);
+        Assert.Equal("G3MStudio-Android-arm64-1.1.0.apk", feed.Pick(json, Current, false, "Android", "arm64")?.AssetName);
         Assert.Equal("2.0.0-beta.1", feed.Pick(json, Current, true, "Windows", "x64")?.Version.ToString());
         Assert.Null(feed.Pick(json, new SemVer(1, 1, 0, ""), false, "Windows", "x64"));
         Assert.Null(feed.Pick(json, new SemVer(3, 0, 0, ""), true, "Windows", "x64"));

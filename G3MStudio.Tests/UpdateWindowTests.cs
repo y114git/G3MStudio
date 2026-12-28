@@ -1,3 +1,4 @@
+using G3MStudio.Core.Commands;
 using G3MStudio.Core.Updates;
 
 namespace G3MStudio.Tests;
@@ -31,8 +32,21 @@ public sealed class UpdateWindowTests
                 window.Confirmer = (_, _) => Task.FromResult(true);
                 await window.CheckForUpdatesAsync();
                 Assert.True(installed);
+
+                // A phone opens the apk in the browser: only Android may replace an app.
+                var opened = new List<string>();
+                window.UpdateRunner = null;
+                MainWindow.UrlOpener = url => { opened.Add(url); return true; };
+                AppCommands.PretendMobile = true;
+                await window.CheckForUpdatesAsync();
+                Assert.Equal(["https://example.invalid/x.zip"], opened);
             }
-            finally { window.Close(); }
+            finally
+            {
+                AppCommands.PretendMobile = false;
+                MainWindow.UrlOpener = _ => true;
+                window.Close();
+            }
         });
     }
 }

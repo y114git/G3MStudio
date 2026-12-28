@@ -3346,6 +3346,7 @@
     "title": "更新",
     "none": "G3MStudio {version} 已是最新版本。",
     "ask": "G3MStudio {version} 可用（你目前是 {current}）。要下載並重新啟動以安裝嗎？",
+    "askMobile": "G3MStudio {version} 可用（你目前是 {current}）。要在瀏覽器中下載嗎？下載完成後開啟檔案即可安裝。",
     "failed": "更新失敗：{reason}",
     "notWritable": "無法寫入程式資料夾；請把 G3MStudio 移到你自己的資料夾",
     "downloading": "正在下載 G3MStudio {version}...",

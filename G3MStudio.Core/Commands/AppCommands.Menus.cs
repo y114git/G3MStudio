@@ -70,14 +70,14 @@ public static partial class AppCommands
     /// <summary>The panels that can be shown again from View > Panels after they were closed. The key is the dock panel id.</summary>
     public static readonly string[] Panels = ["Explorer", "Search", "Inspector", "Problems", "Output", "Usages", "Reference", "History", "Git", "OpenEditors"];
 
-    /// <summary>True on phones and tablets, which cannot start other programs (the game, the updater, a file manager). Git and xdelta run inside the app there.</summary>
+    /// <summary>True on phones and tablets, which cannot start other programs (the game, a file manager). Git and xdelta run inside the app there.</summary>
     public static bool Mobile => PretendMobile || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS();
 
     // Per thread, so a test on the UI thread does not turn the tests running beside it into phones.
     [field: ThreadStatic] internal static bool PretendMobile { get; set; }
 
     /// <summary>The commands that only warn on <see cref="Mobile"/>: each starts another program.</summary>
-    public static readonly string[] DesktopOnly = ["run.game", "run.restart", "run.withRuntime", "run.stop", "run.migrateOptions", "help.checkUpdates", "help.openDataFolder", "help.openLogsFolder"];
+    public static readonly string[] DesktopOnly = ["run.game", "run.restart", "run.withRuntime", "run.stop", "run.migrateOptions", "help.openDataFolder", "help.openLogsFolder"];
 
     /// <summary>The first command of each group of the Code menu: a separator comes before it.</summary>
     private static readonly HashSet<string> CodeGroupStarts = ["code.parameterHints", "code.toggleComment", "code.toggleBookmark", "code.outline", "code.goToLine", "code.deleteLine"];

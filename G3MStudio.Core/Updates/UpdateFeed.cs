@@ -51,7 +51,7 @@ public readonly record struct SemVer(int Major, int Minor, int Patch, string Pre
     public static bool operator >=(SemVer a, SemVer b) => a.CompareTo(b) >= 0;
 }
 
-/// <summary>The zip a newer release offers for this system. Sha256 is the digest GitHub publishes for the asset.</summary>
+/// <summary>The zip (on Android the apk) a newer release offers for this system. Sha256 is the digest GitHub publishes for the asset.</summary>
 public sealed record UpdateOffer(SemVer Version, string AssetName, Uri Url, long Size, string Sha256);
 
 /// <summary>Reads the releases list of the owner's repository. DownloadPrefix keeps assets to that repository's releases.</summary>
@@ -60,7 +60,7 @@ public sealed class UpdateFeed(Uri releasesUrl, string downloadPrefix)
     public static UpdateFeed GitHub(string repository) =>
         new(new Uri($"https://api.github.com/repos/{repository}/releases"), $"https://github.com/{repository}/releases/download/");
 
-    public static string CurrentOs => OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : "Linux";
+    public static string CurrentOs => OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : OperatingSystem.IsAndroid() ? "Android" : "Linux";
 
     public static string CurrentArch => RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64";
 
@@ -74,7 +74,7 @@ public sealed class UpdateFeed(Uri releasesUrl, string downloadPrefix)
         return Pick(await response.Content.ReadAsStringAsync(cancellationToken), current, prerelease, os, arch);
     }
 
-    /// <summary>The highest eligible release above current that has a zip for os and arch with a SHA-256 digest; null when none (never a downgrade).</summary>
+    /// <summary>The highest eligible release above current that has a file for os and arch with a SHA-256 digest; null when none (never a downgrade).</summary>
     public UpdateOffer? Pick(string json, SemVer current, bool prerelease, string os, string arch)
     {
         UpdateOffer? best = null;
@@ -86,7 +86,7 @@ public sealed class UpdateFeed(Uri releasesUrl, string downloadPrefix)
             if (Flag(release, "draft") || Flag(release, "prerelease") && !prerelease) continue;
             if (Text(release, "tag_name") is not { } tag || !release.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array) throw BadFeed();
             if (!SemVer.TryParse(tag, out var version) || version <= current || best is not null && version <= best.Version) continue;
-            var name = $"G3MStudio-{os}-{arch}-{version}.zip";
+            var name = $"G3MStudio-{os}-{arch}-{version}.{(os == "Android" ? "apk" : "zip")}";
             foreach (var asset in assets.EnumerateArray())
             {
                 // An asset that lacks a field cannot be offered; it is skipped like one of another system.

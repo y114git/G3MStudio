@@ -1,4 +1,5 @@
 using System.Reflection;
+using G3MStudio.Core.Commands;
 using G3MStudio.Core.Notifications;
 using G3MStudio.Core.Updates;
 using G3MStudio.Localization;
@@ -49,7 +50,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            if (!await Confirm(Loc.Current["update.title"], Loc.Current.Format("update.ask", ("version", offer.Version), ("current", current)))) return;
+            if (!await Confirm(Loc.Current["update.title"], Loc.Current.Format(AppCommands.Mobile ? "update.askMobile" : "update.ask", ("version", offer.Version), ("current", current)))) return;
             await (UpdateRunner?.Invoke(offer) ?? InstallAsync(offer, http));
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UpdateException or IOException or System.Text.Json.JsonException)
@@ -61,6 +62,13 @@ public sealed partial class MainWindow
 
     private async Task InstallAsync(UpdateOffer offer, HttpClient http)
     {
+        // Only Android itself may replace an app: the browser downloads the apk and opens the installer.
+        if (AppCommands.Mobile)
+        {
+            if (!UrlOpener(offer.Url.AbsoluteUri)) Notify(NotificationLevel.Warning, Loc.Current.Format("help.noBrowser", ("url", offer.Url)));
+            return;
+        }
+
         var self = Environment.ProcessPath ?? throw new InvalidOperationException("The running program has no path.");
         if (Path.GetFileNameWithoutExtension(self).Equals("dotnet", StringComparison.OrdinalIgnoreCase)) throw new UpdateException(UpdateError.NotWritable, "G3MStudio runs through the dotnet host.", Path.GetDirectoryName(self)); // a run from source has no program folder to replace
         var (program, relaunch) = UpdateInstaller.Target(self);

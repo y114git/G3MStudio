@@ -3346,6 +3346,7 @@
     "title": "アップデート",
     "none": "G3MStudio {version} は最新バージョンです。",
     "ask": "G3MStudio {version} が利用できます (現在は {current})。ダウンロードして再起動し、インストールしますか？",
+    "askMobile": "G3MStudio {version} が利用できます (現在は {current})。ブラウザーでダウンロードしますか？完了したダウンロードを開くとインストールできます。",
     "failed": "アップデートに失敗しました: {reason}",
     "notWritable": "プログラムのフォルダーに書き込めません。G3MStudio を自分のフォルダーに移動してください",
     "downloading": "G3MStudio {version} をダウンロード中...",

@@ -3346,6 +3346,7 @@
     "title": "Update",
     "none": "G3MStudio {version} is the newest version.",
     "ask": "G3MStudio {version} is available (you have {current}). Download it and restart to install?",
+    "askMobile": "G3MStudio {version} is available (you have {current}). Download it in the browser? Open the finished download to install it.",
     "failed": "The update failed: {reason}",
     "notWritable": "the program folder cannot be written to; move G3MStudio to a folder you own",
     "downloading": "Downloading G3MStudio {version}...",
