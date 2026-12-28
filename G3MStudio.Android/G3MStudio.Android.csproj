@@ -55,6 +55,13 @@
     <EmbeddedResource Include="$(Core)Resources\gml-reference*.json" LogicalName="G3MStudio.Core.Resources.%(Filename)%(Extension)" Link="Core\Resources\%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 
+  <!-- Release needs trimming to compile the app ahead of time, but scripts may use any part of .NET: only the Android bindings are trimmed. -->
+  <Target Name="KeepNetForScripts" BeforeTargets="PrepareForILLink">
+    <ItemGroup>
+      <TrimmerRootAssembly Include="@(ManagedAssemblyToLink->'%(Filename)')" Condition="'%(Filename)' != 'Mono.Android'" RootMode="All" />
+    </ItemGroup>
+  </Target>
+
   <!-- MainWindow.axaml has Avalonia's Window as its root, which phones do not have: the copy compiled here roots it in the stand-in G3MStudio.Window of Mobile/Window.cs. -->
   <Target Name="MobileMainWindowXaml" BeforeTargets="PrepareForBuild">
     <PropertyGroup>
