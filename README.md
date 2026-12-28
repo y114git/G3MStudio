@@ -146,7 +146,7 @@ There is no installer. Unpack the zip into a folder you can write to (not `C:\Pr
 
 ### Android (beta)
 
-Phones and tablets with Android 8 or newer run G3MStudio as an app. Open `G3MStudio-Android-arm64-<version>.apk` on the device (`Android-x64` for an Intel or AMD processor) and allow installing from that source. The first start asks for access to all files, so Studio can open and save games and projects in their own folders. A game cannot be run from the editor there, and xdelta patches that use FGK compression are refused.
+64-bit phones and tablets with Android 8 or newer run G3MStudio as an app. Open `G3MStudio-Android-arm64-<version>.apk` on the device (`Android-x64` for an Intel or AMD processor) and allow installing from that source. The first start asks for access to all files, so Studio can open and save games and projects in their own folders. A game cannot be run from the editor there, and xdelta patches that use FGK compression are refused.
 
 See [Install](https://g3m.gitbook.io/g3m-wiki/g3mstudio/getting-started/install) and [First launch](https://g3m.gitbook.io/g3m-wiki/g3mstudio/getting-started/first-launch) in the wiki.
 

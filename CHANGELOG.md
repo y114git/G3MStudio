@@ -4,7 +4,7 @@
 
 ### Added
 
-- **G3MStudio for Android** (beta): an app for phones and tablets with Android 8 or newer, with the same editors, projects, Git panel, plugins, patches and scripts as on a computer. It works by touch, in portrait and landscape: one finger pans, two zoom, a long press opens the menu, and in portrait one panel shows at a time. **Help > Check for Updates** opens the download of the new version. Running the game, xdelta patches that use FGK compression and programs for a computer do not work there.
+- **G3MStudio for Android** (beta): an app for 64-bit phones and tablets with Android 8 or newer, with the same editors, projects, Git panel, plugins, patches and scripts as on a computer. It works by touch, in portrait and landscape: one finger pans, two zoom, a long press opens the menu, and in portrait one panel shows at a time. **Help > Check for Updates** opens the download of the new version. Running the game, xdelta patches that use FGK compression and programs for a computer do not work there.
 - UndertaleModTool projects: open a UTMT project and keep working on it, side by side with people who use UndertaleModTool, create a new one, or convert it to a G3MStudio project. A G3MStudio project can be converted to a UTMT project too. **Settings** has a choice for what happens when one is opened, which assets are written and when to warn about edits a UTMT project cannot store.
 - Android games: open an `.apk`, edit its data and save it as a signed package. **Settings** has your own signing key (`.p12`, `.jks`, `.pem` and others), a button that makes a new one, and a package name suffix, so the mod installs beside the original game.
 - Fonts export as a TrueType file or as a BMFont with its sheet.
