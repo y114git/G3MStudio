@@ -100,7 +100,7 @@
     <PackageReference Include="Dock.Avalonia" Version="12.2.0" />
     <PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="12.2.0" />
     <PackageReference Include="Dock.Model.Avalonia" Version="12.2.0" />
-    <PackageReference Include="Sentry" Version="7.1.0" />
+    <PackageReference Include="Sentry" Version="7.1.1" />
     <PackageReference Include="Silk.NET.OpenAL" Version="2.23.0" />
     <PackageReference Include="G3MLib" Version="$(G3MLibVersion)" />
     <PackageReference Include="LibGit2Sharp" Version="0.32.0" />
