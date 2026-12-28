@@ -28,7 +28,7 @@ public sealed class PluginsWindow : Window
         Width = 560;
         Height = 680;
         MinWidth = 420;
-        MinHeight = 520;
+        MinHeight = Core.Commands.AppCommands.Mobile ? 900 : 520; // on a phone the buttons take several rows, and the page scrolls
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         // A phone keeps the plugin folder private to the app, so only the install buttons can fill it there.
         _empty.Text = Core.Commands.AppCommands.Mobile ? Loc.Current["plugins.emptyMobile"] : Loc.Current.Format("plugins.empty", ("folder", host.Folder));
