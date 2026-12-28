@@ -3,9 +3,6 @@
     Builds against a G3MLib checkout instead of the package, to try a change before it is published:
     dotnet build G3MStudio.slnx -p:G3MLibProject=C:/path/to/G3MLib/G3MLib/G3MLib.csproj
   -->
-  <PropertyGroup Condition="'$(G3MLibProject)' != ''">
-    <DefineConstants>$(DefineConstants);G3MLIB_SOURCE</DefineConstants>
-  </PropertyGroup>
   <ItemGroup Condition="'$(G3MLibProject)' != ''">
     <PackageReference Remove="G3MLib" />
     <ProjectReference Include="$(G3MLibProject)" />
