@@ -1,5 +1,43 @@
 # Changelog
 
+## [1.3.0] - Unreleased
+
+### Added
+
+- **G3MStudio for Android** (beta): an app for phones and tablets with Android 8 or newer, with the same editors, projects, Git panel, plugins, patches and scripts as on a computer. It works by touch, in portrait and landscape: one finger pans, two zoom, a long press opens the menu, and in portrait one panel shows at a time. **Help > Check for Updates** opens the download of the new version. Running the game, xdelta patches that use FGK compression and programs for a computer do not work there.
+- UndertaleModTool projects: open a UTMT project and keep working on it, side by side with people who use UndertaleModTool, create a new one, or convert it to a G3MStudio project. A G3MStudio project can be converted to a UTMT project too. **Settings** has a choice for what happens when one is opened, which assets are written and when to warn about edits a UTMT project cannot store.
+- Android games: open an `.apk`, edit its data and save it as a signed package. **Settings** has your own signing key (`.p12`, `.jks`, `.pem` and others), a button that makes a new one, and a package name suffix, so the mod installs beside the original game.
+- Fonts export as a TrueType file or as a BMFont with its sheet.
+- **Expand All**: when nothing in the Explorer is left to fold, the Collapse All button unfolds every type, folder and collection.
+- Right-clicking a resource name in a string or a number in code offers to go to that resource.
+- Touch screens and pens: the canvases take touch gestures, a long press opens menus, hints speak of tapping, and pen pressure changes the brush size (**Settings** can turn it off).
+
+### Changed
+
+- Updated to G3MLib 1.2.0: compares no longer mark every sprite and sound as changed when the files next to a data file are missing, copied scripts and objects work in the game, and scripts can use `dynamic`.
+- Notifications show as cards with their level, scroll when they are long and are dismissed with a check mark.
+- **Find Dead Resources** calls nothing safe to delete in a game whose code cannot be read (YYC).
+- A compare of data files lists pictures and audio it could not read as not compared, and matches sounds by their audio.
+- The creation order of the first room lists every instance.
+- A long xdelta run stops at once when it is cancelled.
+- Every border follows the border width setting.
+- Updated Avalonia, NLayer and Sentry.
+
+### Fixed
+
+- Scripts made in Studio work when the game calls them: a new global script and the functions in it run instead of always returning 0, also from code that was written before the function. Copied and imported scripts keep functions of their own, and a deleted script leaves no function behind.
+- New data files work in GameMaker 2026 games with fonts and with assets placed on a layer. A file made by an older Studio is repaired when it is saved.
+- New rooms have the shape of the game's GameMaker version.
+- Files without code, strings or audio and files with empty places in their resource lists open and can be edited.
+- Studio waits for project files that another program holds, does not block programs that write to the project folder, and says when a file could not be deleted.
+- The free space check before a save looks at the drive that holds the file.
+- Saving, closing and the search index no longer hold up or break an edit made at the same time.
+- A missing audio device or audio library shows a message instead of stopping Studio.
+- Patched data keeps its file extension, and mod builds suggest a file name.
+- The hang report is no longer sent when the whole computer was asleep or stalled.
+- The bottom panel of a short window folds instead of covering the editor.
+- More texts are translated: font weights, size units, dock menus, plugin and save errors.
+
 ## [1.2.2] - 2026-12-11
 
 ### Added

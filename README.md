@@ -8,7 +8,7 @@
 
 <h1 align="center">G3MStudio</h1>
 <p align="center">
-  Cross-platform GameMaker data file editor for Windows, macOS, and Linux: sprites, sounds, objects, rooms, and GML code in one window.
+  Cross-platform GameMaker data file editor for Windows, macOS, Linux, and Android: sprites, sounds, objects, rooms, and GML code in one window.
 </p>
 
 <p align="center">
@@ -18,6 +18,7 @@
   <img src="https://img.shields.io/badge/.NET-10.0-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 10">
   <img src="https://img.shields.io/badge/Avalonia-12-8B44AC?style=for-the-badge" alt="Avalonia 12">
   <img src="https://img.shields.io/badge/Desktop-Windows%20%7C%20macOS%20%7C%20Linux-4B5563?style=for-the-badge" alt="Desktop platforms">
+  <img src="https://img.shields.io/badge/Mobile-Android%208%2B%20(beta)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 8 or newer, beta">
 </p>
 
 <p align="center">
@@ -72,8 +73,8 @@ G3MStudio changes game files. Work on a copy of your game and keep a backup of t
 - **One window for the whole file.** Explorer, tabs, Inspector, History, Git, Problems, Output and Usages dock where you want them, and layouts are saved. Every resource kind has its own editor.
 - **A real code editor.** GML highlighting, completion, hover cards, live code checks, Find Usages, Rename Symbol across the file, Go To, and Compare With Original.
 - **It is hard to lose work.** Every edit is journaled and can be undone, a crash is recovered on the next start, the data file gets backups before it is replaced, and projects have snapshots and a Git panel.
-- **It works with other modders.** Compare data files, merge patches, build mod packs and `.g3mpatch` files, and import UndertaleModTool projects.
-- **It runs everywhere.** Windows, Linux and macOS, each on x64 and arm64, as one portable file with no installer. The interface comes in seven languages.
+- **It works with other modders.** Compare data files, merge patches, build mod packs and `.g3mpatch` files, and work on UndertaleModTool projects together with people who use UndertaleModTool.
+- **It runs everywhere.** Windows, Linux and macOS, each on x64 and arm64, as one portable file with no installer, and Android phones and tablets as an app (beta). The interface comes in seven languages.
 - **It is built on G3MLib.** The same library as G3MTool reads, writes, decompiles and patches the data, with automated tests behind it (more than 3,400 in this repository).
 - **It updates itself on request.** Help > Check for Updates downloads the new zip, checks its SHA-256 digest, replaces the files and starts the new version. A failed update is rolled back.
 - **It respects your privacy.** Crash reports are anonymous, scrubbed of paths and names, and can be switched off.
@@ -118,7 +119,7 @@ G3MStudio changes game files. Work on a copy of your game and keep a backup of t
 | World | Edit rooms (layers, instances, tiles, views), objects and events, sequences, timelines, paths, particle systems, shaders, extensions and animation curves. |
 | Audio | Replace, import and export sounds, edit them in an audio editor, record a sound, generate a sound effect, manage audio groups. |
 | Projects | Work in workspaces and projects, save with backups, take snapshots, review history, recover after a crash, use the Git panel, merge outside changes. |
-| Mods | Build `.g3mpatch` files and mod packs, compare data files, copy resources to another data file, import UndertaleModTool projects. |
+| Mods | Build `.g3mpatch` files and mod packs, compare data files, copy resources to another data file, open, edit and convert UndertaleModTool projects, edit the data of an `.apk` and build it signed. |
 | Running | Run the game from the editor with run profiles, on Windows directly and on Linux and macOS through Proton or Wine. |
 | Everything else | Command palette and Go To, hex view and raw chunks, strings editor, included files, themes, shortcuts, plugins, seven languages. |
 
@@ -143,11 +144,15 @@ There is no installer. Unpack the zip into a folder you can write to (not `C:\Pr
 - **macOS:** Open `G3MStudio.app` once and close the warning with **Done**. Then open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. If macOS still refuses, paste one line into Terminal and press Enter: `xattr -dr com.apple.quarantine ~/Downloads/G3MStudio.app` for the app in Downloads, or `xattr -dr com.apple.quarantine /Applications/G3MStudio.app` for the app in Applications. For another folder, type `xattr -dr com.apple.quarantine ` with the space at the end and drag `G3MStudio.app` onto the Terminal window.
 - **Linux:** Run `chmod +x G3MStudio`. It needs `libfontconfig` and an X11 or Wayland session.
 
+### Android (beta)
+
+Phones and tablets with Android 8 or newer run G3MStudio as an app. Open `G3MStudio-Android-arm64-<version>.apk` on the device (`Android-x64` for an Intel or AMD processor) and allow installing from that source. The first start asks for access to all files, so Studio can open and save games and projects in their own folders. A game cannot be run from the editor there, and xdelta patches that use FGK compression are refused.
+
 See [Install](https://g3m.gitbook.io/g3m-wiki/g3mstudio/getting-started/install) and [First launch](https://g3m.gitbook.io/g3m-wiki/g3mstudio/getting-started/first-launch) in the wiki.
 
 ## Updating
 
-Choose **Help > Check for Updates...**. G3MStudio offers a newer stable release for your system, downloads the zip, checks it against the SHA-256 digest that GitHub publishes, and asks about unsaved edits before it restarts. A script then replaces the files and starts the new version; if anything fails, the old files are put back and the next start says so.
+Choose **Help > Check for Updates...**. G3MStudio offers a newer stable release for your system, downloads the zip, checks it against the SHA-256 digest that GitHub publishes, and asks about unsaved edits before it restarts. A script then replaces the files and starts the new version; if anything fails, the old files are put back and the next start says so. On Android the browser downloads the new `.apk`, and opening it updates the app and keeps its settings.
 
 Stable releases only are offered by default. Turn on **Settings > Files > Also offer pre-releases when checking for updates** to include pre-releases. A version lower than the one you run is never offered. Your settings live in the data folder, not next to the program, so an update never touches them. See [Updating](https://g3m.gitbook.io/g3m-wiki/g3mstudio/getting-started/updating).
 
@@ -161,7 +166,7 @@ Anonymous crash reports and usage statistics are on by default and can be switch
 | --- | --- |
 | [G3M](https://github.com/y114git/G3M) | Desktop mod manager for GameMaker games. |
 | [G3MTool](https://github.com/y114git/G3MTool) | GUI and command line tool for patching, merging and inspecting data files. |
-| [G3MLib](https://github.com/y114git/G3MLib) | The .NET library that reads, writes, decompiles and patches GameMaker data files. G3MStudio uses G3MLib 1.1.10. |
+| [G3MLib](https://github.com/y114git/G3MLib) | The .NET library that reads, writes, decompiles and patches GameMaker data files. G3MStudio uses G3MLib 1.2.0. |
 | [G3MWiki](https://g3m.gitbook.io/g3m-wiki) | Documentation for all of them. |
 
 ## Build From Source
@@ -174,7 +179,7 @@ dotnet run --project G3MStudio
 dotnet test G3MStudio.slnx
 ```
 
-Release zips come from the manual `Build and Release G3MStudio` workflow. It builds the six zips, starts each one as a smoke test, and can publish a release. The release tag is the version of the zips, for example `1.0.0`, which is what the updater looks for.
+Release zips come from the manual `Build and Release G3MStudio` workflow. It builds the six zips and the two Android packages, starts each zip as a smoke test, and can publish a release. The release tag is the version of the zips, for example `1.0.0`, which is what the updater looks for.
 
 ## Credits and Thanks
 
