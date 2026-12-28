@@ -65,14 +65,16 @@ public sealed class SpriteFramesTests(ITestOutputHelper output)
             window.Show();
             await view.Ready;
             var play = view.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().Single(b => b.Name == "SpritePlay");
+            var shown = new List<int>(); // Current alone may be back at the first frame at every look
+            view.FrameChosen += shown.Add;
             play.IsChecked = true;
-            for (var i = 0; i < 250 && view.Current == 0; i++)
+            for (var i = 0; i < 250 && !shown.Contains(1); i++)
             {
                 await Task.Delay(20);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             }
 
-            Assert.Equal(1, view.Current);
+            Assert.Contains(1, shown);
             play.IsChecked = false;
             var stopped = view.Current;
             await Task.Delay(100);
