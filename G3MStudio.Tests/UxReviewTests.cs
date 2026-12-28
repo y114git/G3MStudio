@@ -81,6 +81,32 @@ public sealed class UxReviewTests
     }
 
     [Fact]
+    public async Task ALongErrorCanBeReadToTheEndInTheMainWindow()
+    {
+        using var dir = new TempDir();
+        await HeadlessApp.Run(() =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                var message = string.Join('\n', Enumerable.Range(1, 120).Select(i => $"Error on line {i}"));
+                window.Notify(NotificationLevel.Error, message);
+                var host = Named<ToastHost>(window, "Toasts");
+                var text = host.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == message);
+                var scroll = text.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault();
+                Assert.True(scroll is not null, $"A {text.Bounds.Height} px error has no scrollbar in a {window.Bounds.Height} px window.");
+                Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+                Assert.True(scroll.Viewport.Height <= window.Bounds.Height);
+                scroll.ScrollToEnd();
+                window.UpdateLayout();
+                Assert.True(scroll.Offset.Y > 0);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public async Task EnterOpensTheSelectedProblem()
     {
         await HeadlessApp.Run(() =>
