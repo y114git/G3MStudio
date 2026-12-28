@@ -189,7 +189,7 @@ public sealed class FileCommandsTests
                 Dispatcher.UIThread.RunJobs();
                 var text = AboutWindow.VersionInfo();
                 Assert.StartsWith("G3MStudio ", text, StringComparison.Ordinal);
-                Assert.Contains("G3MLib 1.1", text, StringComparison.Ordinal);
+                Assert.Matches(@"\nG3MLib \d+\.\d+\.\d+\n", text);
                 Assert.Contains("GPL-3.0-only", text, StringComparison.Ordinal);
             }
             finally { window.Close(); }
