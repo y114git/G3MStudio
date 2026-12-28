@@ -4,7 +4,7 @@ G3MStudio is licensed under the GNU General Public License v3 (see LICENSE). It 
 
 | Library | License | Copyright |
 | --- | --- | --- |
-| Avalonia, Avalonia.Desktop, Avalonia.Themes.Fluent | MIT | Copyright 2013-2026 The AvaloniaUI Project |
+| Avalonia, Avalonia.Desktop, Avalonia.Android, Avalonia.Themes.Fluent | MIT | Copyright 2013-2026 The AvaloniaUI Project |
 | Avalonia.AvaloniaEdit | MIT | Copyright 2017-2026 The AvaloniaUI Project |
 | Dock.Avalonia and its parts | MIT | Copyright (c) Wieslaw Soltes 2026 |
 | Sentry | MIT | Sentry Team and Contributors |
@@ -17,8 +17,11 @@ G3MStudio is licensed under the GNU General Public License v3 (see LICENSE). It 
 | Silk.NET.OpenAL.Soft.Native (OpenAL Soft) | LGPL-2.0-or-later | Copyright (c) OpenAL Soft authors; linked dynamically as a separate native library, not modified; replace it by putting your own build (soft_oal.dll, libopenal.so or libopenal.dylib) next to the program; source at https://github.com/kcat/openal-soft, see docs/design/audio.md |
 | QuestPatcher.Zip, QuestPatcher.Axml | Zlib | Copyright 2021 Laurie |
 | BouncyCastle.Cryptography | MIT | Copyright (c) Legion of the Bouncy Castle Inc. 2000-2026 |
+| LibGit2Sharp (Android) | MIT | Copyright (c) LibGit2Sharp contributors |
+| libgit2 (Android) | GPL-2.0-only with a linking exception | Copyright (C) the libgit2 contributors; the app holds the full text and the licenses of its parts in assets/libgit2-COPYING.txt |
 | G3MLib | GPL-3.0-only | Copyright (c) y114git |
 | Microsoft.CodeAnalysis (Roslyn C# scripting, through G3MLib) | MIT | Copyright (c) .NET Foundation and Contributors |
+| VCDiff (through G3MLib, Android) | Apache-2.0 | Copyright (c) Metric, chyyran and the Snowflake Authors |
 | SharpZipLib (through G3MLib) | MIT | Copyright (c) 2000-2018 SharpZipLib Contributors |
 | Newtonsoft.Json (through G3MLib) | MIT | Copyright (c) 2007 James Newton-King |
 
@@ -47,7 +50,7 @@ acknowledgment in the product documentation would be appreciated but is not requ
 2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
-Apache License 2.0 (Magick.NET and ImageMagick)
+Apache License 2.0 (Magick.NET, ImageMagick and VCDiff)
 
 Licensed under the Apache License, Version 2.0 (the "License"); you may not use these files except in compliance with the License. You may obtain a copy of
 the License at http://www.apache.org/licenses/LICENSE-2.0. Unless required by applicable law or agreed to in writing, software distributed under the License

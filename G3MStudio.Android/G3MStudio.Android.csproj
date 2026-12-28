@@ -73,6 +73,18 @@
     </ItemGroup>
   </Target>
 
+  <ItemGroup Condition="'$(SentryDsn)' != ''">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SentryDsn</_Parameter1>
+      <_Parameter2>$(SentryDsn)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <AndroidAsset Include="..\LICENSE;..\THIRD-PARTY-NOTICES.txt" Link="Assets\%(Filename)%(Extension)" />
+    <AndroidAsset Include="obj\libgit2\COPYING" Link="Assets\libgit2-COPYING.txt" />
+  </ItemGroup>
+
   <!-- libgit2 for Mobile/Git.cs, from native/build-libgit2.sh (LibGit2Sharp has no Android build of it). -->
   <ItemGroup>
     <AndroidNativeLibrary Include="obj\libgit2\arm64-v8a\libgit2-5853918.so" Abi="arm64-v8a" Condition="'$(RuntimeIdentifier)' != 'android-x64'" />

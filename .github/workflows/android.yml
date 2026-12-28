@@ -20,6 +20,12 @@ on:
       - "global.json"
       - ".github/workflows/android.yml"
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        description: "Refuse to build without the signing key"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -52,17 +58,6 @@ jobs:
       - name: Install the Android workload
         run: dotnet workload install android
 
-      # Until a G3MLib release carries its Android build (which stands in for ImageMagick), it is built from source.
-      - uses: actions/checkout@v7
-        with:
-          repository: y114git/G3MLib
-          ref: android
-          path: G3MLib
-
-      # Outside the Studio folder, so the G3MLib build does not pick up Studio's Directory.Build files
-      - name: Move G3MLib next to the Studio folder
-        run: mv G3MLib ../G3MLib
-
       # LibGit2Sharp has no Android build of libgit2; the runner image has the NDK and cmake.
       - name: Build libgit2
         run: |
@@ -73,6 +68,7 @@ jobs:
       # so a new apk installs over the last one; without it each runner signs with a new debug key and phones refuse the update.
       - name: Build
         env:
+          SentryDsn: ${{ secrets.SENTRY_DSN }} # empty without the secret: no key is built in and crash reporting stays off
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
@@ -82,11 +78,17 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
             signing=(-p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$RUNNER_TEMP/release.keystore" "-p:AndroidSigningKeyAlias=$ANDROID_KEY_ALIAS" -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASS -p:AndroidSigningStorePass=env:ANDROID_STORE_PASS)
+          elif [ "${{ inputs.release }}" = "true" ]; then
+            echo "ERROR: a released apk needs the ANDROID_KEYSTORE_BASE64 secret"
+            exit 1
           fi
-          dotnet build G3MStudio.Android/G3MStudio.Android.csproj -c Release -p:RuntimeIdentifier=android-${{ matrix.abi }} -p:G3MLibProject=${{ github.workspace }}/../G3MLib/G3MLib/G3MLib.csproj "${signing[@]}"
+          project=G3MStudio.Android/G3MStudio.Android.csproj
+          dotnet build $project -c Release -p:RuntimeIdentifier=android-${{ matrix.abi }} "${signing[@]}"
+          version="$(dotnet msbuild $project -getProperty:Version -nologo -verbosity:quiet | xargs)"
+          cp G3MStudio.Android/bin/Release/net10.0-android/android-${{ matrix.abi }}/*-Signed.apk "G3MStudio-Android-${{ matrix.abi }}-$version.apk"
 
       - uses: actions/upload-artifact@v7
         with:
           name: G3MStudio-Android-${{ matrix.abi }}
-          path: G3MStudio.Android/bin/Release/net10.0-android/**/*.apk
+          path: G3MStudio-Android-*.apk
           if-no-files-found: error

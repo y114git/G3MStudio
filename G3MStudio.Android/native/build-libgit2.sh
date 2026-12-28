@@ -22,6 +22,8 @@ if [ ! -d "$WORK/libgit2-$COMMIT" ]; then
   rm -rf "$STAGE"
   trap - EXIT
 fi
+mkdir -p "$HERE/obj/libgit2"
+cp "$WORK/libgit2-$COMMIT/COPYING" "$HERE/obj/libgit2/"
 STRIP=$(ls "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip* | head -1)
 for ABI in arm64-v8a x86_64; do
   B="$WORK/build-$ABI"
