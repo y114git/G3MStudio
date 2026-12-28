@@ -312,14 +312,18 @@ public sealed class PluginHost
         Exception? error = null;
         if (fresh.State != PluginState.Failed)
         {
-            try
+            // The error is caught on the pool thread: a window that closes meanwhile never comes back here to look at a failed task.
+            (bytes, error) = await Task.Run<(byte[]?, Exception?)>(() =>
             {
-                bytes = await Task.Run(() => Compile(fresh));
-            }
-            catch (Exception e)
-            {
-                error = e;
-            }
+                try
+                {
+                    return (Compile(fresh), null);
+                }
+                catch (Exception e)
+                {
+                    return (null, e);
+                }
+            });
         }
 
         Stop(plugin);
