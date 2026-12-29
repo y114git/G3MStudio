@@ -25,6 +25,8 @@ public sealed class Fingerprinter(GameMakerData data, string? path = null, strin
     private readonly Dictionary<string, int?> _groupCounts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string?[]?> _groupHashes = new(StringComparer.Ordinal);
     private TextureWorker? _worker;
+    private readonly List<GameMakerEmbeddedTexture> _pages = []; // the pages the worker holds decoded, the last used at the end
+    private long _held;
     private Dictionary<string, Dictionary<string, string>>? _all;
 
     // The library's group of each Explorer type.
@@ -224,6 +226,7 @@ public sealed class Fingerprinter(GameMakerData data, string? path = null, strin
     private byte[] Pixels(GameMakerTexturePageItem item, string name)
     {
         _worker ??= new TextureWorker();
+        Keep(_worker, item.TexturePage);
         try
         {
             using var image = _worker.GetTextureFor(item, name);
@@ -236,6 +239,25 @@ public sealed class Fingerprinter(GameMakerData data, string? path = null, strin
             return System.Text.Encoding.UTF8.GetBytes("unreadable:" + name);
         }
     }
+
+    /// <summary>How many bytes of decoded pages stay at hand.</summary>
+    internal long PageBudget { get; init; } = Math.Min(512L << 20, GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / 8);
+
+    // The worker keeps each page it decodes, and all the pages of a big game do not fit in memory. Sprites jump between pages, so the recently used ones stay.
+    private void Keep(TextureWorker worker, GameMakerEmbeddedTexture? page)
+    {
+        if (page is null) return;
+        if (!_pages.Remove(page)) _held += Bytes(page);
+        _pages.Add(page);
+        while (_held > PageBudget && _pages.Count > 1)
+        {
+            _held -= Bytes(_pages[0]);
+            worker.Evict(_pages[0]);
+            _pages.RemoveAt(0);
+        }
+    }
+
+    private static long Bytes(GameMakerEmbeddedTexture page) => page.TextureData?.Image is { } image ? 4L * image.Width * image.Height : 0;
 
     /// <summary>Every instance of the room once; a layer lists the same objects as the room's own list.</summary>
     public static IEnumerable<GameMakerRoom.GameObject> InstancesOf(GameMakerRoom room) =>
