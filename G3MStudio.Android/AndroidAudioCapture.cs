@@ -9,19 +9,19 @@ using G3MStudio.Core.Audio;
 namespace G3MStudio;
 
 /// <summary>The device microphone through AudioRecord. Android has one input that it routes itself (built-in, headset or Bluetooth), so the list holds only the default.</summary>
-internal sealed class AndroidCaptureSource(Activity activity) : IAudioCaptureSource
+internal sealed class AndroidCaptureSource(Func<Activity?> shown) : IAudioCaptureSource
 {
     internal const int AskCode = 2;
     private static TaskCompletionSource? _answer;
 
-    private bool Allowed => ContextCompat.CheckSelfPermission(activity, Manifest.Permission.RecordAudio) == Permission.Granted;
+    private static bool Allowed => ContextCompat.CheckSelfPermission(global::Android.App.Application.Context, Manifest.Permission.RecordAudio) == Permission.Granted;
 
     /// <summary>Called by the activity when the user answered the microphone question.</summary>
     internal static void Answered() => _answer?.TrySetResult();
 
     public CaptureDevices List()
     {
-        if (!Allowed)
+        if (!Allowed && shown() is { } activity)
         {
             // Runs off the UI thread, so it can wait for the user's answer and list the microphone straight away.
             var answer = _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);

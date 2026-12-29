@@ -26,6 +26,12 @@ public sealed class MainActivity : AvaloniaMainActivity
         Mobile.Shell.Current?.Rescale();
     }
 
+    protected override void OnDestroy()
+    {
+        AndroidDevice.Release(this);
+        base.OnDestroy();
+    }
+
     public override void OnConfigurationChanged(global::Android.Content.Res.Configuration newConfig)
     {
         base.OnConfigurationChanged(newConfig);

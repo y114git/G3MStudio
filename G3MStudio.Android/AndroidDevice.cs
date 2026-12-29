@@ -16,24 +16,37 @@ internal static class AndroidDevice
     private const string Downloads = "com.android.providers.downloads.documents";
     private const string Media = "com.android.providers.media.documents";
 
+    private static readonly Owned<Activity> Shown = new();
+
+    // The callbacks are static and outlive the activity: none of them holds it.
     public static void Use(Activity activity)
     {
+        Shown.Take(activity);
         // Without all-files access a path cannot be opened: the pick then goes through a copy in the cache.
-        Mobile.Device.LocalPath = uri => uri.IsFile || HasFileAccess(activity) ? LocalPath(uri) : null;
-        Mobile.Device.HasFileAccess = () => HasFileAccess(activity);
-        Mobile.Device.RequestFileAccess = () => RequestFileAccess(activity);
-        MainWindow.LeaveApp = () => activity.MoveTaskToBack(true);
-        Mobile.Device.Orient = policy => activity.RequestedOrientation = policy switch
+        Mobile.Device.LocalPath = uri => uri.IsFile || HasFileAccess() ? LocalPath(uri) : null;
+        Mobile.Device.HasFileAccess = HasFileAccess;
+        Mobile.Device.RequestFileAccess = () =>
         {
-            OrientationPolicy.Portrait => ScreenOrientation.SensorPortrait,
-            OrientationPolicy.Auto => ScreenOrientation.FullUser, // follows the system rotation lock
-            _ => ScreenOrientation.SensorLandscape,
+            if (Shown.Current is { } shown) RequestFileAccess(shown);
         };
-        AudioCaptureDevices.Source = new AndroidCaptureSource(activity);
-        MainWindow.UrlOpener = target => OpenWeb(activity, target);
-        Mobile.Device.OpenAudio = path => View(activity, path, "audio/*");
-        MainWindow.PackageInstaller = path => View(activity, path, "application/vnd.android.package-archive");
+        MainWindow.LeaveApp = () => Shown.Current?.MoveTaskToBack(true);
+        Mobile.Device.Orient = policy =>
+        {
+            if (Shown.Current is not { } shown) return;
+            shown.RequestedOrientation = policy switch
+            {
+                OrientationPolicy.Portrait => ScreenOrientation.SensorPortrait,
+                OrientationPolicy.Auto => ScreenOrientation.FullUser, // follows the system rotation lock
+                _ => ScreenOrientation.SensorLandscape,
+            };
+        };
+        AudioCaptureDevices.Source = new AndroidCaptureSource(() => Shown.Current);
+        MainWindow.UrlOpener = target => Shown.Current is { } shown && OpenWeb(shown, target);
+        Mobile.Device.OpenAudio = path => Shown.Current is { } shown && View(shown, path, "audio/*");
+        MainWindow.PackageInstaller = path => Shown.Current is { } shown && View(shown, path, "application/vnd.android.package-archive");
     }
+
+    public static void Release(Activity activity) => Shown.Release(activity);
 
     // Hands a file of the cache to another app through the provider (see audio_paths.xml).
     private static bool View(Activity activity, string path, string type)
@@ -70,9 +83,9 @@ internal static class AndroidDevice
         }
     }
 
-    private static bool HasFileAccess(Activity activity) => OperatingSystem.IsAndroidVersionAtLeast(30)
+    private static bool HasFileAccess() => OperatingSystem.IsAndroidVersionAtLeast(30)
         ? global::Android.OS.Environment.IsExternalStorageManager
-        : ContextCompat.CheckSelfPermission(activity, Manifest.Permission.WriteExternalStorage) == Permission.Granted;
+        : ContextCompat.CheckSelfPermission(global::Android.App.Application.Context, Manifest.Permission.WriteExternalStorage) == Permission.Granted;
 
     private static void RequestFileAccess(Activity activity)
     {
