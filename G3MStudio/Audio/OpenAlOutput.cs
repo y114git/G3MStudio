@@ -204,15 +204,16 @@ internal sealed unsafe class OpenAlOutput : IAudioOutput
         return feeder.Wrap(feeder.Next);
     }
 
-    public void Load(PcmAudio clip)
+    public bool Load(PcmAudio clip)
     {
         lock (_gate)
         {
-            if (_disposed) return;
+            if (_disposed) return false;
             Halt();
             _clip = clip;
             _feeder = new PcmFeeder(clip) { Loop = Loop };
             _block = new short[(int)((long)clip.SampleRate * _bufferMs / 1000) * _feeder.Channels];
+            return true;
         }
     }
 

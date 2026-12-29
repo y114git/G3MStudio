@@ -147,11 +147,11 @@ internal sealed class AndroidAudioOutput : IAudioOutput
         return played;
     }
 
-    public void Load(PcmAudio clip)
+    public bool Load(PcmAudio clip)
     {
         lock (_gate)
         {
-            if (_disposed) return;
+            if (_disposed) return false;
             Halt();
             _feeder = new PcmFeeder(clip) { Loop = Loop };
             if (_track is null || _rate != clip.SampleRate || _channels != _feeder.Channels)
@@ -163,6 +163,7 @@ internal sealed class AndroidAudioOutput : IAudioOutput
             }
 
             _block = new short[Math.Max(1, (int)((long)_rate * _bufferMs / 4000)) * _channels]; // four blocks fill the buffer
+            return _track is not null;
         }
     }
 

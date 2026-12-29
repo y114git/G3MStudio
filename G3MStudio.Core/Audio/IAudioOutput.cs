@@ -23,7 +23,8 @@ public interface IAudioOutput : IDisposable
     /// <summary>At the end of the range, start again from its start. May change while playing.</summary>
     bool Loop { get; set; }
 
-    void Load(PcmAudio clip);
+    /// <summary>Takes the clip to play; false when the device cannot play its format. May be slow, and may run off the UI thread.</summary>
+    bool Load(PcmAudio clip);
 
     /// <summary>Plays the range from <paramref name="start"/> to <paramref name="end"/> seconds; an end at or before the start means the end of the clip. Stops what played before.</summary>
     void Play(double start, double end);

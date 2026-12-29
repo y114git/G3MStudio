@@ -297,6 +297,8 @@ public sealed partial class AudioTransport : StackPanel
         _ticker.Start();
     }
 
+    private static readonly SemaphoreSlim Loading = new(1, 1);
+
     private async Task<IAudioOutput?> StartAsync(double start, double end)
     {
         var clip = await Decoded();
@@ -326,9 +328,30 @@ public sealed partial class AudioTransport : StackPanel
             output.Ended += OnEnded;
         }
 
-        output.Load(clip);
-        (output.Volume, output.Loop) = (_volumePercent / 100, _loop.IsChecked == true);
-        output.Play(start, end);
+        // Loading can open a track for the format of the clip, so it runs off the UI thread; one at a time, so no other player loads over it before it starts.
+        await Loading.WaitAsync();
+        try
+        {
+            if (_closed || !ReferenceEquals(_output, output)) return null;
+            var loaded = await Task.Run(() => output.Load(clip));
+            if (_closed || !ReferenceEquals(_output, output)) return null;
+            if (!loaded)
+            {
+                AudioDevices.Release(this);
+                Unhook();
+                _output = null;
+                NoDevice?.Invoke();
+                return null;
+            }
+
+            (output.Volume, output.Loop) = (_volumePercent / 100, _loop.IsChecked == true);
+            output.Play(start, end);
+        }
+        finally
+        {
+            Loading.Release();
+        }
+
         _free = false;
         StartTicker();
         return output;

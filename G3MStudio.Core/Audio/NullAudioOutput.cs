@@ -20,10 +20,14 @@ public sealed class NullAudioOutput : IAudioOutput
 
     public event Action? Ended;
 
-    public void Load(PcmAudio clip)
+    /// <summary>False stands for a device that cannot play the format of a clip.</summary>
+    public bool CanLoad { get; set; } = true;
+
+    public bool Load(PcmAudio clip)
     {
         _length = clip.Seconds;
         Stop();
+        return CanLoad;
     }
 
     public void Play(double start, double end)

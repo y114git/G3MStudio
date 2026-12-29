@@ -335,6 +335,26 @@ public sealed class AudioPlaybackTests
     }
 
     [Fact]
+    public async Task AClipTheDeviceCannotPlayGoesToTheFallback()
+    {
+        await HeadlessApp.Run(async () =>
+        {
+            AudioDevices.Shutdown();
+            var output = UseNullDevice();
+            output.CanLoad = false;
+            var view = new SoundPlayerView(Sound(1), _ => true);
+            var told = 0;
+            view.Transport!.NoDevice += () => told++;
+
+            await view.Transport.PlayPauseAsync();
+
+            Assert.Equal(1, told);
+            Assert.False(view.Transport.IsPlaying);
+            Assert.False(output.IsActive);
+        });
+    }
+
+    [Fact]
     public async Task WithoutADeviceThePlayButtonFallsBackToTheSystemPlayer()
     {
         await HeadlessApp.Run(async () =>
