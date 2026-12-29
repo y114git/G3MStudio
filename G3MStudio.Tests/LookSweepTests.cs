@@ -92,6 +92,19 @@ public sealed class LookSweepTests
                 yield return $"{tag}: cut {Describe(control, full)}, shown {Round(rect)}";
         }
 
+        // An edge handle lies over no panel, control or text.
+        foreach (var handle in window.GetVisualDescendants().OfType<Button>().Where(b => settings is null && b.IsEffectivelyVisible && b.Classes.Contains("edgeHandle")))
+        {
+            var place = BoundsIn(handle, window);
+            foreach (var other in window.GetVisualDescendants().OfType<Control>().Where(c => c != handle && (c.Name == "DockHost" || c is TextBlock || IsInteractive(c))
+                         && c.IsEffectivelyVisible && !InToast(c) && !handle.IsVisualAncestorOf(c)))
+            {
+                var inter = place.Intersect(Shown(other, window));
+                if (inter.Width > 0.5 && inter.Height > 0.5)
+                    yield return $"{tag}: {handle.Name} {Round(place)} over {Describe(other, Shown(other, window))}";
+            }
+        }
+
         // Scroll bars must never lie over their ScrollContentPresenter.
         foreach (var scroll in window.GetVisualDescendants().OfType<ScrollViewer>().Where(s => s.IsEffectivelyVisible && !InsideFoldedOrBehindDrawer(s)))
         {
@@ -291,6 +304,39 @@ public sealed class LookSweepTests
 
         Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
         Assert.Equal(scroll.Viewport.Width, scroll.Extent.Width, 0.5);
+    });
+
+    [Fact]
+    public Task AGrownTouchAreaTakesOnlyWhatShows() => HeadlessApp.Run(async () =>
+    {
+        var above = new Button { Width = 30, Height = 30 };
+        var inView = new Button { Width = 30, Height = 30 };
+        var scroll = new ScrollViewer { Height = 100, Content = new StackPanel { Children = { above, new Border { Height = 200 }, inView, new Border { Height = 200 } } } };
+        var covered = new Button { Width = 30, Height = 30 };
+        var toast = new Border { Width = 60, Height = 60, Background = Avalonia.Media.Brushes.Black };
+        var bare = new Button { Width = 30, Height = 30 };
+        Canvas.SetTop(scroll, 100);
+        Canvas.SetLeft(covered, 150);
+        Canvas.SetTop(covered, 20);
+        Canvas.SetLeft(toast, 135);
+        Canvas.SetTop(toast, 5);
+        Canvas.SetLeft(bare, 150);
+        Canvas.SetTop(bare, 250);
+        var window = new Window { Width = 300, Height = 320, Content = new Canvas { Children = { scroll, covered, toast, bare } } };
+        window.Show();
+        await Settle(window);
+        scroll.Offset = new Vector(0, 230 - 35);
+        await Settle(window);
+        var shown = BoundsIn(inView, window);
+        var gone = BoundsIn(above, window);
+
+        // The button scrolled above the viewport lies over empty space, where nothing may be pressed.
+        Assert.True(gone.Bottom < 100);
+        Assert.Null(TouchHit.FindNearest(window, gone.Center));
+        Assert.Null(TouchHit.FindNearest(window, new Point(toast.Bounds.Center.X, 5 + 3)));
+        Assert.Same(bare, TouchHit.FindNearest(window, new Point(146, 265)));
+        Assert.Same(inView, TouchHit.FindNearest(window, new Point(shown.Right + 5, shown.Center.Y)));
+        window.Close();
     });
 
     [Fact]

@@ -87,6 +87,8 @@ public static class UiSizing
     /// <summary>The minimum touch target size in device-independent pixels, used to expand hit areas around compact controls without inflating how they draw.</summary>
     public const double MinTouchTarget = 44;
 
+    public const double EdgeGutter = 12;
+
     /// <summary>Squared distance from (<paramref name="x"/>, <paramref name="y"/>) to the rectangle, or null when the point lies outside the rectangle expanded to at least <see cref="MinTouchTarget"/> on each axis.</summary>
     public static double? TouchHitDistance(double x, double y, double left, double top, double width, double height)
     {
