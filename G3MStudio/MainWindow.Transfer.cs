@@ -442,7 +442,7 @@ public sealed partial class MainWindow
         {
             Notify(NotificationLevel.Info, Loc.Current["transfer.cancelledExport"]);
         }
-        catch (OutOfMemoryException)
+        catch (Exception e) when (OutOfMemory.Is(e))
         {
             NotifyOutOfMemory("memory.opExport");
         }

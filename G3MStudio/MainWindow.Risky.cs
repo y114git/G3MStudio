@@ -41,7 +41,7 @@ public partial class MainWindow
         }
     }
 
-    // Many editors call Workspace.Edit without a catch, and the lists the program keeps for itself are saved as the user works: a refusal for a locked resource or a full drive is shown here instead of ending the app.
+    // Many editors call Workspace.Edit without a catch, and the lists the program keeps for itself are saved as the user works: a refusal for a locked resource, a full drive or a full memory is shown here instead of ending the app.
     private void ReportLockedEdits()
     {
         void Report(object? sender, Avalonia.Threading.DispatcherUnhandledExceptionEventArgs e)
@@ -50,6 +50,13 @@ public partial class MainWindow
             {
                 e.Handled = true;
                 Notify(NotificationLevel.Error, Loc.Current["save.diskFull"]);
+                return;
+            }
+
+            if (OutOfMemory.Is(e.Exception))
+            {
+                e.Handled = true;
+                NotifyOutOfMemory("memory.opTask");
                 return;
             }
 

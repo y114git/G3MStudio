@@ -131,7 +131,7 @@ public sealed partial class MainWindow
         {
             outcome = "cancelled"; // The user (or a newer open) cancelled; nothing to report.
         }
-        catch (OutOfMemoryException)
+        catch (Exception e) when (OutOfMemory.Is(e))
         {
             outcome = "out-of-memory";
             NotifyOutOfMemory("memory.opOpen");
@@ -282,7 +282,7 @@ public sealed partial class MainWindow
             // Cancelled from the progress overlay: the file on disk is untouched and the edits stay in memory and in the journal.
             return false;
         }
-        catch (OutOfMemoryException)
+        catch (Exception e) when (OutOfMemory.Is(e))
         {
             // The edits stay in memory and in the journal; the user can save again after freeing memory.
             NotifyOutOfMemory("memory.opSave");

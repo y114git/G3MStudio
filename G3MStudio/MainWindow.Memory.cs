@@ -31,6 +31,14 @@ public sealed partial class MainWindow
         });
         _ = new LowMemoryNotice(Memory, Notifications, () => Loc.Current["memory.low"]);
         _search.IsLowMemory = () => Memory.IsLow;
+        // Parallel work fails once per worker: one message for them all.
+        void ranOut() => Dispatcher.UIThread.Post(() =>
+        {
+            var text = Loc.Current.Format("memory.failed", ("name", Loc.Current["memory.opTask"]));
+            if (Notifications.Active.All(n => n.Text != text)) NotifyOutOfMemory("memory.opTask");
+        });
+        UiTask.RanOutOfMemory += ranOut;
+        Closed += (_, _) => UiTask.RanOutOfMemory -= ranOut;
         Memory.LevelChanged += (_, _) => ShowMemory();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         timer.Tick += (_, _) =>

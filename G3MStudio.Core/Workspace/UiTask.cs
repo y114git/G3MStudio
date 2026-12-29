@@ -18,8 +18,18 @@ public static class UiTask
         }, area, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously | TaskContinuationOptions.NotOnRanToCompletion, TaskScheduler.Default);
     }
 
+    /// <summary>Background work nobody waits for ran out of memory: the window says so, since no one else will.</summary>
+    public static event Action? RanOutOfMemory;
+
     /// <summary>Test seam; the default reports.</summary>
-    internal static Action<Exception, string>? Observed { get; set; } = static (e, area) => FailureReport.Report(e, area);
+    internal static Action<Exception, string>? Observed { get; set; } = Report;
+
+    // Running out of memory is the computer being full, not a fault to report.
+    private static void Report(Exception e, string area)
+    {
+        if (OutOfMemory.Is(e)) RanOutOfMemory?.Invoke();
+        else FailureReport.Report(e, area);
+    }
 
     /// <summary>Runs the work on the pool; the result is observed like <see cref="Forget"/>.</summary>
     public static void Run(Func<CancellationToken, Task> work, CancellationToken cancel, string area = "task.background") => Task.Run(() => work(cancel), cancel).Forget(area);
@@ -32,7 +42,7 @@ public static class UiTask
         {
             e.SetObserved();
             foreach (var inner in e.Exception.Flatten().InnerExceptions)
-                if (inner is not OperationCanceledException) FailureReport.Report(inner, "task.unobserved");
+                if (inner is not OperationCanceledException) Report(inner, "task.unobserved");
         };
     }
 }

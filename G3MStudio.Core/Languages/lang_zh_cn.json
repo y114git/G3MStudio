@@ -1683,7 +1683,8 @@
     "opImport": "导入",
     "opFont": "替换字体",
     "opRecord": "录制",
-    "opRepack": "重新打包的规划"
+    "opRepack": "重新打包的规划",
+    "opTask": "上一步操作"
   },
   "git": {
     "noProject": "Git 跟踪项目文件夹。请为此数据文件启用项目以使用 Git。",
