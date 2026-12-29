@@ -39,11 +39,13 @@ public sealed partial class Workspace
     private async Task<SaveResult?> RefuseIfChangedOnDiskAsync(SavePipeline pipeline, bool interactive)
     {
         var accept = pipeline.OriginalChanged is { } check ? await check(Archive?.Outer ?? Path) : null;
-        if (!ChangedOnDisk && accept is null) return null;
+        var archived = Archive?.OutsideChange();
+        if (!ChangedOnDisk && accept is null && archived is null) return null;
         // A save nobody asked for (autosync) never opens a dialog: it is refused and the caller remembers the change.
         if (interactive && ConfirmOverwriteChanged is { } ask && await ask())
         {
             accept?.Invoke();
+            archived?.Invoke();
             return null;
         }
 

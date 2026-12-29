@@ -159,7 +159,7 @@ public sealed class ArchiveDocumentTests
     });
 
     [Fact]
-    public Task AChangedArchiveIsNotOverwritten() => HeadlessApp.Run(async () =>
+    public Task AChangedArchiveIsOverwrittenOnlyWhenTheUserSaysSo() => HeadlessApp.Run(async () =>
     {
         using var dir = new TempDir();
         var zip = dir.File("game.zip");
@@ -170,11 +170,21 @@ public sealed class ArchiveDocumentTests
         {
             await window.OpenAsync(zip);
             var workspace = window.Workspaces.Current!;
+            var pipeline = new SavePipeline(window.Workspaces.UserData);
             workspace.History.Execute(new RenameResourceCommand("objects", "obj_0", "obj_one"));
+            await using (var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Update, TestContext.Current.CancellationToken))
+                archive.CreateEntry("added.txt");
             File.SetLastWriteTimeUtc(zip, File.GetLastWriteTimeUtc(zip).AddMinutes(-1));
-            var result = await workspace.SaveAsync(new SavePipeline(window.Workspaces.UserData), cancellationToken: TestContext.Current.CancellationToken);
-            Assert.False(result.Saved);
+
+            var unattended = await workspace.SaveUnattendedAsync(pipeline, TestContext.Current.CancellationToken);
+            Assert.Equal(SaveFailure.ChangedOnDisk, unattended.Failure);
             Assert.True(workspace.IsDirty);
+
+            workspace.ConfirmOverwriteChanged = () => Task.FromResult(true);
+            Assert.True((await workspace.SaveAsync(pipeline, cancellationToken: TestContext.Current.CancellationToken)).Saved);
+            await using var saved = await ZipFile.OpenReadAsync(zip, TestContext.Current.CancellationToken);
+            Assert.NotNull(saved.GetEntry("added.txt"));
+            Assert.NotEqual(0, saved.GetEntry("data.win")!.Length);
         }
         finally
         {

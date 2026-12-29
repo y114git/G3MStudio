@@ -36,7 +36,7 @@ public sealed partial class MainWindow
     // Save As keeps the user's version in a copy; the original save is then not done either, so the answer is no for both.
     private async Task<bool> ConfirmOverwriteAsync(Workspace workspace)
     {
-        var name = Path.GetFileName(workspace.Path);
+        var name = Path.GetFileName(workspace.Archive?.Outer ?? workspace.Path);
         var choice = await (DiskChangedAsker?.Invoke(name) ?? new DiskChangedWindow(name).AskAsync(this));
         if (choice == DiskChangedChoice.SaveCopy) await PickAndSaveAsync(move: false);
         return choice == DiskChangedChoice.Overwrite;

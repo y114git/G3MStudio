@@ -3,12 +3,21 @@ using G3MStudio.Core.Localization;
 
 namespace G3MStudio.Core.Workspace;
 
-public sealed partial class ArchiveDocument(IDisposable files, string source, string outer, string local, DateTime stamp, Func<Task<string?>> signingKey) : IDisposable
+public sealed partial class ArchiveDocument(string folder, string source, string outer, string local, DateTime stamp, Func<Task<string?>> signingKey) : IDisposable
 {
+    private readonly string _folder = folder;
+    private bool _released;
     private DateTime _stamp = stamp;
     public string Outer { get; } = outer;
     public string Source { get; } = Path.GetFullPath(source);
     public string Local { get; } = local;
+
+    /// <summary>Null while the archive is as read or last written. Otherwise another program changed it, and the action accepts writing the entry into what it holds now.</summary>
+    internal Action? OutsideChange()
+    {
+        var found = File.GetLastWriteTimeUtc(Outer);
+        return found == _stamp || !File.Exists(Outer) ? null : () => _stamp = found;
+    }
 
     internal async Task<SaveResult> WriteAsync(SavePipeline pipeline, IReadOnlyList<SidecarWrite> sidecars, SaveResult result)
     {
@@ -41,6 +50,4 @@ public sealed partial class ArchiveDocument(IDisposable files, string source, st
             return result with { Saved = false, Failure = SaveFailure.WriteBack, Message = Localizer.Current.Format("app.pickWriteBackFailed", ("name", Path.GetFileName(Outer))) };
         }
     }
-
-    public void Dispose() => files.Dispose();
 }

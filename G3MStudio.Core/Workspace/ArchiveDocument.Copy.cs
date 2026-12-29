@@ -35,14 +35,7 @@ public sealed partial class ArchiveDocument
             Holders[folder] = Holders.GetValueOrDefault(folder) + 1;
         }
 
-        IDisposable? lease = new Lease(folder);
-        try
-        {
-            var document = new ArchiveDocument(lease, source, outer, local, stamp, signingKey);
-            lease = null;
-            return document;
-        }
-        finally { lease?.Dispose(); }
+        return new ArchiveDocument(folder, source, outer, local, stamp, signingKey);
     }
 
     // Folders that crashes left behind: a data file can be hundreds of megabytes.
@@ -63,26 +56,21 @@ public sealed partial class ArchiveDocument
         }
     }
 
-    private sealed class Lease(string folder) : IDisposable
+    public void Dispose()
     {
-        private bool _done;
-
-        public void Dispose()
+        lock (Holders)
         {
-            lock (Holders)
+            if (_released) return;
+            _released = true;
+            if (--Holders[_folder] > 0) return;
+            Holders.Remove(_folder);
+            try
             {
-                if (_done) return;
-                _done = true;
-                if (--Holders[folder] > 0) return;
-                Holders.Remove(folder);
-                try
-                {
-                    if (Directory.Exists(folder)) Directory.Delete(folder, true);
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-                {
-                    // the next open of this archive replaces it, or a later sweep takes it
-                }
+                if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // the next open of this archive replaces it, or a later sweep takes it
             }
         }
     }
