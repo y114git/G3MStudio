@@ -8,5 +8,5 @@ namespace G3MStudio;
 /// </summary>
 internal static class MobileStorage
 {
-    public static string? TryGetLocalPath(this IStorageItem item) => StorageProviderExtensions.TryGetLocalPath(item) ?? Mobile.Device.LocalPath(item.Path);
+    public static string? TryGetLocalPath(this IStorageItem item) => PickedPaths.Of(item, () => StorageProviderExtensions.TryGetLocalPath(item) ?? Mobile.Device.LocalPath(item.Path));
 }

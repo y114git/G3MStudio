@@ -43,6 +43,12 @@ internal static class Pick
     }
 #endif
 
+    // Finding the paths can wait for another app, so it happens off the UI thread; what follows reads them from PickedPaths.
+    private static Task FindPathsAsync(IReadOnlyList<IStorageItem> items) => Task.Run(() =>
+    {
+        foreach (var item in items) _ = item.TryGetLocalPath();
+    });
+
     // A phone picker can hand over a file of a cloud or app storage that has no path; every caller then stops, so one message here says why.
     private static void Check(IEnumerable<IStorageItem> items)
     {
@@ -60,6 +66,7 @@ internal static class Pick
         options.FileTypeFilter = null;
 #endif
         var files = await storage.OpenFilePickerAsync(options);
+        await FindPathsAsync(files);
         if (files.Count > 0) _last?.Remember(files[0].TryGetLocalPath());
 #if MOBILE
         files = await LocalAsync(storage, files, read: true);
@@ -72,6 +79,7 @@ internal static class Pick
     {
         options.SuggestedStartLocation ??= await StartAsync(storage);
         var file = await storage.SaveFilePickerAsync(options);
+        if (file is not null) await FindPathsAsync([file]);
         if (file is not null) _last?.Remember(file.TryGetLocalPath());
 #if MOBILE
         if (file is not null) file = (await LocalAsync(storage, [file], read: false))[0];
@@ -90,6 +98,7 @@ internal static class Pick
     {
         options.SuggestedStartLocation ??= await StartAsync(storage);
         var folders = await storage.OpenFolderPickerAsync(options);
+        await FindPathsAsync(folders);
         Check(folders);
         if (folders.Count > 0) _last?.Remember(folders[0].TryGetLocalPath());
         return folders;
