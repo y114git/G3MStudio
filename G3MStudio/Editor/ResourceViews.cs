@@ -97,12 +97,12 @@ public sealed class TextureItemView : DockPanel
         Children.Add(_scroll);
         _image.PointerPressed += (_, e) =>
         {
-            if (_image.Source is null || !e.GetCurrentPoint(_image).Properties.IsLeftButtonPressed) return;
+            if (_drag is not null || _image.Source is null || !e.GetCurrentPoint(_image).Properties.IsLeftButtonPressed) return;
             var at = e.GetPosition(_image);
             if (BeginMarkDrag((int)(at.X / Zoom), (int)(at.Y / Zoom), at))
             {
-                e.Pointer.Capture(_image);
-                _scroll.Focus();
+                _image.Focusable = true;
+                _image.CaptureDrag(e.Pointer);
                 return;
             }
 
@@ -111,13 +111,13 @@ public sealed class TextureItemView : DockPanel
         _image.PointerMoved += (_, e) => DragMark(e.GetPosition(_image));
         _image.PointerReleased += (_, e) =>
         {
-            if (_drag is null) return;
+            if (_drag is null || e.InitialPressMouseButton != Avalonia.Input.MouseButton.Left) return;
             EndMarkDrag(); // before the release of the capture, which would cancel the drag
             e.Pointer.Capture(null);
         };
         _image.PointerCaptureLost += (_, _) => CancelMarkDrag();
         _scroll.Focusable = true;
-        _scroll.KeyDown += (_, e) => e.Handled = NudgeMark(e.Key, e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift));
+        _scroll.KeyDown += (_, e) => e.Handled = _drag is null && NudgeMark(e.Key, e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift));
         Ready = ShowAsync(item, textures);
         if (history is null) return;
         var shown = item?.TexturePage?.TextureData?.Image;
@@ -257,7 +257,7 @@ public sealed class TextureItemView : DockPanel
         overlay.IsHitTestVisible = false;
         overlay.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
         overlay.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top;
-        _grid.Children.Add(overlay);
+        _grid.Children.Insert(_grid.Children.IndexOf(_box), overlay);
         ApplyZoom();
     }
 
@@ -309,6 +309,7 @@ public sealed class TextureItemView : DockPanel
         }
 
         _frame = FrameOf(item);
+        IsVisible = true;
         _image.Source = bitmap;
         if (DisplayAs is not null && _image.Source is { } plain) _image.Source = DisplayAs(plain);
         _caption.Text = $"{item.SourceWidth} x {item.SourceHeight}";

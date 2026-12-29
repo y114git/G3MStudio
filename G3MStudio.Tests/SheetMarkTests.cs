@@ -1,4 +1,8 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using G3MStudio.Editor;
 using G3MStudio.Rooms;
 
@@ -6,6 +10,40 @@ namespace G3MStudio.Tests;
 
 public sealed class SheetMarkTests
 {
+    [Fact]
+    public async Task EscapeCancelsAMovedGlyphBeforeTheButtonIsReleased()
+    {
+        var (workspace, sprite, dir) = await AutoRefreshTests.OpenAsync();
+        using var folder = dir;
+        using var opened = workspace;
+        await HeadlessApp.Run(async () =>
+        {
+            using var textures = new TextureBitmaps();
+            var sheet = new TextureItemView(sprite.Textures[0].Texture, textures) { MarkEditable = true };
+            var window = new Window { Content = sheet, Width = 500, Height = 400 };
+            window.Show();
+            try
+            {
+                await sheet.Ready;
+                sheet.Highlight((1, 1, 10, 10));
+                window.UpdateLayout();
+                var seen = new List<(int X, int Y, int W, int H)>();
+                sheet.MarkEdited += seen.Add;
+                var picture = sheet.GetVisualDescendants().OfType<Image>().Single(i => i.Source == sheet.Picture);
+                var start = picture.TranslatePoint(new Point(3 * sheet.Zoom, 3 * sheet.Zoom), window)!.Value;
+                var end = start + new Vector(3 * sheet.Zoom, 0);
+                window.MouseDown(start, MouseButton.Left);
+                window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                window.MouseUp(end, MouseButton.Left);
+                Assert.Empty(seen);
+                Assert.True(sheet.NudgeMark(Key.Right, false));
+                Assert.Equal((2, 1, 10, 10), Assert.Single(seen));
+            }
+            finally { window.Close(); }
+        });
+    }
+
     [Fact]
     public async Task ArrowKeysMoveTheOutlineAndShiftResizesItWithOneReportPerKey()
     {

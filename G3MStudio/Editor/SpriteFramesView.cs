@@ -104,6 +104,8 @@ public sealed partial class SpriteFramesView : ScrollViewer
             foreach (var item in row.Children) item.VerticalAlignment = VerticalAlignment.Center;
         _dropMark.Bind(Shape.FillProperty, this.GetResourceObservable("Text.Accent"));
         var strip = new Grid { Children = { _strip, _dropMark } };
+        _strip.Focusable = true; // Escape reaches a frame drag
+        KeyboardNavigation.SetIsTabStop(_strip, false);
         _strip.PointerPressed += OnStripPressed;
         _strip.PointerMoved += OnStripMoved;
         _strip.PointerReleased += OnStripReleased;
@@ -279,7 +281,7 @@ public sealed partial class SpriteFramesView : ScrollViewer
         if (inSelection) (SelectedFrame, _anchor) = (index, index);
         else Select(index, e.KeyModifiers);
         _drag = (index, point.Position, false, inSelection);
-        e.Pointer.Capture(_strip);
+        _strip.CaptureDrag(e.Pointer);
         e.Handled = true;
     }
 

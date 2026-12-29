@@ -183,11 +183,13 @@ public sealed class SequenceGraphView : DockPanel
         private const double Pad = 36;
         private readonly SequenceGraphView _owner;
         private bool _dragging;
+        private GraphPoint? _preview;
         private Point _start;
 
         public GraphSurface(SequenceGraphView owner)
         {
             _owner = owner;
+            Focusable = owner._workspace is not null;
             Height = 240;
             MinWidth = 300;
         }
@@ -208,6 +210,7 @@ public sealed class SequenceGraphView : DockPanel
             var points = _owner.CurrentPoints;
             if (points.Count == 0) return;
             var range = Range(points);
+            if (_preview is { } preview && points.FindIndex(p => p.Index == preview.Index) is var index && index >= 0) points[index] = preview;
             var line = new Pen(G3MStudio.Theme.CanvasTheme.Line, 2);
             var ordered = points.OrderBy(p => p.Key).ToList();
             for (var i = 1; i < ordered.Count; i++) context.DrawLine(line, Map(ordered[i - 1], range), Map(ordered[i], range));
@@ -224,28 +227,47 @@ public sealed class SequenceGraphView : DockPanel
 
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
+            if (_dragging || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
             _start = e.GetPosition(this);
             _owner.Selected = Hit(_start);
             _dragging = _owner.Selected >= 0 && _owner._workspace is not null;
-            if (_dragging) e.Pointer.Capture(this);
+            if (_dragging) this.CaptureDrag(e.Pointer);
             _owner.Refresh();
+        }
+
+        protected override void OnPointerMoved(PointerEventArgs e)
+        {
+            if (!_dragging) return;
+            _preview = Target(e.GetPosition(this));
+            InvalidateVisual();
+        }
+
+        protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+        {
+            base.OnPointerCaptureLost(e);
+            (_dragging, _preview) = (false, null);
+            InvalidateVisual();
         }
 
         protected override void OnPointerReleased(PointerReleasedEventArgs e)
         {
-            if (!_dragging) return;
-            _dragging = false;
+            if (!_dragging || e.InitialPressMouseButton != MouseButton.Left) return;
+            var target = Target(e.GetPosition(this));
             e.Pointer.Capture(null);
-            if (Math.Abs(e.GetPosition(this).X - _start.X) < 3 && Math.Abs(e.GetPosition(this).Y - _start.Y) < 3) return; // a click only selects
+            if (target is { } point) _owner.Commit(point.Index, point.Key, point.Value);
+        }
+
+        private GraphPoint? Target(Point at)
+        {
+            if (Math.Abs(at.X - _start.X) < 3 && Math.Abs(at.Y - _start.Y) < 3) return null; // a click only selects
             var points = _owner.CurrentPoints;
-            if (points.FirstOrDefault(p => p.Index == _owner.Selected) is not { } picked) return;
+            if (points.FirstOrDefault(p => p.Index == _owner.Selected) is not { } picked) return null;
             var (minX, maxX, minY, maxY) = Range(points);
-            var at = e.GetPosition(this);
             var width = Math.Max(1, Bounds.Width - (2 * Pad));
             var height = Math.Max(1, Bounds.Height - (2 * Pad));
             var key = (float)Math.Max(0, Math.Round(minX + ((at.X - Pad) / width * (maxX - minX))));
             var value = (float)(minY + ((Bounds.Height - Pad - at.Y) / height * (maxY - minY)));
-            _owner.Commit(picked.Index, key, (float)Math.Round(value, 3));
+            return new GraphPoint(picked.Index, ClampKey(points, picked.Index, key), (float)Math.Round(value, 3));
         }
     }
 }

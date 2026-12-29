@@ -140,7 +140,7 @@ public sealed class WaveformView : Control
     {
         base.OnPointerPressed(e);
         var point = e.GetCurrentPoint(this);
-        if (!point.Properties.IsLeftButtonPressed || Bounds.Width <= 0) return;
+        if (_pressed || !point.Properties.IsLeftButtonPressed || Bounds.Width <= 0) return;
         Focus();
         e.Handled = true;
         if (e.ClickCount > 1)
@@ -202,7 +202,8 @@ public sealed class WaveformView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        var click = _pressed && !_dragging;
+        if (!_pressed || e.InitialPressMouseButton != MouseButton.Left) return;
+        var click = !_dragging;
         _pressed = _dragging = _moving = false;
         if (e.Pointer.Captured == this) e.Pointer.Capture(null);
         if (click && Bounds.Width > 0) SeekRequested?.Invoke(Math.Clamp(FractionAt(e.GetPosition(this).X), 0, 1));

@@ -33,8 +33,10 @@ public sealed class RoomCameraDragTests
         });
     }
 
-    [Fact]
-    public async Task LosingTheCaptureMidDragPutsTheCameraBackAndRaisesNothing()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancellingMidDragPutsTheCameraBackAndRaisesNothing(bool escape)
     {
         await HeadlessApp.Run(() =>
         {
@@ -47,7 +49,8 @@ public sealed class RoomCameraDragTests
             window.MouseDown(new Point(200, 100), MouseButton.Left);
             window.MouseMove(new Point(260, 160));
             Assert.NotEqual(new Rect(100, 100, 200, 100), view.Views[0]);
-            view.RaiseEvent(new PointerCaptureLostEventArgs(view, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true)));
+            if (escape) window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+            else view.RaiseEvent(new PointerCaptureLostEventArgs(view, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true)));
             Assert.Equal(new Rect(100, 100, 200, 100), view.Views[0]);
             window.MouseUp(new Point(260, 160), MouseButton.Left);
             Assert.Empty(seen);

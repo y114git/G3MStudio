@@ -134,6 +134,7 @@ public sealed class PathView : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        if (_dragTo is not null || _panFrom is not null) return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             if (SheetNav.IsPan(e) || e.GetCurrentPoint(this).Properties.IsRightButtonPressed) _panFrom = e.GetPosition(this);
@@ -167,7 +168,7 @@ public sealed class PathView : Control
             _dragIndex = hit;
             _frame = Frame();
             _dragTo = _dragFrom = ToPath(at);
-            e.Pointer.Capture(this);
+            this.CaptureDrag(e.Pointer);
         }
 
         InvalidateVisual();
@@ -208,7 +209,7 @@ public sealed class PathView : Control
             return;
         }
 
-        if (_dragTo is not { } to || _workspace is null) return;
+        if (_dragTo is not { } to || e.InitialPressMouseButton != MouseButton.Left || _workspace is null) return;
         e.Pointer.Capture(null);
         (_dragTo, _frame) = (null, null);
         var index = _dragIndex;

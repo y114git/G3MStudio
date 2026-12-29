@@ -167,6 +167,7 @@ public sealed partial class RoomView
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
+        if (_panFrom is null && e.InitialPressMouseButton != MouseButton.Left) return;
         if (_cameraDrag is not null)
         {
             EndCameraDrag();

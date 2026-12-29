@@ -32,6 +32,11 @@ public sealed class CurveGraph : Control
         Name = "CurveGraph";
         Height = 280;
         Focusable = workspace is not null;
+        PointerCaptureLost += (_, _) =>
+        {
+            _grab = Grab.None;
+            InvalidateVisual();
+        };
     }
 
     public int Channel { get; set { field = value; Selected = -1; InvalidateVisual(); } }
@@ -97,7 +102,7 @@ public sealed class CurveGraph : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (_workspace is null || Current is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        if (_grab != Grab.None || _workspace is null || Current is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         Focus();
         var at = e.GetPosition(this);
         var (grab, hit) = Hit(at);
@@ -110,7 +115,7 @@ public sealed class CurveGraph : Control
         else
         {
             (_grab, Selected, _to, _start) = (grab, hit, at, at);
-            e.Pointer.Capture(this);
+            this.CaptureDrag(e.Pointer);
         }
 
         e.Handled = true;
@@ -127,7 +132,7 @@ public sealed class CurveGraph : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_grab == Grab.None || _workspace is null || Current is null || Selected < 0 || Selected >= Current.Points.Count) return;
+        if (_grab == Grab.None || e.InitialPressMouseButton != MouseButton.Left || _workspace is null || Current is null || Selected < 0 || Selected >= Current.Points.Count) return;
         var (grab, point, target) = (_grab, Current.Points[Selected], ToCurve(e.GetPosition(this)));
         _grab = Grab.None;
         e.Pointer.Capture(null);

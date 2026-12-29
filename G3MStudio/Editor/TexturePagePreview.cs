@@ -169,6 +169,8 @@ public sealed class TexturePagePreview : Border
         var stack = new Grid { Children = { _chequer, _image, _hover, _pick } }; // a transparent or tiny page still shows where its pixels are
         if (items is null) return stack;
         (int X, int Y)? from = null;
+        var before = Area;
+        stack.Focusable = true;
         GameMakerTexturePageItem? pressed = null;
         (int X, int Y) PixelAt(PointerEventArgs e)
         {
@@ -186,11 +188,12 @@ public sealed class TexturePagePreview : Border
 
         stack.PointerPressed += (_, e) =>
         {
-            if (_panning || !e.GetCurrentPoint(stack).Properties.IsLeftButtonPressed) return;
+            if (_panning || from is not null || !e.GetCurrentPoint(stack).Properties.IsLeftButtonPressed) return;
             if (e.KeyModifiers.HasFlag(KeyModifiers.Shift))
             {
+                before = Area;
                 from = PixelAt(e);
-                e.Pointer.Capture(stack);
+                stack.CaptureDrag(e.Pointer);
                 Drag(e);
             }
             else if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && _hovered is { } item) SetArea((item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight));
@@ -198,6 +201,7 @@ public sealed class TexturePagePreview : Border
         };
         stack.PointerReleased += (_, e) =>
         {
+            if (e.InitialPressMouseButton != MouseButton.Left) return;
             if (from is not null)
             {
                 from = null;
@@ -209,7 +213,12 @@ public sealed class TexturePagePreview : Border
             if (pressed is { } item && ReferenceEquals(item, _hovered) && at.X >= 0 && at.Y >= 0) OpenRequested?.Invoke(item);
             pressed = null;
         };
-        stack.PointerCaptureLost += (_, _) => from = null; // a lost capture must not leave the area drag on
+        stack.PointerCaptureLost += (_, _) =>
+        {
+            if (from is not null) SetArea(before);
+            from = null; // a lost capture must not leave the area drag on
+            pressed = null;
+        };
         stack.PointerMoved += (_, e) =>
         {
             if (from is not null)

@@ -93,7 +93,8 @@ public sealed partial class RoomView
     /// <summary>Esc during a drag puts everything back where the drag started; true when there was a drag to cancel.</summary>
     private bool CancelDrag()
     {
-        if (_handle == Handle.None && !_moving) return false;
+        if (_handle == Handle.None && !_moving && _cameraDrag is null && _stroke is null && _paintSource is null && _marquee is null) return false;
+        CancelCameraDrag();
         DropGestures();
         return true;
     }

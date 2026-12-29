@@ -34,6 +34,12 @@ public sealed partial class SequenceTimelineView : Control
         Build();
         ClipToBounds = true;
         if (workspace is null) return;
+        Focusable = true;
+        PointerCaptureLost += (_, _) =>
+        {
+            _drag = null;
+            InvalidateVisual();
+        };
         AttachedToVisualTree += (_, _) => workspace.History.Changed += Refresh;
         DetachedFromVisualTree += (_, _) => workspace.History.Changed -= Refresh;
     }
@@ -143,6 +149,7 @@ public sealed partial class SequenceTimelineView : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        if (_drag is not null) return;
         if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
         {
             ShowMenu(e.GetPosition(this));
@@ -161,7 +168,7 @@ public sealed partial class SequenceTimelineView : Control
         if (HitTest(at) is not var (row, frame)) return;
         _pressedAt = at.X;
         _drag = (row, frame, 0);
-        e.Pointer.Capture(this);
+        this.CaptureDrag(e.Pointer);
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
@@ -180,7 +187,7 @@ public sealed partial class SequenceTimelineView : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (_drag is not { } drag) return;
+        if (_drag is not { } drag || e.InitialPressMouseButton != MouseButton.Left) return;
         _drag = null;
         e.Pointer.Capture(null);
         _ = Move(drag.Row, drag.Frame, SnappedDelta(drag.Row, drag.Frame, drag.Offset / Scale));
@@ -216,7 +223,7 @@ public sealed partial class SequenceTimelineView : Control
             foreach (var frame in row.Frames)
             {
                 // The bar being dragged follows the pointer, snapped to whole frames; the edit is made on release.
-                var shift = _drag is { } drag && drag.Row == i && drag.Frame == frame.Index ? Math.Round(drag.Offset / scale) * scale : 0;
+                var shift = _drag is { } drag && drag.Row == i && drag.Frame == frame.Index ? SnappedDelta(i, frame.Index, drag.Offset / scale) * scale : 0;
                 var left = Math.Max(LabelWidth, LabelWidth + (frame.Key * scale) + shift);
                 context.DrawRectangle(new SolidColorBrush(((ISolidColorBrush)accent).Color, 0.45), new Pen(accent, 1), new Rect(left, top + 4, Math.Max(4, frame.Length * scale), RowHeight - 8), 2, 2);
             }

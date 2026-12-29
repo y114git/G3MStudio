@@ -1,10 +1,11 @@
 using System.Globalization;
 using Avalonia;
-using G3MStudio.Theme;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Media;
 using Avalonia.Layout;
+using Avalonia.Media;
+using G3MStudio.Editor;
+using G3MStudio.Theme;
 
 namespace G3MStudio.Rooms;
 
@@ -63,8 +64,17 @@ public sealed class RoomRuler : Control
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
+        if (_dragging is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         _dragging = Along(e);
-        e.Pointer.Capture(this);
+        Focusable = true; // Escape reaches the drag
+        this.CaptureDrag(e.Pointer);
+    }
+
+    protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+    {
+        base.OnPointerCaptureLost(e);
+        _dragging = null;
+        _view.PreviewGuide(_orientation == Orientation.Horizontal, null);
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
@@ -76,17 +86,15 @@ public sealed class RoomRuler : Control
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
-        if (_dragging is not null)
-        {
-            // A drag from the top ruler makes a horizontal line (a y position), so the position comes from the other axis.
-            var position = _orientation == Orientation.Horizontal ? _view.ToRoom(e.GetPosition(_view)).Y : _view.ToRoom(e.GetPosition(_view)).X;
-            var inside = _orientation == Orientation.Horizontal ? e.GetPosition(_view).Y > 0 : e.GetPosition(_view).X > 0;
-            _view.PreviewGuide(_orientation == Orientation.Horizontal, null);
-            if (inside) _view.AddGuide(_orientation == Orientation.Horizontal, position);
-        }
-
+        if (_dragging is null || e.InitialPressMouseButton != MouseButton.Left) return;
+        // A drag from the top ruler makes a horizontal line (a y position), so the position comes from the other axis.
+        var position = Along(e);
+        var inside = _orientation == Orientation.Horizontal ? e.GetPosition(_view).Y > 0 : e.GetPosition(_view).X > 0;
+        _view.PreviewGuide(_orientation == Orientation.Horizontal, null);
+        if (inside) _view.AddGuide(_orientation == Orientation.Horizontal, position);
         _dragging = null;
         e.Pointer.Capture(null);
+        _view.Focus(); // back to the room, whose keys the ruler does not have
     }
 
     private double Along(PointerEventArgs e) => _orientation == Orientation.Horizontal ? _view.ToRoom(e.GetPosition(_view)).Y : _view.ToRoom(e.GetPosition(_view)).X;
