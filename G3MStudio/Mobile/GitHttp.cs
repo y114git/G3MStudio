@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
+using G3MStudio.Core.Projects;
 using LibGit2Sharp;
 
 namespace G3MStudio.Mobile;
@@ -30,25 +31,17 @@ internal sealed class GitHttp : RpcSmartSubtransport
     internal static TimeSpan ReadTimeout { get; set; } = TimeSpan.FromMinutes(5);
 
     private Uri? _baseUri;
+    private Uri? _remote; // the address before any redirect: the only one a password goes to
     private AuthenticationHeaderValue? _auth;
-    private string? _authHost;
 
     protected override SmartSubtransportStream Action(string url, GitSmartSubtransportAction action)
     {
         LastError.Value = null;
 
         var incoming = ParseBase(url, out var auth);
-        if (_baseUri is null)
-        {
-            _baseUri = incoming;
-            _auth = auth;
-            _authHost = auth is not null ? incoming.Host : null;
-        }
-        else if (auth is not null && _auth is null)
-        {
-            _auth = auth;
-            _authHost = incoming.Host;
-        }
+        _baseUri ??= incoming;
+        _remote ??= incoming;
+        _auth ??= auth;
 
         var (method, suffix, requestType, responseType) = action switch
         {
@@ -65,8 +58,8 @@ internal sealed class GitHttp : RpcSmartSubtransport
     protected override void Close()
     {
         _baseUri = null;
+        _remote = null;
         _auth = null;
-        _authHost = null;
         base.Close();
     }
 
@@ -80,66 +73,30 @@ internal sealed class GitHttp : RpcSmartSubtransport
     {
         // A redirect on /info/refs?service=... moves the repository base URL for the follow-up POST too.
         var absolute = redirected.AbsoluteUri;
-        if (absolute.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-        {
-            var nextBase = new Uri(absolute[..^suffix.Length]);
-            if (!string.Equals(nextBase.Host, _authHost, StringComparison.OrdinalIgnoreCase))
-            {
-                _auth = null;
-                _authHost = null;
-            }
-
-            _baseUri = nextBase;
-        }
+        if (absolute.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) _baseUri = new Uri(absolute[..^suffix.Length]);
     }
 
-    private (Uri Uri, HttpMethod Method, AuthenticationHeaderValue? Auth, string? AuthHost) ResolveRedirect(
-        Uri currentUri,
-        Uri location,
-        HttpStatusCode status,
-        HttpMethod currentMethod,
-        AuthenticationHeaderValue? currentAuth,
-        string? currentAuthHost,
-        string suffix)
+    private (Uri Uri, HttpMethod Method) ResolveRedirect(Uri currentUri, Uri location, HttpStatusCode status, HttpMethod currentMethod, string suffix)
     {
         var nextUri = location.IsAbsoluteUri ? location : new Uri(currentUri, location);
         // A token must never travel in clear text: refuse a move from https down to http.
         if (currentUri.Scheme == Uri.UriSchemeHttps && nextUri.Scheme != Uri.UriSchemeHttps)
             throw new HttpRequestException("The remote redirected from https to an insecure address.");
 
-        // Strip any credentials embedded in the redirect target and avoid sending old credentials to a new host.
-        if (!string.IsNullOrEmpty(nextUri.UserInfo))
-        {
-            nextUri = ParseBase(nextUri.AbsoluteUri, out var nextAuth);
-            currentAuth = nextAuth;
-            currentAuthHost = nextAuth is not null ? nextUri.Host : null;
-        }
-        else if (!string.Equals(nextUri.Host, currentAuthHost, StringComparison.OrdinalIgnoreCase))
-        {
-            currentAuth = null;
-            currentAuthHost = null;
-        }
-
+        // Credentials in the redirect target are dropped: a password goes only to the address of the remote.
+        if (!string.IsNullOrEmpty(nextUri.UserInfo)) nextUri = ParseBase(nextUri.AbsoluteUri, out _);
         if (currentMethod == HttpMethod.Get) ApplyRedirect(nextUri, suffix);
-        var nextMethod = status == HttpStatusCode.SeeOther ? HttpMethod.Get : currentMethod;
-        return (nextUri, nextMethod, currentAuth, currentAuthHost);
+        return (nextUri, status == HttpStatusCode.SeeOther ? HttpMethod.Get : currentMethod);
     }
 
-    private bool TryAcquireCredentials(Uri currentUri, out AuthenticationHeaderValue? auth, out string? authHost)
-    {
-        if (AcquireCredentials(out var cred, null, typeof(UsernamePasswordCredentials)) == 0
-            && cred is UsernamePasswordCredentials userPass)
-        {
-            auth = BasicHeader(userPass.Username ?? "", userPass.Password ?? "");
-            authHost = currentUri.Host;
-            _auth = auth;
-            _authHost = authHost;
-            return true;
-        }
+    private bool MaySend(Uri target) => _remote is not null && GitCredentials.MaySend(_remote, target);
 
+    private bool TryAcquireCredentials(out AuthenticationHeaderValue? auth)
+    {
         auth = null;
-        authHost = null;
-        return false;
+        if (AcquireCredentials(out var cred, null, typeof(UsernamePasswordCredentials)) != 0 || cred is not UsernamePasswordCredentials userPass) return false;
+        auth = _auth = BasicHeader(userPass.Username ?? "", userPass.Password ?? "");
+        return true;
     }
 
     private static void ValidateResponse(HttpResponseMessage response, string expectedMediaType)
@@ -280,7 +237,7 @@ internal sealed class GitHttp : RpcSmartSubtransport
             }
         }
 
-        private HttpRequestMessage BuildRequest(HttpMethod currentMethod, Uri currentUri, AuthenticationHeaderValue? currentAuth, string? currentAuthHost)
+        private HttpRequestMessage BuildRequest(HttpMethod currentMethod, Uri currentUri, AuthenticationHeaderValue? currentAuth)
         {
             var request = new HttpRequestMessage(currentMethod, currentUri);
             request.Headers.UserAgent.ParseAdd("git/2.0 (G3MStudio)");
@@ -288,8 +245,7 @@ internal sealed class GitHttp : RpcSmartSubtransport
             request.Headers.Pragma.ParseAdd("no-cache");
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(_responseType));
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*"));
-            if (currentAuth is not null && string.Equals(currentUri.Host, currentAuthHost, StringComparison.OrdinalIgnoreCase))
-                request.Headers.Authorization = currentAuth;
+            if (_parent.MaySend(currentUri)) request.Headers.Authorization = currentAuth;
 
             if (currentMethod == HttpMethod.Post)
             {
@@ -311,32 +267,36 @@ internal sealed class GitHttp : RpcSmartSubtransport
             var currentUri = _parent.BuildEndpoint(_suffix);
             var currentMethod = _method;
             var currentAuth = _parent._auth;
-            var currentAuthHost = _parent._authHost;
             var triedAcquire = false;
 
             try
             {
                 for (var redirects = 0; redirects <= MaxRedirects; redirects++)
                 {
-                    using var request = BuildRequest(currentMethod, currentUri, currentAuth, currentAuthHost);
+                    using var request = BuildRequest(currentMethod, currentUri, currentAuth);
                     var response = Client.Send(request, HttpCompletionOption.ResponseHeadersRead);
                     var status = response.StatusCode;
                     if (IsRedirect(status) && response.Headers.Location is { } location)
                     {
                         response.Dispose();
                         if (redirects == MaxRedirects) throw new HttpRequestException("Too many HTTP redirects.");
-                        (currentUri, currentMethod, currentAuth, currentAuthHost) =
-                            _parent.ResolveRedirect(currentUri, location, status, currentMethod, currentAuth, currentAuthHost, _suffix);
+                        (currentUri, currentMethod) = _parent.ResolveRedirect(currentUri, location, status, currentMethod, _suffix);
                         continue;
                     }
 
                     if (status == HttpStatusCode.Unauthorized && !triedAcquire)
                     {
                         triedAcquire = true;
-                        if (_parent.TryAcquireCredentials(currentUri, out var acquiredAuth, out var acquiredHost))
+                        if (!_parent.MaySend(currentUri))
                         {
                             response.Dispose();
-                            (currentAuth, currentAuthHost) = (acquiredAuth, acquiredHost);
+                            throw new HttpRequestException("The remote asks for a password, which is sent only over https to the address of the remote.");
+                        }
+
+                        if (_parent.TryAcquireCredentials(out var acquiredAuth))
+                        {
+                            response.Dispose();
+                            currentAuth = acquiredAuth;
                             continue;
                         }
                     }
