@@ -232,7 +232,7 @@ public static class MemoryLimit
         {
             return await action();
         }
-        catch (OutOfMemoryException)
+        catch (Exception e) when (OutOfMemory.Is(e))
         {
             relieve();
             return await action();
@@ -245,7 +245,7 @@ public static class MemoryLimit
         {
             return action();
         }
-        catch (OutOfMemoryException)
+        catch (Exception e) when (OutOfMemory.Is(e))
         {
             relieve();
             return action();

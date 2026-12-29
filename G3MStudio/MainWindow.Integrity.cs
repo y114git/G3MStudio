@@ -83,7 +83,7 @@ public sealed partial class MainWindow
         {
             return false; // cancelled, or the file closed meanwhile
         }
-        catch (OutOfMemoryException)
+        catch (Exception e) when (OutOfMemory.Is(e))
         {
             NotifyOutOfMemory("memory.opSave");
             return false;

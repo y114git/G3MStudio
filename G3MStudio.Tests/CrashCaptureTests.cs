@@ -127,6 +127,33 @@ public sealed class CrashCaptureTests : IDisposable
         Assert.Contains("ui.dispatcher", sent[0], StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task RunningOutOfMemoryIsToldToTheUserAndSentOnlyWhenItEndsTheApp()
+    {
+        var marker = Marker();
+#pragma warning disable CA2201 // the test stands in for the runtime running out of memory
+        OutOfMemoryException Full(string where) => new($"Exception of type 'System.OutOfMemoryException' was thrown. {where} {marker}");
+#pragma warning restore CA2201
+        var told = new TaskCompletionSource();
+        void RanOut() => told.TrySetResult();
+        UiTask.RanOutOfMemory += RanOut;
+        try
+        {
+            FailureReport.Report(new G3MLib.DataFile.GameMakerSerializationException("while writing " + marker, Full("written")), "save");
+            RaiseUi(Full("ui"));
+            Task.FromException(new AggregateException(Full("worker"))).Forget("test.memory");
+            await told.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            Assert.Empty(await Sent(marker));
+        }
+        finally
+        {
+            UiTask.RanOutOfMemory -= RanOut;
+        }
+
+        RaiseAppDomainUnhandled(Full("fatal"));
+        Assert.Single(await Sent(marker));
+    }
+
     [Theory]
     [InlineData("pages-encode")]
     [InlineData("gml.symbols")]

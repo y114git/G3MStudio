@@ -168,7 +168,7 @@ public static partial class CrashReporting
     // An unhandled exception on the UI thread ends the app, so it is sent before that. A locked-resource refusal is shown to the user by the window, not a failure.
     private static void OnUiException(object? sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        if (e.Handled || e.Exception is ResourceLockedException || DiskFull.Is(e.Exception)) return;
+        if (e.Handled || e.Exception is ResourceLockedException || DiskFull.Is(e.Exception) || OutOfMemory.Is(e.Exception)) return;
         try
         {
             e.Exception.Data[Mechanism.HandledKey] = false;
@@ -187,6 +187,8 @@ public static partial class CrashReporting
 
     private static SentryEvent? Scrub(SentryEvent e, SentryHint hint)
     {
+        // A full computer is told to the user and is no fault of the program; only running out of memory that ended the app is sent.
+        if (e.Exception is { } failure && OutOfMemory.Is(failure) && e.SentryExceptions?.Any(x => x.Mechanism?.Type == "AppDomain.UnhandledException") != true) return null;
         e.ServerName = null;
         e.User = new SentryUser { Id = InstallId };
         e.Contexts.Device.Name = null;
