@@ -1,3 +1,4 @@
+using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
 
 namespace G3MStudio.Tests;
@@ -27,6 +28,25 @@ public sealed class GmlLintUiTests
             Assert.True(GmlLintSource.For(workspace, "gml_Object_obj_1_Step_0").InstanceCode);
             return Task.CompletedTask;
         });
+    }
+
+    [Fact]
+    public async Task AFileWithoutVariableAndFunctionTablesStillGivesAContext()
+    {
+        using var dir = new TempDir();
+        var path = dir.File("data.win");
+        using (var data = TestData.Create())
+        {
+            foreach (var chunk in new[] { "CODE", "VARI", "FUNC" }) data.FORM.Chunks.Remove(chunk); // a game compiled to machine code
+            TestData.Write(path, data);
+        }
+
+        var users = new UserData(dir.File("user"));
+        var service = new WorkspaceService(users, RecentFiles.Load(users));
+        var workspace = await service.OpenAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(GmlLintSource.For(workspace).IsKnown("draw_text"));
+        service.Close();
     }
 
     [Fact]

@@ -51,8 +51,8 @@ public static class GmlLintSource
             var data = workspace.Data;
             builtins = BuiltinTables.GetValue(data, ReadBuiltins);
             // Every variable and function the compiled code of the game uses: instance variables set in other events, methods stored in variables.
-            foreach (var variable in data.Variables) if (variable?.Name?.Content is { Length: > 0 } name) game.Add(name);
-            foreach (var function in data.Functions)
+            foreach (var variable in data.Variables ?? []) if (variable?.Name?.Content is { Length: > 0 } name) game.Add(name);
+            foreach (var function in data.Functions ?? [])
             {
                 if (function?.Name?.Content is not { Length: > 0 } name) continue;
                 game.Add(name);
