@@ -521,7 +521,8 @@ public sealed class UpdaterTests
 
         var error = Record.Exception(() => UpdateInstaller.Install(staged, target, UpdateInstaller.Stamp(target), _ => Exit(fails ? 1 : 0), TimeSpan.FromSeconds(30)));
 
-        Assert.Equal(fails, error is UpdateException { Error: UpdateError.StartFailed });
+        if (fails) Assert.Equal(UpdateError.StartFailed, Assert.IsType<UpdateException>(error).Error);
+        else Assert.Null(error);
         Assert.Equal(fails ? "old" : "newer", File.ReadAllText(UpdateInstaller.Executable(target)));
         Assert.Equal(fails, File.Exists(Path.Combine(target, "Contents", "gone.txt")));
         Assert.Empty(Directory.GetDirectories(temp.Path, "*.old-*"));
