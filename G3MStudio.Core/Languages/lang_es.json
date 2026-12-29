@@ -1700,7 +1700,8 @@
     "opFont": "el cambio de fuente",
     "opRecord": "grabar",
     "opRepack": "planificar el reempaquetado",
-    "opTask": "la última acción"
+    "opTask": "la última acción",
+    "projectPaused": "No hay memoria suficiente para escribir el proyecto, así que el guardado automático del proyecto está en pausa. Sus cambios siguen aquí. Después de cerrar otros programas o pestañas, guarde."
   },
   "git": {
     "noProject": "Git sigue la carpeta del proyecto. Activa el proyecto de este archivo de datos para usar Git.",
