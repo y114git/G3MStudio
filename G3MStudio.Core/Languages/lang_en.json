@@ -5164,7 +5164,7 @@
     "passwordLabel": "Password of {name} (leave empty if it has none):",
     "differentKey": "The signing key differs or could not be checked. With a different key, you must uninstall the original first and lose its data. Add a suffix such as .mod to keep both apps.",
     "install": "Install the rebuilt app now?",
-    "installFailed": "Could not open the installer.",
+    "installFailed": "Could not open the installer.", "obbSkipped": "The package holds expansion files (.obb), which are not installed. Copy them yourself if the game asks for them.",
     "notBuilt": "The data file is saved, but the package was not built. Save again to build it.",
     "newPasswordLabel": "Password for the new key {name}:",
     "files": "APK files",

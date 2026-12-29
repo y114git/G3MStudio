@@ -51,6 +51,22 @@ public sealed class ApkPackageTests
     }
 
     [Fact]
+    public async Task ASplitPackageIsInstalledFromItsPartsWithoutTheStandaloneBuilds()
+    {
+        using var dir = new TempDir();
+        var package = dir.File("game.apks");
+        await using (var zip = await ZipFile.OpenAsync(package, ZipArchiveMode.Create, TestContext.Current.CancellationToken))
+            foreach (var name in new[] { "splits/base-master.apk", "splits/base-arm64.apk", "standalones/universal.apk", "toc.pb", "main.1.obb" })
+                zip.CreateEntry(name);
+
+        var (apks, obb) = ApkPackage.ExtractParts(package, Directory.CreateDirectory(dir.File("parts")).FullName);
+
+        Assert.Equal(2, apks.Count);
+        Assert.All(apks, apk => Assert.True(File.Exists(apk)));
+        Assert.True(obb);
+    }
+
+    [Fact]
     public void PackageFilesIncludeOtherFoldersButKeepTheDataAndBuildMetadataOutOfReach()
     {
         using var dir = new TempDir();

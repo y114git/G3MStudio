@@ -7,7 +7,7 @@ namespace G3MStudio;
 
 public sealed partial class MainWindow
 {
-    private sealed class ArchiveQuestion(string? name, IReadOnlyList<string>? entries) : Exception
+    private sealed class ArchiveQuestion(string? name, IReadOnlyList<string>? entries) : InvalidOperationException
     {
         public string? Name { get; } = name;
         public IReadOnlyList<string>? Entries { get; } = entries;

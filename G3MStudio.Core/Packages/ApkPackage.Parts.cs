@@ -7,6 +7,24 @@ namespace G3MStudio.Core.Packages;
 
 public static partial class ApkPackage
 {
+    /// <summary>
+    /// The apks of a split package, extracted into <paramref name="folder"/> under new names for installing them together. The stand-alone builds of a
+    /// bundletool package are not parts of it. <c>Obb</c>: the package also holds expansion files, which an install of apks leaves out.
+    /// </summary>
+    public static (IReadOnlyList<string> Apks, bool Obb) ExtractParts(string package, string folder)
+    {
+        using var archive = ZipFile.OpenRead(package);
+        var apks = new List<string>();
+        foreach (var entry in archive.Entries.Where(e => e.FullName.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) && !e.FullName.StartsWith("standalones/", StringComparison.Ordinal)))
+        {
+            var target = Path.Join(folder, $"{Guid.NewGuid():N}.apk");
+            entry.ExtractToFile(target);
+            apks.Add(target);
+        }
+
+        return (apks, archive.Entries.Any(e => e.FullName.EndsWith(".obb", StringComparison.OrdinalIgnoreCase)));
+    }
+
     private static bool Split(string path) => Path.GetExtension(path).ToLowerInvariant() is ".xapk" or ".apks" or ".apkm";
 
     private static string ExtractGame(string package, string target, CancellationToken token)

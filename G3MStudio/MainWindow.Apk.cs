@@ -1,6 +1,7 @@
 using G3MStudio.Core.Notifications;
 #if MOBILE
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 #endif
 using G3MLib.Packages;
 using ApkPackage = G3MStudio.Core.Packages.ApkPackage;
@@ -50,6 +51,30 @@ public sealed partial class MainWindow
         return true;
     }
 
+#if MOBILE
+    // The files go into the cache: a single apk is handed to Android's installer from there, the parts of a split package are read into a session.
+    private async Task InstallAsync(string output, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(ApkFolder);
+        bool started;
+        if (output.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
+        {
+            var install = Path.Join(ApkFolder, $"{Guid.NewGuid():N}.apk");
+            await Task.Run(() => File.Copy(output, install), cancellationToken);
+            started = PackageInstaller(install);
+        }
+        else
+        {
+            var (apks, obb) = await Task.Run(() => ApkPackage.ExtractParts(output, ApkFolder), cancellationToken);
+            if (obb) Notify(NotificationLevel.Warning, Loc.Current["apk.obbSkipped"]);
+            started = await SplitInstaller(apks, () => Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Warning, Loc.Current["apk.installFailed"])));
+            foreach (var apk in apks) File.Delete(apk); // the session holds its own copy
+        }
+
+        if (!started) Notify(NotificationLevel.Warning, Loc.Current["apk.installFailed"]);
+    }
+
+#endif
     /// <summary>False when the package could not be written. Writes "name-modded.apk" next to the package the open data file was unpacked from, signed with the user's key (Settings > Files) or else Studio's own.</summary>
     internal async Task<bool> BuildApkAsync(string folder, CancellationToken cancellationToken)
     {
@@ -84,13 +109,7 @@ public sealed partial class MainWindow
                 PickedCopies.Settle(output);
                 name = destination.Name;
             }
-            if (output.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) && await ProjectDialogs.AskConfirmAsync(this, Loc.Current["apk.fileType"], Loc.Current["apk.install"]))
-            {
-                var install = Path.Join(ApkFolder, $"{Guid.NewGuid():N}.apk");
-                Directory.CreateDirectory(ApkFolder);
-                await Task.Run(() => File.Copy(output, install), cancellationToken);
-                if (!PackageInstaller(install)) Notify(NotificationLevel.Warning, Loc.Current["apk.installFailed"]);
-            }
+            if (await ProjectDialogs.AskConfirmAsync(this, Loc.Current["apk.fileType"], Loc.Current["apk.install"])) await InstallAsync(output, cancellationToken);
 #endif
             var message = settings.Suffix.Length > 0 ? "apk.builtAlongside" : settings.Path.Length > 0 ? "apk.builtOwnKey" : "apk.built";
             Notify(NotificationLevel.Info, Loc.Current.Format(message, ("name", name)));

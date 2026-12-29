@@ -45,6 +45,7 @@ internal static class AndroidDevice
         MainWindow.UrlOpener = target => Shown.Current is { } shown && OpenWeb(shown, target);
         Mobile.Device.OpenAudio = path => Shown.Current is { } shown && View(shown, path, "audio/*");
         MainWindow.PackageInstaller = path => Shown.Current is { } shown && View(shown, path, "application/vnd.android.package-archive");
+        MainWindow.SplitInstaller = (apks, failed) => Shown.Current is { } shown ? SplitInstall.StartAsync(shown, apks, failed) : Task.FromResult(false);
     }
 
     public static void Release(Activity activity) => Shown.Release(activity);
