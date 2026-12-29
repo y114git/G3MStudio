@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using G3MStudio.Core.Workspace;
+using G3MStudio.Localization;
 
 namespace G3MStudio.Tests;
 
@@ -185,6 +186,39 @@ public sealed class ArchiveDocumentTests
             await using var saved = await ZipFile.OpenReadAsync(zip, TestContext.Current.CancellationToken);
             Assert.NotNull(saved.GetEntry("added.txt"));
             Assert.NotEqual(0, saved.GetEntry("data.win")!.Length);
+        }
+        finally
+        {
+            window.Workspaces.Close();
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task AnArchiveThatCannotBeWrittenIsLeftAloneAndTheMessageNamesSaveAs() => HeadlessApp.Run(async () =>
+    {
+        using var dir = new TempDir();
+        var word = Guid.NewGuid().ToString("N");
+        var zip = dir.File("locked.zip");
+        Encrypt(zip, TestData.WriteSample(dir, objects: 1), word);
+        var tar = dir.File("game.tar");
+        await using (var writer = new System.Formats.Tar.TarWriter(File.Create(tar)))
+            await writer.WriteEntryAsync(TestData.WriteSample(dir, objects: 1), "data.win", TestContext.Current.CancellationToken);
+        var window = TabsWorkspaceTests.NewWindow(dir);
+        try
+        {
+            foreach (var (archive, path) in new[] { (zip, $"{zip}({word})/data.win"), (tar, tar) })
+            {
+                var before = await File.ReadAllBytesAsync(archive, TestContext.Current.CancellationToken);
+                await window.OpenAsync(path, askAboutUnsaved: false);
+                var workspace = window.Workspaces.Current!;
+                workspace.History.Execute(new RenameResourceCommand("objects", "obj_0", "obj_one"));
+                var result = await workspace.SaveAsync(new SavePipeline(window.Workspaces.UserData), cancellationToken: TestContext.Current.CancellationToken);
+                Assert.Equal(Loc.Current.Format("app.archiveReadOnly", ("name", Path.GetFileName(archive))), result.Message);
+                Assert.True(workspace.IsDirty);
+                Assert.Equal(before, await File.ReadAllBytesAsync(archive, TestContext.Current.CancellationToken));
+                workspace.DiscardJournal();
+            }
         }
         finally
         {

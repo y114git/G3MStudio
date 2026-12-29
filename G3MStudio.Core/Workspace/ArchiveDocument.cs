@@ -21,13 +21,21 @@ public sealed partial class ArchiveDocument(string folder, string source, string
 
     internal async Task<SaveResult> WriteAsync(SavePipeline pipeline, IReadOnlyList<SidecarWrite> sidecars, SaveResult result)
     {
+        var failure = "app.pickWriteBackFailed";
         try
         {
             var key = ArchivePaths.IsApkPath(Source) ? await signingKey() ?? throw new OperationCanceledException() : null;
             await Task.Run(async () =>
             {
                 using var output = new ArchivePaths { SigningKey = () => key ?? throw new OperationCanceledException() };
-                var target = output.Output(Source);
+                string target;
+                try { target = output.Output(Source); }
+                catch (InvalidDataException)
+                {
+                    failure = "app.archiveReadOnly"; // another format, or password protected
+                    throw;
+                }
+
                 if (File.GetLastWriteTimeUtc(Outer) != _stamp) throw new IOException();
                 File.Copy(Local, target, true);
                 foreach (var sidecar in sidecars)
@@ -47,7 +55,7 @@ public sealed partial class ArchiveDocument(string folder, string source, string
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException)
         {
-            return result with { Saved = false, Failure = SaveFailure.WriteBack, Message = Localizer.Current.Format("app.pickWriteBackFailed", ("name", Path.GetFileName(Outer))) };
+            return result with { Saved = false, Failure = SaveFailure.WriteBack, Message = Localizer.Current.Format(failure, ("name", Path.GetFileName(Outer))) };
         }
     }
 }

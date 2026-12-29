@@ -48,7 +48,7 @@ public sealed partial class MainWindow
         var picked = await Pick.SaveAsync(StorageProvider, new FilePickerSaveOptions
         {
             SuggestedFileName = Path.GetFileName(workspace.Path),
-            SuggestedStartLocation = Path.GetDirectoryName(workspace.Path) is { } folder ? await StorageProvider.TryGetFolderFromPathAsync(folder) : null, // the folder of the file itself, not of the last pick
+            SuggestedStartLocation = Path.GetDirectoryName(workspace.Archive?.Outer ?? workspace.Path) is { } folder ? await StorageProvider.TryGetFolderFromPathAsync(folder) : null, // the folder of the file itself, not of the last pick
             FileTypeChoices = [new FilePickerFileType(Loc.Current["common.dataFileType"]) { Patterns = ["*.win", "*.unx", "*.ios", "*.droid", "audiogroup*.dat"] }],
         });
         if (picked?.TryGetLocalPath() is { } target) await SaveToAsync(target, move);
