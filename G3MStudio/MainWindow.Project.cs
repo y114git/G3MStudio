@@ -34,7 +34,11 @@ public partial class MainWindow
         ProjectButton.Click += (_, _) => Registry.Execute(Workspaces.Current?.Project is null ? "project.enable" : Workspaces.Current.Project is { DataFileChanged: true } or { HasUtmtConflict: true } ? "project.resolve" : "project.sync");
         _projectTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => _ = RunProjectAsync(link => link.TickAsync(DateTimeOffset.Now, Pipeline)));
         _projectTimer.Start();
-        Deactivated += (_, _) => _ = RunProjectAsync(link => link.FocusLostAsync(Pipeline));
+        Deactivated += (_, _) =>
+        {
+            KeepDrafts();
+            _ = RunProjectAsync(link => link.FocusLostAsync(Pipeline));
+        };
         Closed += (_, _) =>
         {
             _projectTimer.Stop();

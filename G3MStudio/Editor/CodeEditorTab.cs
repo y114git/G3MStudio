@@ -69,10 +69,12 @@ public sealed partial class CodeEditorTab : DockPanel
     /// <param name="workspace">The open data file.</param>
     /// <param name="entry">Name of the code entry.</param>
     /// <param name="loader">Produces the text instead of the decompiler (tests).</param>
-    public CodeEditorTab(Workspace workspace, string entry, Func<CodeLoad>? loader = null)
+    /// <param name="drafts">The folder that keeps text not yet applied (phones); null keeps none.</param>
+    public CodeEditorTab(Workspace workspace, string entry, Func<CodeLoad>? loader = null, string? drafts = null)
     {
         _workspace = workspace;
         _loader = loader;
+        _drafts = drafts;
         Entry = entry;
         Editor = GmlColorizer.CreateEditor("", readOnly: true, out _colorizer, workspace.Gms2OrLater);
         Editor.Name = "Code";
@@ -207,7 +209,10 @@ public sealed partial class CodeEditorTab : DockPanel
     public void Follow(string entry)
     {
         _workspace.Problems.Clear(Target);
+        var drafted = _drafted;
+        if (drafted) DropDraft();
         Entry = entry;
+        if (drafted) KeepDraft();
     }
 
     public TextEditor Editor { get; }
@@ -239,6 +244,7 @@ public sealed partial class CodeEditorTab : DockPanel
             if (Mode != CodeMode.Assembly) ScriptCalls.CheckFunctionsFree(_workspace.Data, Target, Editor.Text);
             _workspace.Edit(Mode == CodeMode.Assembly ? new EditAssemblyCommand(Entry, Editor.Text) : new EditCodeCommand(Target, Editor.Text));
             _applied = Editor.Text;
+            DropDraft();
             _workspace.Problems.Clear(Target);
             Show("", false);
             // The compile passed; the code check findings (warnings and hints) come back after the usual pause.
@@ -320,6 +326,7 @@ public sealed partial class CodeEditorTab : DockPanel
     public void Revert()
     {
         _workspace.Problems.Clear(Target);
+        DropDraft();
         Ready = LoadAsync();
     }
 
@@ -365,6 +372,7 @@ public sealed partial class CodeEditorTab : DockPanel
         _loading = true;
         Editor.IsReadOnly = true;
         Show(Loc.Current["code.decompiling"], false);
+        var restore = false;
         try
         {
             // The tokens, the document and the folds of a big entry take long to make: they are made here too, off the UI thread, unless the text is the one on show.
@@ -385,6 +393,7 @@ public sealed partial class CodeEditorTab : DockPanel
                 else Apply(parsed, _textVersion);
             }
 
+            restore = _shown?.Mode != load.Mode; // the first text of the tab, or of its other view
             (_shown, Mode) = (load, load.Mode);
             _grown.Clear();
             _applied = load.Text;
@@ -405,6 +414,7 @@ public sealed partial class CodeEditorTab : DockPanel
         {
             if (id == _loadId) _loading = false;
             UpdateState(false);
+            if (id == _loadId && restore) RestoreDraft();
         }
     }
 

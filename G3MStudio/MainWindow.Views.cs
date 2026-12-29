@@ -253,7 +253,7 @@ public sealed partial class MainWindow
         }
 
         if (_followed.Remove(tab.Id)) return _codeTabs[tab.Id];
-        var editor = new CodeEditorTab(workspace, entry);
+        var editor = new CodeEditorTab(workspace, entry, drafts: DraftFolder(workspace));
         ConnectCodeTab(editor, workspace);
         _codeTabs[tab.Id] = editor;
         Dispatcher.UIThread.Post(UpdateTabContexts, DispatcherPriority.Loaded); // the tab was made after the dock told its listeners, so the menus look again
@@ -265,6 +265,15 @@ public sealed partial class MainWindow
         return editor;
     }
 
+    private string? DraftFolder(Workspace workspace) =>
+        Core.Commands.AppCommands.Mobile ? Workspaces.UserData.Combine("drafts", Core.Workspace.UserData.KeyFor(workspace.Path)) : null;
+
+    /// <summary>The app leaves the screen and may not come back: the code not applied yet is written down.</summary>
+    internal void KeepDrafts()
+    {
+        foreach (var editor in _codeTabs.Values) editor.KeepDraft();
+    }
+
     private static StackPanel ParticleTab(GameMakerParticleSystem system, Workspace workspace, Action<string> editImage)
     {
         var preview = new ParticlePreviewView(system, workspace);
@@ -274,7 +283,7 @@ public sealed partial class MainWindow
     // The editor beside an object's events takes the object tab's id, so saving applies it and the close of the tab drops it.
     private CodeEditorTab InlineCode(string tabId, Workspace workspace, string entry)
     {
-        var editor = new CodeEditorTab(workspace, entry) { MinHeight = 300 };
+        var editor = new CodeEditorTab(workspace, entry, drafts: DraftFolder(workspace)) { MinHeight = 300 };
         ConnectCodeTab(editor, workspace);
         editor.Edited += () => Docking.KeepOpen(tabId);
         editor.PendingChanged += () =>
