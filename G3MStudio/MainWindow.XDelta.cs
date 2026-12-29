@@ -17,8 +17,6 @@ public sealed partial class MainWindow
 
     public void ApplyBps() => ApplyBpsAsync().Forget();
 
-    private static bool SameFile(string a, string b) => Path.GetFullPath(a).Equals(Path.GetFullPath(b), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
-
     /// <summary>The xdelta3 program to start (Settings > Mods, else the PATH). Without one the user is told where to set it and null comes back.</summary>
     private string? XDeltaProgram()
     {
@@ -36,7 +34,7 @@ public sealed partial class MainWindow
         var data = Workspaces.Current?.Path ?? await PickPatchFile(Loc.Current["mods.pickData"], false);
         if (data is null || await PickPatchFile(Loc.Current["mods.xdelta.pickPatch"], false, ".xdelta") is not { } patch
             || await PickPatchFile(Loc.Current["mods.pickDataOut"], true, Path.GetExtension(data)) is not { } output) return;
-        if (SameFile(output, data) || SameFile(output, patch))
+        if (PickedCopies.SameFile(output, data) || PickedCopies.SameFile(output, patch))
         {
             Notify(NotificationLevel.Warning, Loc.Current["mods.sameFile"]);
             return;
@@ -65,7 +63,7 @@ public sealed partial class MainWindow
             }
 
             if (original is null || modified is null || await PickPatchFile(Loc.Current["mods.xdelta.pickPatchOut"], true, ".xdelta") is not { } output) return;
-            if (SameFile(output, original) || SameFile(output, modified))
+            if (PickedCopies.SameFile(output, original) || PickedCopies.SameFile(output, modified))
             {
                 Notify(NotificationLevel.Warning, Loc.Current["mods.sameFile"]);
                 return;
@@ -101,7 +99,7 @@ public sealed partial class MainWindow
         var data = Workspaces.Current?.Path ?? await PickPatchFile(Loc.Current["mods.pickData"], false);
         if (data is null || await PickPatchFile(Loc.Current["mods.bps.pickPatch"], false, ".bps") is not { } patch
             || await PickPatchFile(Loc.Current["mods.pickDataOut"], true, Path.GetExtension(data)) is not { } output) return;
-        if (SameFile(output, data) || SameFile(output, patch))
+        if (PickedCopies.SameFile(output, data) || PickedCopies.SameFile(output, patch))
         {
             Notify(NotificationLevel.Warning, Loc.Current["mods.sameFile"]);
             return;

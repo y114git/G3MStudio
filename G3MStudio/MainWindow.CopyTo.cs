@@ -51,7 +51,7 @@ public sealed partial class MainWindow
     private async Task<Workspace?> OpenCopyTargetAsync(Workspace source)
     {
         if (await PickPatchFile(Loc.Current["copyTo.pickTarget"], false) is not { } path) return null;
-        if (PathRules.Same(path, source.Path))
+        if (PickedCopies.SameFile(path, source.Path))
         {
             Notify(NotificationLevel.Warning, Loc.Current["copyTo.sameFile"]);
             return null;

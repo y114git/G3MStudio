@@ -37,7 +37,7 @@ public sealed partial class MainWindow
     private async Task<Workspace?> OpenImportSourceAsync(Workspace target)
     {
         if (await PickPatchFile(Loc.Current["importFrom.pickSource"], false) is not { } path) return null;
-        if (PathRules.Same(path, target.Path))
+        if (PickedCopies.SameFile(path, target.Path))
         {
             Notify(NotificationLevel.Warning, Loc.Current["importFrom.sameFile"]);
             return null;

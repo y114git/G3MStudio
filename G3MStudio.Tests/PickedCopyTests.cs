@@ -28,14 +28,14 @@ public sealed class PickedCopyTests : IDisposable
     private sealed class ProcessEnd : Exception;
 
     // A document of another app. CutAfter stops a write after that many bytes, with Failure; Truncates tells whether opening to write cuts the old content.
-    private sealed class Document(byte[] content)
+    private sealed class Document(byte[] content, string address = "content://docs/1")
     {
         public byte[] Content = [.. content];
         public int? CutAfter;
         public Exception Failure = new IOException("full");
         public bool Truncates = true;
 
-        public PickedCopies.Picked Picked => new("data.win", () => Task.FromResult<Stream>(new MemoryStream(Content, false)), OpenWrite,
+        public PickedCopies.Picked Picked => new(address, "data.win", () => Task.FromResult<Stream>(new MemoryStream(Content, false)), OpenWrite,
             () => Task.FromResult<string?>("bookmark"), () => Task.CompletedTask);
 
         private Task<Stream> OpenWrite()
@@ -234,6 +234,67 @@ public sealed class PickedCopyTests : IDisposable
         Assert.Null(await PickedCopies.WriteBackAsync(open));
         Assert.Null(await PickedCopies.WriteBackAsync(unsent));
     }
+
+    [Fact]
+    public async Task TwoPicksOfOneDocumentAreOneFile()
+    {
+        var first = await PickAsync(new Document(Old));
+        var again = await PickAsync(new Document(Old));
+        var other = await PickAsync(new Document(Old, "content://docs/2"));
+
+        Assert.True(PickedCopies.SameFile(first, again));
+        Assert.False(PickedCopies.SameFile(first, other));
+        Assert.False(PickedCopies.SameFile(first, _dir.File("data.win")));
+    }
+
+    [Fact]
+    public async Task AnUnpackThatFailsOrIsOvertakenLeavesNothingToSend()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var apk = await PickAsync(new Document(Old));
+        var part = Path.Combine(Path.GetDirectoryName(apk)!, "part");
+        void Write()
+        {
+            Thread.Sleep(30); // the file clock moves past the pick
+            File.WriteAllBytes(part, New);
+        }
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => PickedCopies.UnpackAsync<bool>(apk, () => { Write(); throw new InvalidDataException(); }, token));
+        Assert.False(PickedCopies.Pending(apk));
+
+        using var go = new ManualResetEventSlim();
+        var first = PickedCopies.UnpackAsync(apk, () => { Write(); go.Wait(token); return true; }, token);
+        var second = PickedCopies.UnpackAsync(apk, () => { Write(); return true; }, token);
+        await Task.Delay(100, token);
+        go.Set();
+        await Task.WhenAll(first, second);
+        Assert.False(PickedCopies.Pending(apk));
+    }
+
+    [Fact]
+    public Task AHexPatchOfAPickedFileReachesIt() => HeadlessApp.Run(async () =>
+    {
+        var document = new Document(await File.ReadAllBytesAsync(TestData.WriteSample(_dir, objects: 1)));
+        var copy = await PickedCopies.CopyAsync(document.Picked, read: true);
+        var window = TabsWorkspaceTests.NewWindow(_dir);
+        try
+        {
+            window.Workspaces.Settings.Update(x => x with { AskRiskyActions = false, AllowUnsafeSilently = true });
+            await window.OpenAsync(copy);
+            using var source = new HexSource(copy);
+            var name = document.Content.AsSpan().IndexOf("obj_0"u8);
+            Assert.True(source.Patch(name + 4, "9"u8.ToArray()));
+
+            Assert.True(await window.ApplyHexPatchAsync(copy, source));
+
+            Assert.Equal((byte)'9', document.Content[name + 4]);
+            Assert.False(PickedCopies.Pending(copy));
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 
     [Fact]
     public Task ANewDataFileThatDidNotReachThePickedFileIsNotOpened() => HeadlessApp.Run(async () =>

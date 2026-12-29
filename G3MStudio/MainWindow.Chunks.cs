@@ -31,9 +31,8 @@ public partial class MainWindow
     {
         if (Workspaces.Current is not { } workspace || await AskChunkAsync(workspace, "chunks.exportTitle") is not { } name) return;
         if (await PickPatchFile(Loc.Current["chunks.pickOut"], true, ".bin") is not { } output) return;
-        var comparison = PathComparison;
         var target = Path.GetFullPath(output);
-        if (string.Equals(target, Path.GetFullPath(workspace.Path), comparison) || string.Equals(target, Path.GetFullPath(workspace.Path + ".bak"), comparison))
+        if (PickedCopies.SameFile(target, workspace.Path) || PickedCopies.SameFile(target, workspace.Path + ".bak"))
         {
             Notify(NotificationLevel.Warning, Loc.Current["chunks.sameFile"]);
             return;
@@ -82,6 +81,7 @@ public partial class MainWindow
         }
 
         Notify(NotificationLevel.Info, Loc.Current.Format("chunks.imported", ("name", name), ("file", Path.GetFileName(input))));
+        await SendWrittenAsync(workspace.Path);
         await ReloadFromDiskAsync(workspace);
     }
 
@@ -114,8 +114,15 @@ public partial class MainWindow
             return false;
         }
 
+        await SendWrittenAsync(workspace.Path);
         await ReloadFromDiskAsync(workspace);
         return true;
+    }
+
+    // A write that goes past the save pipeline sends the open file on itself.
+    private async Task SendWrittenAsync(string path)
+    {
+        if (await PickedCopies.WriteBackAsync(path) is { } failure) Notify(NotificationLevel.Error, Loc.Current.Format(failure, ("name", Path.GetFileName(path))));
     }
 
     private async Task<string?> AskChunkAsync(Workspace workspace, string titleKey)

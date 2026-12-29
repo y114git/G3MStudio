@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using Avalonia.Platform.Storage;
+using G3MStudio.Core.Workspace;
 
 namespace G3MStudio;
 
@@ -16,18 +17,20 @@ internal static partial class PickedCopies
     /// <param name="Original">The hash of the picked file as last read or written; null for a new file of a save picker.</param>
     /// <param name="Writing">The hash being written into the picked file: set while that file may hold half of it, with its old content in the backup.</param>
     /// <param name="Settled">A file of the folder written after this holds something the picked file has not.</param>
-    private sealed record Info(string Copy, string? Bookmark, string? Original, string? Writing, DateTime Settled);
+    /// <param name="Document">The address of the picked file: every pick of it makes another copy.</param>
+    private sealed record Info(string Copy, string? Bookmark, string? Original, string? Writing, DateTime Settled, string Document);
 
     /// <summary>What the writer needs of a picked file; a bookmark opens it again in another run.</summary>
-    internal sealed record Picked(string Name, Func<Task<Stream>> OpenRead, Func<Task<Stream>> OpenWrite, Func<Task<string?>> Bookmark, Func<Task> Release)
+    internal sealed record Picked(string Document, string Name, Func<Task<Stream>> OpenRead, Func<Task<Stream>> OpenWrite, Func<Task<string?>> Bookmark, Func<Task> Release)
     {
-        public static Picked Of(IStorageFile file) => new(file.Name, file.OpenReadAsync, file.OpenWriteAsync,
+        public static Picked Of(IStorageFile file) => new(file.Path.ToString(), file.Name, file.OpenReadAsync, file.OpenWriteAsync,
             () => file.CanBookmark ? file.SaveBookmarkAsync() : Task.FromResult<string?>(null),
             () => file is IStorageBookmarkItem kept ? kept.ReleaseBookmarkAsync() : Task.CompletedTask);
     }
 
     private static readonly Dictionary<string, Picked> Handles = new(StringComparer.Ordinal);
     private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static readonly SemaphoreSlim Unpacking = new(1, 1);
 
     internal static string Root { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "picked");
 
@@ -50,6 +53,9 @@ internal static partial class PickedCopies
 
     /// <summary>Whether something written into the folder of this copy has not reached the picked file.</summary>
     public static bool Pending(string path) => Read(path) is { } info && Changed(info);
+
+    /// <summary>Whether two paths name one file: one path, or two copies of one picked file.</summary>
+    internal static bool SameFile(string a, string b) => PathRules.Same(Path.GetFullPath(a), Path.GetFullPath(b)) || Read(a)?.Document is { } document && Read(b)?.Document == document;
 
     /// <summary>The file itself when it has a path; otherwise a copy (filled from the file when <paramref name="read"/>), or the file when the copy cannot be made.</summary>
     public static async Task<IStorageFile> LocalAsync(IStorageProvider storage, IStorageFile file, bool read)
@@ -82,7 +88,7 @@ internal static partial class PickedCopies
             await File.Create(copy).DisposeAsync();
         }
 
-        Store(new Info(copy, null, read ? await HashAsync(copy) : null, null, DateTime.UtcNow));
+        Store(new Info(copy, null, read ? await HashAsync(copy) : null, null, DateTime.UtcNow, file.Document));
         lock (Handles) Handles[copy] = file;
         return copy;
     }
@@ -207,6 +213,25 @@ internal static partial class PickedCopies
         if (!InCache(inside)) return;
         var folder = Path.Combine(Root, Path.GetRelativePath(Root, inside).Split(Path.DirectorySeparatorChar)[0]);
         if (Load(folder + ".json") is { } info) Store(info with { Settled = DateTime.UtcNow });
+    }
+
+    /// <summary>
+    /// Runs a step that puts into the folder of a copy only what its picked file already holds (unpacking a package), so nothing there waits to be sent, also when
+    /// the step fails or is cancelled. One at a time: a second open must not take the files of the first for changes of the user.
+    /// </summary>
+    internal static async Task<T> UnpackAsync<T>(string inside, Func<T> unpack, CancellationToken cancellationToken)
+    {
+        await Unpacking.WaitAsync(cancellationToken);
+        var sent = !Pending(inside);
+        try
+        {
+            return await Task.Run(unpack, cancellationToken);
+        }
+        finally
+        {
+            if (sent) Settle(inside);
+            Unpacking.Release();
+        }
     }
 
     /// <summary>Lets go of the picked files that are not open: those that matter later open again from their bookmarks.</summary>
