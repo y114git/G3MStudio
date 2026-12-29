@@ -3351,6 +3351,7 @@
     "notWritable": "프로그램 폴더에 쓸 수 없습니다. G3MStudio를 본인 소유의 폴더로 옮기세요",
     "downloading": "G3MStudio {version} 다운로드 중...",
     "translocated": "macOS가 G3MStudio를 임시 읽기 전용 복사본에서 실행하고 있습니다. 응용 프로그램으로 옮긴 뒤 다시 여세요",
+    "rateLimited": "GitHub는 한 네트워크의 확인 횟수를 제한합니다. {time} 이후에 다시 시도하세요",
     "rolledBack": "마지막 업데이트를 설치하지 못해 이전 버전으로 복원했습니다. 도움말 > 업데이트 확인을 다시 시도하세요."
   },
   "sounds": {

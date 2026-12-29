@@ -41,7 +41,7 @@ public sealed partial class MainWindow
         if (!SemVer.TryParse(info, out var current)) return;
         try
         {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+            using var http = UpdateFeed.Client();
             var offer = await (UpdateCheck?.Invoke(current) ?? UpdateFeed.GitHub(Repository).CheckAsync(http, current, Workspaces.Settings.Current.UpdatePrereleases, UpdateFeed.CurrentOs, UpdateFeed.CurrentArch));
             Telemetry.Log(SentryLogLevel.Info, "update check", ("result", offer is null ? "current" : "available"));
             if (offer is null)
@@ -64,6 +64,7 @@ public sealed partial class MainWindow
     {
         UpdateException { Error: UpdateError.NotWritable } => Loc.Current["update.notWritable"],
         UpdateException { Error: UpdateError.Translocated } => Loc.Current["update.translocated"],
+        UpdateException { Error: UpdateError.RateLimited, RetryAt: { } retry } => Loc.Current.Format("update.rateLimited", ("time", retry.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture))),
         _ => e.Message,
     };
 

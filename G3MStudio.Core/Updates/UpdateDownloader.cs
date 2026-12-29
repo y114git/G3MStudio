@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 
 namespace G3MStudio.Core.Updates;
 
-public enum UpdateError { DigestMismatch, NotWritable, BadArchive, BadFeed, Translocated }
+public enum UpdateError { DigestMismatch, NotWritable, BadArchive, BadFeed, Translocated, RateLimited }
 
 /// <summary>Path is the file or folder the message names (the user may need it).</summary>
 public sealed class UpdateException(UpdateError error, string message, string? path = null) : Exception(message)
@@ -12,6 +12,9 @@ public sealed class UpdateException(UpdateError error, string message, string? p
     public UpdateError Error { get; } = error;
 
     public string? Path { get; } = path;
+
+    /// <summary>With RateLimited: when the next try may work.</summary>
+    public DateTimeOffset? RetryAt { get; init; }
 }
 
 public static class UpdateDownloader

@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -60,18 +61,36 @@ public sealed class UpdateFeed(Uri releasesUrl, string downloadPrefix)
     public static UpdateFeed GitHub(string repository) =>
         new(new Uri($"https://api.github.com/repos/{repository}/releases"), $"https://github.com/{repository}/releases/download/");
 
+    /// <summary>The client for the check and the download. The timeout covers the headers only when the body is streamed.</summary>
+    public static HttpClient Client()
+    {
+        HttpClient.DefaultProxy.Credentials = CredentialCache.DefaultCredentials; // a proxy that asks who the user is (407)
+        return new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+    }
+
     public static string CurrentOs => OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "macOS" : OperatingSystem.IsAndroid() ? "Android" : "Linux";
 
     public static string CurrentArch => RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64";
 
     public async Task<UpdateOffer?> CheckAsync(HttpClient http, SemVer current, bool prerelease, string os, string arch, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, releasesUrl);
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(releasesUrl + "?per_page=100")); // the default page holds 30
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("G3MStudio", current.ToString()));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         using var response = await http.SendAsync(request, cancellationToken);
+        if (RetryAt(response) is { } retry) throw new UpdateException(UpdateError.RateLimited, "GitHub limits how often the releases can be read.") { RetryAt = retry };
         response.EnsureSuccessStatusCode();
         return Pick(await response.Content.ReadAsStringAsync(cancellationToken), current, prerelease, os, arch);
+    }
+
+    // Null when the response is not GitHub's rate limit: 429, or 403 with the headers that say so.
+    private static DateTimeOffset? RetryAt(HttpResponseMessage response)
+    {
+        if (response.StatusCode is not (HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)) return null;
+        if (response.Headers.RetryAfter is { } after) return after.Date ?? DateTimeOffset.UtcNow + (after.Delta ?? TimeSpan.Zero);
+        string? Header(string name) => response.Headers.TryGetValues(name, out var values) ? values.First() : null;
+        if (Header("x-ratelimit-remaining") == "0" && long.TryParse(Header("x-ratelimit-reset"), out var seconds)) return DateTimeOffset.FromUnixTimeSeconds(seconds);
+        return response.StatusCode == HttpStatusCode.TooManyRequests ? DateTimeOffset.UtcNow.AddMinutes(1) : null;
     }
 
     /// <summary>The highest eligible release above current that has a file for os and arch with a SHA-256 digest; null when none (never a downgrade).</summary>

@@ -3351,6 +3351,7 @@
     "notWritable": "no se puede escribir en la carpeta del programa; mueve G3MStudio a una carpeta tuya",
     "downloading": "Descargando G3MStudio {version}...",
     "translocated": "macOS ejecuta G3MStudio desde una copia temporal de solo lectura; muévelo a Aplicaciones y ábrelo de nuevo",
+    "rateLimited": "GitHub limita cuántas veces puede comprobar una red; vuelve a intentarlo después de las {time}",
     "rolledBack": "No se pudo instalar la última actualización, así que se restauró la versión anterior. Prueba de nuevo Ayuda > Buscar actualizaciones."
   },
   "sounds": {

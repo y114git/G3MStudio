@@ -84,6 +84,60 @@ public sealed class UpdaterTests
     }
 
     [Fact]
+    public async Task TheCheckReadsAFullPageOfReleases()
+    {
+        using var server = new FakeFeed([1], "1.1.0");
+        using var http = UpdateFeed.Client();
+        await server.Feed.CheckAsync(http, Current, false, "Windows", "x64", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal("?per_page=100", server.Query);
+    }
+
+    [Theory]
+    [InlineData(403, "x-ratelimit-remaining", "0", "x-ratelimit-reset", "4102444800")]
+    [InlineData(429, "Retry-After", "120", null, null)]
+    [InlineData(429, null, null, null, null)]
+    public async Task ARateLimitSaysWhenToTryAgain(int status, string? header, string? value, string? header2, string? value2)
+    {
+        using var server = new FakeFeed([1], "1.1.0") { Status = status };
+        if (header is not null) server.Headers[header] = value!;
+        if (header2 is not null) server.Headers[header2] = value2!;
+        using var http = UpdateFeed.Client();
+        var error = await Assert.ThrowsAsync<UpdateException>(() => server.Feed.CheckAsync(http, Current, false, "Windows", "x64", cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(UpdateError.RateLimited, error.Error);
+        Assert.True(error.RetryAt > DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public async Task ARefusalThatIsNoRateLimitAndALostNetworkAreHttpErrors()
+    {
+        using var http = UpdateFeed.Client();
+        var server = new FakeFeed([1], "1.1.0") { Status = 403 };
+        await Assert.ThrowsAsync<HttpRequestException>(() => server.Feed.CheckAsync(http, Current, false, "Windows", "x64", cancellationToken: TestContext.Current.CancellationToken));
+        server.Dispose(); // nothing listens on the port any more
+        await Assert.ThrowsAsync<HttpRequestException>(() => server.Feed.CheckAsync(http, Current, false, "Windows", "x64", cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void AnAuthenticatingProxyGetsTheAccountOfTheUser()
+    {
+        using var http = UpdateFeed.Client();
+        Assert.Same(CredentialCache.DefaultCredentials, HttpClient.DefaultProxy.Credentials);
+    }
+
+    [Fact]
+    public async Task ACancelledDownloadKeepsItsPartForTheNextTry()
+    {
+        using var temp = new TempDir();
+        using var server = new FakeFeed(Random(200_000), "1.1.0");
+        using var http = new HttpClient();
+        using var cancel = new CancellationTokenSource();
+        await File.WriteAllBytesAsync(Path.Combine(temp.Path, server.Offer.AssetName + ".part"), Random(10), TestContext.Current.CancellationToken);
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => UpdateDownloader.DownloadAsync(http, server.Offer, temp.Path, cancel.Token));
+        Assert.Equal(10, new FileInfo(Path.Combine(temp.Path, server.Offer.AssetName + ".part")).Length);
+    }
+
+    [Fact]
     public async Task DownloadVerifiesTheDigestAndLeavesOnlyTheZip()
     {
         using var temp = new TempDir();
@@ -279,7 +333,7 @@ public sealed class UpdaterTests
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows script");
         using var temp = new TempDir();
         var system = Environment.SystemDirectory;
-        var program = Directory.CreateDirectory(Path.Combine(temp.Path, "Program Files (x86) 100%")).FullName;
+        var program = Directory.CreateDirectory(Path.Combine(temp.Path, "Program Files (x86) 100% ü 日本")).FullName;
         var exe = Path.Combine(program, "app.exe");
         File.Copy(Path.Combine(system, "ping.exe"), exe);
         var replacement = await File.ReadAllBytesAsync(Path.Combine(system, "hostname.exe"), TestContext.Current.CancellationToken);
@@ -516,6 +570,12 @@ public sealed class UpdaterTests
 
         public List<string?> Ranges { get; } = [];
 
+        public int Status { get; set; } = 200;
+
+        public Dictionary<string, string> Headers { get; } = [];
+
+        public string? Query { get; private set; }
+
         private static EndPoint Probe()
         {
             using var l = new TcpListener(IPAddress.Loopback, 0);
@@ -541,7 +601,10 @@ public sealed class UpdaterTests
             var response = context.Response;
             if (context.Request.Url!.AbsolutePath == "/releases")
             {
-                var json = Encoding.UTF8.GetBytes(_json);
+                Query = context.Request.Url.Query;
+                response.StatusCode = Status;
+                foreach (var (name, value) in Headers) response.AddHeader(name, value);
+                var json = Encoding.UTF8.GetBytes(Status == 200 ? _json : "{}");
                 response.ContentType = "application/json";
                 response.OutputStream.Write(json);
                 response.Close();
