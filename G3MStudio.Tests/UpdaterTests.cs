@@ -556,6 +556,20 @@ public sealed class UpdaterTests
         Assert.Equal(UpdateError.Translocated, error.Error);
     }
 
+    [Fact]
+    public void AFailedResultNoteDoesNotStopTheProgramFromStartingAgain()
+    {
+        using var temp = new TempDir();
+        var target = Program(temp, "app.exe", "old");
+        var staged = Program(temp, "new.exe", "new");
+        var started = 0;
+
+        // Without the work folder the note cannot be written.
+        UpdateInstaller.Apply(staged, target, UpdateInstaller.Stamp(target), _ => Exit(++started == 1 ? 1 : 0), TimeSpan.FromSeconds(30));
+
+        Assert.Equal(2, started);
+    }
+
     private enum Kind { Works, Fails, Waits }
 
     // A program of the system on Windows, a script elsewhere: ends well, ends with an error, or keeps running.

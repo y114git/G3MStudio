@@ -131,19 +131,7 @@ public static class UpdateInstaller
         }
         catch (Exception failure)
         {
-            try
-            {
-                if (Directory.Exists(backup))
-                {
-                    Directory.Move(target, staged);
-                    Directory.Move(backup, target);
-                }
-                else File.Move(backup, target, true);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                throw new UpdateException(UpdateError.BackupKept, $"The old version could not be put back. It is here: {backup}", backup);
-            }
+            PutBack(backup, target, staged);
             throw new UpdateException(UpdateError.StartFailed, failure.Message, target);
         }
 
@@ -174,11 +162,9 @@ public static class UpdateInstaller
         catch (Exception failure)
         {
             var kept = failure is UpdateException { Error: UpdateError.BackupKept } lost ? lost.Path : null;
-            try
-            {
-                File.WriteAllText(result, kept is null ? "failed" : "failed " + kept);
-                start(kept ?? target).Dispose();
-            }
+            try { File.WriteAllText(result, kept is null ? "failed" : "failed " + kept); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // the program starts without the note
+            try { start(kept ?? target).Dispose(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
             {
                 // Nothing is left to show it with; the next start reads result.txt.
@@ -196,7 +182,7 @@ public static class UpdateInstaller
             try { Directory.Move(staged, target); }
             catch
             {
-                Directory.Move(backup, target);
+                PutBack(backup, target);
                 throw;
             }
         }
@@ -205,14 +191,40 @@ public static class UpdateInstaller
             try { File.Replace(staged, target, backup); }
             catch when (!File.Exists(target) && File.Exists(backup))
             {
-                File.Move(backup, target); // Windows can fail between its two renames
+                PutBack(backup, target); // Windows can fail between its two renames
                 throw;
             }
         }
         else
         {
-            File.Copy(target, backup);
-            File.Move(staged, target, true);
+            try
+            {
+                File.Copy(target, backup);
+                File.Move(staged, target, true);
+            }
+            catch
+            {
+                File.Delete(backup); // the program was not touched, and a partial copy is no backup
+                throw;
+            }
+        }
+    }
+
+    // aside takes the new bundle out of the way; a file is simply renamed over.
+    private static void PutBack(string backup, string target, string? aside = null)
+    {
+        try
+        {
+            if (!Directory.Exists(backup)) File.Move(backup, target, true);
+            else
+            {
+                if (aside is not null) Directory.Move(target, aside);
+                Directory.Move(backup, target);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new UpdateException(UpdateError.BackupKept, $"The old version could not be put back. It is here: {backup}", backup);
         }
     }
 
