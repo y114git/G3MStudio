@@ -66,7 +66,8 @@ public sealed partial class MainWindow
         if (Workspaces.Current is not { } workspace) return;
         if (!await UnsavedOkAsync(workspace, "risky.unsavedExport", "mods.needsSave")) return;
 
-        if (await ResolveModBaseAsync(workspace) is not var (original, temp)) return;
+        using var files = new ArchiveInputs();
+        if (await ResolveModBaseAsync(workspace, files) is not var (original, temp)) return;
         try
         {
             if (await PickPatchFile(Loc.Current["mods.pickModOut"], true) is { } output) await PackageG3MModAsync(original, workspace, output);
@@ -79,7 +80,7 @@ public sealed partial class MainWindow
 
     /// <summary>Writes the G3M mod zip for the changes of a saved data file against its original.</summary>
     internal Task PackageG3MModAsync(string original, Workspace workspace, string output) =>
-        RunPatchAsync("mods.packaging", async token =>
+        RunPatchOutputAsync("mods.packaging", output, async (destination, token) =>
         {
             var folder = Directory.CreateTempSubdirectory("g3mstudio-mod-").FullName;
             var patch = Path.Combine(folder, "mod.g3mpatch");
@@ -88,15 +89,14 @@ public sealed partial class MainWindow
                 var result = await CreatePatchFromAsync(original, workspace, patch, token);
                 if (!result.Success) return (false, result.Error);
                 var game = workspace.Data.GeneralInfo?.Name?.Content ?? Path.GetFileNameWithoutExtension(workspace.Path);
-                ModPackage.Write(output, patch, workspace.Name, game, Path.GetFileName(workspace.Path));
-                await Pick.DeliverAsync(output);
+                ModPackage.Write(destination, patch, workspace.Name, game, Path.GetFileName(workspace.Path));
                 return (true, Loc.Current.Format("mods.packaged", ("path", output)));
             }
             finally
             {
                 Directory.Delete(folder, true);
             }
-        });
+        }, asFile: true);
 
     /// <summary>
     /// Makes a patch from the original file to the saved data file of the workspace. With no unsaved edits the open data is the modified file, so the library takes it
@@ -121,9 +121,15 @@ public sealed partial class MainWindow
     /// <summary>Merges two or more patches made from the same original into one patch; conflicts that cannot be merged by code or property are counted in the message.</summary>
     public async Task MergePatchesAsync()
     {
-        var original = Workspaces.Current?.Path ?? await PickPatchFile(Loc.Current["mods.pickOriginal"], false);
+        using var files = new ArchiveInputs();
+        var original = Workspaces.Current?.Path ?? await ArchiveInputAsync(files, await PickPatchFile(Loc.Current["mods.pickOriginal"], false));
         if (original is null) return;
-        var patches = await PickPatchFiles(Loc.Current["mods.pickPatches"]);
+        var patches = new List<string>();
+        foreach (var path in await PickPatchFiles(Loc.Current["mods.pickPatches"]))
+        {
+            if (await ArchiveInputAsync(files, path, PatchExtension) is not { } patch) return;
+            patches.Add(patch);
+        }
         if (patches.Count < 2)
         {
             if (patches.Count > 0) Notify(NotificationLevel.Warning, Loc.Current["mods.needTwo"]);
@@ -131,15 +137,14 @@ public sealed partial class MainWindow
         }
 
         if (await PickPatchFile(Loc.Current["mods.pickPatchOut"], true) is not { } output) return;
-        await RunPatchAsync("mods.merging", async token =>
+        await RunPatchOutputAsync("mods.merging", output, async (destination, token) =>
         {
             // The library writes this report next to the output by itself when something conflicts; the setting asks for it in every case.
-            var report = Path.ChangeExtension(output, ".merge_log.md");
-            var result = await MergeService.MergePatchesAsync(original, [.. patches], new MergeOptions { OutputPath = output, UseCodeMerge = true, UsePropertyMerge = true, CacheOptions = ModCache, ReportPath = ModsSettings.MergeReport ? report : null }, token);
+            var report = Path.ChangeExtension(destination, ".merge_log.md");
+            var result = await MergeService.MergePatchesAsync(original, [.. patches], new MergeOptions { OutputPath = destination, UseCodeMerge = true, UsePropertyMerge = true, CacheOptions = ModCache, ReportPath = ModsSettings.MergeReport ? report : null }, token);
             if (!result.Success) return (false, result.Error);
-            await Pick.DeliverAsync(output);
             var text = Loc.Current.Format("mods.merged", ("path", output), ("merged", result.AutoMerged), ("conflicts", result.TotalConflicts));
-            return (true, (ModsSettings.MergeReport || result.TotalConflicts > 0) && File.Exists(report) ? text + " " + Loc.Current.Format("mods.mergedReport", ("path", report)) : text);
+            return (true, (ModsSettings.MergeReport || result.TotalConflicts > 0) && File.Exists(report) ? text + " " + Loc.Current.Format("mods.mergedReport", ("path", Path.ChangeExtension(output, ".merge_log.md"))) : text);
         });
     }
 
@@ -157,10 +162,11 @@ public sealed partial class MainWindow
     /// </summary>
     public async Task ApplyPatchOpenAsync(string? givenPatch = null)
     {
+        using var files = new ArchiveInputs();
         if (Workspaces.Current is not { } workspace) return;
         if (!await UnsavedOkAsync(workspace, "risky.unsavedBulk")) return;
 
-        if ((givenPatch ?? await PickPatchFile(Loc.Current["mods.pickPatch"], false)) is not { } patch) return;
+        if (await ArchiveInputAsync(files, givenPatch ?? await PickPatchFile(Loc.Current["mods.pickPatch"], false), PatchExtension) is not { } patch) return;
         var name = Path.GetFileName(patch);
         if (!await Confirm(Loc.Current["mods.openTitle"], Loc.Current.Format("mods.openAsk", ("name", name)))) return;
         await RunPatchAsync("mods.applyingOpen", async token =>
@@ -175,10 +181,11 @@ public sealed partial class MainWindow
     /// <summary>Applies the patches of a mod ZIP that target the open data file to it in memory, in order, as one bulk change (see <see cref="ApplyPatchOpenAsync"/>).</summary>
     public async Task ApplyModOpenAsync(string? zipPath = null)
     {
+        using var files = new ArchiveInputs();
         if (Workspaces.Current is not { } workspace) return;
         if (!await UnsavedOkAsync(workspace, "risky.unsavedBulk")) return;
 
-        zipPath ??= await PickPatchFile(Loc.Current["mods.pickMod"], false, ".zip");
+        zipPath = await ArchiveInputAsync(files, zipPath ?? await PickPatchFile(Loc.Current["mods.pickMod"], false, ".zip"), ".zip");
         if (zipPath is null) return;
         ModInfo mod;
         try
@@ -348,6 +355,7 @@ public sealed partial class MainWindow
     /// </summary>
     public async Task ApplyModAsync(string? zipPath = null, bool? toOpen = null)
     {
+        using var files = new ArchiveInputs();
         if (Workspaces.Current is not null)
         {
             if ((toOpen ??= await AskApplyTargetAsync("cmd.mods.applyMod")) is null) return;
@@ -358,7 +366,7 @@ public sealed partial class MainWindow
             }
         }
 
-        zipPath ??= await PickPatchFile(Loc.Current["mods.pickMod"], false, ".zip");
+        zipPath = await ArchiveInputAsync(files, zipPath ?? await PickPatchFile(Loc.Current["mods.pickMod"], false, ".zip"), ".zip");
         if (zipPath is null) return;
         ModInfo mod;
         try
@@ -371,7 +379,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        var data = Workspaces.Current?.Path ?? await PickPatchFile(Loc.Current["mods.pickData"], false);
+        var data = Workspaces.Current?.Path ?? await ArchiveInputAsync(files, await PickPatchFile(Loc.Current["mods.pickData"], false));
         if (data is null) return;
         var file = Path.GetFileName(data);
         var matching = ModImport.ForDataFile(mod, data);
@@ -397,7 +405,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        await RunPatchAsync("mods.applyingMod", async token =>
+        await RunPatchOutputAsync("mods.applyingMod", output, async (destination, token) =>
         {
             var work = Directory.CreateTempSubdirectory("g3mstudio-mod-").FullName;
             try
@@ -406,20 +414,19 @@ public sealed partial class MainWindow
                 for (var i = 0; i < usable.Count; i++)
                 {
                     var payload = ModImport.Extract(zipPath, usable[i], work);
-                    var next = i == usable.Count - 1 ? output : Path.Combine(work, "step" + i + ".win");
+                    var next = i == usable.Count - 1 ? destination : Path.Combine(work, "step" + i + ".win");
                     var result = await PatchService.ApplyPatchAsync(current, payload, next, verifyModifiedHash: ModsSettings.VerifyResult, cancellationToken: token);
                     if (!result.Success) return (false, result.Error);
                     current = next;
                 }
 
-                await Pick.DeliverAsync(output);
                 return (true, Loc.Current.Format("mods.modApplied", ("name", mod.Name), ("path", output)));
             }
             finally
             {
                 Directory.Delete(work, true);
             }
-        }, output);
+        }, open: true);
     }
 
     /// <summary>The open (saved) data file is the modified one; the user picks the original it differs from.</summary>
@@ -428,14 +435,14 @@ public sealed partial class MainWindow
         if (Workspaces.Current is not { } workspace) return;
         if (!await UnsavedOkAsync(workspace, "risky.unsavedExport", "mods.needsSave")) return;
 
-        if (await ResolveModBaseAsync(workspace) is not var (original, temp)) return;
+        using var files = new ArchiveInputs();
+        if (await ResolveModBaseAsync(workspace, files) is not var (original, temp)) return;
         try
         {
             if (await PickPatchFile(Loc.Current["mods.pickPatchOut"], true) is not { } output) return;
-            await RunPatchAsync("mods.creating", async token =>
+            await RunPatchOutputAsync("mods.creating", output, async (destination, token) =>
             {
-                var result = await CreatePatchFromAsync(original, workspace, output, token);
-                if (result.Success) await Pick.DeliverAsync(output);
+                var result = await CreatePatchFromAsync(original, workspace, destination, token);
                 return (result.Success, result.Success ? Loc.Current.Format("mods.created", ("path", output)) : result.Error);
             });
         }
@@ -452,6 +459,7 @@ public sealed partial class MainWindow
     /// <summary>Patches the open data file in memory or into a new file (asked when a file is open), or a data file the user picks into a new file; the new-file route never overwrites the original.</summary>
     public async Task ApplyPatchAsync(string? givenPatch = null, bool? toOpen = null)
     {
+        using var files = new ArchiveInputs();
         if (Workspaces.Current is not null)
         {
             if ((toOpen ??= await AskApplyTargetAsync("cmd.mods.applyPatch")) is null) return;
@@ -462,8 +470,8 @@ public sealed partial class MainWindow
             }
         }
 
-        var data = Workspaces.Current?.Path ?? await PickPatchFile(Loc.Current["mods.pickData"], false);
-        if (data is null || (givenPatch ?? await PickPatchFile(Loc.Current["mods.pickPatch"], false)) is not { } patch
+        var data = Workspaces.Current?.Path ?? await ArchiveInputAsync(files, await PickPatchFile(Loc.Current["mods.pickData"], false));
+        if (data is null || await ArchiveInputAsync(files, givenPatch ?? await PickPatchFile(Loc.Current["mods.pickPatch"], false), PatchExtension) is not { } patch
             || await PickPatchFile(Loc.Current["mods.pickDataOut"], true, Path.GetExtension(data)) is not { } output) return;
         if (PickedCopies.SameFile(output, data))
         {
@@ -471,17 +479,17 @@ public sealed partial class MainWindow
             return;
         }
 
-        await RunPatchAsync("mods.applying", async token =>
+        await RunPatchOutputAsync("mods.applying", output, async (destination, token) =>
         {
-            var result = await PatchService.ApplyPatchAsync(data, patch, output, verifyModifiedHash: ModsSettings.VerifyResult, cancellationToken: token);
-            if (result.Success) await Pick.DeliverAsync(output);
+            var result = await PatchService.ApplyPatchAsync(data, patch, destination, verifyModifiedHash: ModsSettings.VerifyResult, cancellationToken: token);
             return (result.Success, result.Success ? Loc.Current.Format("mods.applied", ("path", output)) : result.Error);
         });
     }
 
     public async Task ValidatePatchAsync()
     {
-        if (await PickPatchFile(Loc.Current["mods.pickPatch"], false) is not { } patch) return;
+        using var files = new ArchiveInputs();
+        if (await ArchiveInputAsync(files, await PickPatchFile(Loc.Current["mods.pickPatch"], false), PatchExtension) is not { } patch) return;
         await RunPatchAsync("mods.validating", async token =>
         {
             var result = await PatchService.ValidatePatchAsync(patch, Workspaces.Current?.Path, ModCache, token);

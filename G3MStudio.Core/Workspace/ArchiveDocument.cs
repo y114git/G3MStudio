@@ -1,0 +1,46 @@
+using G3MLib.Packages;
+using G3MStudio.Core.Localization;
+
+namespace G3MStudio.Core.Workspace;
+
+public sealed class ArchiveDocument(IDisposable files, string source, string outer, string local, DateTime stamp, Func<Task<string?>> signingKey) : IDisposable
+{
+    private DateTime _stamp = stamp;
+    public string Outer { get; } = outer;
+    public string Source { get; } = Path.GetFullPath(source);
+    public string Local { get; } = local;
+
+    internal async Task<SaveResult> WriteAsync(SavePipeline pipeline, IReadOnlyList<SidecarWrite> sidecars, SaveResult result)
+    {
+        try
+        {
+            var key = ArchivePaths.IsApkPath(Source) ? await signingKey() ?? throw new OperationCanceledException() : null;
+            await Task.Run(async () =>
+            {
+                using var output = new ArchivePaths { SigningKey = () => key ?? throw new OperationCanceledException() };
+                var target = output.Output(Source);
+                if (File.GetLastWriteTimeUtc(Outer) != _stamp) throw new IOException();
+                File.Copy(Local, target, true);
+                foreach (var sidecar in sidecars)
+                {
+                    var relative = Path.GetRelativePath(Path.GetDirectoryName(Local) ?? throw new InvalidDataException(), sidecar.Target);
+                    if (Path.IsPathRooted(relative) || relative.StartsWith("..", StringComparison.Ordinal)) throw new InvalidDataException();
+                    var entry = Path.Join(Path.GetDirectoryName(target), relative);
+                    Directory.CreateDirectory(Path.GetDirectoryName(entry) ?? throw new InvalidDataException());
+                    File.Copy(sidecar.Target, entry, true);
+                }
+
+                await output.CommitAsync();
+                _stamp = File.GetLastWriteTimeUtc(Outer);
+            });
+            if (pipeline.WriteBack is null || await pipeline.WriteBack(Outer) is not { } error) return result;
+            return result with { Saved = false, Failure = SaveFailure.WriteBack, Message = Localizer.Current.Format(error, ("name", Path.GetFileName(Outer))) };
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException)
+        {
+            return result with { Saved = false, Failure = SaveFailure.WriteBack, Message = Localizer.Current.Format("app.pickWriteBackFailed", ("name", Path.GetFileName(Outer))) };
+        }
+    }
+
+    public void Dispose() => files.Dispose();
+}

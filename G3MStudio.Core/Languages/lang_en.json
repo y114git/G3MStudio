@@ -16,6 +16,8 @@
     "keepEditing": "Keep editing"
   },
   "app": {
+    "archiveFiles": "Archives",
+    "archivePassword": "Archive password",
     "title": "G3MStudio",
     "welcome": "Open a game data file to start.",
     "ready": "Ready",

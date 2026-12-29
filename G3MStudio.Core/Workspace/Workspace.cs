@@ -27,6 +27,8 @@ internal sealed class NoProgress : IProgress<GameMakerProgress>
 /// <summary>One open data file: the G3MLib model is the live representation.</summary>
 public sealed partial class Workspace(string path, DataFileIdentity identity, GameMakerData data, IReadOnlyList<string> warnings) : IDisposable
 {
+    public ArchiveDocument? Archive { get; internal init; }
+
     public string Path { get; private set; } = path;
 
     public DataFileIdentity Identity { get; private set; } = identity;
@@ -130,6 +132,7 @@ public sealed partial class Workspace(string path, DataFileIdentity identity, Ga
             _heldJournal?.Dispose();
             _applying.Dispose();
             Data.Dispose();
+            Archive?.Dispose();
             _closing.Dispose();
             PagePixels.ForgetDecoded();
         }

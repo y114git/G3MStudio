@@ -53,29 +53,15 @@ public sealed partial class MainWindow
     public async Task SaveDiffReportAsync(Workspace left, Workspace right)
     {
         if (await PickPatchFile(Loc.Current["mods.pickReport"], true) is not { } report) return;
-        await RunPatchAsync("mods.comparing", async token =>
+        await RunPatchOutputAsync("mods.comparing", report, async (destination, token) =>
         {
-            var result = await G3MLib.Modding.Diffing.DiffService.CompareAsync(left.Path, right.Path, report, ModsSettings.FullDiffReport ? G3MLib.Modding.Diffing.DiffReportMode.Full : G3MLib.Modding.Diffing.DiffReportMode.Standard, ModCache, token);
-            if (result.Success) await Pick.DeliverAsync(report);
+            var result = await G3MLib.Modding.Diffing.DiffService.CompareAsync(left.Path, right.Path, destination, ModsSettings.FullDiffReport ? G3MLib.Modding.Diffing.DiffReportMode.Full : G3MLib.Modding.Diffing.DiffReportMode.Standard, ModCache, token);
             return (result.Success, result.Success ? Loc.Current.Format("mods.compared", ("path", report), ("count", result.DifferenceCount)) : result.Error);
         });
     }
 
     private async Task<Workspace?> OpenDiffSideAsync(string titleKey) =>
-        await PickPatchFile(Loc.Current[titleKey], false) is { } path ? await OpenDiffPathAsync(path) : null;
-
-    private async Task<Workspace?> OpenDiffPathAsync(string path)
-    {
-        try
-        {
-            return await Workspaces.OpenDetachedAsync(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or G3MLib.DataFile.GameMakerSerializationException)
-        {
-            Notify(NotificationLevel.Error, Loc.Current.Format("app.openFailed", ("name", Path.GetFileName(path)), ("reason", e.Message)));
-            return null;
-        }
-    }
+        await PickPatchFile(Loc.Current[titleKey], false) is { } path ? await OpenOtherAsync(path) : null;
 
     internal async Task<DiffResult?> ComputeDiffAsync(Workspace left, Workspace right)
     {
@@ -168,7 +154,8 @@ public sealed partial class MainWindow
     /// <summary>Asks for the original data file (before the changes), compares the open file with it and writes the differences as a pack.</summary>
     public async Task ExportModPackAsync()
     {
-        if (Workspaces.Current is not { } right || await OpenModBaseAsync(right) is not var (left, temp)) return;
+        using var files = new ArchiveInputs();
+        if (Workspaces.Current is not { } right || await OpenModBaseAsync(right, files) is not var (left, temp)) return;
         try
         {
             if (await ComputeDiffAsync(left, right) is { } diff) await ExportPackAsync(left, right, diff.Items);
@@ -191,7 +178,7 @@ public sealed partial class MainWindow
 
         var info = PackInfoAsker is { } ask ? await ask(items.Count, right.Name) : await new PackInfoWindow(items.Count, right.Name).AskAsync(this);
         if (info is null || await PickPatchFile(Loc.Current["mods.pack.pickOut"], true, ModPackFile.Extension) is not { } output) return;
-        await RunPatchAsync("mods.pack.building", async token =>
+        await RunPatchOutputAsync("mods.pack.building", output, async (destination, token) =>
         {
             var build = await Task.Run(() =>
             {
@@ -199,8 +186,7 @@ public sealed partial class MainWindow
                 using (right.Lock.Read())
                     return ModPackBuilder.Build(new Side(left.Data, left.Path), new Side(right.Data, right.Path), items, info, token);
             }, token);
-            await Task.Run(() => ModPackFile.Write(output, build.Pack), token);
-            await Pick.DeliverAsync(output);
+            await Task.Run(() => ModPackFile.Write(destination, build.Pack), token);
             var text = Loc.Current.Format("mods.pack.written", ("path", output), ("count", build.Pack.Entries.Count));
             return (true, build.Warnings.Count == 0 ? text : text + " " + Loc.Current.Format("mods.pack.skipped", ("count", build.Warnings.Count), ("first", build.Warnings[0])));
         });
@@ -216,8 +202,9 @@ public sealed partial class MainWindow
     /// <summary>Reads a pack, shows what it would do to the open file (nothing changes yet), and applies it as one undo step after the owner settled the conflicts.</summary>
     public async Task ApplyModPackAsync(string? packPath = null)
     {
+        using var files = new ArchiveInputs();
         if (Workspaces.Current is not { } workspace) return;
-        packPath ??= await PickPatchFile(Loc.Current["mods.pack.pickPack"], false);
+        packPath = await ArchiveInputAsync(files, packPath ?? await PickPatchFile(Loc.Current["mods.pack.pickPack"], false), ModPackFile.Extension);
         if (packPath is null) return;
         ReapplyPlan plan;
         try

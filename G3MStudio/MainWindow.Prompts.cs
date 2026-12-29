@@ -157,10 +157,10 @@ public sealed partial class MainWindow
     /// <summary>
     /// The original data file for Export Mod Pack, opened for reading. The folder is a temporary one to delete after the file is closed.
     /// </summary>
-    private async Task<(Workspace Base, string? TempFolder)?> OpenModBaseAsync(Workspace current)
+    private async Task<(Workspace Base, string? TempFolder)?> OpenModBaseAsync(Workspace current, ArchiveInputs files)
     {
-        if (await ResolveModBaseAsync(current) is not var (path, temp)) return null;
-        if (await OpenDiffPathAsync(path) is { } workspace) return (workspace, temp);
+        if (await ResolveModBaseAsync(current, files) is not var (path, temp)) return null;
+        if (await OpenOtherAsync(path) is { } workspace) return (workspace, temp);
         if (temp is not null) CopyPackage.TryDelete(temp);
         return null;
     }
@@ -169,7 +169,7 @@ public sealed partial class MainWindow
     /// The path of the original data file for a mod command. Uses the remembered copy when it is intact; otherwise asks the user for the original,
     /// checks it against the remembered hash when there is one, and remembers it again. A temporary folder (the unpacked copy) is deleted by the caller.
     /// </summary>
-    private async Task<(string Path, string? TempFolder)?> ResolveModBaseAsync(Workspace current)
+    private async Task<(string Path, string? TempFolder)?> ResolveModBaseAsync(Workspace current, ArchiveInputs files)
     {
         var settings = Workspaces.Settings.Current;
         var cache = ModBase;
@@ -200,7 +200,7 @@ public sealed partial class MainWindow
             Notify(NotificationLevel.Warning, Loc.Current["modBase.lost"]);
         }
 
-        if (await PickPatchFile(Loc.Current["mods.pack.pickBase"], false) is not { } picked) return null;
+        if (await ArchiveInputAsync(files, await PickPatchFile(Loc.Current["mods.pack.pickBase"], false)) is not { } picked) return null;
         if (known is not null && await Task.Run(() => ModPackBuilder.HashFile(picked)) != known.Hash)
         {
             Notify(NotificationLevel.Error, Loc.Current["modBase.mismatch"]);

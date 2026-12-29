@@ -9,7 +9,10 @@ public sealed partial class WorkspaceService
     /// Opens another data file next to the current one, for work that touches both (copying resources). It is not the current workspace, has no
     /// project and is not in the recent list; the caller saves or drops it and disposes it.
     /// </summary>
-    public async Task<Workspace> OpenDetachedAsync(string path, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default)
+    public Task<Workspace> OpenDetachedAsync(string path, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        OpenDetachedAsync(path, null, progress, cancellationToken);
+
+    public async Task<Workspace> OpenDetachedAsync(string path, ArchiveDocument? archive, IProgress<GameMakerProgress>? progress, CancellationToken cancellationToken)
     {
         var full = Path.GetFullPath(path);
         if (!File.Exists(full)) throw new FileNotFoundException("Data file not found.", full);
@@ -19,7 +22,7 @@ public sealed partial class WorkspaceService
         var read = GameMakerIO.ReadAsync(full, progress ?? NoProgress.Instance, cancellationToken, (warning, _) => { lock (warnings) warnings.Add(warning); });
         var identity = DataFileIdentity.ComputeAsync(full, cancellationToken);
         await WhenRead(read, identity, full);
-        var workspace = new Workspace(full, await identity, await read, warnings);
+        var workspace = new Workspace(full, await identity, await read, warnings) { Archive = archive };
         workspace.RememberStamp(stamp);
         _ = workspace.ExternalAudio; // made now: an audio group edit replayed from the journal finds it through the model
         try
@@ -73,8 +76,8 @@ public sealed partial class WorkspaceService
         try
         {
             ApplyRunProfile(workspace);
-            Recent.Add(workspace.Path, workspace.Name, workspace.Version, DateTimeOffset.Now, workspace.Identity);
-            Settings.Update(x => x with { LastSession = workspace.Identity });
+            Recent.Add(workspace.Archive?.Source ?? workspace.Path, workspace.Name, workspace.Version, DateTimeOffset.Now, workspace.Identity);
+            Settings.Update(x => x with { LastSession = workspace.Identity with { Path = workspace.Archive?.Source ?? workspace.Path } });
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -87,6 +90,7 @@ public sealed partial class WorkspaceService
     {
         try
         {
+            if (Current?.Archive is { } archive) identity = identity with { Path = archive.Source };
             Recent.Refresh(identity);
             Settings.Update(x => x with { LastSession = identity });
         }

@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using G3MLib.DataFile;
+using ArchivePaths = G3MLib.Packages.ArchivePaths;
 using G3MStudio.Core.Notifications;
 using G3MStudio.Core.Packages;
 using G3MStudio.Core.Projects;
@@ -20,7 +21,7 @@ public sealed partial class MainWindow
         var files = await Pick.FilesAsync(StorageProvider, new FilePickerOpenOptions
         {
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType(Loc.Current["common.dataFileType"]) { Patterns = ["*.win", "*.unx", "*.ios", "*.droid", "audiogroup*.dat"] }, new FilePickerFileType(Loc.Current["apk.fileType"]) { Patterns = ["*.apk", "*.xapk", "*.apks", "*.apkm"] }, FilePickerFileTypes.All],
+            FileTypeFilter = [new FilePickerFileType(Loc.Current["common.dataFileType"]) { Patterns = ["*.win", "*.unx", "*.ios", "*.droid", "audiogroup*.dat"] }, new FilePickerFileType(Loc.Current["apk.fileType"]) { Patterns = ["*.apk", "*.xapk", "*.apks", "*.apkm"] }, new FilePickerFileType(Loc.Current["app.archiveFiles"]) { Patterns = [.. ArchivePaths.Extensions.Select(ext => "*" + ext)] }, FilePickerFileTypes.All],
         });
         if (files is [{ } file, ..] && file.TryGetLocalPath() is { } path) await OpenAsync(path);
     }
@@ -94,25 +95,28 @@ public sealed partial class MainWindow
     public async Task OpenAsync(string path, bool askAboutUnsaved = true)
     {
         HangMonitor.Note("open data file");
+        var display = ArchivePaths.Mask(path);
         // Opening another file closes the current one: unsaved edits get the same question as on close.
-        if (askAboutUnsaved && Workspaces.Current is { IsDirty: true } current && !PathRules.Same(current.Path, path) && File.Exists(path) && !await ConfirmCloseAsync()) return;
+        if (askAboutUnsaved && Workspaces.Current is { IsDirty: true } current && !PathRules.Same(current.Path, display) && (File.Exists(display) || ArchivePaths.OuterArchive(display, output: true) is { } original && File.Exists(original)) && !await ConfirmCloseAsync()) return;
         var previous = _opening;
         var source = _opening = new CancellationTokenSource(); // takes over first, so a request that comes in meanwhile cancels this one
         if (previous is not null) await previous.CancelAsync();
-        (_openingName, _openingFraction) = (Path.GetFileName(path), 0);
+        (_openingName, _openingFraction) = (Path.GetFileName(display), 0);
         ShowProgress();
         using var span = Telemetry.Measure("file.open", "file");
         var outcome = "failed";
+        ArchiveDocument? archive = null;
         try
         {
             // A package opens through the folder it is unpacked into; Save builds it again from there.
-            if (ApkPackage.IsApk(path))
+            if (ApkPackage.IsApk(path) && File.Exists(path))
             {
                 var unpacking = new Progress<double>(f => { _openingFraction = f; ShowProgress(); }); // made here so its reports come back to the UI thread
                 var apk = path;
                 path = await PickedCopies.UnpackAsync(apk, () => ApkPackage.DataFile(ApkPackage.Unpack(apk, unpacking, source.Token)), source.Token) ?? throw new FileNotFoundException(Loc.Current["apk.noData"]);
             }
-            await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(path, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token), Memory.Relieve);
+            else archive = await ExtractArchiveAsync(path, source.Token);
+            await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(archive?.Local ?? path, archive, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token), Memory.Relieve);
             if (Workspaces.Current is { } opened)
             {
                 outcome = "ok";
@@ -139,16 +143,17 @@ public sealed partial class MainWindow
         catch (DataFileInUseException)
         {
             outcome = "in-use";
-            Notify(NotificationLevel.Warning, Loc.Current.Format("app.inUse", ("name", Path.GetFileName(path))));
+            Notify(NotificationLevel.Warning, Loc.Current.Format("app.inUse", ("name", Path.GetFileName(display))));
         }
         catch (Exception e)
         {
-            Notify(NotificationLevel.Error, Loc.Current.Format("app.openFailed", ("name", Path.GetFileName(path)), ("reason", e.Message)));
+            Notify(NotificationLevel.Error, Loc.Current.Format("app.openFailed", ("name", Path.GetFileName(display)), ("reason", e.Message)));
             // Only a file that cannot be read as data is a candidate for a rebuild; a lock or a failing disk may be gone on the next try.
-            if (e is G3MLib.DataFile.GameMakerSerializationException or InvalidDataException or EndOfStreamException) OfferRebuildAsync(path).Forget();
+            if (File.Exists(path) && e is (G3MLib.DataFile.GameMakerSerializationException or InvalidDataException or EndOfStreamException)) OfferRebuildAsync(path).Forget();
         }
         finally
         {
+            if (archive is not null && Workspaces.Current?.Archive != archive) archive.Dispose();
             Telemetry.Log(outcome == "ok" ? SentryLogLevel.Info : SentryLogLevel.Warning, "file open", ("outcome", outcome));
             if (_opening == source)
             {

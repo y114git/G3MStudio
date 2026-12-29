@@ -57,15 +57,7 @@ public sealed partial class MainWindow
             return null;
         }
 
-        try
-        {
-            return await Workspaces.OpenDetachedAsync(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or G3MLib.DataFile.GameMakerSerializationException)
-        {
-            Notify(NotificationLevel.Error, Loc.Current.Format("app.openFailed", ("name", Path.GetFileName(path)), ("reason", e.Message)));
-            return null;
-        }
+        return await OpenOtherAsync(path);
     }
 
     private async Task<bool> RunCopyAsync(Workspace source, Workspace target, CopyPlan plan, bool allowLarge = false)
@@ -114,8 +106,7 @@ public sealed partial class MainWindow
     {
         if (await Confirm(Prompts.CopyToSave, Loc.Current["copyTo.saveTitle"], Loc.Current.Format("copyTo.saveAsk", ("target", target.Name))))
         {
-            await SaveOrSyncAsync(target, async () => await target.SaveAsync(Pipeline), Path.GetFileName(target.Path));
-            return true;
+            return await SaveOrSyncAsync(target, async () => await target.SaveAsync(Pipeline), Path.GetFileName(target.Path));
         }
 
         target.Undo();

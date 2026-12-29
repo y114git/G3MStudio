@@ -37,6 +37,12 @@ public sealed partial class MainWindow
     /// <summary>Opens a data file Studio remembers (the last session or a recent entry), checking it first. False when the user ended up at Home.</summary>
     public async Task<bool> OpenRememberedAsync(string path, long size, string? md5)
     {
+        if (G3MLib.Packages.ArchivePaths.IsArchivePath(path))
+        {
+            await OpenAsync(path);
+            return Workspaces.Current?.Archive is { } archive && PathRules.Same(archive.Source, path);
+        }
+
         var settings = Workspaces.Settings;
         string detail = "";
         // A bounded loop: every round is a question the user answered, and Try again is the only answer that stays in it.

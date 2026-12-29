@@ -16,6 +16,8 @@
     "keepEditing": "继续编辑"
   },
   "app": {
+    "archiveFiles": "压缩包",
+    "archivePassword": "压缩包密码",
     "title": "G3MStudio",
     "welcome": "打开游戏数据文件即可开始。",
     "ready": "就绪",

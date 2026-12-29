@@ -37,7 +37,7 @@ internal static class Pick
         if (files.All(f => f.TryGetLocalPath() is not null)) return files;
         var window = _window?.TryGetTarget(out var target) == true ? target : null;
         var settings = window?.Workspaces.Settings.Current;
-        await PickedCopies.CleanAsync([window?.Workspaces.Current?.Path, settings?.ApkKeyPath, .. settings?.ApkGames.Values.Select(o => o.Path) ?? []]);
+        await PickedCopies.CleanAsync([window?.Workspaces.Current?.Path, window?.Workspaces.Current?.Archive?.Outer, settings?.ApkKeyPath, .. settings?.ApkGames.Values.Select(o => o.Path) ?? []]);
         var local = await Task.WhenAll(files.Select(f => PickedCopies.LocalAsync(storage, f, read)));
         if (local.Any(f => f.TryGetLocalPath() is not null && !files.Contains(f))) Tell(Core.Notifications.NotificationLevel.Info, Loc.Current["app.pickCopied"]);
         return local;

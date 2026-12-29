@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using G3MStudio.Core.Workspace;
 
 namespace G3MStudio.Tests;
@@ -24,16 +25,29 @@ public sealed class ModsTests
                 await window.CreatePatchAsync();
                 Assert.True(File.Exists(patch), string.Join("; ", window.Notifications.Active.Select(n => n.Text)));
 
-                answers.Enqueue(patch);
+                var bundle = dir.File("files.zip");
+                await using (var zip = await ZipFile.OpenAsync(bundle, ZipArchiveMode.Create, TestContext.Current.CancellationToken))
+                {
+                    await zip.CreateEntryFromFileAsync(patch, "mod.g3mpatch", TestContext.Current.CancellationToken);
+                    await zip.CreateEntryFromFileAsync(original, "original.win", TestContext.Current.CancellationToken);
+                }
+
+                answers.Enqueue(bundle);
                 await window.ValidatePatchAsync();
                 Assert.Contains(window.Notifications.Active, n => n.Text.Contains("valid patch", StringComparison.Ordinal));
 
                 await window.CloseWorkspaceAsync();
-                foreach (var next in new[] { original, patch, patched }) answers.Enqueue(next);
+                foreach (var next in new[] { bundle, bundle + "(test)/mod.g3mpatch", patched }) answers.Enqueue(next);
                 await window.ApplyPatchAsync();
                 Assert.True(File.Exists(patched), string.Join("; ", window.Notifications.Active.Select(n => n.Text)));
                 using var patchedData = await G3MLib.DataFile.GameMakerIO.ReadAsync(patched, cancellationToken: TestContext.Current.CancellationToken);
                 Assert.Equal(3, patchedData.GameObjects.Count);
+
+                var output = dir.File("result.zip");
+                foreach (var next in new[] { original, patch, output + "/bin/data.win" }) answers.Enqueue(next);
+                await window.ApplyPatchAsync();
+                await using var result = await ZipFile.OpenReadAsync(output, TestContext.Current.CancellationToken);
+                Assert.NotNull(result.GetEntry("bin/data.win"));
 
                 // The output may not overwrite the file the patch is applied to.
                 foreach (var next in new[] { original, patch, original }) answers.Enqueue(next);

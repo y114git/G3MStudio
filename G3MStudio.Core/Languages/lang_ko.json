@@ -16,6 +16,8 @@
     "keepEditing": "계속 편집"
   },
   "app": {
+    "archiveFiles": "압축 파일",
+    "archivePassword": "압축 파일 암호",
     "title": "G3MStudio",
     "welcome": "게임 데이터 파일을 열어 시작하세요.",
     "ready": "준비됨",

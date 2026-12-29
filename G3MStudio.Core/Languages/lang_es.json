@@ -16,6 +16,8 @@
     "keepEditing": "Seguir editando"
   },
   "app": {
+    "archiveFiles": "Archivos comprimidos",
+    "archivePassword": "Contraseña del archivo comprimido",
     "title": "G3MStudio",
     "welcome": "Abre un archivo de datos del juego para empezar.",
     "ready": "Listo",

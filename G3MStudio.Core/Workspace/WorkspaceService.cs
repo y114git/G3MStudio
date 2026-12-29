@@ -33,7 +33,10 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
 
     /// <summary>Reads the file with progress. The previous workspace is closed only after the new one has loaded.</summary>
     /// <exception cref="OperationCanceledException">Cancelled; nothing changes.</exception>
-    public async Task<Workspace> OpenAsync(string path, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default)
+    public Task<Workspace> OpenAsync(string path, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        OpenAsync(path, null, progress, cancellationToken);
+
+    public async Task<Workspace> OpenAsync(string path, ArchiveDocument? archive, IProgress<GameMakerProgress>? progress, CancellationToken cancellationToken)
     {
         var full = Path.GetFullPath(path);
         if (!File.Exists(full)) throw new FileNotFoundException("Data file not found.", full);
@@ -80,10 +83,10 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
             if (FileStamp.Of(full) != stamp)
             {
                 data.Dispose();
-                return await OpenAsync(path, progress, cancellationToken);
+                return await OpenAsync(path, archive, progress, cancellationToken);
             }
         }
-        var workspace = new Workspace(full, await identity, data, warnings);
+        var workspace = new Workspace(full, await identity, data, warnings) { Archive = archive };
         workspace.RememberStamp(stamp);
         _ = workspace.ExternalAudio; // made now: an audio group edit replayed from the journal finds it through the model
         try

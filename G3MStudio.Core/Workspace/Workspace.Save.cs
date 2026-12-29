@@ -38,7 +38,7 @@ public sealed partial class Workspace
 
     private async Task<SaveResult?> RefuseIfChangedOnDiskAsync(SavePipeline pipeline, bool interactive)
     {
-        var accept = pipeline.OriginalChanged is { } check ? await check(Path) : null;
+        var accept = pipeline.OriginalChanged is { } check ? await check(Archive?.Outer ?? Path) : null;
         if (!ChangedOnDisk && accept is null) return null;
         // A save nobody asked for (autosync) never opens a dialog: it is refused and the caller remembers the change.
         if (interactive && ConfirmOverwriteChanged is { } ask && await ask())
@@ -173,6 +173,7 @@ public sealed partial class Workspace
                 }
 
                 result = await pipeline.SaveAsync(Data, Path, progress, sidecars, cancellationToken: linked.Token);
+                if (result.Saved && Archive is not null) result = await Archive.WriteAsync(pipeline, sidecars, result);
                 saved = result.Saved;
             }
             finally

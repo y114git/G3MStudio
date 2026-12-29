@@ -30,9 +30,10 @@ public sealed partial class MainWindow
     /// <summary>Applies an xdelta patch to the open data file (or one picked) and saves the result as a new file.</summary>
     public async Task ApplyXDeltaAsync()
     {
+        using var files = new ArchiveInputs();
         if (XDeltaProgram() is not { } program) return;
-        var data = Workspaces.Current?.Path ?? await PickPatchFile(Loc.Current["mods.pickData"], false);
-        if (data is null || await PickPatchFile(Loc.Current["mods.xdelta.pickPatch"], false, ".xdelta") is not { } patch
+        var data = Workspaces.Current?.Path ?? await ArchiveInputAsync(files, await PickPatchFile(Loc.Current["mods.pickData"], false));
+        if (data is null || await ArchiveInputAsync(files, await PickPatchFile(Loc.Current["mods.xdelta.pickPatch"], false, ".xdelta"), ".xdelta") is not { } patch
             || await PickPatchFile(Loc.Current["mods.pickDataOut"], true, Path.GetExtension(data)) is not { } output) return;
         if (PickedCopies.SameFile(output, data) || PickedCopies.SameFile(output, patch))
         {
@@ -46,6 +47,7 @@ public sealed partial class MainWindow
     /// <summary>Makes an xdelta patch from the original data file to the open (saved) data file, or to a file picked when none is open.</summary>
     public async Task CreateXDeltaAsync()
     {
+        using var files = new ArchiveInputs();
         if (XDeltaProgram() is not { } program) return;
         string? original, modified, temp = null;
         try
@@ -53,13 +55,13 @@ public sealed partial class MainWindow
             if (Workspaces.Current is { } workspace)
             {
                 if (!await UnsavedOkAsync(workspace, "risky.unsavedExport", "mods.needsSave")) return;
-                if (await ResolveModBaseAsync(workspace) is not var (path, folder)) return;
+                if (await ResolveModBaseAsync(workspace, files) is not var (path, folder)) return;
                 (original, modified, temp) = (path, workspace.Path, folder);
             }
             else
             {
-                original = await PickPatchFile(Loc.Current["mods.pickOriginal"], false);
-                modified = original is null ? null : await PickPatchFile(Loc.Current["mods.xdelta.pickModified"], false);
+                original = await ArchiveInputAsync(files, await PickPatchFile(Loc.Current["mods.pickOriginal"], false));
+                modified = original is null ? null : await ArchiveInputAsync(files, await PickPatchFile(Loc.Current["mods.xdelta.pickModified"], false));
             }
 
             if (original is null || modified is null || await PickPatchFile(Loc.Current["mods.xdelta.pickPatchOut"], true, ".xdelta") is not { } output) return;
@@ -82,22 +84,22 @@ public sealed partial class MainWindow
     /// and a failed or cancelled run leaves no half file.
     /// </summary>
     private Task RunXDeltaAsync(string titleKey, string doneKey, string output, Func<XDeltaService, string, CancellationToken, Task<XDeltaResult>> run, string program, bool openResult) =>
-        RunPatchAsync(titleKey, async token =>
+        RunPatchOutputAsync(titleKey, output, async (destination, token) =>
         {
-            using var temp = new TempOutput(output);
+            using var temp = new TempOutput(destination);
             var result = await run(new XDeltaService(program, XDeltaTimeout), temp.Path, token);
             token.ThrowIfCancellationRequested();
             if (!result.Success) return (false, result.Error);
             temp.MoveOverOutput();
-            await Pick.DeliverAsync(output);
             return (true, Loc.Current.Format(doneKey, ("path", output)));
-        }, openResult ? output : null);
+        }, openResult);
 
     /// <summary>Applies a BPS patch (the format of many game and ROM patches) to the open data file or one picked, into a new file. The library checks the sizes and CRC32 of the source, the patch and the result.</summary>
     public async Task ApplyBpsAsync()
     {
-        var data = Workspaces.Current?.Path ?? await PickPatchFile(Loc.Current["mods.pickData"], false);
-        if (data is null || await PickPatchFile(Loc.Current["mods.bps.pickPatch"], false, ".bps") is not { } patch
+        using var files = new ArchiveInputs();
+        var data = Workspaces.Current?.Path ?? await ArchiveInputAsync(files, await PickPatchFile(Loc.Current["mods.pickData"], false));
+        if (data is null || await ArchiveInputAsync(files, await PickPatchFile(Loc.Current["mods.bps.pickPatch"], false, ".bps"), ".bps") is not { } patch
             || await PickPatchFile(Loc.Current["mods.pickDataOut"], true, Path.GetExtension(data)) is not { } output) return;
         if (PickedCopies.SameFile(output, data) || PickedCopies.SameFile(output, patch))
         {
@@ -105,12 +107,11 @@ public sealed partial class MainWindow
             return;
         }
 
-        await RunPatchAsync("mods.bps.applying", async token =>
+        await RunPatchOutputAsync("mods.bps.applying", output, async (destination, token) =>
         {
-            await Task.Run(() => ApplyBpsFile(data, patch, output), token);
-            await Pick.DeliverAsync(output);
+            await Task.Run(() => ApplyBpsFile(data, patch, destination), token);
             return (true, Loc.Current.Format("mods.bps.applied", ("path", output)));
-        }, output);
+        }, open: true);
     }
 
     /// <summary>Applies the BPS patch into a temporary file and moves it over the output when it worked; a bad patch or source leaves no output.</summary>

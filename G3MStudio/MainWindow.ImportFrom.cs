@@ -43,14 +43,6 @@ public sealed partial class MainWindow
             return null;
         }
 
-        try
-        {
-            return await Workspaces.OpenDetachedAsync(path);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or G3MLib.DataFile.GameMakerSerializationException)
-        {
-            Notify(NotificationLevel.Error, Loc.Current.Format("app.openFailed", ("name", Path.GetFileName(path)), ("reason", e.Message)));
-            return null;
-        }
+        return await OpenOtherAsync(path);
     }
 }

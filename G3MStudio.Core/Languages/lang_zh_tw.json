@@ -16,6 +16,8 @@
     "keepEditing": "繼續編輯"
   },
   "app": {
+    "archiveFiles": "壓縮檔",
+    "archivePassword": "壓縮檔密碼",
     "title": "G3MStudio",
     "welcome": "開啟遊戲資料檔案即可開始。",
     "ready": "就緒",
