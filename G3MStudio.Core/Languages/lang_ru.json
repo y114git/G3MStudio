@@ -3346,7 +3346,7 @@
     "title": "Обновление",
     "none": "G3MStudio {version} — последняя версия.",
     "ask": "Доступна версия G3MStudio {version} (у вас {current}). Скачать и перезапустить для установки?",
-    "askMobile": "Доступна версия G3MStudio {version} (у вас {current}). Скачать в браузере? Чтобы установить, откройте скачанный файл.",
+    "askMobile": "Доступна бета G3MStudio {version} для Android (у вас {current}). Скачать и установить?",
     "failed": "Не удалось обновить: {reason}",
     "notWritable": "в папку программы нельзя записывать; перенесите G3MStudio в папку, которой вы владеете",
     "downloading": "Загрузка G3MStudio {version}...",

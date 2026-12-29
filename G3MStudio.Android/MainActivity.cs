@@ -5,6 +5,7 @@ using Avalonia.Android;
 
 [assembly: UsesPermission(global::Android.Manifest.Permission.ManageExternalStorage)]
 [assembly: UsesPermission(global::Android.Manifest.Permission.RecordAudio)]
+[assembly: UsesPermission(global::Android.Manifest.Permission.RequestInstallPackages)]
 [assembly: UsesPermission(global::Android.Manifest.Permission.ReadExternalStorage, MaxSdkVersion = 32)]
 [assembly: UsesPermission(global::Android.Manifest.Permission.WriteExternalStorage, MaxSdkVersion = 29)]
 

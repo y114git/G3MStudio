@@ -9,6 +9,9 @@ public sealed class UpdateWindowTests
     public async Task ANewerReleaseIsOfferedAndInstalledOnlyAfterTheUserAgrees()
     {
         using var dir = new TempDir();
+        var apk = "the new apk"u8.ToArray();
+        using var server = new UpdaterTests.FakeFeed(apk, "99.0.0");
+        using var broken = new UpdaterTests.FakeFeed(apk, "99.0.0") { ServedBytes = "not that apk"u8.ToArray() };
         await HeadlessApp.Run(async () =>
         {
             var window = TabsWorkspaceTests.NewWindow(dir);
@@ -33,18 +36,22 @@ public sealed class UpdateWindowTests
                 await window.CheckForUpdatesAsync();
                 Assert.True(installed);
 
-                // A phone opens the apk in the browser: only Android may replace an app.
-                var opened = new List<string>();
+                // A phone downloads the apk, checks it and hands it to Android's installer: only Android may replace an app.
+                var handed = new List<byte[]>();
                 window.UpdateRunner = null;
-                MainWindow.UrlOpener = url => { opened.Add(url); return true; };
+                MainWindow.PackageInstaller = path => { handed.Add(File.ReadAllBytes(path)); return true; };
                 AppCommands.PretendMobile = true;
+                window.UpdateCheck = _ => Task.FromResult<UpdateOffer?>(broken.Offer);
                 await window.CheckForUpdatesAsync();
-                Assert.Equal(["https://example.invalid/x.zip"], opened);
+                Assert.Empty(handed);
+                window.UpdateCheck = _ => Task.FromResult<UpdateOffer?>(server.Offer);
+                await window.CheckForUpdatesAsync();
+                Assert.Equal(apk, Assert.Single(handed));
             }
             finally
             {
                 AppCommands.PretendMobile = false;
-                MainWindow.UrlOpener = _ => true;
+                MainWindow.PackageInstaller = _ => false;
                 window.Close();
             }
         });

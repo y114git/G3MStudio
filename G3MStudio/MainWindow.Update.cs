@@ -15,15 +15,26 @@ public sealed partial class MainWindow
     /// <summary>Where Help > Report a Problem leads.</summary>
     public const string IssuesUrl = "https://github.com/" + Repository + "/issues";
 
+    /// <summary>Android's installer for a downloaded apk (the Android head sets it); false when there is none.</summary>
+    public static Func<string, bool> PackageInstaller { get; set; } = _ => false;
+
     /// <summary>Replaces the network check (tests set it). Gets the running version.</summary>
     public Func<SemVer, Task<UpdateOffer?>>? UpdateCheck { get; set; }
 
     /// <summary>Replaces the download and restart once the user agrees (tests set it).</summary>
     public Func<UpdateOffer, Task>? UpdateRunner { get; set; }
 
+    private static string ApkFolder => Path.Combine(Path.GetTempPath(), "updates"); // Android: the app's cache, shared through its FileProvider
+
     /// <summary>After a restart by the update script: removes its leftovers and says so when it had to restore the old version.</summary>
     private void ReportUpdateResult()
     {
+        if (AppCommands.Mobile)
+        {
+            foreach (var apk in Directory.Exists(ApkFolder) ? Directory.GetFiles(ApkFolder, "*.apk") : []) File.Delete(apk);
+            return;
+        }
+
         if (Environment.ProcessPath is { } self && UpdateInstaller.Finish(UpdateInstaller.Target(self).Folder) is not null)
             Notify(NotificationLevel.Error, Loc.Current["update.rolledBack"]);
     }
@@ -70,10 +81,12 @@ public sealed partial class MainWindow
 
     private async Task InstallAsync(UpdateOffer offer, HttpClient http)
     {
-        // Only Android itself may replace an app: the browser downloads the apk and opens the installer.
+        // Only Android itself may replace an app: the checked apk goes to its installer, which asks the user.
         if (AppCommands.Mobile)
         {
-            if (!UrlOpener(offer.Url.AbsoluteUri)) Notify(NotificationLevel.Warning, Loc.Current.Format("help.noBrowser", ("url", offer.Url)));
+            Notify(NotificationLevel.Info, Loc.Current.Format("update.downloading", ("version", offer.Version)));
+            var apk = await UpdateDownloader.DownloadAsync(http, offer, ApkFolder);
+            if (!PackageInstaller(apk) && !UrlOpener(offer.Url.AbsoluteUri)) Notify(NotificationLevel.Warning, Loc.Current.Format("help.noBrowser", ("url", offer.Url)));
             return;
         }
 

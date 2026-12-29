@@ -535,7 +535,7 @@ public sealed class UpdaterTests
     }
 
     /// <summary>Local stand-in for the GitHub releases feed and the asset host, with Range support and fault switches.</summary>
-    private sealed class FakeFeed : IDisposable
+    internal sealed class FakeFeed : IDisposable
     {
         private readonly HttpListener _listener = new();
         private readonly byte[] _zip;

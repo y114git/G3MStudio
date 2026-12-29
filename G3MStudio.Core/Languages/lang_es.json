@@ -3346,7 +3346,7 @@
     "title": "Actualización",
     "none": "G3MStudio {version} es la versión más reciente.",
     "ask": "Hay una versión nueva de G3MStudio, la {version} (tienes la {current}). ¿Descargarla y reiniciar para instalarla?",
-    "askMobile": "Hay una versión nueva de G3MStudio, la {version} (tienes la {current}). ¿Descargarla en el navegador? Abre la descarga terminada para instalarla.",
+    "askMobile": "Está disponible la beta {version} de G3MStudio para Android (tienes la {current}). ¿Descargarla e instalarla?",
     "failed": "La actualización falló: {reason}",
     "notWritable": "no se puede escribir en la carpeta del programa; mueve G3MStudio a una carpeta tuya",
     "downloading": "Descargando G3MStudio {version}...",

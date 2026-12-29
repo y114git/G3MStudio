@@ -31,17 +31,19 @@ internal static class AndroidDevice
         };
         AudioCaptureDevices.Source = new AndroidCaptureSource(activity);
         MainWindow.UrlOpener = target => OpenWeb(activity, target);
-        Mobile.Device.OpenAudio = path => OpenAudio(activity, path);
+        Mobile.Device.OpenAudio = path => View(activity, path, "audio/*");
+        MainWindow.PackageInstaller = path => View(activity, path, "application/vnd.android.package-archive");
     }
 
-    private static bool OpenAudio(Activity activity, string path)
+    // Hands a file of the cache to another app through the provider (see audio_paths.xml).
+    private static bool View(Activity activity, string path, string type)
     {
         try
         {
             using var file = new Java.IO.File(path);
             using var uri = FileProvider.GetUriForFile(activity, activity.PackageName + ".audio", file);
             using var intent = new Intent(Intent.ActionView);
-            intent.SetDataAndType(uri, "audio/*");
+            intent.SetDataAndType(uri, type);
             intent.AddFlags(ActivityFlags.GrantReadUriPermission);
             activity.StartActivity(intent);
             return true;
