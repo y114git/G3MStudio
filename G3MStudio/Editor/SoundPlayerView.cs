@@ -114,8 +114,12 @@ public sealed class SoundPlayerView : StackPanel
     /// <summary>Where the files handed to the system player are: a folder and the pattern of its folders.</summary>
 #if ANDROID
     internal static (string Root, string Pattern) Handoffs => (Path.Combine(Path.GetTempPath(), "audio"), "*"); // the only part of the cache other apps may read (audio_paths.xml)
+
+    private static DirectoryInfo NewHandoff() => Directory.CreateDirectory(Path.Combine(Handoffs.Root, Guid.NewGuid().ToString("N")));
 #else
     internal static (string Root, string Pattern) Handoffs => (Path.GetTempPath(), "g3mstudio-audio-*");
+
+    private static DirectoryInfo NewHandoff() => Directory.CreateTempSubdirectory("g3mstudio-audio-"); // closed to other users of the computer
 #endif
 
     /// <summary>Deletes what was handed to the system player before <paramref name="before"/>: a player may still be reading a newer one.</summary>
@@ -139,7 +143,7 @@ public sealed class SoundPlayerView : StackPanel
     public async Task<string?> ExtractAsync()
     {
         if (Audio().Length == 0) return null;
-        var folder = Directory.CreateDirectory(Path.Combine(Handoffs.Root, Handoffs.Pattern.TrimEnd('*') + Guid.NewGuid().ToString("N")));
+        var folder = NewHandoff();
         var name = string.Concat(_name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
         var path = Path.Combine(folder.FullName, name + "." + Extension());
         await File.WriteAllBytesAsync(path, Audio());
@@ -164,9 +168,9 @@ public sealed class SoundPlayerView : StackPanel
         if (path is null && _source is not null) _status.Text = Loc.Current.Format("sounds.outside", ("file", _source.Path));
         else if (path is not null && Core.Commands.AppCommands.Mobile)
         {
+            _status.Text = Loc.Current["sounds.noPlayerApp"];
             // Nothing took the file, and nobody else can reach the cache it is in.
             Directory.Delete(Path.GetDirectoryName(path) ?? path, true);
-            _status.Text = Loc.Current["sounds.noPlayerApp"];
         }
         else _status.Text = Loc.Current.Format("sounds.noPlayer", ("path", path ?? ""));
     }

@@ -220,7 +220,9 @@ public sealed partial class AudioTransport : StackPanel
         else
         {
             BeforePlay?.Invoke();
+            var turn = ++_turn;
             await Decoded(); // the region is clamped to the decoded length
+            if (turn != _turn) return;
             if (ActiveRegion() is var (start, end)) await StartAsync(_resume >= start && _resume < end ? _resume : start, end);
             else await StartAsync(_resume, 0);
         }
@@ -232,8 +234,9 @@ public sealed partial class AudioTransport : StackPanel
     public async Task PlayRegionAsync()
     {
         BeforePlay?.Invoke();
+        var turn = ++_turn;
         await Decoded();
-        if (ActiveRegion() is not var (start, end)) return;
+        if (turn != _turn || ActiveRegion() is not var (start, end)) return;
         await StartAsync(start, end);
         Refresh();
     }
@@ -250,6 +253,7 @@ public sealed partial class AudioTransport : StackPanel
 
     public void Stop()
     {
+        _turn++;
         _output?.Stop();
         _resume = 0;
         Refresh();
@@ -290,6 +294,7 @@ public sealed partial class AudioTransport : StackPanel
     }
 
     private bool _closed;
+    private int _turn; // counts plays and stops: a play that is still loading ends when another one or a stop came after it
 
     private void StartTicker()
     {
@@ -301,8 +306,9 @@ public sealed partial class AudioTransport : StackPanel
 
     private async Task<IAudioOutput?> StartAsync(double start, double end)
     {
+        var turn = ++_turn;
         var clip = await Decoded();
-        if (_closed) return null; // closed while decoding: do not take the device back
+        if (_closed || turn != _turn) return null; // closed while decoding: do not take the device back
         var options = _options();
         if (AudioDevices.IsSilent(options)) return null; // the user turned sound off
         if (clip is null)
@@ -312,7 +318,7 @@ public sealed partial class AudioTransport : StackPanel
         }
 
         await Task.Run(() => AudioDevices.Prepare(options));
-        if (_closed) return null;
+        if (_closed || turn != _turn) return null;
         var output = AudioDevices.Acquire(options, this, () => { Unhook(); _output = null; Dispatcher.UIThread.Post(Tick); }); // another player took the device
         if (output is null)
         {
@@ -332,9 +338,9 @@ public sealed partial class AudioTransport : StackPanel
         await Loading.WaitAsync();
         try
         {
-            if (_closed || !ReferenceEquals(_output, output)) return null;
+            if (_closed || turn != _turn || !ReferenceEquals(_output, output)) return null;
             var loaded = await Task.Run(() => output.Load(clip));
-            if (_closed || !ReferenceEquals(_output, output)) return null;
+            if (_closed || turn != _turn || !ReferenceEquals(_output, output)) return null;
             if (!loaded)
             {
                 AudioDevices.Release(this);

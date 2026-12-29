@@ -389,6 +389,25 @@ public sealed class AudioPlaybackTests
     }
 
     [Fact]
+    public async Task StopEndsAPlayThatIsStillLoading()
+    {
+        await HeadlessApp.Run(async () =>
+        {
+            AudioDevices.Shutdown();
+            var output = UseNullDevice();
+            var view = new SoundPlayerView(Sound(1), _ => true);
+
+            var play = view.Transport!.PlayPauseAsync();
+            view.Transport.Stop();
+            await play;
+            Assert.False(output.IsActive);
+
+            await view.Transport.PlayPauseAsync();
+            Assert.True(output.IsActive);
+        });
+    }
+
+    [Fact]
     public async Task WithoutADeviceThePlayButtonFallsBackToTheSystemPlayer()
     {
         await HeadlessApp.Run(async () =>
