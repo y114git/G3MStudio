@@ -10,8 +10,18 @@ namespace G3MStudio;
 // Closing, new file, undo and links.
 public sealed partial class MainWindow : Window, IShell, IDisposable
 {
+    /// <summary>Sends a phone or tablet app to the background, as the home button does: open files and edits stay.</summary>
+    public static Action LeaveApp { get; set; } = () => { };
+
     private async Task ExitAsync()
     {
+        // Android keeps the app running: closing the main window would leave the next launch an empty view.
+        if (AppCommands.Mobile)
+        {
+            LeaveApp();
+            return;
+        }
+
         if (!await ConfirmCloseAsync()) return;
         _closeConfirmed = true;
         Close();

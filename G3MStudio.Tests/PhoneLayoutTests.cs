@@ -26,6 +26,26 @@ public sealed class PhoneLayoutTests
         }
     }
 
+    [Fact]
+    public Task ExitOnAPhoneLeavesTheAppAsItIs() => OnAPhone(window =>
+    {
+        var (left, was) = (0, MainWindow.LeaveApp);
+        MainWindow.LeaveApp = () => left++;
+        try
+        {
+            window.Registry.Execute("file.exit");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(1, left);
+            Assert.NotNull(window.Workspaces.Current);
+        }
+        finally
+        {
+            MainWindow.LeaveApp = was;
+        }
+
+        return Task.CompletedTask;
+    });
+
     private static Task OnAPhone(Func<MainWindow, Task> check, int width = 800, int height = 360) => HeadlessApp.Run(async () =>
     {
         using var dir = new TempDir();

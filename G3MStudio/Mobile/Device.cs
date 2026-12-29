@@ -14,9 +14,6 @@ public static class Device
     /// <summary>Asks the system for that access (Android shows its own settings page).</summary>
     public static Action RequestFileAccess { get; set; } = () => { };
 
-    /// <summary>Sends the app to the background as the home button does, keeping open files and edits.</summary>
-    public static Action Leave { get; set; } = () => { };
-
     /// <summary>Lets the screen turn as the setting says.</summary>
     public static Action<Core.Settings.OrientationPolicy> Orient { get; set; } = _ => { };
 }

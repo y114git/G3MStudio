@@ -259,7 +259,7 @@ public sealed class Shell : Panel
     private void OnBack(object? sender, RoutedEventArgs e)
     {
         e.Handled = true;
-        if (!Back()) Device.Leave();
+        if (!Back()) MainWindow.LeaveApp();
     }
 
     private static Control Host(Window window) => window.FindLogicalAncestorOfType<Frame>() ?? (Control)window;

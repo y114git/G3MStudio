@@ -22,7 +22,7 @@ internal static class AndroidDevice
         Mobile.Device.LocalPath = uri => uri.IsFile || HasFileAccess(activity) ? LocalPath(uri) : null;
         Mobile.Device.HasFileAccess = () => HasFileAccess(activity);
         Mobile.Device.RequestFileAccess = () => RequestFileAccess(activity);
-        Mobile.Device.Leave = () => activity.MoveTaskToBack(true);
+        MainWindow.LeaveApp = () => activity.MoveTaskToBack(true);
         Mobile.Device.Orient = policy => activity.RequestedOrientation = policy switch
         {
             OrientationPolicy.Portrait => ScreenOrientation.SensorPortrait,
