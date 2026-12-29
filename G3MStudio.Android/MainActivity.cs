@@ -26,6 +26,18 @@ public sealed class MainActivity : AvaloniaMainActivity
         Mobile.Shell.Current?.Rescale();
     }
 
+    protected override void OnStart()
+    {
+        base.OnStart();
+        Mobile.Device.Background = false;
+    }
+
+    protected override void OnStop()
+    {
+        Mobile.Device.Background = true;
+        base.OnStop();
+    }
+
     protected override void OnDestroy()
     {
         AndroidDevice.Release(this);

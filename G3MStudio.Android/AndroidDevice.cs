@@ -22,6 +22,7 @@ internal static class AndroidDevice
     public static void Use(Activity activity)
     {
         Shown.Take(activity);
+        Mobile.Device.MemoryBytes = () => global::Android.OS.Debug.Pss * 1024;
         // Without all-files access a path cannot be opened: the pick then goes through a copy in the cache.
         Mobile.Device.LocalPath = uri => uri.IsFile || HasFileAccess() ? LocalPath(uri) : null;
         Mobile.Device.HasFileAccess = HasFileAccess;

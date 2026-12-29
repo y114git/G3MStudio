@@ -207,6 +207,7 @@ public partial class MainWindow
             ApplyDecompiler(s.Decompiler);
 
         ApplyMemoryLimit(s.MemoryLimitMb);
+        MemoryText.IsVisible = s.ShowUsage && (!Core.Commands.AppCommands.Mobile || ClientSize.Width >= UiSizing.PortraitBelow);
         EditHistory.DefaultByteLimit = s.UndoLimitMb * 1024L * 1024L;
         _textures.Budget = s.CacheLimitMb * 1048576L;
         CodeSearch.CacheCapChars = s.CacheLimitMb * 125_000L; // an eighth of the limit in characters, the text being two bytes each
@@ -329,8 +330,8 @@ public sealed partial class MainWindow
             if (WindowState == WindowState.Normal) _normalSize = PixelSize.FromSize(ClientSize, DesktopScaling);
             if (!Core.Commands.AppCommands.Mobile || e.NewSize.Width <= 0) return;
             Docking.FitPortrait(IsPortrait(e.NewSize), width: e.NewSize.Width);
-            MemoryText.IsVisible = e.NewSize.Width >= UiSizing.PortraitBelow; // the status itself needs the room of a narrow bar
-            AssetIdText.MaxWidth = MemoryText.IsVisible ? double.PositiveInfinity : 0; // the inspector shows the ID too
+            MemoryText.IsVisible = Workspaces.Settings.Current.ShowUsage && e.NewSize.Width >= UiSizing.PortraitBelow; // the status itself needs the room of a narrow bar
+            AssetIdText.MaxWidth = e.NewSize.Width >= UiSizing.PortraitBelow ? double.PositiveInfinity : 0; // the inspector shows the ID too
         };
         _normalPosition = Position;
         _normalSize = PixelSize.FromSize(ClientSize, DesktopScaling);

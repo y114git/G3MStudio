@@ -1558,6 +1558,7 @@
     "themeExport": "테마 내보내기...",
     "themeImport": "테마 가져오기 (G3MStudio, G3M)...",
     "themeBad": "테마 파일을 사용하지 못했습니다: {reason}",
+    "showUsage": "메모리 및 CPU 사용량 표시",
     "memoryLimit": "메모리 한도",
     "memoryNone": "한도 없음",
     "memoryCustom": "직접 입력",
@@ -1689,6 +1690,7 @@
   },
   "memory": {
     "status": "메모리 {used}",
+    "scope": "G3MStudio만 표시합니다. 하위 프로세스는 제외됩니다.",
     "statusLow": "메모리 {used}, 저메모리 모드",
     "low": "메모리가 부족합니다. G3MStudio가 저메모리 모드로 작동 중입니다.",
     "failed": "{name}에 필요한 메모리가 부족합니다. G3MStudio가 가능한 만큼 비웠습니다. 다른 프로그램이나 탭을 닫고 다시 시도하세요.",

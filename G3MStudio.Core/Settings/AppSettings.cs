@@ -126,6 +126,7 @@ public sealed record AppSettings
 
     /// <summary>Memory budget in MB; 0 means no limit (as much as the system has free). The low-memory system runs either way.</summary>
     public int MemoryLimitMb { get; init; }
+    public bool ShowUsage { get; init; } = true;
 
     /// <summary>A runner to start instead of the game executable next to the data file (for example a GameMaker runtime's Runner.exe); empty means the game executable.</summary>
     public string RunRunner { get; init; } = "";

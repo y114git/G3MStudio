@@ -1558,6 +1558,7 @@
     "themeExport": "导出主题...",
     "themeImport": "导入主题 (G3MStudio, G3M)...",
     "themeBad": "未能使用主题文件：{reason}",
+    "showUsage": "显示内存和 CPU 使用情况",
     "memoryLimit": "内存上限",
     "memoryNone": "无上限",
     "memoryCustom": "自定义",
@@ -1689,6 +1690,7 @@
   },
   "memory": {
     "status": "内存 {used}",
+    "scope": "仅统计 G3MStudio，不包括子进程。",
     "statusLow": "内存 {used}，低内存模式",
     "low": "内存不足，G3MStudio 正在低内存模式下运行。",
     "failed": "没有足够的内存来完成{name}。G3MStudio 已释放能释放的内容。请关闭其他程序或标签页后重试。",

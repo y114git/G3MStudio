@@ -3,6 +3,9 @@ namespace G3MStudio.Mobile;
 /// <summary>What the shared code needs from the phone or tablet it runs on; each platform head fills these in at start.</summary>
 public static class Device
 {
+    public static Func<long> MemoryBytes { get; set; } = Core.Workspace.ProcessUsage.MemoryBytes;
+    public static bool Background { get; set; }
+
     /// <summary>The file path behind a picked item's link (Android gives content links); null when it has none.</summary>
     public static Func<Uri, string?> LocalPath { get; set; } = _ => null;
 

@@ -1558,6 +1558,7 @@
     "themeExport": "Exportar tema...",
     "themeImport": "Importar tema (G3MStudio, G3M)...",
     "themeBad": "No se usó el archivo de tema: {reason}",
+    "showUsage": "Mostrar uso de memoria y CPU",
     "memoryLimit": "Límite de memoria",
     "memoryNone": "Sin límite",
     "memoryCustom": "Personalizado",
@@ -1689,6 +1690,7 @@
   },
   "memory": {
     "status": "Memoria {used}",
+    "scope": "Solo G3MStudio. No incluye los procesos secundarios.",
     "statusLow": "Memoria {used}, modo de poca memoria",
     "low": "Queda poca memoria, G3MStudio funciona en modo de poca memoria.",
     "failed": "No hay memoria suficiente para {name}. G3MStudio liberó lo que pudo. Cerrar otros programas o pestañas puede ayudar. Inténtelo de nuevo.",

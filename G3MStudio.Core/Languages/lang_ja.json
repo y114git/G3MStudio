@@ -1558,6 +1558,7 @@
     "themeExport": "テーマをエクスポート...",
     "themeImport": "テーマをインポート (G3MStudio, G3M)...",
     "themeBad": "テーマファイルを使えませんでした: {reason}",
+    "showUsage": "メモリと CPU の使用率を表示",
     "memoryLimit": "メモリ上限",
     "memoryNone": "上限なし",
     "memoryCustom": "指定",
@@ -1689,6 +1690,7 @@
   },
   "memory": {
     "status": "メモリ {used}",
+    "scope": "G3MStudio のみ。子プロセスは含みません。",
     "statusLow": "メモリ {used}、低メモリモード",
     "low": "メモリが少なくなっています。G3MStudio は低メモリモードで動作中です。",
     "failed": "{name}に必要なメモリが足りません。G3MStudio は解放できる分を解放しました。他のプログラムやタブを閉じるなどして、もう一度お試しください。",

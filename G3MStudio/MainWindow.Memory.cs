@@ -43,7 +43,7 @@ public sealed partial class MainWindow
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         timer.Tick += (_, _) =>
         {
-            ShowMemory();
+            SampleUsageAsync().Forget();
             TrimWhenSettled(Memory.Last.WorkingSetBytes);
             if (MotionGate.Busy || ++_pageTicks % 15 != 0) return;
             PagePixels.ForgetDecoded(); // every 30 seconds
@@ -228,11 +228,50 @@ public sealed partial class MainWindow
         if (MemoryLimit.Apply(megabytes) is { } reason) Notify(NotificationLevel.Warning, Loc.Current.Format("memory.limitRefused", ("reason", reason)));
     }
 
+    private ProcessUsage? _previous = ProcessUsage.Now;
+    private bool _sampling;
+    private long _displayBytes;
+    private double _cpu;
+
+    private async Task SampleUsageAsync()
+    {
+        if (_sampling) return;
+        var hidden = WindowState == Avalonia.Controls.WindowState.Minimized;
+#if MOBILE
+        hidden |= Mobile.Device.Background;
+#endif
+        if (!MemoryText.IsEffectivelyVisible || hidden)
+        {
+            _previous = null;
+            return;
+        }
+
+        _sampling = true;
+        try
+        {
+            var now = ProcessUsage.Now;
+            if (_previous is { } previous) _cpu = now.PercentSince(previous, OperatingSystem.IsWindows() ? Environment.ProcessorCount : 1);
+            _previous = now;
+#if MOBILE
+            _displayBytes = await Task.Run(Mobile.Device.MemoryBytes);
+#else
+            _displayBytes = await Task.Run(ProcessUsage.MemoryBytes);
+#endif
+            ShowMemory();
+        }
+        finally
+        {
+            _sampling = false;
+        }
+    }
+
     private void ShowMemory()
     {
-        var bytes = Memory.Last.WorkingSetBytes;
+        Avalonia.Controls.ToolTip.SetTip(MemoryText, Loc.Current["memory.scope"]);
+        var bytes = _displayBytes;
+        if (bytes == 0) return;
         var used = bytes >= 1L << 30 ? (bytes / (double)(1L << 30)).ToString("0.0", CultureInfo.InvariantCulture) + " GB" : (bytes >> 20) + " MB";
-        MemoryText.Text = Loc.Current.Format(Memory.IsLow ? "memory.statusLow" : "memory.status", ("used", used));
+        MemoryText.Text = Loc.Current.Format(Memory.IsLow ? "memory.statusLow" : "memory.status", ("used", used)) + FormattableString.Invariant($"   CPU {_cpu,5:0.0}%");
     }
 
     /// <summary>Tells the user an operation ran out of memory, after the caches were freed and the operation was tried once more (where it can be).</summary>

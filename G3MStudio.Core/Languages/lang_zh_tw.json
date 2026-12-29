@@ -1558,6 +1558,7 @@
     "themeExport": "匯出佈景主題...",
     "themeImport": "匯入佈景主題 (G3MStudio, G3M)...",
     "themeBad": "未能使用佈景主題檔案：{reason}",
+    "showUsage": "顯示記憶體和 CPU 使用量",
     "memoryLimit": "記憶體上限",
     "memoryNone": "無上限",
     "memoryCustom": "自訂",
@@ -1689,6 +1690,7 @@
   },
   "memory": {
     "status": "記憶體 {used}",
+    "scope": "僅計算 G3MStudio，不含子行程。",
     "statusLow": "記憶體 {used}，低記憶體模式",
     "low": "記憶體不足，G3MStudio 正在低記憶體模式下執行。",
     "failed": "沒有足夠的記憶體來完成{name}。G3MStudio 已釋放能釋放的內容。請關閉其他程式或分頁後再試。",
