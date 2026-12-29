@@ -20,6 +20,8 @@ public sealed partial class MainWindow
     /// <summary>The start of the program without a file or link on the command line: the Startup setting decides.</summary>
     public async Task StartSessionAsync()
     {
+        var (handoffs, pattern) = Editor.SoundPlayerView.Handoffs;
+        _ = Task.Run(() => Editor.SoundPlayerView.SweepHandoffs(handoffs, pattern, DateTime.UtcNow.AddDays(-1)));
         var settings = Workspaces.Settings.Current;
         if (settings.LastSession is not { } last || settings.Startup == StartupMode.Home || Workspaces.Current is not null) return;
         if (settings.Startup == StartupMode.Ask)

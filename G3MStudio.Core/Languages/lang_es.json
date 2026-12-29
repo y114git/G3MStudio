@@ -3380,7 +3380,8 @@
     "outsidePlays": "Este sonido guarda su audio fuera del archivo de datos. Se reproduce desde {file} (solo lectura).",
     "audioRef": "Reproduce la entrada de audio {id} del grupo de audio {group}, guardada en este archivo de datos.",
     "audioRefGroup": "Reproduce la entrada de audio {id} del grupo de audio {group}, guardada en el archivo de ese grupo (audiogroupN.dat), que se abre por separado.",
-    "noPlayer": "Ningún programa pudo reproducir {path}. Para Abrir el archivo, hazlo tú mismo."
+    "noPlayer": "Ningún programa pudo reproducir {path}. Para Abrir el archivo, hazlo tú mismo.",
+    "noPlayerApp": "Ninguna aplicación de este dispositivo puede reproducir este sonido."
   },
   "strings": {
     "kindName": "nombre",

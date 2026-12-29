@@ -3380,7 +3380,8 @@
     "outsidePlays": "This sound keeps its audio outside the data file. It plays from {file} (read only).",
     "audioRef": "Plays audio entry {id} of the audio group {group}, stored in this data file.",
     "audioRefGroup": "Plays audio entry {id} of the audio group {group}, stored in the file of that group (audiogroupN.dat), which opens on its own.",
-    "noPlayer": "No program could play {path}. Open it yourself."
+    "noPlayer": "No program could play {path}. Open it yourself.",
+    "noPlayerApp": "No app on this device can play this sound."
   },
   "strings": {
     "kindName": "name",

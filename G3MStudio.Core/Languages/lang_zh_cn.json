@@ -3380,7 +3380,8 @@
     "outsidePlays": "此声音的音频存放在数据文件之外。从 {file} 播放（只读）。",
     "audioRef": "播放音频组 {group} 的音频条目 {id}，存放在此数据文件中。",
     "audioRefGroup": "播放音频组 {group} 的音频条目 {id}，存放在该组的文件（audiogroupN.dat）中，可单独打开。",
-    "noPlayer": "没有程序可以播放 {path}。请自行打开。"
+    "noPlayer": "没有程序可以播放 {path}。请自行打开。",
+    "noPlayerApp": "此设备上没有可以播放该声音的应用。"
   },
   "strings": {
     "kindName": "名称",

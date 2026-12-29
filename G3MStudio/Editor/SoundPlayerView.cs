@@ -111,15 +111,35 @@ public sealed class SoundPlayerView : StackPanel
     // The audio to play: the one of the data file, else what was read from beside it.
     private byte[] Audio() => Bytes().Length > 0 ? Bytes() : _externalBytes ?? [];
 
+    /// <summary>Where the files handed to the system player are: a folder and the pattern of its folders.</summary>
+#if ANDROID
+    internal static (string Root, string Pattern) Handoffs => (Path.Combine(Path.GetTempPath(), "audio"), "*"); // the only part of the cache other apps may read (audio_paths.xml)
+#else
+    internal static (string Root, string Pattern) Handoffs => (Path.GetTempPath(), "g3mstudio-audio-*");
+#endif
+
+    /// <summary>Deletes what was handed to the system player before <paramref name="before"/>: a player may still be reading a newer one.</summary>
+    internal static void SweepHandoffs(string root, string pattern, DateTime before)
+    {
+        if (!Directory.Exists(root)) return;
+        foreach (var folder in Directory.EnumerateDirectories(root, pattern))
+        {
+            try
+            {
+                if (Directory.GetLastWriteTimeUtc(folder) < before) Directory.Delete(folder, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Telemetry.Log(SentryLogLevel.Warning, "audio handoff not removed", ("error", e.GetType().Name));
+            }
+        }
+    }
+
     /// <summary>Writes the audio to a new private folder and returns the file, or null when the sound keeps its audio outside the data file.</summary>
     public async Task<string?> ExtractAsync()
     {
         if (Audio().Length == 0) return null;
-#if ANDROID
-        var folder = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "audio", Guid.NewGuid().ToString("N")));
-#else
-        var folder = Directory.CreateTempSubdirectory("g3mstudio-audio-");
-#endif
+        var folder = Directory.CreateDirectory(Path.Combine(Handoffs.Root, Handoffs.Pattern.TrimEnd('*') + Guid.NewGuid().ToString("N")));
         var name = string.Concat(_name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
         var path = Path.Combine(folder.FullName, name + "." + Extension());
         await File.WriteAllBytesAsync(path, Audio());
@@ -141,6 +161,13 @@ public sealed class SoundPlayerView : StackPanel
         }
         if (path is not null && _open(path)) return;
         HelpText.SetKind(_status, HelpKind.None); // a failed play says why, whatever the explanatory text setting
-        _status.Text = path is null && _source is not null ? Loc.Current.Format("sounds.outside", ("file", _source.Path)) : Loc.Current.Format("sounds.noPlayer", ("path", path ?? ""));
+        if (path is null && _source is not null) _status.Text = Loc.Current.Format("sounds.outside", ("file", _source.Path));
+        else if (path is not null && Core.Commands.AppCommands.Mobile)
+        {
+            // Nothing took the file, and nobody else can reach the cache it is in.
+            Directory.Delete(Path.GetDirectoryName(path) ?? path, true);
+            _status.Text = Loc.Current["sounds.noPlayerApp"];
+        }
+        else _status.Text = Loc.Current.Format("sounds.noPlayer", ("path", path ?? ""));
     }
 }

@@ -8,6 +8,7 @@ using G3MStudio.Core.Audio;
 using G3MStudio.Core.Settings;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
+using G3MStudio.Localization;
 
 namespace G3MStudio.Tests;
 
@@ -331,6 +332,39 @@ public sealed class AudioPlaybackTests
             finally { AudioDevices.LibraryMissing -= seen.Add; }
 
             return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task AFileNoAppTookIsDeletedOnAPhoneAndOldOnesGoLater()
+    {
+        using var dir = new TempDir();
+        var old = Directory.CreateDirectory(dir.File("g3mstudio-audio-old"));
+        var fresh = Directory.CreateDirectory(dir.File("g3mstudio-audio-new"));
+        old.LastWriteTimeUtc = DateTime.UtcNow.AddDays(-3);
+        SoundPlayerView.SweepHandoffs(dir.File(""), "g3mstudio-audio-*", DateTime.UtcNow.AddDays(-1));
+        Assert.Equal([fresh.Name], Directory.GetDirectories(dir.File("")).Select(Path.GetFileName));
+
+        await HeadlessApp.Run(async () =>
+        {
+            AudioDevices.Shutdown();
+            AudioDevices.Open = (_, _) => null;
+            G3MStudio.Core.Commands.AppCommands.PretendMobile = true;
+            try
+            {
+                string? offered = null;
+                var view = new SoundPlayerView(Sound(1), path => { offered = path; return false; });
+                await view.Transport!.PlayPauseAsync();
+                for (var i = 0; i < 200 && view.Status != Loc.Current["sounds.noPlayerApp"]; i++)
+                {
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(10);
+                }
+
+                Assert.Equal(Loc.Current["sounds.noPlayerApp"], view.Status);
+                Assert.False(Directory.Exists(Path.GetDirectoryName(offered)));
+            }
+            finally { G3MStudio.Core.Commands.AppCommands.PretendMobile = false; }
         });
     }
 
