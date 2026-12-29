@@ -64,8 +64,11 @@ public static partial class AppCommands
     /// <summary>Commands the menu bar leaves out because another place holds them (the tab menu, a button of a settings page). The palette and the shortcut editor still list them.</summary>
     public static readonly string[] OutsideMenuBar = [.. TabMenu.Where(id => id != "-"), "run.migrateOptions", "settings.resetPrompts"];
 
-    /// <summary>The settings pages in the order of the Settings page, as language keys <c>settings.&lt;name&gt;</c>.</summary>
-    public static readonly string[] SettingsPages = ["appearance", "colors", "editor", "image", "sound", "diff", "rooms", "autoTile", "decompiler", "files", "projects", "run", "advanced", "privacy", "prompts", "mods", "modBase", "shortcuts"];
+    /// <summary>Every settings page, in the order of the Settings page, as language keys <c>settings.&lt;name&gt;</c>.</summary>
+    public static readonly string[] AllSettingsPages = ["appearance", "colors", "editor", "image", "sound", "diff", "rooms", "autoTile", "decompiler", "files", "projects", "run", "advanced", "privacy", "prompts", "mods", "modBase", "shortcuts"];
+
+    /// <summary>The pages this device lists, so an index is the same in the Settings page and in Go To. Phones and tablets cannot start the game: no Run page.</summary>
+    public static string[] SettingsPages => Mobile ? [.. AllSettingsPages.Where(page => page != "run")] : AllSettingsPages;
 
     /// <summary>The panels that can be shown again from View > Panels after they were closed. The key is the dock panel id.</summary>
     public static readonly string[] Panels = ["Explorer", "Search", "Inspector", "Problems", "Output", "Usages", "Reference", "History", "Git", "OpenEditors"];

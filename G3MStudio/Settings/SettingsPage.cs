@@ -178,7 +178,7 @@ public sealed partial class SettingsPage : UserControl
         close.Click += (_, _) => _close();
         DockPanel.SetDock(close, Avalonia.Controls.Dock.Right);
 
-        // The defaults come from a new AppSettings, one reset per section in the order of the headings below.
+        // The defaults come from a new AppSettings, one reset per page in the order of AllSettingsPages.
         var d = new AppSettings();
         Func<AppSettings, AppSettings>[] resets =
         [
@@ -205,7 +205,8 @@ public sealed partial class SettingsPage : UserControl
         ToolTip.SetTip(restore, Loc.Current["settings.restoreTip"]);
         restore.Click += (_, _) =>
         {
-            _store.Update(resets[Math.Clamp(_section, 0, resets.Length - 1)]);
+            var pages = Core.Commands.AppCommands.SettingsPages;
+            _store.Update(resets[Array.IndexOf(Core.Commands.AppCommands.AllSettingsPages, pages[Math.Clamp(_section, 0, pages.Length - 1)])]);
             Content = Build();
         };
         DockPanel.SetDock(restore, Avalonia.Controls.Dock.Right);
@@ -226,9 +227,8 @@ public sealed partial class SettingsPage : UserControl
     }
 
     // A category builds its controls when it is chosen (or a search needs them), not up front: all of them together take half a second.
-    // Phones and tablets cannot start the game, so the Run page goes with the Run commands.
     private (string[] Headings, Func<IEnumerable<Control>> Build)[] Builders(AppSettings s) =>
-        Core.Commands.AppCommands.Mobile ? [.. AllBuilders(s).Where(b => b.Headings[0] != "settings.run")] : AllBuilders(s);
+        [.. AllBuilders(s).Where(b => Core.Commands.AppCommands.SettingsPages.Contains(b.Headings[0]["settings.".Length..]))];
 
     private (string[] Headings, Func<IEnumerable<Control>> Build)[] AllBuilders(AppSettings s) =>
         [
