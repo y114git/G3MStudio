@@ -18,7 +18,7 @@ public partial class ExplorerView
     private void WireSticky()
     {
         // With the bottom panel open under it on a phone held sideways, the header and the footer would leave the list no height at all.
-        if (Core.Commands.AppCommands.Mobile) SizeChanged += (_, e) => FooterBar.IsVisible = e.NewSize.Height >= 200;
+        if (Core.Commands.AppCommands.Mobile) SizeChanged += (_, e) => FooterBar.IsVisible = e.NewSize.Height >= (OptionsFolded ? 220 : 280);
         List.AddHandler(ScrollViewer.ScrollChangedEvent, (_, _) => RefreshSticky(), Avalonia.Interactivity.RoutingStrategies.Bubble, true);
         List.SizeChanged += (_, _) => RefreshSticky();
         List.EffectiveViewportChanged += (_, e) =>
@@ -222,6 +222,7 @@ public partial class ExplorerView
         Sticky.IsVisible = row is not null;
         if (row is null) return;
         Sticky.Height = RowHeight;
+        Sticky.Margin = new Thickness(0, 0, Application.Current is { } app && app.TryGetResource("Scrollbar.Width", app.ActualThemeVariant, out var sb) && sb is double sw ? sw : 12, 0);
         Sticky.Padding = new Thickness(8 + row.IndentDepth * 14, 0, 8, 0);
         StickyChevron.Text = row.Chevron;
         StickyText.FullText = row.Text;

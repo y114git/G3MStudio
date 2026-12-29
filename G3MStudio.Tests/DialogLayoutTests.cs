@@ -164,7 +164,7 @@ public sealed class DialogLayoutTests
                     }
 
                     await Settle();
-                    problems.AddRange(Audit(dialog).Concat(LayoutAudit.CutText(dialog)).Concat(LayoutAudit.ClippedText(dialog)).Select(p => $"{tag}: {p}"));
+                    problems.AddRange(Audit(dialog).Concat(LayoutAudit.CutText(dialog)).Concat(LayoutAudit.ClippedText(dialog)).Concat(LookSweepTests.FindOverlapsAndScrollbarCollisions(dialog, "")).Select(p => $"{tag}: {p}"));
                     Shoot(dialog, Path.Combine(shots, $"{name}-{scale}-{language}{(phone ? "-" + phoneWidth : "")}.png"));
                     if (phone)
                     {
@@ -177,7 +177,7 @@ public sealed class DialogLayoutTests
                     if (dialog.SizeToContent != SizeToContent.Manual) dialog.MaxHeight = Math.Max(dialog.MinHeight, 220 * scale / 100.0);
                     else if (dialog.CanResize && dialog.MinWidth > 0 && dialog.MinHeight > 0) (dialog.Width, dialog.Height) = (dialog.MinWidth, dialog.MinHeight);
                     await Settle();
-                    problems.AddRange(Audit(dialog).Concat(LayoutAudit.CutText(dialog)).Concat(LayoutAudit.ClippedText(dialog)).Select(p => $"{tag} (smallest): {p}"));
+                    problems.AddRange(Audit(dialog).Concat(LayoutAudit.CutText(dialog)).Concat(LayoutAudit.ClippedText(dialog)).Concat(LookSweepTests.FindOverlapsAndScrollbarCollisions(dialog, "")).Select(p => $"{tag} (smallest): {p}"));
                     Shoot(dialog, Path.Combine(shots, $"{name}-{scale}-{language}-small.png"));
                     dialog.Close();
                     await Settle();

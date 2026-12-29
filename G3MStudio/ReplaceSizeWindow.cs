@@ -82,7 +82,7 @@ public sealed class ReplaceSizeWindow : Window
             [
                 DialogFrame.Action(this, Loc.Current["common.ok"], "Ok", () => Close(true), DialogRole.Primary),
                 DialogFrame.Cancel(this),
-            ]);
+            ], scroll: DialogScroll.Vertical);
     }
 
     /// <summary>The chosen way, valid after the dialog returned true.</summary>

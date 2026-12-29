@@ -98,7 +98,7 @@ public sealed partial class StringsWindow : Window
         _apply.Classes.Add("primary");
         _count.TextWrapping = Avalonia.Media.TextWrapping.Wrap;
         // A star row inside a scroller measures with unlimited height and the list would take all of it, so the form is as tall as the window, and only a window below its minimum scrolls.
-        var scroller = new ScrollViewer { Name = "DialogScroll", Content = panel, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, AllowAutoHide = !Core.Commands.AppCommands.Mobile };
+        var scroller = new ScrollViewer { Name = "DialogScroll", Content = panel, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         scroller.SizeChanged += (_, e) => panel.Height = Math.Max(panel.MinHeight, e.NewSize.Height);
         DialogFrame.Show(this, scroller, [_apply, DialogFrame.Close(this, isDefault: false)], _count, dirty: () => _selected is not null && _text.Text != _selected.Text);
         // Filtering 100,000 strings takes 60 to 100 ms: it waits until typing pauses.

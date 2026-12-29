@@ -353,8 +353,12 @@ public sealed partial class SettingsPage : UserControl
         // A narrow page (a phone in portrait) lists the categories in one row under the search, scrolled sideways, so the settings keep the width.
         var (column, row) = (nav.ItemsPanel, new Avalonia.Controls.Templates.FuncTemplate<Panel?>(() => new StackPanel { Orientation = Orientation.Horizontal }));
         var (header, search) = ((DockPanel)pinned.Children[0], pinned.Children[1]);
+        var fields = page.GetLogicalDescendants().OfType<TextBox>().Where(b => b.MinWidth >= Wide(22.5)).ToList();
         layout.SizeChanged += (_, e) =>
         {
+            // A long field gives way on a page narrower than it, less the scroll bar and the margins.
+            foreach (var field in fields) field.MinWidth = Math.Min(Wide(22.5), e.NewSize.Width - 32);
+
             // A phone on its side: the search takes the place of the title, or the two rows would leave half of the page to the settings. The margin changes with it, so it counts: the page would switch back and forth.
             var low = e.NewSize.Height + layout.Margin.Top < UiSizing.OnePageBelow && e.NewSize.Width >= NarrowWidth;
             if (low != header.Children.Contains(search))

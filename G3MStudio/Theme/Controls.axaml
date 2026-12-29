@@ -13,6 +13,48 @@
   </Style>
   <!-- A rounder box; filled green when checked, with a thin dark tick (CheckMarkPathData in Glyphs.axaml, colours in FluentForwards). -->
   <Style Selector="CheckBox /template/ Border#NormalRectangle"><Setter Property="CornerRadius" Value="5" /></Style>
+  <!-- Scroll bars sit in their own gutter, so they never lie over content and nothing jumps when one appears. A default theme, not a style:
+       the viewers that bring their own (tab strips with arrows, menus) keep it. A "fit" viewer (a panel that rarely scrolls) reserves nothing. -->
+  <Styles.Resources>
+    <ControlTheme x:Key="{x:Type ScrollViewer}" TargetType="ScrollViewer">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="AllowAutoHide" Value="False" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid ColumnDefinitions="*,Auto" RowDefinitions="*,Auto">
+            <ScrollContentPresenter Name="PART_ContentPresenter"
+                                    Grid.Row="0" Grid.Column="0"
+                                    Background="{TemplateBinding Background}"
+                                    HorizontalSnapPointsType="{TemplateBinding HorizontalSnapPointsType}"
+                                    VerticalSnapPointsType="{TemplateBinding VerticalSnapPointsType}"
+                                    HorizontalSnapPointsAlignment="{TemplateBinding HorizontalSnapPointsAlignment}"
+                                    VerticalSnapPointsAlignment="{TemplateBinding VerticalSnapPointsAlignment}"
+                                    Padding="{TemplateBinding Padding}"
+                                    ScrollViewer.IsScrollInertiaEnabled="{TemplateBinding IsScrollInertiaEnabled}">
+              <ScrollContentPresenter.GestureRecognizers>
+                <ScrollGestureRecognizer CanHorizontallyScroll="{Binding CanHorizontallyScroll, ElementName=PART_ContentPresenter}"
+                                         CanVerticallyScroll="{Binding CanVerticallyScroll, ElementName=PART_ContentPresenter}"
+                                         IsScrollInertiaEnabled="{Binding (ScrollViewer.IsScrollInertiaEnabled), ElementName=PART_ContentPresenter}" />
+              </ScrollContentPresenter.GestureRecognizers>
+            </ScrollContentPresenter>
+            <Panel Name="PART_VerticalGutter" Grid.Row="0" Grid.Column="1">
+              <ScrollBar Name="PART_VerticalScrollBar" Orientation="Vertical" AllowAutoHide="False" />
+            </Panel>
+            <Panel Name="PART_HorizontalGutter" Grid.Row="1" Grid.Column="0">
+              <ScrollBar Name="PART_HorizontalScrollBar" Orientation="Horizontal" AllowAutoHide="False" />
+            </Panel>
+            <Panel Name="PART_ScrollBarsSeparator" Grid.Row="1" Grid.Column="1" Background="Transparent" />
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^[VerticalScrollBarVisibility=Auto]:not(.fit) /template/ Panel#PART_VerticalGutter, ^[VerticalScrollBarVisibility=Visible] /template/ Panel#PART_VerticalGutter">
+        <Setter Property="MinWidth" Value="{DynamicResource Scrollbar.Width}" />
+      </Style>
+      <Style Selector="^[HorizontalScrollBarVisibility=Auto]:not(.fit) /template/ Panel#PART_HorizontalGutter, ^[HorizontalScrollBarVisibility=Visible] /template/ Panel#PART_HorizontalGutter">
+        <Setter Property="MinHeight" Value="{DynamicResource Scrollbar.Width}" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
   <!-- Slim scrollbars: no arrow buttons, a rounded thumb that turns green under the pointer. -->
   <Style Selector="ScrollBar /template/ RepeatButton#PART_LineUpButton, ScrollBar /template/ RepeatButton#PART_LineDownButton,
                   ScrollBar /template/ RepeatButton#PART_LineLeftButton, ScrollBar /template/ RepeatButton#PART_LineRightButton">

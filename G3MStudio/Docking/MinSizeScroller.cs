@@ -18,7 +18,7 @@ internal sealed class MinSizeScroller : Decorator
         if (content.Parent is Filler { Parent: ScrollViewer { Parent: MinSizeScroller old } }) old.Release();
         _inner.Child = content;
         // Without a least width it never scrolls sideways: the panel gets the width the vertical bar leaves it.
-        Child = new ScrollViewer { HorizontalScrollBarVisibility = minWidth > 0 ? Avalonia.Controls.Primitives.ScrollBarVisibility.Auto : Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, AllowAutoHide = minWidth > 0 || !Core.Commands.AppCommands.Mobile, Content = _inner }; // in a dialog a finger gets a strip beside the lists to scroll the whole by
+        Child = new ScrollViewer { Classes = { "fit" }, HorizontalScrollBarVisibility = minWidth > 0 ? Avalonia.Controls.Primitives.ScrollBarVisibility.Auto : Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Content = _inner };
     }
 
     /// <summary>
@@ -34,7 +34,7 @@ internal sealed class MinSizeScroller : Decorator
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        _inner.Fit(availableSize);
+        _inner.Fit(availableSize, this.TryFindResource("Scrollbar.Width", ActualThemeVariant, out var width) && width is double bar ? bar : 0);
         return base.MeasureOverride(availableSize);
     }
 
@@ -46,9 +46,11 @@ internal sealed class MinSizeScroller : Decorator
     {
         private Size _space = new(minWidth, minHeight);
 
-        public void Fit(Size available)
+        // A scroll bar that shows in one direction takes its width from the other one.
+        public void Fit(Size available, double bar)
         {
-            var space = new Size(double.IsInfinity(available.Width) ? minWidth : Math.Max(available.Width, minWidth), double.IsInfinity(available.Height) ? minHeight : Math.Max(available.Height, minHeight));
+            var (tall, wide) = (available.Height < minHeight ? bar : 0, available.Width < minWidth ? bar : 0);
+            var space = new Size(double.IsInfinity(available.Width) ? minWidth : Math.Max(available.Width - tall, minWidth), double.IsInfinity(available.Height) ? minHeight : Math.Max(available.Height - wide, minHeight));
             if (space == _space) return;
             _space = space;
             InvalidateMeasure(); // the scroll viewer asks with the same unlimited size as before, so the panel would keep its old measure
