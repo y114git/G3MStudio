@@ -46,6 +46,17 @@ public sealed class PhoneLayoutTests
         return Task.CompletedTask;
     });
 
+    [Fact]
+    public Task APhoneOffersNeitherFullscreenNorWindowPlacement() => OnAPhone(async window =>
+    {
+        Assert.Null(window.Registry.Find("view.fullscreen"));
+        window.ShowSettings(Array.IndexOf(AppCommands.SettingsPages, "files"));
+        await Settle(window);
+        var boxes = window.GetVisualDescendants().OfType<CheckBox>().Select(c => c.Name).ToList();
+        Assert.Contains("CheckBeforeSave", boxes);
+        Assert.DoesNotContain("RememberWindow", boxes);
+    });
+
     private static Task OnAPhone(Func<MainWindow, Task> check, int width = 800, int height = 360) => HeadlessApp.Run(async () =>
     {
         using var dir = new TempDir();

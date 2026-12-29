@@ -433,7 +433,7 @@ public sealed partial class SettingsPage
             Row("settings.sizeCollision", sizeCollision),
             Row("settings.sizeAnchor", sizeAnchor),
             ask,
-            rememberWindow,
+            .. Core.Commands.AppCommands.Mobile ? [] : new Control[] { rememberWindow }, // a phone app has no window to place
             prereleases,
             Row("settings.startupMode", startup),
             lostSearch,

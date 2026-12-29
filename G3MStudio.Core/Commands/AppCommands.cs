@@ -44,7 +44,10 @@ public static partial class AppCommands
         if (macOS)
             foreach (var (id, (shortcut, aliases)) in MacDefaults) registry.SetDefaults(id, shortcut, aliases);
         if (Mobile)
+        {
             foreach (var id in DesktopOnly) registry.SetRun(id, () => shell.DesktopOnly(id));
+            registry.Remove("view.fullscreen"); // the app fills the screen there already
+        }
         return registry;
     }
 
