@@ -46,7 +46,7 @@ public sealed partial class MainWindow
                     else
                     {
                         _password = await ProjectDialogs.AskTextAsync(window, Loc.Current["app.archivePassword"],
-                            Loc.Current.Format("apk.passwordLabel", ("name", question.Name)), "", false, secret: true) ?? throw new OperationCanceledException();
+                            Loc.Current.Format("apk.passwordLabel", ("name", question.Name ?? "")), "", false, secret: true) ?? throw new OperationCanceledException();
                     }
                 }
             }
@@ -66,11 +66,10 @@ public sealed partial class MainWindow
             var stamp = new FileInfo(outer).LastWriteTimeUtc;
             var local = await files.ReadAsync(this, paths => paths.Input(path), token);
             var clean = ArchivePaths.Mask(path).Replace("(***)", "", StringComparison.Ordinal);
-            var document = new ArchiveDocument(files, files.Choice is { } chosen ? Path.Join(clean, chosen) : clean, outer, local, stamp, ArchiveKeyAsync);
-            files = null;
-            return document;
+            var source = files.Choice is { } chosen ? Path.Join(clean, chosen) : clean;
+            return await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, source, outer, local, stamp, ArchiveKeyAsync), token);
         }
-        finally { files?.Dispose(); }
+        finally { files.Dispose(); }
     }
 
     private async Task<Workspace?> OpenOtherAsync(string path)

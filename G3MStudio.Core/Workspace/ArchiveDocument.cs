@@ -3,7 +3,7 @@ using G3MStudio.Core.Localization;
 
 namespace G3MStudio.Core.Workspace;
 
-public sealed class ArchiveDocument(IDisposable files, string source, string outer, string local, DateTime stamp, Func<Task<string?>> signingKey) : IDisposable
+public sealed partial class ArchiveDocument(IDisposable files, string source, string outer, string local, DateTime stamp, Func<Task<string?>> signingKey) : IDisposable
 {
     private DateTime _stamp = stamp;
     public string Outer { get; } = outer;
