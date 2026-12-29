@@ -25,6 +25,10 @@
 
 ### Fixed
 
+- Updating asks about unsaved changes once, also after "Do it later" or "Don't save".
+- An update made while a second window is open no longer makes the next one bring the old version back, and an update that gave up waiting for G3MStudio to close now says so.
+- On macOS an update replaces the whole app, and an app running from a temporary copy says to move it to Applications.
+- Checking for updates works behind a proxy that asks for a login, and says when to try again after too many checks.
 - Scripts made in Studio work when the game calls them: a new global script and the functions in it run instead of always returning 0, also from code that was written before the function. Copied and imported scripts keep functions of their own, and a deleted script leaves no function behind.
 - New data files work in GameMaker 2026 games with fonts and with assets placed on a layer. A file made by an older Studio is repaired when it is saved.
 - New rooms have the shape of the game's GameMaker version.
