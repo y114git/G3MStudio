@@ -19,7 +19,7 @@ namespace G3MStudio.Editor;
 /// </summary>
 public sealed class SequencePlayerView : StackPanel
 {
-    private readonly Slider _slider = new() { Name = "SequenceFrame", Minimum = 0, SmallChange = 1, LargeChange = 5, TickFrequency = 1, IsSnapToTickEnabled = true, MinWidth = 240 };
+    private readonly Slider _slider = new() { Name = "SequenceFrame", Minimum = 0, SmallChange = 1, LargeChange = 5, TickFrequency = 1, IsSnapToTickEnabled = true, MinWidth = 220 };
     private readonly ToggleButton _play = new() { Name = "SequencePlay" };
     private readonly TextBlock _label = new() { Name = "SequenceFrameLabel", Classes = { "muted" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
     private readonly DispatcherTimer _timer = new();
