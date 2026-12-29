@@ -43,7 +43,8 @@ public sealed class LookSweepTests
         .Where(a => a.ClipToBounds || a is ScrollContentPresenter)
         .Aggregate(BoundsIn(control, root), (rect, clip) => rect.Intersect(BoundsIn(clip, root)));
 
-    private static bool IsPart(Control c) => c.GetVisualAncestors().Any(a => Composite.Any(t => t.IsInstanceOfType(a)));
+    // A template part of a composite control, however deep; what a list or an expander holds is checked like anything else.
+    private static bool IsPart(Control c) => c.TemplatedParent is Control owner && (Composite.Any(t => t.IsInstanceOfType(owner)) || IsPart(owner));
 
     private static bool IsInteractive(Control c) => Interactive.Any(t => t.IsInstanceOfType(c)) && c.IsHitTestVisible && c.Opacity > 0 && !IsPart(c) && !c.Classes.Contains("edgeHandle") && !c.Classes.Contains("card");
 

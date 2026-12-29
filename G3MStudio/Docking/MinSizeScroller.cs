@@ -46,11 +46,11 @@ internal sealed class MinSizeScroller : Decorator
     {
         private Size _space = new(minWidth, minHeight);
 
-        // A scroll bar that shows in one direction takes its width from the other one.
+        // In a low space the vertical bar takes its width from the panel, or it would scroll sideways as well.
         public void Fit(Size available, double bar)
         {
-            var (tall, wide) = (available.Height < minHeight ? bar : 0, available.Width < minWidth ? bar : 0);
-            var space = new Size(double.IsInfinity(available.Width) ? minWidth : Math.Max(available.Width - tall, minWidth), double.IsInfinity(available.Height) ? minHeight : Math.Max(available.Height - wide, minHeight));
+            var tall = available.Height < minHeight ? bar : 0;
+            var space = new Size(double.IsInfinity(available.Width) ? minWidth : Math.Max(available.Width - tall, minWidth), double.IsInfinity(available.Height) ? minHeight : Math.Max(available.Height, minHeight));
             if (space == _space) return;
             _space = space;
             InvalidateMeasure(); // the scroll viewer asks with the same unlimited size as before, so the panel would keep its old measure

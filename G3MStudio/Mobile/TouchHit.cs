@@ -23,6 +23,8 @@ internal static class TouchHit
     {
         Control? target = null;
         Point start = default;
+        IPointer? finger = null;
+        Visual? page = null;
 
         shell.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
@@ -31,17 +33,19 @@ internal static class TouchHit
             if (e.Source is Visual source && InsideDirectControl(source)) return;
             var root = ActiveRoot(shell);
             if (root is null) return;
+            (finger, page) = (e.Pointer, root);
             start = e.GetPosition(root);
             target = FindNearest(root, start);
         }, RoutingStrategies.Bubble);
 
         shell.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
         {
+            if (e.Pointer != finger) return;
             var picked = target;
             target = null;
             if (picked is null || e.Handled || e.Pointer.Type != PointerType.Touch) return;
             var root = ActiveRoot(shell);
-            if (root is null || !picked.IsEffectivelyVisible || !picked.IsEffectivelyEnabled || picked.GetVisualRoot() is null) return;
+            if (root is null || root != page || !picked.IsEffectivelyVisible || !picked.IsEffectivelyEnabled || picked.GetVisualRoot() is null) return;
             var end = e.GetPosition(root);
             if (Math.Abs(end.X - start.X) + Math.Abs(end.Y - start.Y) > DragSlop) return;
             Activate(picked);
