@@ -31,6 +31,7 @@ public sealed class UpdaterTests
             Release("1.5.0", Asset("1.5.0"), draft: true),
             Release("2.0.0-beta.1", Asset("2.0.0-beta.1"), pre: true)) + "]";
 
+        Assert.Null(feed.Pick(json, Current, false, "macOS", "x64")); // a newer release without a file for this system
         var stable = feed.Pick(json, Current, false, "Windows", "x64");
         Assert.Equal("1.1.0", stable?.Version.ToString());
         Assert.Equal(hash.ToLowerInvariant(), stable?.Sha256);
