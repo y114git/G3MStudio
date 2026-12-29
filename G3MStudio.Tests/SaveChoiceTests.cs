@@ -133,6 +133,39 @@ public sealed class SaveChoiceTests
         });
     }
 
+    [Theory]
+    [InlineData(CloseChoice.Save, true)]
+    [InlineData(CloseChoice.DoItLater, true)]
+    [InlineData(CloseChoice.Discard, true)]
+    [InlineData(CloseChoice.Cancel, false)]
+    public async Task ARestartToUpdateAsksOnceAboutUnsavedChanges(CloseChoice choice, bool restarts)
+    {
+        using var dir = new TempDir();
+        await HeadlessApp.Run(async () =>
+        {
+            var window = await OpenDirty(dir);
+            var asked = 0;
+            var launched = 0;
+            var closed = false;
+            window.AskClose = _ => { asked++; return Task.FromResult(choice); };
+            window.Closed += (_, _) => closed = true;
+            window.Show();
+            try
+            {
+                await window.RestartForUpdateAsync(() => launched++);
+                await Task.Delay(100);
+                Assert.Equal(1, asked);
+                Assert.Equal(restarts ? 1 : 0, launched);
+                Assert.Equal(restarts, closed);
+            }
+            finally
+            {
+                window.AskClose = _ => Task.FromResult(CloseChoice.Discard);
+                if (!closed) window.Close();
+            }
+        });
+    }
+
     [Fact]
     public async Task InProjectModeProgressWritesOnlyTheProjectAndSyncAlsoWritesTheDataFile()
     {

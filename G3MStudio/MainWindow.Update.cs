@@ -79,8 +79,15 @@ public sealed partial class MainWindow
         var zip = await UpdateDownloader.DownloadAsync(http, offer, work);
         UpdateInstaller.Stage(zip, program);
         var script = UpdateInstaller.WriteScript(program, relaunch, Environment.ProcessId, Directory.CreateTempSubdirectory("g3mstudio-update-").FullName);
+        await RestartForUpdateAsync(() => UpdateInstaller.Launch(script));
+    }
+
+    /// <summary>Asks about unsaved changes, then starts the update script and closes without asking again.</summary>
+    internal async Task RestartForUpdateAsync(Action launch)
+    {
         if (!await ConfirmCloseAsync()) return;
-        UpdateInstaller.Launch(script);
+        launch();
+        _closeConfirmed = true; // Do it later and Don't save leave the workspace dirty
         Close();
     }
 }
