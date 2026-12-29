@@ -270,7 +270,10 @@
       "sendFeedback": "Enviar comentarios...",
       "reportProblem": "Informar de un problema...",
       "openLogsFolder": "Abrir carpeta de registros",
-      "copyDiagnostics": "Copiar diagnóstico"
+      "copyDiagnostics": "Copiar diagnóstico",
+      "telegram": "Telegram",
+      "discord": "Discord",
+      "boosty": "Boosty"
     },
     "mods": {
       "createPatch": "Crear parche...",

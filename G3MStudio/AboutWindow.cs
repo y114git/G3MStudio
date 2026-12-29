@@ -10,7 +10,7 @@ namespace G3MStudio;
 /// <summary>About G3MStudio: version, the library it is built on, the platform and the licence. Copy Version Info puts the same lines on the clipboard.</summary>
 public sealed class AboutWindow : Window
 {
-    public AboutWindow(string? installId = null)
+    public AboutWindow(string? installId = null, Action<string>? openLink = null)
     {
         Title = Loc.Current["about.title"];
         Width = 440;
@@ -18,7 +18,22 @@ public sealed class AboutWindow : Window
         SizeToContent = SizeToContent.Height;
         CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        var open = openLink ?? (url => MainWindow.UrlOpener(url));
         var text = new TextBlock { Name = "AboutText", Text = VersionInfo(installId), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+        var links = new WrapPanel { Name = "AboutLinks", ItemSpacing = 8, LineSpacing = 8 };
+        foreach (var (name, key, url) in new[]
+        {
+            ("AboutTelegram", "cmd.help.telegram", MainWindow.TelegramUrl),
+            ("AboutDiscord", "cmd.help.discord", MainWindow.DiscordUrl),
+            ("AboutBoosty", "cmd.help.boosty", MainWindow.BoostyUrl),
+        })
+        {
+            var button = new Button { Name = name, Content = Loc.Current[key] };
+            ToolTip.SetTip(button, url);
+            button.Click += (_, _) => open(url);
+            links.Children.Add(button);
+        }
+
         var copy = new Button { Name = "CopyVersion", Content = Loc.Current["about.copy"] };
         copy.Click += async (_, _) =>
         {
@@ -27,7 +42,7 @@ public sealed class AboutWindow : Window
         DialogFrame.Show(this, new StackPanel
         {
             Spacing = 12,
-            Children = { new TextBlock { Text = Loc.Current["app.title"] }.TextSize("FontSize.Display"), text },
+            Children = { new TextBlock { Text = Loc.Current["app.title"] }.TextSize("FontSize.Display"), text, links },
         }, [copy, DialogFrame.Close(this, "CloseAbout")], scroll: DialogScroll.Vertical);
     }
 

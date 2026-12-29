@@ -19,8 +19,11 @@ namespace G3MStudio;
 public sealed partial class MainWindow
 {
     public const string DocumentationUrl = "https://g3m.gitbook.io/g3mwiki/main/g3mstudio";
+    public const string TelegramUrl = "https://t.me/y_hometg";
+    public const string DiscordUrl = "https://discord.gg/2MFdvFfD9a";
+    public const string BoostyUrl = "https://boosty.to/y114";
 
-    public void ShowAbout() => _ = new AboutWindow(Workspaces.Settings.Current.InstallId).ShowDialog(this);
+    public void ShowAbout() => _ = new AboutWindow(Workspaces.Settings.Current.InstallId, OpenWebUrl).ShowDialog(this);
 
     public void SendFeedback() => _ = new FeedbackWindow(CrashReporting.Active, (text, contact, diagnostics) =>
     {
@@ -69,9 +72,17 @@ public sealed partial class MainWindow
         if (!UrlOpener(address)) Notify(NotificationLevel.Warning, Loc.Current.Format("help.noBrowser", ("url", address)));
     }
 
-    public void OpenDocumentation()
+    public void OpenDocumentation() => OpenWebUrl(DocumentationUrl);
+
+    public void OpenTelegram() => OpenWebUrl(TelegramUrl);
+
+    public void OpenDiscord() => OpenWebUrl(DiscordUrl);
+
+    public void OpenBoosty() => OpenWebUrl(BoostyUrl);
+
+    private void OpenWebUrl(string url)
     {
-        if (!UrlOpener(DocumentationUrl)) Notify(NotificationLevel.Warning, Loc.Current.Format("help.noBrowser", ("url", DocumentationUrl)));
+        if (!UrlOpener(url)) Notify(NotificationLevel.Warning, Loc.Current.Format("help.noBrowser", ("url", url)));
     }
 
     public void FindUsages() => FindUsages(true);

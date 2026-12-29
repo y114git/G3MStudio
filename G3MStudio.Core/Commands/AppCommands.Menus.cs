@@ -105,7 +105,7 @@ public static partial class AppCommands
         ("menu.tools", ["tools.strings", "tools.roomOrder", "tools.textureGroups", "tools.audioGroups", "-", "tools.hexView", "tools.offsetMap", "tools.exportChunk", "tools.importChunk", "tools.writeDebugData", "tools.disassemble", "-", "tools.checkData", "tools.repairData", "-", "tools.repackTextures", "tools.exportPage", "tools.replacePage", "tools.resizePage", "-", "tools.runScript", "tools.runCommand", "tools.plugins"]),
         ("menu.window", ["tabs.next", "tabs.previous", "tabs.historyBack", "tabs.historyForward", "tabs.back", "tabs.forward", "-", "window.showAll", "window.closeAll"]),
         ("menu.layout", ["window.layout.studio", "window.layout.wide", "window.layout.code", "window.layout.canvas", "window.layout.minimal", "-", "window.layout.save", "window.layout.saved", "window.layout.reset", "-", "dock.toggleAll", "dock.toggleLeft", "dock.toggleRight", "dock.toggleBottom", "-", "dock.cycleEditorTabs"]),
-        ("menu.help", ["help.gettingStarted", "help.tour", "help.documentation", "help.checkUpdates", "-", "help.sendFeedback", "help.reportProblem", "help.copyDiagnostics", "-", "help.openDataFolder", "help.openLogsFolder", "-", "help.about"]),
+        ("menu.help", ["help.gettingStarted", "help.tour", "help.documentation", "help.checkUpdates", "-", "help.sendFeedback", "help.reportProblem", "help.copyDiagnostics", "-", "help.openDataFolder", "help.openLogsFolder", "-", "help.telegram", "help.discord", "help.boosty", "-", "help.about"]),
     ];
 
     /// <summary>The submenu a menu entry goes into, as the part after "menu.sub.", or null for a flat entry. The Layout menu lists its items flat.</summary>

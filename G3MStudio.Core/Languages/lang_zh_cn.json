@@ -270,7 +270,10 @@
       "sendFeedback": "发送反馈...",
       "reportProblem": "报告问题...",
       "openLogsFolder": "打开日志文件夹",
-      "copyDiagnostics": "复制诊断信息"
+      "copyDiagnostics": "复制诊断信息",
+      "telegram": "Telegram",
+      "discord": "Discord",
+      "boosty": "Boosty"
     },
     "mods": {
       "createPatch": "创建补丁...",

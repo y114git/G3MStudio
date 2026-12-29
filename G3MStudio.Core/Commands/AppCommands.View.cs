@@ -64,5 +64,8 @@ public static partial class AppCommands
         Add("help.copyDiagnostics", null, shell.CopyDiagnostics);
         Add("help.openDataFolder", null, shell.OpenDataFolder);
         Add("help.documentation", "F1", shell.OpenDocumentation);
+        Add("help.telegram", null, shell.OpenTelegram);
+        Add("help.discord", null, shell.OpenDiscord);
+        Add("help.boosty", null, shell.OpenBoosty);
     }
 }

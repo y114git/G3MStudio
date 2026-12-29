@@ -53,6 +53,12 @@ public interface IShell : IOrganizeShell
 
     void OpenDocumentation();
 
+    void OpenTelegram();
+
+    void OpenDiscord();
+
+    void OpenBoosty();
+
     /// <summary>Select All and Find go to the text editor that has the focus.</summary>
     void SelectAll();
 

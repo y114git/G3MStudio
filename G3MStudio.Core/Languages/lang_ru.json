@@ -270,7 +270,10 @@
       "sendFeedback": "Отправить отзыв...",
       "reportProblem": "Сообщить о проблеме...",
       "openLogsFolder": "Открыть папку журналов",
-      "copyDiagnostics": "Копировать диагностику"
+      "copyDiagnostics": "Копировать диагностику",
+      "telegram": "Телеграм",
+      "discord": "Дискорд",
+      "boosty": "Бусти"
     },
     "mods": {
       "createPatch": "Создать патч...",

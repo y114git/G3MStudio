@@ -65,6 +65,9 @@ internal sealed class FakeShell : IShell
     public void SaveCopy() { }
     public void ShowAbout() { }
     public void OpenDocumentation() { }
+    public void OpenTelegram() { }
+    public void OpenDiscord() { }
+    public void OpenBoosty() { }
     public void SelectAll() { }
     public void Find() { }
     public void ShowSearch() { }

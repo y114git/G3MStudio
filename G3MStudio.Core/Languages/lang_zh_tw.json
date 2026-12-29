@@ -270,7 +270,10 @@
       "sendFeedback": "傳送意見反應...",
       "reportProblem": "回報問題...",
       "openLogsFolder": "開啟記錄資料夾",
-      "copyDiagnostics": "複製診斷資訊"
+      "copyDiagnostics": "複製診斷資訊",
+      "telegram": "Telegram",
+      "discord": "Discord",
+      "boosty": "Boosty"
     },
     "mods": {
       "createPatch": "建立修補...",

@@ -270,7 +270,10 @@
       "sendFeedback": "フィードバックを送信...",
       "reportProblem": "問題を報告...",
       "openLogsFolder": "ログフォルダーを開く",
-      "copyDiagnostics": "診断情報をコピー"
+      "copyDiagnostics": "診断情報をコピー",
+      "telegram": "Telegram",
+      "discord": "Discord",
+      "boosty": "Boosty"
     },
     "mods": {
       "createPatch": "パッチを作成...",
