@@ -152,6 +152,8 @@
   </Style>
   <!-- A field taller than its line (touch sizes) keeps the text in the middle; a multi-line one starts at the top. -->
   <Style Selector="TextBox[AcceptsReturn=False]"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+  <!-- One line never scrolls down, so it keeps no scroll bar gutter beside its text. -->
+  <Style Selector="TextBox[AcceptsReturn=False][TextWrapping=NoWrap]"><Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden" /></Style>
   <Style Selector="TextBox"><Setter Property="MinHeight" Value="{DynamicResource Control.Height}" /><Setter Property="FontSize" Value="{DynamicResource FontSize.Editor}" /></Style>
   <!-- A spinner holds a text box that would make it taller than the buttons beside it; the spinner itself carries the control height. After the TextBox style, which it overrides. -->
   <Style Selector="NumericUpDown /template/ TextBox"><Setter Property="MinHeight" Value="0" /></Style>
