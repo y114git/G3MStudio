@@ -36,11 +36,17 @@ public sealed partial class Workspace
     /// <summary>Another program replaced the file since it was opened or last saved.</summary>
     internal bool ChangedOnDisk => _stamp is { } known && FileStamp.Of(Path) is { } now && now != known;
 
-    private async Task<SaveResult?> RefuseIfChangedOnDiskAsync(bool interactive)
+    private async Task<SaveResult?> RefuseIfChangedOnDiskAsync(SavePipeline pipeline, bool interactive)
     {
-        if (!ChangedOnDisk) return null;
+        var accept = pipeline.OriginalChanged is { } check ? await check(Path) : null;
+        if (!ChangedOnDisk && accept is null) return null;
         // A save nobody asked for (autosync) never opens a dialog: it is refused and the caller remembers the change.
-        if (interactive && ConfirmOverwriteChanged is { } ask && await ask()) return null;
+        if (interactive && ConfirmOverwriteChanged is { } ask && await ask())
+        {
+            accept?.Invoke();
+            return null;
+        }
+
         return new SaveResult(false, SaveFailure.ChangedOnDisk, "The file was changed outside G3MStudio since it was opened or saved.");
     }
 
@@ -144,7 +150,7 @@ public sealed partial class Workspace
     private async Task<SaveResult> SaveCoreAsync(SavePipeline pipeline, IProgress<GameMakerProgress>? progress, bool interactive, CancellationToken cancellationToken)
     {
         // Asked before anything is frozen, so edits go on while the user decides.
-        if (await RefuseIfChangedOnDiskAsync(interactive) is { } refused) return refused;
+        if (await RefuseIfChangedOnDiskAsync(pipeline, interactive) is { } refused) return refused;
         using var linked = BeginSave(cancellationToken);
         Freeze();
         try

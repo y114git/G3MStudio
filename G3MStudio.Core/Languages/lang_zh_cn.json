@@ -24,7 +24,7 @@
     "inUse": "“{name}”正被另一个 G3MStudio 窗口使用。请先在那里完成。",
     "dropNotLocal": "只能打开本机上的文件。请从文件夹中拖入数据文件。",
     "desktopOnly": "“{command}”需要桌面版 G3MStudio：手机和平板电脑无法启动其他程序。",
-    "pickCopied": "此文件不在本设备上，因此 G3MStudio 使用副本工作，并将更改写回原文件。旁边的文件（音频组、包含文件）不会被复制。", "pickNotLocal": "此处只能使用本设备上的文件和文件夹。请将其复制到设备存储后重新选择。", "pickWriteBackFailed": "无法将更改写回所选文件。更改保存在 {path}。",
+    "pickCopied": "此文件不在本设备上，因此 G3MStudio 使用副本工作，并将更改写回原文件。旁边的文件（音频组、包含文件）不会被复制。", "pickNotLocal": "此处只能使用本设备上的文件和文件夹。请将其复制到设备存储后重新选择。", "pickWriteBackFailed": "无法将更改写入 {name}。更改保留在 G3MStudio 的副本中：请重新保存，或使用“另存为”写入其他文件。", "pickLinkLost": "与 {name} 的链接已丢失，因此更改未写入。更改保留在 G3MStudio 的副本中：请使用“另存为”。", "pickExportFailed": "无法写入 {name}。请重新导出。", "pickPending": "{name} 中的部分更改尚未写入所选文件。保存即可写入。", "pickRestored": "写入 {name} 时被中断。文件已恢复原状，更改在 G3MStudio 的副本中：请打开它并重新保存。", "pickDamaged": "写入 {name} 时被中断，文件可能不完整。G3MStudio 保留了你的更改和该文件的备份：请打开它并重新保存。",
     "recovered": "已恢复 {count} 项未保存的编辑",
     "recoveryPartial": "部分未保存的编辑无法恢复，已被跳过: {reason}。已保留原始日志的副本。",
     "recoveryPartialNoCopy": "部分未保存的编辑无法恢复，已被跳过: {reason}。"

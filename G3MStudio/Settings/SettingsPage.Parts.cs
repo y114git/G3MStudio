@@ -180,7 +180,17 @@ public sealed partial class SettingsPage
         {
             if (TopLevel.GetTopLevel(this) is not { } top) return;
             var file = await Pick.SaveAsync(top.StorageProvider, new FilePickerSaveOptions { Title = Loc.Current["settings.themeExport"], DefaultExtension = "json", SuggestedFileName = "g3mstudio-theme.json" });
-            if (file?.TryGetLocalPath() is { } path) await File.WriteAllTextAsync(path, ThemeFile.Write(_store.Current.Colors));
+            if (file?.TryGetLocalPath() is not { } path) return;
+            try
+            {
+                await File.WriteAllTextAsync(path, ThemeFile.Write(_store.Current.Colors));
+                await Pick.DeliverAsync(path);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                ToolTip.SetTip(export, e.Message);
+                ToolTip.SetIsOpen(export, true);
+            }
         };
         var import = new Button { Name = "ThemeImport", Content = Loc.Current["settings.themeImport"] };
         import.Click += async (_, _) =>

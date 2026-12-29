@@ -41,10 +41,11 @@ public sealed partial class SavePipeline(UserData userData, int backupCount = 3)
 
     public TimeSpan LockRetryDelay { get; init; } = TimeSpan.FromMilliseconds(500);
 
-    internal Func<string, Task<bool>>? WriteBack { get; init; }
-#if MOBILE
-        = G3MStudio.Mobile.PickedCopies.WriteBackAsync;
-#endif
+    /// <summary>Sends a written target on to where it came from (a picked file without a path); null when it arrived, else the key of the message that says why not.</summary>
+    public Func<string, Task<string?>>? WriteBack { get; init; }
+
+    /// <summary>Asked before a save: an action when another program changed what <see cref="WriteBack"/> would write over, which running accepts.</summary>
+    public Func<string, Task<Action?>>? OriginalChanged { get; init; }
 
     /// <summary>Test hook, called before each step with the temp file path.</summary>
     internal Action<SaveStep, string>? Hook { get; init; }

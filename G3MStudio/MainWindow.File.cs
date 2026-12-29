@@ -8,6 +8,24 @@ namespace G3MStudio;
 /// <summary>Save As, Save a Copy and the file picker behind them.</summary>
 public sealed partial class MainWindow
 {
+    // Copies of picked files that are not in use are let go; the open one says when it holds changes its picked file has not.
+    private void FollowPicked(Workspace? workspace)
+    {
+        if (workspace is null) return;
+        PickedCopies.Trim(workspace.Path);
+        if (!PickedCopies.IsCopy(workspace.Path)) return;
+        if (PickedCopies.Pending(workspace.Path)) Notify(NotificationLevel.Warning, Loc.Current.Format("app.pickPending", ("name", Path.GetFileName(workspace.Path))));
+        PickedCopies.KeepAsync(workspace.Path).Forget();
+    }
+
+#if MOBILE
+    private async Task RecoverPickedAsync()
+    {
+        PickedCopies.Use(StorageProvider);
+        foreach (var (name, key) in await PickedCopies.RecoverAsync()) Notify(NotificationLevel.Warning, Loc.Current.Format(key, ("name", name)));
+    }
+
+#endif
     public void SaveAs() => PickAndSaveAsync(move: true).Forget();
 
     public void SaveCopy() => PickAndSaveAsync(move: false).Forget();

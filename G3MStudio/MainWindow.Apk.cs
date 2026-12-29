@@ -57,7 +57,7 @@ public sealed partial class MainWindow
             var name = Path.GetFileName(output);
 #if MOBILE
             // The package beside a cloud pick is in the private cache. Send the finished file straight to the chosen provider.
-            if (Mobile.PickedCopies.InCache(output))
+            if (PickedCopies.InCache(output))
             {
                 var destination = await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { SuggestedFileName = name, DefaultExtension = "apk" });
                 if (destination is null)
@@ -66,7 +66,8 @@ public sealed partial class MainWindow
                     return false; // the change is only in the private cache so far, so the file must stay open
                 }
 
-                await Mobile.PickedCopies.CopyToAsync(output, destination);
+                await PickedCopies.CopyToAsync(output, destination.OpenWriteAsync);
+                PickedCopies.Settle(output);
                 name = destination.Name;
             }
 #endif

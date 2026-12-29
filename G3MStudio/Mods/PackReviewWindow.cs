@@ -77,7 +77,16 @@ public sealed class PackReviewWindow : Window
     private async Task SaveReportAsync()
     {
         var file = await Pick.SaveAsync(StorageProvider, new FilePickerSaveOptions { Title = Loc.Current["mods.pack.saveReport"], DefaultExtension = "txt" });
-        if (file?.TryGetLocalPath() is { } path) await File.WriteAllTextAsync(path, _plan.Report(_choices));
+        if (file?.TryGetLocalPath() is not { } path) return;
+        try
+        {
+            await File.WriteAllTextAsync(path, _plan.Report(_choices));
+            await Pick.DeliverAsync(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            (Owner as MainWindow)?.Notify(Core.Notifications.NotificationLevel.Error, e.Message);
+        }
     }
 
     /// <summary>The choices for the conflicts (a conflict not listed keeps the file as it is), or null when cancelled.</summary>

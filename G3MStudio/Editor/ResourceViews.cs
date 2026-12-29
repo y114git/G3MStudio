@@ -242,6 +242,7 @@ public sealed class TextureItemView : DockPanel
             if (target?.TryGetLocalPath() is not { } path) return;
             var png = await Task.Run(() => FramePicture.ItemToPng(item, "texture"));
             await File.WriteAllBytesAsync(path, png);
+            await Pick.DeliverAsync(path);
             _caption.Text = Loc.Current.Format("textureItem.saved", ("path", path));
         }
         catch (Exception e) when (e is not OutOfMemoryException)

@@ -58,6 +58,16 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
             return;
         }
 
+        try
+        {
+            await Pick.DeliverAsync(path);
+        }
+        catch (IOException e)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("cmd.file.newDataFailed", ("reason", e.Message)));
+            return;
+        }
+
         await OpenAsync(path);
     }
 

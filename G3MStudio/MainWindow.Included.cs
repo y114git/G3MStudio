@@ -169,6 +169,7 @@ public sealed partial class MainWindow
         try
         {
             await File.WriteAllBytesAsync(path, audio);
+            await Pick.DeliverAsync(path);
             Notify(NotificationLevel.Info, Loc.Current.Format("sounds.exported", ("sound", name), ("path", path)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

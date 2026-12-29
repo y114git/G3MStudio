@@ -26,7 +26,7 @@ public sealed partial class MainWindow
 
         var name = container?.Text ?? workspace.Name;
         if (await PickPatchFile(Loc.Current.Format("organize.packagePick", ("name", name)), true, ".zip") is not { } zip) return;
-        var path = Path.HasExtension(zip) ? zip : zip + ".zip";
+        var path = Path.HasExtension(zip) || PickedCopies.IsCopy(zip) ? zip : zip + ".zip";
         // The system dialog confirmed the name it was given; a ".zip" added here may name a file it did not see.
         if (path != zip && File.Exists(path))
         {
@@ -37,6 +37,7 @@ public sealed partial class MainWindow
         await RunOperationAsync(name, async (progress, token) =>
         {
             await FolderPackage.ExportAsync(workspace, items, path, progress, token);
+            await Pick.DeliverAsync(path);
             return [new ItemResult(name, ResultKind.Written, null)];
         }, path);
     }

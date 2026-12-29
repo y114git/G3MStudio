@@ -92,7 +92,8 @@ public sealed partial class MainWindow
         if (!await Confirm(Loc.Current["scripts.title"], Loc.Current.Format("scripts.confirm", ("name", name)))) return;
         if (remember) Workspaces.Scripts.Add(path);
         Notify(NotificationLevel.Info, Loc.Current.Format("scripts.running", ("name", name)));
-        var host = NewScriptHost(name);
+        List<string> saves = [];
+        var host = NewScriptHost(name, saves);
         // The script holds the data lock and waits for the UI thread when it asks something, so nothing on the window may take that lock meanwhile.
         // Only the progress overlay stays live: its Cancel button (or Escape) stops the script at its next call into the library.
         using var source = _exporting = new CancellationTokenSource();
@@ -105,6 +106,7 @@ public sealed partial class MainWindow
                 text => Avalonia.Threading.Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Info, text)),
                 text => Avalonia.Threading.Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Warning, text)),
                 new ScriptOptions(host, AllowUnsaved: true), source.Token);
+            foreach (var saved in saves) await Pick.DeliverAsync(saved);
             if (error is not null && source.IsCancellationRequested) Notify(NotificationLevel.Warning, Loc.Current.Format("scripts.cancelled", ("name", name)));
             else if (error is not null) Notify(NotificationLevel.Error, Loc.Current.Format("scripts.failed", ("name", name), ("reason", error)));
             else if (host.FinishedMessage) Notify(NotificationLevel.Info, Loc.Current.Format("scripts.done", ("name", name)));
@@ -133,7 +135,7 @@ public sealed partial class MainWindow
     }
 
     // The script runs on a pool thread and holds the write lock, so a prompt is shown on the UI thread and the script waits for the answer. The answer never touches the data.
-    private ScriptHost NewScriptHost(string name)
+    private ScriptHost NewScriptHost(string name, List<string> saves)
     {
         // Runs on the script thread, never on the UI thread, so waiting for the UI thread cannot deadlock.
         static T OnUi<T>(Func<Task<T>> work) => Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(work).GetAwaiter().GetResult();
@@ -143,7 +145,12 @@ public sealed partial class MainWindow
             Input = (title, label, current, multiline) => OnUi(() => ProjectDialogs.AskTextAsync(this, title, label, current, multiline)),
             ChooseDirectory = () => OnUi(() => PickFolderAsync(Loc.Current["scripts.pickFolder"])),
             LoadFile = (extension, _) => OnUi(() => PickPatchFile(Loc.Current["scripts.pickFile"], false, extension.Length > 0 ? extension : null)),
-            SaveFile = (extension, _) => OnUi(() => PickPatchFile(Loc.Current["scripts.pickSave"], true, extension.Length > 0 ? extension : null)),
+            SaveFile = (extension, _) =>
+            {
+                var picked = OnUi(() => PickPatchFile(Loc.Current["scripts.pickSave"], true, extension.Length > 0 ? extension : null));
+                if (picked is not null) saves.Add(picked);
+                return picked;
+            },
             Progress = (label, status, value, maximum) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
                 _exportName = label ?? _exportName ?? name;

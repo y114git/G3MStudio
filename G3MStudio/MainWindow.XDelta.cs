@@ -91,6 +91,7 @@ public sealed partial class MainWindow
             token.ThrowIfCancellationRequested();
             if (!result.Success) return (false, result.Error);
             temp.MoveOverOutput();
+            await Pick.DeliverAsync(output);
             return (true, Loc.Current.Format(doneKey, ("path", output)));
         }, openResult ? output : null);
 
@@ -109,6 +110,7 @@ public sealed partial class MainWindow
         await RunPatchAsync("mods.bps.applying", async token =>
         {
             await Task.Run(() => ApplyBpsFile(data, patch, output), token);
+            await Pick.DeliverAsync(output);
             return (true, Loc.Current.Format("mods.bps.applied", ("path", output)));
         }, output);
     }

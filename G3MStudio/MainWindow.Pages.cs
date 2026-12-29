@@ -104,6 +104,7 @@ public sealed partial class MainWindow
                 using (workspace.Lock.Read()) return ReplacePageCommand.ReadPng(workspace.Data, page);
             });
             await File.WriteAllBytesAsync(path, png);
+            await Pick.DeliverAsync(path);
             Notify(NotificationLevel.Info, Loc.Current.Format("pages.exported", ("page", page), ("path", path)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)

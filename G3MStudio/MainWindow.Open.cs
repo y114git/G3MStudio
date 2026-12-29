@@ -110,7 +110,9 @@ public sealed partial class MainWindow
             {
                 var unpacking = new Progress<double>(f => { _openingFraction = f; ShowProgress(); }); // made here so its reports come back to the UI thread
                 var apk = path;
+                var sent = !PickedCopies.Pending(apk);
                 path = await Task.Run(() => ApkPackage.DataFile(ApkPackage.Unpack(apk, unpacking, source.Token)), source.Token) ?? throw new FileNotFoundException(Loc.Current["apk.noData"]);
+                if (sent) PickedCopies.Settle(apk);
             }
             await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(path, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token), Memory.Relieve);
             if (Workspaces.Current is { } opened)

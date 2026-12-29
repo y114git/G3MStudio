@@ -133,6 +133,7 @@ public sealed partial class MainWindow
         try
         {
             await File.WriteAllTextAsync(path, TileCsv.Write(tiles.TileData));
+            await Pick.DeliverAsync(path);
             Notify(NotificationLevel.Info, Loc.Current.Format("rooms.tilesExported", ("layer", layer.LayerName.Content ?? ""), ("room", Shown("rooms", room)), ("path", path)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -218,6 +219,7 @@ public sealed partial class MainWindow
             using var picture = new MemoryStream();
             room.View.SavePng(picture, reduce);
             await File.WriteAllBytesAsync(path, picture.ToArray());
+            await Pick.DeliverAsync(path);
             Notify(NotificationLevel.Info, Loc.Current.Format("rooms.pngSaved", ("room", Shown("rooms", name)), ("path", path)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)

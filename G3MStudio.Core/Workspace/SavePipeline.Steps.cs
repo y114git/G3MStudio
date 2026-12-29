@@ -272,8 +272,8 @@ public sealed partial class SavePipeline
             {
                 var result = await SaveCoreAsync(data, target, progress, sidecars ?? [], cancellationToken);
                 // A background save can finish after the app has flushed pending file changes.
-                if (result.Saved && WriteBack is not null && !await WriteBack(target))
-                    return new SaveResult(false, SaveFailure.WriteBack, Localizer.Current.Format("app.pickWriteBackFailed", ("path", target)), BackupFailure: result.BackupFailure);
+                if (result.Saved && WriteBack is not null && await WriteBack(target) is { } failure)
+                    return new SaveResult(false, SaveFailure.WriteBack, Localizer.Current.Format(failure, ("name", Path.GetFileName(target))), BackupFailure: result.BackupFailure);
                 return result;
             }
             finally

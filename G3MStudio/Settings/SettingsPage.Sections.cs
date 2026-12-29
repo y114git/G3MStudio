@@ -408,6 +408,7 @@ public sealed partial class SettingsPage
             try
             {
                 await Task.Run(() => ApkPackage.CreateKey(path, password));
+                await Pick.DeliverAsync(path);
                 (apkKey.Text, apkAlias.Text) = (path, "");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -86,6 +86,7 @@ public sealed partial class MainWindow
         try
         {
             await File.WriteAllBytesAsync(path, MaskPicture.ToPng(data, width, height));
+            await Pick.DeliverAsync(path);
             Notify(NotificationLevel.Info, Loc.Current.Format("sprites.maskExported", ("index", index), ("sprite", Shown("sprites", sprite)), ("path", path)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -266,6 +267,7 @@ public sealed partial class MainWindow
         {
             var bytes = await Task.Run(() => { using (workspace.Lock.Read()) return SpriteGif.ToGif(workspace.Data, sprite); });
             await File.WriteAllBytesAsync(path, bytes);
+            await Pick.DeliverAsync(path);
             Notify(NotificationLevel.Info, Loc.Current.Format("sprites.gifExported", ("sprite", Shown("sprites", sprite)), ("path", path)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or MagickException or InvalidDataException or InvalidOperationException)

@@ -417,6 +417,7 @@ public sealed partial class MainWindow
         if (!workspace.DiscardJournal()) return; // the file stays open with its edits; the workspace reports why
 
         Workspaces.Close();
+        await PickedCopies.DiscardAsync(path);
         await OpenAsync(path);
     }
 

@@ -146,6 +146,10 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         };
         workspaces.CurrentChanging += FlushView; // the old file keeps the state it had, written while it is still the open one
         workspaces.CurrentChanged += ShowWorkspace;
+        workspaces.CurrentChanged += FollowPicked;
+#if MOBILE
+        Loaded += (_, _) => RecoverPickedAsync().Forget();
+#endif
         InitSettings();
         InitMemory();
         UpdateTexts();
@@ -480,7 +484,21 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
     private Task<bool>? _closeQuestion;
 
     /// <summary>One question at a time: a second Close, Exit or Ctrl+Q while the prompt is open joins it instead of stacking another prompt.</summary>
-    public Task<bool> ConfirmCloseAsync() => _closeQuestion is { IsCompleted: false } asking ? asking : _closeQuestion = ApplyCodeEditors() ? CloseGuard.ConfirmAsync(Workspaces.Current, AskClose, SaveForCloseAsync, Workspaces.Settings.Current.AskOnClose) : Task.FromResult(false);
+    public Task<bool> ConfirmCloseAsync() => _closeQuestion is { IsCompleted: false } asking ? asking : _closeQuestion = ApplyCodeEditors() ? AskAboutUnsavedAsync() : Task.FromResult(false);
+
+    private async Task<bool> AskAboutUnsavedAsync()
+    {
+        var workspace = Workspaces.Current;
+        var discarded = false;
+        var close = await CloseGuard.ConfirmAsync(workspace, async prompt =>
+        {
+            var choice = await AskClose(prompt);
+            discarded = choice == CloseChoice.Discard;
+            return choice;
+        }, SaveForCloseAsync, Workspaces.Settings.Current.AskOnClose);
+        if (close && discarded && workspace is not null) await PickedCopies.DiscardAsync(workspace.Path);
+        return close;
+    }
 
     public void Dispose()
     {

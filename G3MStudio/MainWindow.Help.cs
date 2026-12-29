@@ -215,6 +215,7 @@ public sealed partial class MainWindow
         {
             // The BOM lets spreadsheet programs read a CSV as UTF-8; Markdown goes without one.
             await File.WriteAllTextAsync(path, ResultExport.For(path, title, header, rows), new System.Text.UTF8Encoding(!ResultExport.IsMarkdown(path)));
+            await Pick.DeliverAsync(path);
             var done = Loc.Current.Format("usages.exported", ("count", rows.Count), ("name", Path.GetFileName(path)));
             return (done, true);
         }

@@ -207,7 +207,9 @@ public sealed class IncludedFilesView : Grid
     {
         if (file is null || Storage is not { } storage) return;
         var target = await Pick.SaveAsync(storage, new FilePickerSaveOptions { SuggestedFileName = file.Name });
-        if (target?.TryGetLocalPath() is { } path) await Task.Run(() => _files.Export(file.Path, path));
+        if (target?.TryGetLocalPath() is not { } path) return;
+        await Task.Run(() => _files.Export(file.Path, path));
+        await Pick.DeliverAsync(path);
     }
 
     private async Task RenameAsync(IncludedFile? file)

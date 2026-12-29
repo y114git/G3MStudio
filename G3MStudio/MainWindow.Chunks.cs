@@ -55,6 +55,7 @@ public partial class MainWindow
                     File.Delete(temp);
                 }
             });
+            await Pick.DeliverAsync(output);
             Notify(NotificationLevel.Info, Loc.Current.Format("chunks.exported", ("name", name), ("file", Path.GetFileName(output))));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)

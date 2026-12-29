@@ -45,7 +45,6 @@ public sealed class Shell : Panel
             {
                 if (e.Kind != Avalonia.Controls.ApplicationLifetimes.ActivationKind.Background) return;
                 foreach (var page in _pages.ToList()) page.LoseFocus();
-                PickedCopies.Flush();
             };
             lifetime.Activated += (_, e) =>
             {

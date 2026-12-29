@@ -14,9 +14,15 @@ internal static class Pick
     public static void Use(LastFolder last, MainWindow? window = null)
     {
         (_last, _window) = (last, window is null ? null : new(window));
-#if MOBILE
-        Mobile.PickedCopies.WriteBackFailed = copy => Avalonia.Threading.Dispatcher.UIThread.Post(() => Tell(Core.Notifications.NotificationLevel.Error, Loc.Current.Format("app.pickWriteBackFailed", ("path", copy))));
-#endif
+    }
+
+    /// <summary>
+    /// Sends what was just written to a picked file that has no path of its own, and throws with the reason when it did not arrive.
+    /// Whoever writes a picked file awaits this before it reports success. Nothing to do for a file with a path.
+    /// </summary>
+    public static async Task DeliverAsync(string path)
+    {
+        if (await PickedCopies.WriteBackAsync(path) is not null) throw new IOException(Loc.Current.Format("app.pickExportFailed", ("name", Path.GetFileName(path))));
     }
 
     private static void Tell(Core.Notifications.NotificationLevel level, string text)
@@ -29,7 +35,9 @@ internal static class Pick
     private static async Task<IReadOnlyList<IStorageFile>> LocalAsync(IStorageProvider storage, IReadOnlyList<IStorageFile> files, bool read)
     {
         if (files.All(f => f.TryGetLocalPath() is not null)) return files;
-        var local = await Task.WhenAll(files.Select(f => Mobile.PickedCopies.LocalAsync(storage, f, read)));
+        var window = _window?.TryGetTarget(out var target) == true ? target : null;
+        await PickedCopies.CleanAsync(window?.Workspaces.Current?.Path, window?.Workspaces.Settings.Current.ApkKeyPath);
+        var local = await Task.WhenAll(files.Select(f => PickedCopies.LocalAsync(storage, f, read)));
         if (local.Any(f => f.TryGetLocalPath() is not null && !files.Contains(f))) Tell(Core.Notifications.NotificationLevel.Info, Loc.Current["app.pickCopied"]);
         return local;
     }

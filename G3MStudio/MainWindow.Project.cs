@@ -18,7 +18,7 @@ public partial class MainWindow
     private CancellationTokenSource? _exporting;
     private DispatcherTimer? _projectTimer;
 
-    private SavePipeline Pipeline => new(Workspaces.UserData, Workspaces.Settings.Current.BackupCount);
+    private SavePipeline Pipeline => new(Workspaces.UserData, Workspaces.Settings.Current.BackupCount) { WriteBack = PickedCopies.WriteBackAsync, OriginalChanged = PickedCopies.ChangedAsync };
 
     private IReadOnlyDictionary<string, string>? GitEnvironment() =>
         Core.Commands.AppCommands.Mobile ? Workspaces.Settings.Current.GitEnvironment() : null;

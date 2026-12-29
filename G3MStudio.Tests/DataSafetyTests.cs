@@ -307,7 +307,7 @@ public sealed class DataSafetyTests
             {
                 Assert.Equal(path, target);
                 Assert.True(workspace.IsDirty);
-                return Task.FromResult(++attempts == 2);
+                return Task.FromResult(++attempts == 2 ? null : "app.pickWriteBackFailed");
             },
         };
 

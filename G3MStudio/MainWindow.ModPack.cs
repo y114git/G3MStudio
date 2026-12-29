@@ -56,6 +56,7 @@ public sealed partial class MainWindow
         await RunPatchAsync("mods.comparing", async token =>
         {
             var result = await G3MLib.Modding.Diffing.DiffService.CompareAsync(left.Path, right.Path, report, ModsSettings.FullDiffReport ? G3MLib.Modding.Diffing.DiffReportMode.Full : G3MLib.Modding.Diffing.DiffReportMode.Standard, ModCache, token);
+            if (result.Success) await Pick.DeliverAsync(report);
             return (result.Success, result.Success ? Loc.Current.Format("mods.compared", ("path", report), ("count", result.DifferenceCount)) : result.Error);
         });
     }
@@ -199,6 +200,7 @@ public sealed partial class MainWindow
                     return ModPackBuilder.Build(new Side(left.Data, left.Path), new Side(right.Data, right.Path), items, info, token);
             }, token);
             await Task.Run(() => ModPackFile.Write(output, build.Pack), token);
+            await Pick.DeliverAsync(output);
             var text = Loc.Current.Format("mods.pack.written", ("path", output), ("count", build.Pack.Entries.Count));
             return (true, build.Warnings.Count == 0 ? text : text + " " + Loc.Current.Format("mods.pack.skipped", ("count", build.Warnings.Count), ("first", build.Warnings[0])));
         });

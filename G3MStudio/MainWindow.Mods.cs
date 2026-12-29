@@ -89,6 +89,7 @@ public sealed partial class MainWindow
                 if (!result.Success) return (false, result.Error);
                 var game = workspace.Data.GeneralInfo?.Name?.Content ?? Path.GetFileNameWithoutExtension(workspace.Path);
                 ModPackage.Write(output, patch, workspace.Name, game, Path.GetFileName(workspace.Path));
+                await Pick.DeliverAsync(output);
                 return (true, Loc.Current.Format("mods.packaged", ("path", output)));
             }
             finally
@@ -136,6 +137,7 @@ public sealed partial class MainWindow
             var report = Path.ChangeExtension(output, ".merge_log.md");
             var result = await MergeService.MergePatchesAsync(original, [.. patches], new MergeOptions { OutputPath = output, UseCodeMerge = true, UsePropertyMerge = true, CacheOptions = ModCache, ReportPath = ModsSettings.MergeReport ? report : null }, token);
             if (!result.Success) return (false, result.Error);
+            await Pick.DeliverAsync(output);
             var text = Loc.Current.Format("mods.merged", ("path", output), ("merged", result.AutoMerged), ("conflicts", result.TotalConflicts));
             return (true, (ModsSettings.MergeReport || result.TotalConflicts > 0) && File.Exists(report) ? text + " " + Loc.Current.Format("mods.mergedReport", ("path", report)) : text);
         });
@@ -262,7 +264,7 @@ public sealed partial class MainWindow
         if (bmFont && File.Exists(page) && !await Confirm(Loc.Current["organize.packageOverwriteTitle"], Loc.Current.Format("fonts.exportPageExists", ("file", Path.GetFileName(page))))) return;
 #if MOBILE
         // A file picked without a path is a lone copy that is sent back alone, so the sheet beside it needs a pick of its own.
-        if (bmFont && Mobile.PickedCopies.IsCopy(file))
+        if (bmFont && PickedCopies.IsCopy(file))
         {
             if (await PickFileCoreAsync(Loc.Current["fonts.exportFnt"], true, ".png") is not { } picked) return;
             page = picked;
@@ -283,6 +285,8 @@ public sealed partial class MainWindow
                 File.WriteAllBytes(page, FramePicture.ItemToPng(font.Texture, name));
                 File.WriteAllText(file, FontFileExport.BmFont(font, sheet.Width, sheet.Height, Path.GetFileName(page)));
             });
+            await Pick.DeliverAsync(file);
+            if (bmFont) await Pick.DeliverAsync(page);
             Notify(NotificationLevel.Info, Loc.Current.Format("fonts.exported", ("name", Shown("fonts", name)), ("file", Path.GetFileName(file))));
         }
         catch (OutOfMemoryException)
@@ -408,6 +412,7 @@ public sealed partial class MainWindow
                     current = next;
                 }
 
+                await Pick.DeliverAsync(output);
                 return (true, Loc.Current.Format("mods.modApplied", ("name", mod.Name), ("path", output)));
             }
             finally
@@ -430,6 +435,7 @@ public sealed partial class MainWindow
             await RunPatchAsync("mods.creating", async token =>
             {
                 var result = await CreatePatchFromAsync(original, workspace, output, token);
+                if (result.Success) await Pick.DeliverAsync(output);
                 return (result.Success, result.Success ? Loc.Current.Format("mods.created", ("path", output)) : result.Error);
             });
         }
@@ -468,6 +474,7 @@ public sealed partial class MainWindow
         await RunPatchAsync("mods.applying", async token =>
         {
             var result = await PatchService.ApplyPatchAsync(data, patch, output, verifyModifiedHash: ModsSettings.VerifyResult, cancellationToken: token);
+            if (result.Success) await Pick.DeliverAsync(output);
             return (result.Success, result.Success ? Loc.Current.Format("mods.applied", ("path", output)) : result.Error);
         });
     }

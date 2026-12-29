@@ -109,7 +109,16 @@ public sealed partial class StringsWindow
             SuggestedFileName = "string_table.csv",
             FileTypeChoices = [new Avalonia.Platform.Storage.FilePickerFileType("CSV") { Patterns = ["*.csv"] }],
         });
-        if (file?.TryGetLocalPath() is { } path) ExportTo(path);
+        if (file?.TryGetLocalPath() is not { } path) return;
+        ExportTo(path);
+        try
+        {
+            await Pick.DeliverAsync(path);
+        }
+        catch (IOException e)
+        {
+            _note.Text = Loc.Current.Format("strings.exportFailed", ("reason", e.Message));
+        }
     }
 
     private async Task ImportAsync()
