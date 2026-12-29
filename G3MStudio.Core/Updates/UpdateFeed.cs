@@ -64,7 +64,7 @@ public sealed class UpdateFeed(Uri releasesUrl, string downloadPrefix)
     /// <summary>The client for the check and the download. The timeout covers the headers only when the body is streamed.</summary>
     public static HttpClient Client()
     {
-        HttpClient.DefaultProxy.Credentials = CredentialCache.DefaultCredentials; // a proxy that asks who the user is (407)
+        HttpClient.DefaultProxy.Credentials ??= CredentialCache.DefaultCredentials; // a proxy that asks who the user is (407)
         return new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
     }
 
