@@ -1,4 +1,7 @@
 using G3MStudio.Core.Notifications;
+#if MOBILE
+using Avalonia.Platform.Storage;
+#endif
 using G3MLib.Packages;
 using ApkPackage = G3MStudio.Core.Packages.ApkPackage;
 using Signing = G3MLib.Packages.ApkPackage;
@@ -10,18 +13,17 @@ namespace G3MStudio;
 public sealed partial class MainWindow
 {
     // The passwords typed in this session, so a save does not ask each time. They are never written anywhere.
-    private (string File, string Alias, string Password, string? KeyPassword)? _apkPasswords;
+    private readonly Dictionary<(string File, string Alias), (string Password, string? KeyPassword)> _apkPasswords = [];
 
     /// <summary>The certificate and key a package is signed with; null when the user cancels the password.</summary>
-    private async Task<string?> ApkKeyAsync(AppSettings settings, CancellationToken cancellationToken)
+    private async Task<string?> ApkKeyAsync(ApkOptions settings, CancellationToken cancellationToken)
     {
-        var (own, alias) = (settings.ApkKeyPath, settings.ApkKeyAlias);
+        var (own, alias) = (settings.Path, settings.Alias);
         if (own.Length == 0) return await Task.Run(() => Signing.SigningPem(Workspaces.UserData.Combine("apk-signing.pem")), cancellationToken);
-        var known = _apkPasswords is { } typed && typed.File == own ? typed : default;
-        _apkPasswords = null; // kept again only once they open the key
+        _apkPasswords.Remove((own, alias), out var known);
         var password = known.Password ?? await AskKeyPasswordAsync(Path.GetFileName(own));
         if (password is null) return null;
-        var keyPassword = known.Alias == alias ? known.KeyPassword : null;
+        var keyPassword = known.KeyPassword;
         string pem;
         try
         {
@@ -34,7 +36,7 @@ public sealed partial class MainWindow
             pem = await Task.Run(() => Signing.KeyPem(own, password, alias, keyPassword), cancellationToken);
         }
 
-        _apkPasswords = (own, alias, password, keyPassword);
+        _apkPasswords[(own, alias)] = (password, keyPassword);
         return pem;
     }
 
@@ -53,27 +55,44 @@ public sealed partial class MainWindow
     {
         try
         {
-            var settings = Workspaces.Settings.Current;
+            var game = ApkPackage.GameId(folder);
+            var settings = Workspaces.Settings.Current.SigningFor(game);
             if (await ApkKeyAsync(settings, cancellationToken) is not { } key) return NotBuilt();
-            var output = await Task.Run(() => ApkPackage.BuildAsync(folder, key, settings.ApkPackageSuffix, cancellationToken), cancellationToken);
+            if (!settings.SkipWarning && settings.Suffix.Length == 0 && settings.Edits.Package.Length == 0 &&
+                !await Task.Run(() => ApkPackage.SameSigner(folder, key), cancellationToken))
+            {
+                if (await ProjectDialogs.AskSignatureAsync(this) is not { } answer) return NotBuilt();
+                settings = settings with { Suffix = answer.Suffix, SkipWarning = answer.Remember };
+                Workspaces.Settings.Update(s => s.WithSigning(game, settings));
+            }
+            var edits = settings.Edits == new Core.Packages.ApkEdits() ? null : settings.Edits;
+            var output = await Task.Run(() => ApkPackage.BuildAsync(folder, key, settings.Suffix, edits, cancellationToken), cancellationToken);
             var name = Path.GetFileName(output);
 #if MOBILE
             // The package beside a cloud pick is in the private cache. Send the finished file straight to the chosen provider.
             if (PickedCopies.InCache(output))
             {
-                var destination = await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions { SuggestedFileName = name, DefaultExtension = "apk" });
-                if (destination is null)
+                var destination = await Pick.SaveAsync(StorageProvider, new FilePickerSaveOptions { SuggestedFileName = name, DefaultExtension = Path.GetExtension(name).TrimStart('.') });
+                if (destination?.TryGetLocalPath() is not { } target)
                 {
                     NotBuilt();
                     return false; // the change is only in the private cache so far, so the file must stay open
                 }
 
-                await PickedCopies.CopyToAsync(output, destination.OpenWriteAsync);
+                if (!PickedCopies.SameFile(output, target)) await Task.Run(() => File.Copy(output, target, overwrite: true), cancellationToken);
+                await Pick.DeliverAsync(target);
                 PickedCopies.Settle(output);
                 name = destination.Name;
             }
+            if (output.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) && await ProjectDialogs.AskConfirmAsync(this, Loc.Current["apk.fileType"], Loc.Current["apk.install"]))
+            {
+                var install = Path.Join(ApkFolder, $"{Guid.NewGuid():N}.apk");
+                Directory.CreateDirectory(ApkFolder);
+                await Task.Run(() => File.Copy(output, install), cancellationToken);
+                if (!PackageInstaller(install)) Notify(NotificationLevel.Warning, Loc.Current["apk.installFailed"]);
+            }
 #endif
-            var message = settings.ApkPackageSuffix.Length > 0 ? "apk.builtAlongside" : settings.ApkKeyPath.Length > 0 ? "apk.builtOwnKey" : "apk.built";
+            var message = settings.Suffix.Length > 0 ? "apk.builtAlongside" : settings.Path.Length > 0 ? "apk.builtOwnKey" : "apk.built";
             Notify(NotificationLevel.Info, Loc.Current.Format(message, ("name", name)));
             return true;
         }

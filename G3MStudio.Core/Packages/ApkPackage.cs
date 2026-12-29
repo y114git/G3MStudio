@@ -9,6 +9,8 @@ using G3MLib.Packages;
 
 namespace G3MStudio.Core.Packages;
 
+public sealed record ApkEdits(string Package = "", string Version = "", int? Code = null, string Label = "");
+
 /// <summary>
 /// An Android package opened for editing: its files are unpacked into a folder next to it, the data file in there opens like any other,
 /// and a build writes "name-modded.apk" from the untouched original with every file changed, added or deleted in the folder, signed again.
@@ -21,13 +23,15 @@ public static partial class ApkPackage
     private sealed record Entry(long Size, long Ticks, uint Crc);
 
     // Contents tells the package apart from another one saved later under its name.
-    private sealed record Manifest(string Apk, Dictionary<string, Entry> Entries, string? Contents = null);
+    private sealed record Manifest(string Apk, Dictionary<string, Entry> Entries, string? Contents = null, string? Part = null);
 
-    public static bool IsApk(string path) => path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase);
+    public static string GameId(string folder) => Read(folder)?.Contents ?? folder;
+
+    public static bool IsApk(string path) => Split(path) || path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase);
 
     public static string FolderFor(string apk) => Path.Join(Path.GetDirectoryName(Path.GetFullPath(apk)), Path.GetFileNameWithoutExtension(apk) + "_apk");
 
-    public static string OutputFor(string apk) => Path.Join(Path.GetDirectoryName(Path.GetFullPath(apk)), Path.GetFileNameWithoutExtension(apk) + "-modded.apk");
+    public static string OutputFor(string apk) => Path.Join(Path.GetDirectoryName(Path.GetFullPath(apk)), Path.GetFileNameWithoutExtension(apk) + "-modded" + Path.GetExtension(apk));
 
     /// <summary>The unpacked folder a file lies in, or null when it is not inside one.</summary>
     public static string? FolderOf(string path)
@@ -57,17 +61,23 @@ public static partial class ApkPackage
             return folder;
         }
 
+        var temporary = Path.Join(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".apk");
         if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any()) throw new IOException(Localizer.Current.Format("apkText.folderExists", ("folder", folder)));
         try
         {
-            var entries = Extract(apk, Directory.CreateDirectory(folder).FullName + Path.DirectorySeparatorChar, progress, cancellationToken);
-            File.WriteAllText(Path.Combine(folder, MarkerName), JsonSerializer.Serialize(new Manifest(Path.GetFileName(apk), entries, ContentsOf(apk))));
+            var part = Split(apk) ? ExtractGame(apk, temporary, cancellationToken) : null;
+            var entries = Extract(part is null ? apk : temporary, Directory.CreateDirectory(folder).FullName + Path.DirectorySeparatorChar, progress, cancellationToken);
+            File.WriteAllText(Path.Combine(folder, MarkerName), JsonSerializer.Serialize(new Manifest(Path.GetFileName(apk), entries, ContentsOf(apk), part)));
             return folder;
         }
         catch
         {
-            Directory.Delete(folder, recursive: true); // it was new or empty, and half a package left here would stop the next try
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); // it was new or empty, and half a package left here would stop the next try
             throw;
+        }
+        finally
+        {
+            if (Split(apk)) File.Delete(temporary);
         }
     }
 
@@ -120,7 +130,7 @@ public static partial class ApkPackage
     /// Writes the modded package and returns its path. <paramref name="certificatePem"/> holds the certificate and its RSA or EC key.
     /// A <paramref name="packageSuffix"/> such as ".mod" renames the app, so it installs beside the original instead of updating it.
     /// </summary>
-    public static async Task<string> BuildAsync(string folder, string certificatePem, string packageSuffix = "", CancellationToken cancellationToken = default)
+    public static async Task<string> BuildAsync(string folder, string certificatePem, string packageSuffix = "", ApkEdits? edits = null, CancellationToken cancellationToken = default)
     {
         var manifest = Read(folder) ?? throw new InvalidOperationException(Localizer.Current.Format("apkText.notUnpacked", ("folder", folder)));
         CheckContents(manifest, folder);
@@ -128,8 +138,12 @@ public static partial class ApkPackage
         var temp = $"{output}.{Guid.NewGuid():N}.tmp";
         try
         {
-            WriteUnsigned(folder, manifest, temp, packageSuffix, cancellationToken);
-            await Signing.SignAsync(temp, certificatePem, cancellationToken);
+            if (Split(manifest.Apk)) await BuildPartsAsync(folder, manifest, temp, certificatePem, (packageSuffix, edits), cancellationToken);
+            else
+            {
+                WriteUnsigned(folder, manifest, temp, packageSuffix, edits, cancellationToken);
+                await Signing.SignAsync(temp, certificatePem, cancellationToken);
+            }
             File.Move(temp, output, overwrite: true);
             return output;
         }
@@ -141,7 +155,7 @@ public static partial class ApkPackage
     }
 
     /// <summary>The package in its original order without its old signature: unchanged files copied as they are, changed ones from the folder, new ones at the end.</summary>
-    private static void WriteUnsigned(string folder, Manifest manifest, string temp, string packageSuffix, CancellationToken cancellationToken)
+    private static void WriteUnsigned(string folder, Manifest manifest, string temp, string packageSuffix, ApkEdits? edits, CancellationToken cancellationToken)
     {
         var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
         var files = Files(root).Where(file => file.Name != MarkerName).ToList();
@@ -163,9 +177,9 @@ public static partial class ApkPackage
             }
 
             if (Signing.IsSignature(entry.Name) || (!onDisk.Remove(entry.Name, out var path) && !(respelled.Remove(entry.Name, out var spelled) && onDisk.Remove(spelled, out path)))) continue; // the old signature, a folder entry or a deleted file
-            if (packageSuffix.Length > 0 && entry.Name == AndroidManifest)
+            if ((packageSuffix.Length > 0 || edits is not null) && entry.Name == AndroidManifest)
             {
-                Rename(path, temp + ".xml", packageSuffix);
+                Rename(path, temp + ".xml", packageSuffix, edits);
                 zip.Add(entry.Name, temp + ".xml", stored: entry.Method == 0, cancellationToken, entry);
                 continue;
             }
@@ -199,13 +213,34 @@ public static partial class ApkPackage
     /// Gives the app the package name plus <paramref name="suffix"/>. Classes named relative to the old package are written out in full,
     /// and the provider authorities and permissions the app declares under its own name move with it, since two apps cannot share them.
     /// </summary>
-    internal static void Rename(string source, string target, string suffix)
+    internal static void Rename(string source, string target, string suffix, ApkEdits? edits = null)
     {
         AxmlElement root;
         using (var stream = File.OpenRead(source)) root = AxmlLoader.LoadDocument(stream);
         var package = root.Attributes.Single(a => a.Name == "package" && a.Namespace is null);
         var old = (string)package.Value;
-        var renamed = old + suffix;
+        if (edits is not null)
+        {
+            if (edits.Code is { } code) Set(root, "versionCode", 0x0101021b, code);
+            if (edits.Version.Length > 0) Set(root, "versionName", 0x0101021c, edits.Version);
+            if (edits.Label.Length > 0 && root.Children.FirstOrDefault(c => c.Name == "application") is { } app) Set(app, "label", 0x01010001, edits.Label);
+        }
+
+        static void Set(AxmlElement element, string name, int id, object value)
+        {
+            var field = element.Attributes.FirstOrDefault(a => a.Name == name && a.Namespace == AndroidNamespace);
+            if (field is null) element.Attributes.Add(new AxmlAttribute(name, AndroidNamespace, id, value));
+            else field.Value = value;
+        }
+
+        var renamed = (edits is { Package.Length: > 0 } ? edits.Package : old) + suffix;
+        if (renamed == old)
+        {
+            using var unchanged = File.Create(target);
+            AxmlSaver.SaveDocument(unchanged, root);
+            return;
+        }
+        if (suffix.Length == 0) suffix = "." + renamed;
         if (!PackageName().IsMatch(renamed))
             throw new InvalidOperationException(Localizer.Current.Format("apkText.badPackage", ("name", renamed)));
         package.Value = renamed;

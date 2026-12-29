@@ -1,3 +1,4 @@
+using G3MStudio.Core.Packages;
 using G3MStudio.Core.Projects;
 using G3MStudio.Core.Workspace;
 
@@ -163,6 +164,15 @@ public sealed record AppSettings
 
     /// <summary>Added to a built package's name, such as ".mod", so it installs beside the original app instead of updating it. Empty keeps the name.</summary>
     public string ApkPackageSuffix { get; init; } = "";
+
+    public Dictionary<string, ApkOptions> ApkGames { get; init; } = [];
+
+    public ApkOptions SigningFor(string? game) => game is not null && ApkGames.GetValueOrDefault(game) is { } saved
+        ? saved : new(ApkKeyPath, ApkKeyAlias, ApkPackageSuffix, new ApkEdits());
+
+    public AppSettings WithSigning(string? game, ApkOptions value) => game is null
+        ? this with { ApkKeyPath = value.Path, ApkKeyAlias = value.Alias, ApkPackageSuffix = value.Suffix }
+        : this with { ApkGames = new Dictionary<string, ApkOptions>(ApkGames) { [game] = value } };
 
     /// <summary>Name written on Git commits when the repository itself has no <c>user.name</c> (used on phones and tablets, where there is no global Git config).</summary>
     public string GitName { get; init; } = "";
@@ -468,6 +478,7 @@ public sealed record AppSettings
             SizeCollision = Enum.IsDefined(SizeCollision) ? SizeCollision : SizeCollisionPolicy.Ask,
             SizeAnchor = Enum.IsDefined(SizeAnchor) ? SizeAnchor : SizeAnchor.BottomCenter,
             RunCompatProgram = RunCompatProgram ?? "",
+            ApkGames = (ApkGames ?? []).Where(p => p.Value is { Path: not null, Alias: not null, Suffix: not null, Edits: { Package: not null, Label: not null, Version: not null } }).ToDictionary(),
             ApkKeyPath = ApkKeyPath ?? "",
             ApkKeyAlias = (ApkKeyAlias ?? "").Trim(),
             ApkPackageSuffix = (ApkPackageSuffix ?? "").Trim(),
@@ -498,3 +509,5 @@ public sealed record AppSettings
         };
     }
 }
+
+public sealed record ApkOptions(string Path, string Alias, string Suffix, ApkEdits Edits, bool SkipWarning = false);

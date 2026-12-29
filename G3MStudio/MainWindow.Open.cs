@@ -20,7 +20,7 @@ public sealed partial class MainWindow
         var files = await Pick.FilesAsync(StorageProvider, new FilePickerOpenOptions
         {
             AllowMultiple = false,
-            FileTypeFilter = [new FilePickerFileType(Loc.Current["common.dataFileType"]) { Patterns = ["*.win", "*.unx", "*.ios", "*.droid", "audiogroup*.dat"] }, new FilePickerFileType(Loc.Current["apk.fileType"]) { Patterns = ["*.apk"] }, FilePickerFileTypes.All],
+            FileTypeFilter = [new FilePickerFileType(Loc.Current["common.dataFileType"]) { Patterns = ["*.win", "*.unx", "*.ios", "*.droid", "audiogroup*.dat"] }, new FilePickerFileType(Loc.Current["apk.fileType"]) { Patterns = ["*.apk", "*.xapk", "*.apks", "*.apkm"] }, FilePickerFileTypes.All],
         });
         if (files is [{ } file, ..] && file.TryGetLocalPath() is { } path) await OpenAsync(path);
     }

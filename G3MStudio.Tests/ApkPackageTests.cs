@@ -17,6 +17,9 @@ public sealed class ApkPackageTests
 
         Assert.Equal(dir.File("game-modded.apk"), output);
         CheckBuilt(output, dir.File("game.apk"));
+        var reopened = ApkPackage.Unpack(output, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(ApkPackage.SameSigner(reopened, Signing.SigningPem(dir.File("key.pem"))));
+        Assert.False(ApkPackage.SameSigner(reopened, Signing.SigningPem(dir.File("other.pem"))));
     }
 
     [Fact]
@@ -214,6 +217,76 @@ public sealed class ApkPackageTests
         }
 
         Assert.Throws<InvalidDataException>(() => ApkPackage.Unpack(dir.File("game.apk"), cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("xapk")]
+    [InlineData("apks")]
+    [InlineData("apkm")]
+    public async Task EverySplitIsSignedAndOnlyTheGamePartIsEdited(string extension)
+    {
+        using var dir = new TempDir();
+        var package = dir.File("game." + extension);
+        await using (var outer = await ZipFile.OpenAsync(package, ZipArchiveMode.Create, TestContext.Current.CancellationToken))
+        {
+            Add(outer, "manifest.json", "{}", CompressionLevel.Optimal);
+            foreach (var name in new[] { "base.apk", "parts/data.apk" })
+            {
+                var file = dir.File(Path.GetFileName(name));
+                await using (var part = await ZipFile.OpenAsync(file, ZipArchiveMode.Create, TestContext.Current.CancellationToken))
+                    Add(part, name == "base.apk" ? "classes.dex" : "assets/game.droid", "original", CompressionLevel.NoCompression);
+                await outer.CreateEntryFromFileAsync(file, name, TestContext.Current.CancellationToken);
+            }
+        }
+
+        var token = TestContext.Current.CancellationToken;
+        var folder = ApkPackage.Unpack(package, cancellationToken: token);
+        await File.WriteAllTextAsync(ApkPackage.DataFile(folder)!, "changed", token);
+        var output = await ApkPackage.BuildAsync(folder, Signing.SigningPem(dir.File("test.pem")), cancellationToken: token);
+        await using var built = await ZipFile.OpenReadAsync(output, token);
+        Assert.Equal("{}", Read(built, "manifest.json"));
+        foreach (var name in new[] { "base.apk", "parts/data.apk" })
+        {
+            var file = dir.File(Path.GetFileName(name));
+            var item = built.GetEntry(name);
+            Assert.NotNull(item);
+            await item.ExtractToFileAsync(file, overwrite: true, token);
+            await using var part = await ZipFile.OpenReadAsync(file, token);
+            Assert.NotNull(part.GetEntry("META-INF/CERT.RSA"));
+            if (name == "base.apk") Assert.Equal("original", Read(part, "classes.dex"));
+            else Assert.Equal("changed", Read(part, "assets/game.droid"));
+        }
+    }
+
+    [Fact]
+    public void ManifestEditsKeepThePermissionAndUseTheRequestedVersionAndNames()
+    {
+        using var dir = new TempDir();
+        var android = new Uri("http://schemas.android.com/apk/res/android");
+        var root = new QuestPatcher.Axml.AxmlElement("manifest");
+        root.DeclaredNamespaces["android"] = android;
+        root.Attributes.Add(new QuestPatcher.Axml.AxmlAttribute("package", null, null, "org.game"));
+        root.Children.Add(new QuestPatcher.Axml.AxmlElement("application"));
+        root.Children.Add(new QuestPatcher.Axml.AxmlElement("uses-permission"));
+        using (var input = File.Create(dir.File("in.xml"))) QuestPatcher.Axml.AxmlSaver.SaveDocument(input, root);
+        ApkPackage.Rename(dir.File("in.xml"), dir.File("out.xml"), "", new Core.Packages.ApkEdits("org.other", "2.0", 23, "Other"));
+        using var stream = File.OpenRead(dir.File("out.xml"));
+        var edited = QuestPatcher.Axml.AxmlLoader.LoadDocument(stream);
+        Assert.Equal("org.other", edited.Attributes.Single(a => a.Name == "package").Value);
+        Assert.Equal("2.0", edited.Attributes.Single(a => a.Name == "versionName").Value);
+        Assert.Equal(23, edited.Attributes.Single(a => a.Name == "versionCode").Value);
+        Assert.Equal("Other", edited.Children.First().Attributes.Single().Value);
+        Assert.Equal("uses-permission", edited.Children.Last().Name);
+    }
+
+    [Fact]
+    public void EachGameKeepsItsKeyAndNameWithoutChangingTheDefault()
+    {
+        var settings = new Core.Settings.AppSettings { ApkKeyPath = "default.p12" };
+        var options = settings.SigningFor("a") with { Path = "own.jks", Alias = "one", Edits = new Core.Packages.ApkEdits(Label: "My app") };
+        settings = settings.WithSigning("a", options);
+        Assert.Equal(options, settings.SigningFor("a"));
+        Assert.Equal("default.p12", settings.SigningFor("b").Path);
     }
 
     private static string UnpackAndEdit(string apk)

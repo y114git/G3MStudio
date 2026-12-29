@@ -384,11 +384,17 @@ public sealed partial class SettingsPage
         ToolTip.SetTip(sizeAnchor, Loc.Current["replaceSize.anchorTip"]);
         var backups = Number("Backups", 1, AppSettings.MaxBackups, 1, s.BackupCount, (x, n) => x with { BackupCount = n });
         ToolTip.SetTip(backups, Loc.Current["settings.backupsTip"]);
-        var apkKey = new TextBox { Name = "ApkKeyPath", Text = s.ApkKeyPath, MinWidth = Wide(22.5) };
-        apkKey.TextChanged += (_, _) => { if (!_building) _store.Update(x => x with { ApkKeyPath = (apkKey.Text ?? "").Trim() }); };
+        var game = DataFile() is { } data && Core.Packages.ApkPackage.FolderOf(data) is { } unpacked ? Core.Packages.ApkPackage.GameId(unpacked) : null;
+        var options = s.SigningFor(game);
+        void Change(Func<ApkOptions, ApkOptions> edit)
+        {
+            if (!_building) _store.Update(x => x.WithSigning(game, edit(x.SigningFor(game))));
+        }
+        var apkKey = new TextBox { Name = "ApkKeyPath", Text = options.Path, MinWidth = Wide(22.5) };
+        apkKey.TextChanged += (_, _) => { Change(o => o with { Path = (apkKey.Text ?? "").Trim(), SkipWarning = false }); };
         ToolTip.SetTip(apkKey, Loc.Current["settings.apkKeyTip"]);
-        var apkAlias = new TextBox { Name = "ApkKeyAlias", Text = s.ApkKeyAlias, MinWidth = Wide(10) };
-        apkAlias.TextChanged += (_, _) => { if (!_building) _store.Update(x => x with { ApkKeyAlias = (apkAlias.Text ?? "").Trim() }); };
+        var apkAlias = new TextBox { Name = "ApkKeyAlias", Text = options.Alias, MinWidth = Wide(10) };
+        apkAlias.TextChanged += (_, _) => { Change(o => o with { Alias = (apkAlias.Text ?? "").Trim(), SkipWarning = false }); };
         ToolTip.SetTip(apkAlias, Loc.Current["settings.apkAliasTip"]);
         var apkKeyBrowse = new Button { Name = "ApkKeyBrowse", Content = Loc.Current["compat.browse"] };
         apkKeyBrowse.Click += async (_, _) =>
@@ -418,9 +424,23 @@ public sealed partial class SettingsPage
             }
         };
         ToolTip.SetTip(apkKeyNew, Loc.Current["settings.apkKeyNewTip"]);
-        var apkSuffix = new TextBox { Name = "ApkPackageSuffix", Text = s.ApkPackageSuffix, MinWidth = Wide(10) };
-        apkSuffix.TextChanged += (_, _) => { if (!_building) _store.Update(x => x with { ApkPackageSuffix = (apkSuffix.Text ?? "").Trim() }); };
+        var apkSuffix = new TextBox { Name = "ApkPackageSuffix", Text = options.Suffix, MinWidth = Wide(10) };
+        apkSuffix.TextChanged += (_, _) => { Change(o => o with { Suffix = (apkSuffix.Text ?? "").Trim() }); };
         ToolTip.SetTip(apkSuffix, Loc.Current["settings.apkSuffixTip"]);
+        Control Field(string key, string text, Func<Core.Packages.ApkEdits, string, Core.Packages.ApkEdits> edit)
+        {
+            var box = new TextBox { Text = text, MinWidth = Wide(10) };
+            box.TextChanged += (_, _) => Change(o => o with { Edits = edit(o.Edits, (box.Text ?? "").Trim()) });
+            return Row(key, box);
+        }
+        Control[] details = game is null ? [] :
+        [
+            Field("settings.apkPackage", options.Edits.Package, (e, v) => e with { Package = v }),
+            Field("settings.apkLabel", options.Edits.Label, (e, v) => e with { Label = v }),
+            Field("settings.apkVersion", options.Edits.Version, (e, v) => e with { Version = v }),
+            Row("settings.apkCode", Number("ApkVersionCode", 0, 2_100_000_000, 1, options.Edits.Code ?? 0,
+                (x, n) => { var o = x.SigningFor(game); return x.WithSigning(game, o with { Edits = o.Edits with { Code = n == 0 ? null : n } }); })),
+        ];
         var checkBeforeSave = new CheckBox { Name = "CheckBeforeSave", Tag = Loc.Current["settings.checkBeforeSave"], Content = Loc.Current["settings.checkBeforeSave"], IsChecked = s.CheckBeforeSave };
         checkBeforeSave.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CheckBeforeSave = checkBeforeSave.IsChecked == true }); };
 
@@ -445,6 +465,7 @@ public sealed partial class SettingsPage
             Row("settings.apkKey", apkKey, apkKeyBrowse, apkKeyNew),
             Row("settings.apkAlias", apkAlias),
             Row("settings.apkSuffix", apkSuffix),
+            .. details,
         ];
     }
 
