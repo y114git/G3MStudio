@@ -1726,6 +1726,7 @@
     "addRemote": "Añadir remoto",
     "aheadBehind": "{ahead} por delante, {behind} por detrás",
     "newFile": "Archivo nuevo, aún sin seguimiento.",
+    "sshRemote": "Los teléfonos y las tabletas no pueden usar SSH. Usa una dirección https://. La dirección SSH de un remoto se puede cambiar en un ordenador.",
     "switchBranch": "Cambiar de rama",
     "switchTitle": "Cambiar de rama",
     "switchDirty": "Hay {count} {count:cambio|cambios} sin confirmar. ¿Cambiar a '{branch}' de todos modos?",

@@ -1726,6 +1726,7 @@
     "addRemote": "添加远程",
     "aheadBehind": "领先 {ahead}，落后 {behind}",
     "newFile": "新文件，尚未跟踪。",
+    "sshRemote": "手机和平板无法使用 SSH。请使用 https:// 地址。远程仓库的 SSH 地址可以在电脑上修改。",
     "switchBranch": "切换分支",
     "switchTitle": "切换分支",
     "switchDirty": "有 {count} 项未提交的更改。仍要切换到“{branch}”吗？",

@@ -1,6 +1,7 @@
 using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using G3MStudio.Core.Commands;
 using G3MStudio.Core.Projects;
 using G3MStudio.Localization;
 using G3MStudio.Theme;
@@ -19,7 +20,7 @@ public sealed partial class GitPanel
     private readonly Button _push = new Button { Name = "GitPush" }.Tr(ContentControl.ContentProperty, "git.push");
     private readonly TextBox _remoteUrl = new TextBox { Name = "GitRemoteUrl", MinWidth = 260 }.Tr(TextBox.PlaceholderTextProperty, "git.remoteUrl").Labeled("git.remoteUrl");
     private readonly Button _addRemote = new Button { Name = "GitAddRemote" }.Tr(ContentControl.ContentProperty, "git.addRemote");
-    private readonly TextBlock _sync = new() { Name = "GitSync", Classes = { "muted" }, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _sync = new() { Name = "GitSync", Classes = { "muted" }, TextWrapping = Avalonia.Media.TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBox _diff = new() { Name = "GitDiff", IsReadOnly = true, IsVisible = false, MaxHeight = 240, FontFamily = "Consolas, Menlo, Liberation Mono, monospace" };
     private bool _loadingBranches;
     private string _currentBranch = "";
@@ -45,7 +46,8 @@ public sealed partial class GitPanel
         _addRemote.Click += async (_, _) =>
         {
             var url = _remoteUrl.Text?.Trim() ?? "";
-            if (url.Length > 0 && await RunAsync(g => g.AddRemoteAsync("origin", url))) _remoteUrl.Text = "";
+            if (IsUnusable(url)) Show(() => Loc.Current["git.sshRemote"]);
+            else if (url.Length > 0 && await RunAsync(g => g.AddRemoteAsync("origin", url))) _remoteUrl.Text = "";
         };
         _changes.DoubleTapped += async (_, _) =>
         {
@@ -72,21 +74,27 @@ public sealed partial class GitPanel
         await RunAsync(g => g.SwitchAsync(name));
     }
 
+    private static bool IsUnusable(string url) => AppCommands.Mobile && GitRemotes.IsSsh(url);
+
     private async Task RefreshRemoteAsync(GitService git)
     {
         var branches = await git.BranchesAsync();
         var current = branches.FirstOrDefault(b => b.Current)?.Name ?? await git.CurrentBranchAsync();
-        var hasRemote = (await git.RemotesAsync()).Count > 0;
-        var ahead = hasRemote ? await git.AheadBehindAsync() : null;
+        var remotes = await git.RemotesAsync();
+        var hasRemote = remotes.Count > 0;
+        // A remote set up on a computer can use SSH, which a phone does not have: the panel says so where the sync buttons would be.
+        var unusable = hasRemote && IsUnusable(await git.RemoteUrlAsync(remotes[0]));
+        var ahead = hasRemote && !unusable ? await git.AheadBehindAsync() : null;
         if (git != _git) return; // another project was bound meanwhile
         _loadingBranches = true;
         _branches.ItemsSource = branches.Count > 0 ? [.. branches.Select(b => b.Name)] : new List<string> { current };
         _branches.SelectedItem = _currentBranch = current;
         _loadingBranches = false;
         _switch.IsEnabled = false;
-        foreach (var control in new Control[] { _fetch, _pull, _push, _sync }) control.IsVisible = hasRemote;
+        foreach (var control in new Control[] { _fetch, _pull, _push }) control.IsVisible = hasRemote && !unusable;
+        _sync.IsVisible = hasRemote;
         _remoteUrl.IsVisible = _addRemote.IsVisible = !hasRemote;
-        _syncText = ahead is { } counts ? () => Loc.Current.Format("git.aheadBehind", ("ahead", counts.Ahead), ("behind", counts.Behind)) : () => "";
+        _syncText = unusable ? () => Loc.Current["git.sshRemote"] : ahead is { } counts ? () => Loc.Current.Format("git.aheadBehind", ("ahead", counts.Ahead), ("behind", counts.Behind)) : () => "";
         _sync.Text = _syncText();
     }
 

@@ -1726,6 +1726,7 @@
     "addRemote": "リモートを追加",
     "aheadBehind": "{ahead} 先行、{behind} 遅れ",
     "newFile": "新しいファイルです。まだ追跡されていません。",
+    "sshRemote": "スマートフォンとタブレットでは SSH を使えません。https:// のアドレスを使ってください。リモートの SSH アドレスはパソコンで変更できます。",
     "switchBranch": "ブランチを切り替え",
     "switchTitle": "ブランチの切り替え",
     "switchDirty": "未コミットの変更が{count}件あります。それでも「{branch}」に切り替えますか？",

@@ -1726,6 +1726,7 @@
     "addRemote": "Add Remote",
     "aheadBehind": "{ahead} ahead, {behind} behind",
     "newFile": "New file, not tracked yet.",
+    "sshRemote": "Phones and tablets cannot use SSH. Use an https:// address. An SSH address of a remote can be changed on a computer.",
     "switchBranch": "Switch Branch",
     "switchTitle": "Switch branch",
     "switchDirty": "There {count:is|are} {count} uncommitted {count:change|changes}. Switch to '{branch}' anyway?",

@@ -1726,6 +1726,7 @@
     "addRemote": "新增遠端",
     "aheadBehind": "領先 {ahead}，落後 {behind}",
     "newFile": "新檔案，尚未追蹤。",
+    "sshRemote": "手機和平板無法使用 SSH。請使用 https:// 位址。遠端儲存庫的 SSH 位址可以在電腦上修改。",
     "switchBranch": "切換分支",
     "switchTitle": "切換分支",
     "switchDirty": "有 {count} 項未提交的變更。仍要切換到「{branch}」嗎？",

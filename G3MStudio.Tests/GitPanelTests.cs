@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using G3MStudio.Core.Commands;
 using G3MStudio.Core.Projects;
 using G3MStudio.Git;
 
@@ -136,6 +137,42 @@ public sealed class GitPanelTests
                 await Click(window, "GitStageAll", () => panel.Changes.Count > 0 && panel.Changes.All(c => c.Staged));
             }
             finally { window.Close(); }
+        });
+    }
+
+    [Fact]
+    public async Task APhoneTurnsAnSshRemoteAwayAndSaysWhy()
+    {
+        using var dir = new TempDir();
+        var ct = TestContext.Current.CancellationToken;
+        Assert.SkipUnless(await GitService.IsInstalledAsync(ct), "git is not installed");
+        var folder = Directory.CreateDirectory(dir.File("project")).FullName;
+        await new GitService(folder, GitServiceTests.Identity).InitAsync(ct);
+
+        await HeadlessApp.Run(async () =>
+        {
+            AppCommands.PretendMobile = true;
+            var panel = new GitPanel(GitServiceTests.Identity);
+            var window = new Window { Content = panel, Width = 400, Height = 700 };
+            window.Show();
+            try
+            {
+                var why = G3MStudio.Localization.Loc.Current["git.sshRemote"];
+                await panel.BindAsync(folder);
+                Set(window, "GitRemoteUrl", "git@host:owner/repo.git");
+                await Click(window, "GitAddRemote", () => panel.Info == why);
+                Assert.Empty(await new GitService(folder, GitServiceTests.Identity).RemotesAsync(ct));
+
+                await new GitService(folder, GitServiceTests.Identity).AddRemoteAsync("origin", "git@host:owner/repo.git", ct);
+                await panel.RefreshAsync();
+                Assert.False(Find<Button>(window, "GitPush").IsVisible);
+                Assert.Equal(why, Find<TextBlock>(window, "GitSync").Text);
+            }
+            finally
+            {
+                AppCommands.PretendMobile = false;
+                window.Close();
+            }
         });
     }
 

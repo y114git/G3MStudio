@@ -18,6 +18,12 @@ internal static partial class Git
         return new GitResult(0, sb.ToString(), "");
     }
 
+    private static GitResult RemoteUrl(string folder, string name)
+    {
+        using var repo = new Repository(folder);
+        return repo.Network.Remotes[name] is { } remote ? new GitResult(0, remote.Url + "\n", "") : new GitResult(2, "", $"error: No such remote '{name}'");
+    }
+
     private static GitResult AddRemote(string folder, string name, string url)
     {
         using var repo = new Repository(folder);

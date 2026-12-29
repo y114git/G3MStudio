@@ -5,6 +5,8 @@ public sealed partial class GitService
     public async Task<IReadOnlyList<string>> RemotesAsync(CancellationToken cancellationToken = default) =>
         [.. (await RunAsync(["remote"], cancellationToken)).Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
 
+    public async Task<string> RemoteUrlAsync(string name, CancellationToken cancellationToken = default) => (await RunAsync(["remote", "get-url", name], cancellationToken)).Output.Trim();
+
     public Task<GitResult> AddRemoteAsync(string name, string url, CancellationToken cancellationToken = default) => RunAsync(["remote", "add", name, url], cancellationToken);
 
     public Task<GitResult> FetchAsync(CancellationToken cancellationToken = default) => RunAsync(["fetch", "--all", "--prune"], cancellationToken);

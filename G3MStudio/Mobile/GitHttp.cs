@@ -89,7 +89,7 @@ internal sealed class GitHttp : RpcSmartSubtransport
         return (nextUri, status == HttpStatusCode.SeeOther ? HttpMethod.Get : currentMethod);
     }
 
-    private bool MaySend(Uri target) => _remote is not null && GitCredentials.MaySend(_remote, target);
+    private bool MaySend(Uri target) => _remote is not null && GitRemotes.MaySend(_remote, target);
 
     private bool TryAcquireCredentials(out AuthenticationHeaderValue? auth)
     {

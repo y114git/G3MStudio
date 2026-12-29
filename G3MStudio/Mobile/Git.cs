@@ -51,6 +51,7 @@ internal static partial class Git
                 ["switch", "--create", var branch] => Switch(folder, branch, create: true),
                 ["remote"] => Remotes(folder),
                 ["remote", "add", var name, var url] => AddRemote(folder, name, url),
+                ["remote", "get-url", var name] => RemoteUrl(folder, name),
                 ["fetch", "--all", "--prune"] => FetchAllPrune(folder),
                 ["pull", "--ff-only"] => PullFastForwardOnly(folder, environment),
                 ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"] => RevParseUpstream(folder),
