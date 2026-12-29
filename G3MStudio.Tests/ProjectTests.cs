@@ -500,6 +500,21 @@ public sealed class ProjectTests
     }
 
     [Fact]
+    public async Task AProjectFileThatCannotBeReadDoesNotKeepTheAppOpen()
+    {
+        using var dir = new TempDir();
+        var session = new Session(dir);
+        var workspace = await session.Open(TestData.WriteSample(dir, objects: 2, withCode: true));
+        var link = await session.Service.Projects.EnableDeltaAsync(workspace, null, session.Root, cancellationToken: TestContext.Current.CancellationToken);
+        link.UpdateSettings(new ProjectSettings(Trigger.Off, 2, Trigger.Off, 30));
+        workspace.Edit(new EditStringCommand(0, "changed")); // names no resources, so the next write reads the project file
+        await File.WriteAllTextAsync(link.ProjectFile, "{", TestContext.Current.CancellationToken);
+
+        Assert.True(await CloseGuard.ConfirmAsync(workspace, _ => Task.FromResult(CloseChoice.DoItLater), _ => Task.FromResult(true)));
+        session.Service.Close();
+    }
+
+    [Fact]
     public async Task TheRegistrySurvivesARestartAndADamagedFileReadsAsEmpty()
     {
         using var dir = new TempDir();
