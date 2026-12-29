@@ -83,7 +83,7 @@ public sealed partial class SettingsPage
                 var swatch = new Border { Name = "ColorSwatch_" + key, Width = 24, Height = 24, CornerRadius = new CornerRadius(4) }.BindSize(Border.BorderThicknessProperty, "Border.Width");
                 swatch.Bind(Border.BorderBrushProperty, swatch.GetResourceObservable("Border.Subtle"));
                 var view = new ColorView { Name = "ColorView_" + key, IsAlphaEnabled = true, IsAlphaVisible = true, IsColorPaletteVisible = false, IsHexInputVisible = true, HexInputAlphaPosition = AlphaComponentPosition.Leading };
-                var open = new Button { Name = "ColorOpen_" + key, Content = swatch, Padding = new Thickness(3), Flyout = new Flyout { Content = view, Placement = PlacementMode.BottomEdgeAlignedLeft } };
+                var open = new Button { Name = "ColorOpen_" + key, Classes = { "square" }, Content = swatch, Padding = new Thickness(3), Flyout = new Flyout { Content = view, Placement = PlacementMode.BottomEdgeAlignedLeft } };
                 Avalonia.Automation.AutomationProperties.SetName(open, label);
                 var box = new TextBox { Name = "Color_" + key, Width = 110, MaxLength = 9 };
                 Avalonia.Automation.AutomationProperties.SetName(box, label);

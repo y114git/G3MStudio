@@ -44,12 +44,21 @@ public sealed class OutputPanel : UserControl
         _restart.Click += (_, _) => RestartRequested?.Invoke();
         _stop.Click += (_, _) => StopRequested?.Invoke();
         // One row that scrolls sideways: a short bottom dock cannot show a wrapped second row, and every button must stay reachable.
+        if (Core.Commands.AppCommands.Mobile) _restart.IsVisible = _stop.IsVisible = false;
+        _times.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        var row = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 8,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Children = { _filter, _times, _copy, _clear, _restart, _stop },
+        };
         var bar = new ScrollViewer
         {
             HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             Margin = new Thickness(8),
-            Content = new WrapPanel { ItemSpacing = 8, Children = { _filter, _times, _copy, _clear, _restart, _stop } },
+            Content = row,
         };
         SetRunState(RunState.Idle);
         DockPanel.SetDock(bar, Avalonia.Controls.Dock.Top);

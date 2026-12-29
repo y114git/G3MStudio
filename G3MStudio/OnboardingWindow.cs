@@ -14,7 +14,7 @@ public sealed record OnboardingActions(Action<string> Pick, Action<string> Accen
 /// </summary>
 public sealed class OnboardingWindow : Window
 {
-    private readonly ListBox _languages = new() { Name = "OnboardingLanguages", MinHeight = 140, MaxHeight = 260 };
+    private readonly ListBox _languages = new() { Name = "OnboardingLanguages", MinHeight = 140 };
 
     /// <summary>The accent colors offered on the welcome window: the G3M green first, then more that stay readable on the dark surfaces.</summary>
     public static readonly string[] Accents = ["#039D5B", "#2F81F7", "#8957E5", "#E5534B", "#D29922", "#F778BA", "#2DB5A3", "#F0883E", "#7EC850", "#6C7BF0", "#8B9BB4"];
@@ -47,7 +47,7 @@ public sealed class OnboardingWindow : Window
         sent.Click += (_, _) => PrivacyInfoWindow.Open(this);
         var associate = new CheckBox { Name = "OnboardingAssociate", IsChecked = actions.Associated, IsVisible = actions.Associate is not null }.Tr(ContentControl.ContentProperty, "onboarding.associate");
         associate.IsCheckedChanged += (_, _) => actions.Associate?.Invoke(associate.IsChecked == true);
-        var swatches = new StackPanel { Name = "OnboardingAccents", Orientation = Orientation.Horizontal, Spacing = 8 };
+        var swatches = new WrapPanel { Name = "OnboardingAccents", ItemSpacing = 8, LineSpacing = 8 };
         var current = actions.CurrentAccent ?? Accents[0];
         void Ring()
         {
@@ -61,7 +61,7 @@ public sealed class OnboardingWindow : Window
 
         foreach (var hex in Accents)
         {
-            var swatch = new Button { Name = "Accent_" + hex[1..], Width = 28, Height = 28, Padding = new Avalonia.Thickness(0), Tag = hex, Background = Avalonia.Media.SolidColorBrush.Parse(hex) };
+            var swatch = new Button { Name = "Accent_" + hex[1..], Classes = { "swatch" }, Width = 28, Height = 28, Padding = new Avalonia.Thickness(0), Tag = hex, Background = Avalonia.Media.SolidColorBrush.Parse(hex) };
             Avalonia.Controls.ToolTip.SetTip(swatch, hex);
             Avalonia.Automation.AutomationProperties.SetName(swatch, Loc.Current.Format("onboarding.accentNamed", ("hex", hex)));
             swatch.Click += (_, _) =>

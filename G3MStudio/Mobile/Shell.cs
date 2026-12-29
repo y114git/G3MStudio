@@ -20,20 +20,23 @@ namespace G3MStudio.Mobile;
 public sealed class Shell : Panel
 {
     private readonly List<Window> _pages = [];
+    private Thickness _safeArea;
 
     public Shell(Window main)
     {
         Current = this;
+        Classes.Add("studioShell");
         MenuTouch.Use();
+        TouchHit.Use(this);
         if (main is MainWindow { Workspaces.Settings: var settings })
         {
             void Orient() => Device.Orient(settings.Current.Orientation);
             settings.Changed += Orient;
+            settings.Changed += UpdateScreenFit;
             Orient();
         }
 
-        // The short side less a dialog card's margins and frame (80 DIP), so content fits a phone held either way.
-        SizeChanged += (_, e) => Core.Settings.UiSizing.FitScreen(e.NewSize.Width, e.NewSize.Height);
+        SizeChanged += (_, _) => UpdateScreenFit();
         main.Show();
         // Android may end a backgrounded app without warning, so leaving the screen counts as losing focus: a project then saves as its settings ask.
         if (Application.Current?.TryGetFeature<Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime>() is { } lifetime)
@@ -60,7 +63,19 @@ public sealed class Shell : Panel
     public static Shell? Current { get; private set; }
 
     /// <summary>Follows a new text size of the system settings; a dialog takes it the next time it opens.</summary>
-    public void Rescale() => (_pages.FirstOrDefault() as MainWindow)?.ApplyScale();
+    public void Rescale()
+    {
+        (_pages.FirstOrDefault() as MainWindow)?.ApplyScale();
+        UpdateScreenFit();
+    }
+
+    private void UpdateScreenFit()
+    {
+        var scale = (_pages.FirstOrDefault() as MainWindow)?.ZoomFactor ?? 1;
+        var width = Math.Max(0, Bounds.Width - _safeArea.Left - _safeArea.Right);
+        var height = Math.Max(0, Bounds.Height - _safeArea.Top - _safeArea.Bottom);
+        Core.Settings.UiSizing.FitScreen(width, height, scale);
+    }
 
     public TopLevel? Root => TopLevel.GetTopLevel(this);
 
@@ -149,7 +164,13 @@ public sealed class Shell : Panel
         // A landscape phone is short: the system bars stay hidden until swiped in, which leaves the camera cutout as the safe area.
         insets.IsSystemBarVisible = false;
         // Before the first layout the scale the padding is computed with is still 1: a new scale recomputes it.
-        void Apply(object? sender, EventArgs e) => Margin = root.InsetsManager?.SafeAreaPadding ?? default;
+        void Apply(object? sender, EventArgs e)
+        {
+            _safeArea = root.InsetsManager?.SafeAreaPadding ?? default;
+            InvalidateMeasure();
+            InvalidateArrange();
+            UpdateScreenFit();
+        }
         Apply(root, EventArgs.Empty);
         insets.SafeAreaChanged += Apply;
         root.ScalingChanged += Apply;
@@ -200,9 +221,40 @@ public sealed class Shell : Panel
     }
 
     // A paused app's view is laid out at 0 x 0, and the dock would squeeze its middle column to nothing and keep it that way: skip that pass.
-    protected override Size MeasureOverride(Size availableSize) => availableSize.Width < 1 || availableSize.Height < 1 ? availableSize : base.MeasureOverride(availableSize);
+    // The shell itself fills the full screen with Bg.Window so the safe area never shows black strips; each page stays inside the safe area.
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (availableSize.Width < 1 || availableSize.Height < 1) return availableSize;
+        var inner = availableSize.Deflate(_safeArea);
+        foreach (var child in Children)
+        {
+            if (child is Frame { IsCard: true } card)
+            {
+                card.SafeArea = _safeArea;
+                card.Measure(availableSize);
+            }
+            else child.Measure(inner);
+        }
 
-    protected override Size ArrangeOverride(Size finalSize) => finalSize.Width < 1 || finalSize.Height < 1 ? finalSize : base.ArrangeOverride(finalSize);
+        return availableSize;
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        if (finalSize.Width < 1 || finalSize.Height < 1) return finalSize;
+        var inner = new Rect(finalSize).Deflate(_safeArea);
+        foreach (var child in Children)
+        {
+            if (child is Frame { IsCard: true } card)
+            {
+                card.SafeArea = _safeArea;
+                card.Arrange(new Rect(finalSize));
+            }
+            else child.Arrange(inner);
+        }
+
+        return finalSize;
+    }
 
     // Closing the activity on the main window would end the session the next launch then shows again half attached: it goes to the background instead.
     private void OnBack(object? sender, RoutedEventArgs e)
@@ -217,20 +269,34 @@ public sealed class Shell : Panel
     private sealed class Frame : Panel
     {
         private readonly ContentControl _slot = new();
+        private readonly Border? _box;
 
         public Frame(Window window, bool card)
         {
             IsCard = card;
-            var back = new Button { Content = "←", MinWidth = 48, MinHeight = 44, VerticalAlignment = VerticalAlignment.Center };
+            var back = new Button
+            {
+                Content = Theme.GlyphIcons.Chevron(Orientation.Horizontal, false),
+                Classes = { "icon", "ghost" },
+                MinWidth = 34,
+                MinHeight = 32,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
             back.Click += (_, _) => window.Close();
-            var title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            var title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             title.Bind(TextBlock.TextProperty, window.GetObservable(Window.TitleProperty));
             var bar = new DockPanel { Children = { back, title } };
             DockPanel.SetDock(back, Avalonia.Controls.Dock.Left);
-            DockPanel.SetDock(bar, Avalonia.Controls.Dock.Top);
-            bar.Classes.Add("mobile-page-bar");
-            _slot.Content = card ? new ScrollViewer { Content = window } : window;
-            var page = new DockPanel { Children = { bar, _slot } };
+            var header = new Border { Child = bar, Padding = new Thickness(8, 6) };
+            header.Bind(Border.BorderBrushProperty, header.GetResourceObservable("Border.Subtle"));
+            header.Bind(Border.BorderThicknessProperty, header.GetResourceObservable("Border.Bottom"));
+            DockPanel.SetDock(header, Avalonia.Controls.Dock.Top);
+            header.Classes.Add("mobile-page-bar");
+            // DialogFrame and GoToWindow scroll their own body so action buttons stay pinned at the bottom of the card.
+            var ownScroll = window.GetLogicalDescendants().OfType<ScrollViewer>().Any(s => s.Name is "DialogScroll" or "GoToScroll");
+            _slot.Content = card && !ownScroll ? new ScrollViewer { Content = window } : window;
+            var page = new DockPanel { Children = { header, _slot } };
+            page.Bind(Panel.BackgroundProperty, page.GetResourceObservable("Bg.Window"));
             if (!card)
             {
                 Children.Add(page);
@@ -239,23 +305,31 @@ public sealed class Shell : Panel
 
             // The dim keeps taps off the page under it: a dialog waits for its answer.
             Background = new SolidColorBrush(Colors.Black, 0.55);
-            var box = new Border
+            var box = _box = new Border
             {
                 Child = page,
                 MaxWidth = window.CardWidth,
-                Margin = new Thickness(16),
-                Padding = new Thickness(4, 0, 4, 8),
-                CornerRadius = new CornerRadius(8),
+                Margin = new Thickness(12),
+                ClipToBounds = true,
                 HorizontalAlignment = window.SizeToContent == SizeToContent.Height ? HorizontalAlignment.Stretch : HorizontalAlignment.Center, // a fixed width does not follow the content
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            box.Bind(Border.BackgroundProperty, box.GetResourceObservable("SystemControlBackgroundAltHighBrush"));
-            box.Bind(Border.BorderBrushProperty, box.GetResourceObservable("SystemControlForegroundBaseLowBrush"));
+            box.Bind(Border.BackgroundProperty, box.GetResourceObservable("Bg.Window"));
+            box.Bind(Border.BorderBrushProperty, box.GetResourceObservable("Border.Subtle"));
+            box.Bind(Border.CornerRadiusProperty, box.GetResourceObservable("Radius.Window"));
             box.BorderThickness = new Thickness(1);
             Children.Add(box);
         }
 
         public bool IsCard { get; }
+
+        public Thickness SafeArea
+        {
+            set
+            {
+                if (_box is not null) _box.Margin = new Thickness(value.Left + 12, value.Top + 12, value.Right + 12, value.Bottom + 12);
+            }
+        }
 
         public void Release()
         {

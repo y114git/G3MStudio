@@ -84,13 +84,27 @@ public static class UiSizing
     /// <summary>The widest such a panel gets, so on a tablet it does not cover the editor.</summary>
     public const double DrawerWidth = 400;
 
-    /// <summary>The widest a dialog's content can be on this screen: the phone or tablet's short side less the card around it. Unbounded on a desktop.</summary>
+    /// <summary>The minimum touch target size in device-independent pixels, used to expand hit areas around compact controls without inflating how they draw.</summary>
+    public const double MinTouchTarget = 44;
+
+    /// <summary>Squared distance from (<paramref name="x"/>, <paramref name="y"/>) to the rectangle, or null when the point lies outside the rectangle expanded to at least <see cref="MinTouchTarget"/> on each axis.</summary>
+    public static double? TouchHitDistance(double x, double y, double left, double top, double width, double height)
+    {
+        var padX = Math.Max(0, (MinTouchTarget - width) / 2);
+        var padY = Math.Max(0, (MinTouchTarget - height) / 2);
+        if (x < left - padX || x > left + width + padX || y < top - padY || y > top + height + padY) return null;
+        var dx = x < left ? left - x : x > left + width ? x - (left + width) : 0;
+        var dy = y < top ? top - y : y > top + height ? y - (top + height) : 0;
+        return dx * dx + dy * dy;
+    }
+
+    /// <summary>The widest a dialog's content can be on this screen: the phone or tablet's short side less the card around it, adjusted for UI scale. Unbounded on a desktop.</summary>
     public static double ScreenFit { get; set; } = double.PositiveInfinity;
 
-    public static void FitScreen(double width, double height)
+    public static void FitScreen(double width, double height, double scale = 1)
     {
         var shortSide = Math.Min(width, height);
-        if (shortSide > 80) ScreenFit = shortSide - 80;
+        if (shortSide > 80) ScreenFit = (shortSide - 80) / Math.Max(1, scale);
     }
 
     public const double BottomShare = 0.18;

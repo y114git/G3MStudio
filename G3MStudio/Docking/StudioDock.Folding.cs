@@ -168,6 +168,26 @@ public sealed partial class StudioDock
         dock.MinHeight = dock.Alignment is Alignment.Bottom && open ? MinBottomHeight : 0;
     }
 
+    // On phones and tablets a splitter beside a folded dock would waste a border column or row beside the editor.
+    private void HideFoldedSplitters()
+    {
+        if (!Core.Commands.AppCommands.Mobile || _control is null) return;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (_control is null) return;
+            foreach (var panel in Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(_control).OfType<Dock.Controls.ProportionalStackPanel.ProportionalStackPanel>())
+            {
+                for (var i = 0; i < panel.Children.Count; i++)
+                {
+                    if (panel.Children[i] is not Dock.Controls.ProportionalStackPanel.ProportionalStackPanelSplitter splitter) continue;
+                    var prevFolded = i > 0 && panel.Children[i - 1].DataContext is IToolDock prev && prev.Proportion <= FoldedShare;
+                    var nextFolded = i + 1 < panel.Children.Count && panel.Children[i + 1].DataContext is IToolDock next && next.Proportion <= FoldedShare;
+                    splitter.IsVisible = !prevFolded && !nextFolded;
+                }
+            }
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
     // The library scales the shares to their sum, which would drift the side docks on each fold; the centre takes what the side docks leave.
     private void Balance()
     {

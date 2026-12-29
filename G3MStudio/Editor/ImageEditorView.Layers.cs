@@ -212,7 +212,7 @@ public sealed partial class ImageEditorView
 
     private static ToggleButton LayerToggle(string name, string labelKey, Action toggled)
     {
-        var button = new ToggleButton { Name = name, Width = 30, Padding = new Thickness(0), Content = new PathIcon { Width = 14, Height = 14 } }.Labeled(labelKey);
+        var button = new ToggleButton { Name = name, Classes = { "icon" }, Content = new PathIcon { Width = 14, Height = 14 } }.Labeled(labelKey);
         button.Click += (_, _) => toggled();
         return button;
     }

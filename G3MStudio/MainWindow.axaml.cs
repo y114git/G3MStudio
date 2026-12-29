@@ -60,9 +60,28 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         DockHost.AddHandler(ContextRequestedEvent, OnDockContext, RoutingStrategies.Tunnel);
         if (AppCommands.Mobile)
         {
-            // A finger needs more than the 20 px strips of the desktop.
-            (WorkArea.ColumnDefinitions[0].Width, WorkArea.ColumnDefinitions[2].Width, WorkArea.RowDefinitions[1].Height) = (new GridLength(24), new GridLength(24), new GridLength(24));
-            (FoldLeft.MinHeight, FoldRight.MinHeight, FoldBottom.Height, FoldBottom.Width) = (96, 96, 24, 96);
+            // Edge handles float over the dock edges on phones and tablets so they never cost a column or row of screen space.
+            (WorkArea.ColumnDefinitions[0].Width, WorkArea.ColumnDefinitions[2].Width, WorkArea.RowDefinitions[1].Height) = (new GridLength(0), new GridLength(0), new GridLength(0));
+            foreach (var control in new Control[] { DockHost, FoldLeft, FoldRight, FoldBottom })
+            {
+                Grid.SetColumn(control, 0);
+                Grid.SetColumnSpan(control, 3);
+                Grid.SetRow(control, 0);
+                Grid.SetRowSpan(control, 2);
+            }
+
+            (FoldLeft.Width, FoldLeft.Height, FoldRight.Width, FoldRight.Height, FoldBottom.Width, FoldBottom.Height) = (double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
+            FoldLeft.ClearValue(Avalonia.Layout.Layoutable.HorizontalAlignmentProperty);
+            FoldRight.ClearValue(Avalonia.Layout.Layoutable.HorizontalAlignmentProperty);
+            FoldBottom.ClearValue(Avalonia.Layout.Layoutable.HorizontalAlignmentProperty);
+            FoldBottom.ClearValue(Avalonia.Layout.Layoutable.VerticalAlignmentProperty);
+            FoldBottom.ClearValue(Avalonia.Layout.Layoutable.MinHeightProperty);
+            FoldLeft.Classes.Add("edgeHandle");
+            FoldLeft.Classes.Add("edgeLeft");
+            FoldRight.Classes.Add("edgeHandle");
+            FoldRight.Classes.Add("edgeRight");
+            FoldBottom.Classes.Add("edgeHandle");
+            FoldBottom.Classes.Add("edgeBottom");
         }
 
         FoldLeft.Click += (_, _) => Registry?.Execute("dock.toggleLeft");

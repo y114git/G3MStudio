@@ -78,6 +78,7 @@ public sealed partial class StudioDock
         Factory = _factory = new StudioFactory { Home = this, Leave = Leave, Abort = d => { if (TabItemOf(d) is { } item) G3MStudio.Theme.Motion.Cancel(item); } };
         Layout = Create();
         Changed += RefreshHiddenStrips;
+        Changed += HideFoldedSplitters;
         Factory.DockableClosed += (_, e) =>
         {
             // The last tab of a group leaves its host in the dock's tree until another tab replaces it; without this the editor and what it holds (the open file) stay reachable.
@@ -171,6 +172,7 @@ public sealed partial class StudioDock
         control.AddHandler(InputElement.PointerMovedEvent, (_, e) => _pointer = e.GetPosition(control), RoutingStrategies.Tunnel, handledEventsToo: true);
         ToolMenu.Hook(control, this);
         AnimateTabs();
+        HideFoldedSplitters();
     }
 
     public string Save()
@@ -503,6 +505,7 @@ public sealed partial class StudioDock
         foreach (var group in All(layout).OfType<IDocumentDock>()) group.TabsLayout = TabsPlace;
         _control?.Layout = layout;
         RefreshHiddenStrips();
+        HideFoldedSplitters();
         if (_portrait) FitPortrait(true, again: true);
     }
 

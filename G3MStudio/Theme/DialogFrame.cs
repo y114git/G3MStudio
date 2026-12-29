@@ -70,7 +70,8 @@ internal static class DialogFrame
     /// <summary>The frame as a control: <paramref name="content"/>, then the status line, then the actions.</summary>
     public static Grid Build(Control content, IEnumerable<Control> actions, Control? status = null, DialogScroll scroll = DialogScroll.None)
     {
-        var grid = new Grid { Margin = new Thickness(ModsUi.Space(4)), RowSpacing = ModsUi.Space(4) };
+        var pad = Core.Commands.AppCommands.Mobile ? ModsUi.Space(3) : ModsUi.Space(4);
+        var grid = new Grid { Margin = new Thickness(pad), RowSpacing = pad };
         Grid.SetIsSharedSizeScope(grid, true); // the label columns of every Form in the content line up
         grid.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Star));
         Control body = content;
@@ -82,8 +83,6 @@ internal static class DialogFrame
                 Content = content,
                 HorizontalScrollBarVisibility = scroll == DialogScroll.Both ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                // On touch the floating bar stays shown and covers the right edge of the content; a fixed one takes its own strip.
-                AllowAutoHide = !Core.Commands.AppCommands.Mobile,
             };
         }
 

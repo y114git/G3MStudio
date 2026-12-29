@@ -86,7 +86,7 @@ public sealed partial class SpriteFramesView
             // Every frame sits in a cell of the same size, so the captions line up whatever the picture size.
             image.HorizontalAlignment = HorizontalAlignment.Center;
             image.VerticalAlignment = VerticalAlignment.Center;
-            var frame = new StackPanel { Spacing = 2, Children = { new Border { Width = MaxSide, Height = MaxSide, Child = new Grid { Children = { image, Marker(image, scale) } } }, new TextBlock { Text = $"{i}  {item.SourceWidth}x{item.SourceHeight}", Classes = { "muted" } } } };
+            var frame = new StackPanel { Spacing = 2, Children = { new Border { Width = MaxSide, Height = MaxSide, ClipToBounds = true, Child = new Grid { Children = { image, Marker(image, scale) } } }, new TextBlock { Text = $"{i}  {item.SourceWidth}x{item.SourceHeight}", Classes = { "muted" } } } };
             if (_strip.Children.Count > i) _strip.Children[i] = frame;
             Show(Current);
         }
@@ -111,7 +111,7 @@ public sealed partial class SpriteFramesView
         Background = Brushes.Transparent, // an empty box takes the pointer too
         Children =
         {
-            new Border { Width = 64, Height = 64, BorderBrush = CanvasTheme.Muted }.BindSize(Border.BorderThicknessProperty, "Border.Width"),
+            new Border { Width = MaxSide, Height = MaxSide, BorderBrush = CanvasTheme.Muted }.BindSize(Border.BorderThicknessProperty, "Border.Width"),
             new TextBlock { Text = index.ToString(System.Globalization.CultureInfo.InvariantCulture), Classes = { "muted" } },
         },
     };

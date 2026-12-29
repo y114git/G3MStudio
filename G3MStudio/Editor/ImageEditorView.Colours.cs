@@ -37,7 +37,7 @@ public sealed partial class ImageEditorView
         var panel = new WrapPanel { Name = "ImageBrushes" };
         foreach (var (shape, size) in new[] { (BrushShape.Square, 1), (BrushShape.Square, 2), (BrushShape.Square, 3), (BrushShape.Square, 5), (BrushShape.Square, 8), (BrushShape.Round, 3), (BrushShape.Round, 5), (BrushShape.Round, 8), (BrushShape.Round, 12), (BrushShape.Round, 16) })
         {
-            var button = new Button { Width = 36, Height = 36, Padding = new Thickness(0), Margin = new Thickness(1), Content = BrushPreview(shape, size) };
+            var button = new Button { Classes = { "swatch" }, Width = 36, Height = 36, Padding = new Thickness(0), Margin = new Thickness(1), Content = BrushPreview(shape, size) };
             var brushName = $"{Loc.Current["image.shape." + shape]} {size}";
             ToolTip.SetTip(button, brushName);
             Avalonia.Automation.AutomationProperties.SetName(button, brushName);

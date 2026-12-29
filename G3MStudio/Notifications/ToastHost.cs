@@ -66,7 +66,7 @@ public sealed class ToastHost : StackPanel
     private Border Toast(Notification item)
     {
         var accent = (IBrush?)(Application.Current?.FindResource(item.Level switch { NotificationLevel.Error => "Danger", NotificationLevel.Warning => "Warning", _ => "Info" })) ?? Brushes.Gray;
-        var close = new Button { Content = G3MStudio.Theme.GlyphIcons.Close(), Padding = new Thickness(6, 0), MinWidth = 24, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, Tag = "close" }.Labeled("notify.close");
+        var close = new Button { Content = G3MStudio.Theme.GlyphIcons.Close(), Classes = { "icon", "ghost" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top, Tag = "close" }.Labeled("notify.close");
         close.Click += (_, _) => _center?.Dismiss(item.Id);
         var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
         if (item.ActionLabel is { } label)
@@ -89,7 +89,7 @@ public sealed class ToastHost : StackPanel
         grid.Children.Add(body);
         var toast = new Border
         {
-            Width = 360,
+            Width = Math.Min(360, Core.Settings.UiSizing.ScreenFit),
             Padding = new Thickness(10, 8),
             Background = (IBrush?)Application.Current?.FindResource("Bg.Raised"),
             BorderBrush = accent,

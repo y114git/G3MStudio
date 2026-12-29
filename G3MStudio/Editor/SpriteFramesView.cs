@@ -32,7 +32,7 @@ public sealed partial class SpriteFramesView : ScrollViewer
     /// <summary>Applies an edit that may be refused with a warning the owner can overrule; set by the window. Without it the edit is made plainly.</summary>
     public static Func<Workspace, Func<bool, EditCommand>, string, Task<bool>>? RiskyEdit { get; set; }
 
-    private readonly StackPanel _strip = new() { Name = "SpriteStrip", Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(8, 0, 8, 4) };
+    private readonly StackPanel _strip = new() { Name = "SpriteStrip", Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8, 4, 8, 8) };
     private readonly Rectangle _dropMark = new() { Width = 3, IsVisible = false, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Left };
 
     private readonly GameMakerSprite _sprite;

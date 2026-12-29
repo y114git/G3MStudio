@@ -34,8 +34,8 @@
         </DockPanel>
         <DockPanel Name="OptionsRow">
           <ToggleButton Name="ThumbToggle" DockPanel.Dock="Left" Margin="0,0,8,0" Padding="8,0" Content="{loc:Tr explorer.icons}" ToolTip.Tip="{loc:Tr explorer.iconsTip}" />
-          <StackPanel VerticalAlignment="Center">
-            <TextBlock Classes="muted" HorizontalAlignment="Center" Margin="0,0,0,-10" Text="{loc:Tr explorer.zoomLabel}" FontSize="{DynamicResource FontSize.Caption}" />
+          <StackPanel VerticalAlignment="Center" Spacing="2">
+            <TextBlock Classes="muted" HorizontalAlignment="Center" Text="{loc:Tr explorer.zoomLabel}" FontSize="{DynamicResource FontSize.Caption}" />
             <Slider Name="ZoomSlider" Minimum="50" Maximum="250" Value="100" ToolTip.Tip="{loc:Tr explorer.zoom}" AutomationProperties.Name="{loc:Tr explorer.zoom}" />
           </StackPanel>
         </DockPanel>

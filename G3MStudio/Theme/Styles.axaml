@@ -3,12 +3,19 @@
         xmlns:docking="using:G3MStudio.Docking"
         xmlns:dockc="using:Dock.Avalonia.Controls"
         xmlns:search="using:AvaloniaEdit.Search">
-  <Style Selector="Window, dockc|HostWindow">
+  <Style Selector="Window, dockc|HostWindow, ContentControl.studioWindow">
     <Setter Property="Background" Value="{DynamicResource Bg.Window}" />
     <Setter Property="Foreground" Value="{DynamicResource Text}" />
     <Setter Property="FontFamily" Value="{DynamicResource Font.Body}" />
     <Setter Property="FontWeight" Value="{DynamicResource Font.Weight}" />
     <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}" />
+  </Style>
+  <Style Selector="Panel.studioShell">
+    <Setter Property="Background" Value="{DynamicResource Bg.Window}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource Text}" />
+    <Setter Property="TextElement.FontFamily" Value="{DynamicResource Font.Body}" />
+    <Setter Property="TextElement.FontWeight" Value="{DynamicResource Font.Weight}" />
+    <Setter Property="TextElement.FontSize" Value="{DynamicResource FontSize.Body}" />
   </Style>
   <!-- Menus, context menus, flyouts, tooltips and drop-down lists open in a popup root or overlay host, which is no Window and inherits nothing from one: it takes the app font and weight here (PopupFontTests). -->
   <Style Selector="PopupRoot, OverlayPopupHost">
@@ -93,12 +100,89 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
   <!-- A button with only a glyph (the event menu, a reference clear) is as tall as any control and as wide as it is tall. -->
-  <Style Selector="Button.icon">
+  <Style Selector="Button.icon, ToggleButton.icon">
     <Setter Property="MinWidth" Value="{DynamicResource Control.Height}" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="FontSize" Value="16" />
+  </Style>
+  <!-- Fixed square swatches (accent chips, brush presets) keep their own square size at every density. -->
+  <Style Selector="Button.swatch, ToggleButton.swatch">
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+  </Style>
+  <!-- Square swatch buttons (Settings > Colors) stay as wide as they are tall at every density. -->
+  <Style Selector="Button.square">
+    <Setter Property="MinWidth" Value="{DynamicResource Control.Height}" />
+    <Setter Property="MinHeight" Value="{DynamicResource Control.Height}" />
+  </Style>
+  <!-- Mobile edge handles float flush on the dock edges so they cost no screen width; the transparent outer box gives a comfortable touch zone around the compact visual tab. -->
+  <Style Selector="Button.edgeHandle">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <Border Name="PART_Pill" Background="{DynamicResource Bg.Raised}" BorderBrush="{DynamicResource Border.Subtle}" Opacity="0.88">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Button.edgeHandle:pointerover /template/ Border#PART_Pill">
+    <Setter Property="Background" Value="{DynamicResource Hover}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Button.edgeHandle:pressed /template/ Border#PART_Pill">
+    <Setter Property="Background" Value="{DynamicResource Pressed}" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Button.edgeLeft">
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="56" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.edgeLeft /template/ Border#PART_Pill">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="44" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="0,6,6,0" />
+    <Setter Property="BorderThickness" Value="0,1,1,1" />
+  </Style>
+  <Style Selector="Button.edgeRight">
+    <Setter Property="Width" Value="30" />
+    <Setter Property="Height" Value="56" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.edgeRight /template/ Border#PART_Pill">
+    <Setter Property="Width" Value="16" />
+    <Setter Property="Height" Value="44" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="CornerRadius" Value="6,0,0,6" />
+    <Setter Property="BorderThickness" Value="1,1,0,1" />
+  </Style>
+  <Style Selector="Button.edgeBottom">
+    <Setter Property="Width" Value="56" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+  </Style>
+  <Style Selector="Button.edgeBottom /template/ Border#PART_Pill">
+    <Setter Property="Width" Value="44" />
+    <Setter Property="Height" Value="16" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+    <Setter Property="CornerRadius" Value="6,6,0,0" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
   </Style>
   <!-- A field taller than its line (touch sizes) keeps the text in the middle; a multi-line one starts at the top. -->
   <Style Selector="TextBox[AcceptsReturn=False]"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
@@ -107,8 +191,8 @@
   <Style Selector="NumericUpDown /template/ TextBox"><Setter Property="MinHeight" Value="0" /></Style>
   <!-- The text box inside takes this padding; 4 px less than the theme's, it fits the spinner's own frame within the control height. -->
   <Style Selector="NumericUpDown"><Setter Property="Padding" Value="10,4,6,3" /></Style>
-  <Style Selector="ScrollBar:vertical"><Setter Property="Width" Value="{DynamicResource Scrollbar.Width}" /></Style>
-  <Style Selector="ScrollBar:horizontal"><Setter Property="Height" Value="{DynamicResource Scrollbar.Width}" /></Style>
+  <Style Selector="ScrollBar:vertical"><Setter Property="Width" Value="{DynamicResource Scrollbar.Width}" /><Setter Property="MinWidth" Value="{DynamicResource Scrollbar.Width}" /></Style>
+  <Style Selector="ScrollBar:horizontal"><Setter Property="Height" Value="{DynamicResource Scrollbar.Width}" /><Setter Property="MinHeight" Value="{DynamicResource Scrollbar.Width}" /></Style>
   <!-- The text colour is the tip's own: a tip hangs on its control in the logical tree, and a chosen tab or row would hand it the dark selected text by inheritance. -->
   <Style Selector="ToolTip"><Setter Property="FontSize" Value="{DynamicResource Tooltip.Size}" /><Setter Property="MaxWidth" Value="420" /><Setter Property="Foreground" Value="{DynamicResource Text}" /></Style>
   <Style Selector="PathIcon"><Setter Property="Width" Value="{DynamicResource Icon.Size}" /><Setter Property="Height" Value="{DynamicResource Icon.Size}" /></Style>
@@ -183,7 +267,20 @@
   <Style Selector="dockc|ToolTabStripItem /template/ ContentPresenter, dockc|DocumentTabStripItem /template/ ContentPresenter"><Setter Property="ClipToBounds" Value="True" /></Style>
   <!-- A tab the strip edge cuts shows no close button (see TabStripFit): no half label with a lone cross. -->
   <Style Selector="dockc|DocumentTabStripItem.cut Button, dockc|ToolTabStripItem.cut Button"><Setter Property="Opacity" Value="0" /><Setter Property="IsHitTestVisible" Value="False" /></Style>
-  <!-- The scroll arrows of an overflowing tab strip take the thin chevrons (the class is set in StudioDock). -->
+  <!-- The scroll arrows of an overflowing tab strip take the thin chevrons (the class is set in StudioDock), sized and centred cleanly in their buttons. -->
+  <Style Selector="RepeatButton.tabScrollLeft, RepeatButton.tabScrollRight">
+    <Setter Property="MinWidth" Value="24" />
+    <Setter Property="Padding" Value="4,0" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="RepeatButton.tabScrollLeft Path, RepeatButton.tabScrollRight Path">
+    <Setter Property="Width" Value="12" />
+    <Setter Property="Height" Value="12" />
+    <Setter Property="Stretch" Value="Uniform" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
   <Style Selector="RepeatButton.tabScrollLeft Path"><Setter Property="Data" Value="M8.5,1.5 L4,6 L8.5,10.5 L9.6,9.4 L6.2,6 L9.6,2.6 Z" /></Style>
   <Style Selector="RepeatButton.tabScrollRight Path"><Setter Property="Data" Value="M3.5,1.5 L8,6 L3.5,10.5 L2.4,9.4 L5.8,6 L2.4,2.6 Z" /></Style>
   <!-- A tool strip too narrow for its tabs (a long language, a side panel) scrolls with the same arrows the editor strip has; the dock theme hides them for tool strips. -->

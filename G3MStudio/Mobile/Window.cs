@@ -28,6 +28,11 @@ public class Window : ContentControl
 
     private TaskCompletionSource<object?>? _result;
 
+    public Window()
+    {
+        Classes.Add("studioWindow");
+    }
+
     internal double CardWidth { get; private set; } = 560;
 
     // A page takes the screen: the sizes the desktop code gives a window (840 x 460 for the main window) would push the page past a phone's height.

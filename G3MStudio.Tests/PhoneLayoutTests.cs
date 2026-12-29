@@ -150,7 +150,7 @@ public sealed class PhoneLayoutTests
         window.Height = 1000;
         await Settle(window);
         Assert.True(row.Extent.Width <= row.Viewport.Width + 1, "a tall tab wraps them");
-    });
+    }, 640, 360);
 
     [Fact]
     public Task TheSettingsSearchSharesTheRowOfTheButtonsWhileThePageIsLow() => OnAPhone(async window =>
