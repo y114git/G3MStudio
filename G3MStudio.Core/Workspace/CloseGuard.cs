@@ -1,3 +1,5 @@
+using G3MLib.DataFile.Project;
+
 namespace G3MStudio.Core.Workspace;
 
 public enum CloseChoice { Save, DoItLater, Cancel, Discard }
@@ -23,7 +25,7 @@ public static class CloseGuard
             {
                 await project.SaveToProjectAsync();
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException) // an unreadable project file must not keep the app open
             {
             }
         }

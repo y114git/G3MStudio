@@ -291,7 +291,7 @@ public sealed partial class MainWindow
             NotifyOutOfMemory("memory.opSave");
             return false;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or G3MLib.DataFile.GameMakerSerializationException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or G3MLib.DataFile.GameMakerSerializationException or G3MLib.DataFile.Project.ProjectException)
         {
             NotifyWriteFailed(workspace.Project, Loc.Current.Format("save.failed", ("name", name), ("reason", e.Message)));
             return false;
