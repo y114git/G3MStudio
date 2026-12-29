@@ -1,5 +1,7 @@
 using System.IO.Compression;
-using G3MStudio.Core.Packages;
+using G3MLib.Packages;
+using ApkPackage = G3MStudio.Core.Packages.ApkPackage;
+using Signing = G3MLib.Packages.ApkPackage;
 
 namespace G3MStudio.Tests;
 
@@ -11,7 +13,7 @@ public sealed class ApkPackageTests
         using var dir = new TempDir();
         var folder = UnpackAndEdit(dir.File("game.apk"));
 
-        var output = await ApkPackage.BuildAsync(folder, ApkPackage.SigningPem(dir.File("key.pem")), cancellationToken: TestContext.Current.CancellationToken);
+        var output = await ApkPackage.BuildAsync(folder, Signing.SigningPem(dir.File("key.pem")), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(dir.File("game-modded.apk"), output);
         CheckBuilt(output, dir.File("game.apk"));
@@ -85,29 +87,29 @@ public sealed class ApkPackageTests
 
         foreach (var file in new[] { "mine.p12", "mine.jks", "mine.pem" })
         {
-            var pem = ApkPackage.KeyPem(dir.File(file), "pw");
+            var pem = Signing.KeyPem(dir.File(file), "pw");
             using var loaded = System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(pem, pem);
             Assert.Equal(certificate.Thumbprint, loaded.Thumbprint);
             Assert.True(loaded.HasPrivateKey, file);
         }
 
-        Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => ApkPackage.KeyPem(dir.File("mine.p12"), "wrong"));
+        Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => Signing.KeyPem(dir.File("mine.p12"), "wrong"));
     }
 
     [Fact]
     public void ANewKeyOpensAgainAndAKeyIsFoundByItsNameAndOwnPassword()
     {
         using var dir = new TempDir();
-        ApkPackage.CreateKey(dir.File("new.p12"), "pw");
-        Assert.Equal(ApkPackage.KeyPem(dir.File("new.p12"), "pw"), ApkPackage.KeyPem(dir.File("new.p12"), "pw", "KEY0"));
-        var missing = Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => ApkPackage.KeyPem(dir.File("new.p12"), "pw", "other"));
+        Signing.CreateKey(dir.File("new.p12"), "pw");
+        Assert.Equal(Signing.KeyPem(dir.File("new.p12"), "pw"), Signing.KeyPem(dir.File("new.p12"), "pw", "KEY0"));
+        var missing = Assert.ThrowsAny<System.Security.Cryptography.CryptographicException>(() => Signing.KeyPem(dir.File("new.p12"), "pw", "other"));
         Assert.Contains("key0", missing.Message, StringComparison.Ordinal);
 
         var jks = new Org.BouncyCastle.Security.JksStore();
         foreach (var name in new[] { "one", "two" })
         {
-            ApkPackage.CreateKey(dir.File(name), "pw");
-            var pem = ApkPackage.KeyPem(dir.File(name), "pw");
+            Signing.CreateKey(dir.File(name), "pw");
+            var pem = Signing.KeyPem(dir.File(name), "pw");
             using var rsa = System.Security.Cryptography.RSA.Create();
             rsa.ImportFromPem(pem);
             using var certificate = System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(pem);
@@ -115,8 +117,8 @@ public sealed class ApkPackageTests
         }
 
         using (var stream = File.Create(dir.File("two.jks"))) jks.Save(stream, "store".ToCharArray());
-        Assert.Equal("two", Assert.Throws<KeyPasswordException>(() => ApkPackage.KeyPem(dir.File("two.jks"), "store", "two")).Alias);
-        Assert.Equal(ApkPackage.KeyPem(dir.File("two"), "pw"), ApkPackage.KeyPem(dir.File("two.jks"), "store", "two", "two"));
+        Assert.Equal("two", Assert.Throws<KeyPasswordException>(() => Signing.KeyPem(dir.File("two.jks"), "store", "two")).Alias);
+        Assert.Equal(Signing.KeyPem(dir.File("two"), "pw"), Signing.KeyPem(dir.File("two.jks"), "store", "two", "two"));
     }
 
     [Fact]
@@ -163,7 +165,7 @@ public sealed class ApkPackageTests
             foreach (var name in names) Add(zip, name, name, CompressionLevel.Optimal);
 
         var folder = ApkPackage.Unpack(apk, cancellationToken: TestContext.Current.CancellationToken);
-        var output = await ApkPackage.BuildAsync(folder, ApkPackage.SigningPem(dir.File("key.pem")), cancellationToken: TestContext.Current.CancellationToken);
+        var output = await ApkPackage.BuildAsync(folder, Signing.SigningPem(dir.File("key.pem")), cancellationToken: TestContext.Current.CancellationToken);
 
         await using var built = await ZipFile.OpenReadAsync(output, TestContext.Current.CancellationToken);
         Assert.Equal(names, built.Entries.Select(e => e.FullName).Where(n => !n.StartsWith("META-INF/", StringComparison.Ordinal)));
@@ -187,7 +189,7 @@ public sealed class ApkPackageTests
         await File.WriteAllTextAsync(Path.Combine(assets, "game.droid"), "after!", TestContext.Current.CancellationToken);
         File.SetLastWriteTime(Path.Combine(assets, "game.droid"), new DateTime(1981, 1, 1));
         foreach (var name in new[] { "g3mstudio_run.tmp", "game.droid.g3mnew", "song.ogg", "note.txt" }) await File.WriteAllTextAsync(Path.Combine(assets, name), new string('a', 500), TestContext.Current.CancellationToken);
-        var output = await ApkPackage.BuildAsync(ApkPackage.FolderFor(apk), ApkPackage.SigningPem(dir.File("key.pem")), cancellationToken: TestContext.Current.CancellationToken);
+        var output = await ApkPackage.BuildAsync(ApkPackage.FolderFor(apk), Signing.SigningPem(dir.File("key.pem")), cancellationToken: TestContext.Current.CancellationToken);
 
         await using (var built = await ZipFile.OpenReadAsync(output, TestContext.Current.CancellationToken))
         {
@@ -245,7 +247,7 @@ public sealed class ApkPackageTests
         Assert.Equal("new", Read(built, "assets/new.txt"));
         Assert.Equal("dex", Read(built, "classes.dex"));
         Assert.Null(built.GetEntry("assets/gone.txt"));
-        Assert.Null(built.GetEntry("META-INF/CERT.RSA"));
+        Assert.NotEqual("old signature".Length, built.GetEntry("META-INF/CERT.RSA")?.Length);
         Assert.Contains(built.Entries, e => e.FullName.StartsWith("META-INF/", StringComparison.Ordinal) && e.FullName.EndsWith(".RSA", StringComparison.Ordinal));
         Assert.Equal("native", Read(built, "lib/arm64-v8a/libgame.so"));
         Assert.Equal(0, DataOffset(output, "lib/arm64-v8a/libgame.so") % 16384); // Android maps native libraries by page

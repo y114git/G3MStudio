@@ -1,11 +1,11 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
+using Signing = G3MLib.Packages.ApkPackage;
 using System.Text.Json;
 using G3MStudio.Core.Localization;
 using G3MStudio.Core.Workspace;
 using QuestPatcher.Axml;
-using QuestPatcher.Zip;
+using G3MLib.Packages;
 
 namespace G3MStudio.Core.Packages;
 
@@ -93,7 +93,7 @@ public static partial class ApkPackage
         foreach (var entry in zip.Entries)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (entry.FullName.EndsWith('/') || IsSignature(entry.FullName) || entry.Name.Equals(MarkerName, StringComparison.OrdinalIgnoreCase)) continue;
+            if (entry.FullName.EndsWith('/') || Signing.IsSignature(entry.FullName) || entry.Name.Equals(MarkerName, StringComparison.OrdinalIgnoreCase)) continue;
             if (entries.ContainsKey(entry.FullName)) throw new InvalidDataException(Localizer.Current["apkText.directoryDamaged"]); // readers would not agree on which of the two counts
             var target = Path.GetFullPath(Path.Combine(root, entry.FullName));
             // Exact comparison: on case-sensitive systems a sibling folder may differ only in case.
@@ -117,7 +117,7 @@ public static partial class ApkPackage
     }
 
     /// <summary>
-    /// Writes the modded package and returns its path. <paramref name="certificatePem"/> holds the certificate and its RSA key.
+    /// Writes the modded package and returns its path. <paramref name="certificatePem"/> holds the certificate and its RSA or EC key.
     /// A <paramref name="packageSuffix"/> such as ".mod" renames the app, so it installs beside the original instead of updating it.
     /// </summary>
     public static async Task<string> BuildAsync(string folder, string certificatePem, string packageSuffix = "", CancellationToken cancellationToken = default)
@@ -129,13 +129,7 @@ public static partial class ApkPackage
         try
         {
             WriteUnsigned(folder, manifest, temp, packageSuffix, cancellationToken);
-            await using (var stream = File.Open(temp, FileMode.Open, FileAccess.ReadWrite))
-            {
-                var apk = await ApkZip.OpenAsync(stream, cancellationToken);
-                apk.CertificatePem = certificatePem;
-                await apk.DisposeAsync();
-            }
-
+            await Signing.SignAsync(temp, certificatePem, cancellationToken);
             File.Move(temp, output, overwrite: true);
             return output;
         }
@@ -162,35 +156,29 @@ public static partial class ApkPackage
         {
             cancellationToken.ThrowIfCancellationRequested();
             var known = manifest.Entries.GetValueOrDefault(entry.Name);
-            if (known is { Size: < 0 } && !IsSignature(entry.Name))
+            if (known is { Size: < 0 } && !Signing.IsSignature(entry.Name))
             {
-                zip.Copy(original, entry);
+                zip.Copy(original, entry, cancellationToken);
                 continue;
             }
 
-            if (IsSignature(entry.Name) || (!onDisk.Remove(entry.Name, out var path) && !(respelled.Remove(entry.Name, out var spelled) && onDisk.Remove(spelled, out path)))) continue; // the old signature, a folder entry or a deleted file
+            if (Signing.IsSignature(entry.Name) || (!onDisk.Remove(entry.Name, out var path) && !(respelled.Remove(entry.Name, out var spelled) && onDisk.Remove(spelled, out path)))) continue; // the old signature, a folder entry or a deleted file
             if (packageSuffix.Length > 0 && entry.Name == AndroidManifest)
             {
                 Rename(path, temp + ".xml", packageSuffix);
-                zip.Add(entry.Name, temp + ".xml", stored: entry.Method == 0);
+                zip.Add(entry.Name, temp + ".xml", stored: entry.Method == 0, cancellationToken, entry);
                 continue;
             }
 
             var file = new FileInfo(path);
-            if (known is not null && known.Size == file.Length && known.Ticks == file.LastWriteTimeUtc.Ticks && known.Crc == entry.Crc) zip.Copy(original, entry);
-            else zip.Add(entry.Name, path, stored: entry.Method == 0); // what Android maps (resources.arsc, media, libraries) stays uncompressed
+            if (known is not null && known.Size == file.Length && known.Ticks == file.LastWriteTimeUtc.Ticks && known.Crc == entry.Crc) zip.Copy(original, entry, cancellationToken);
+            else zip.Add(entry.Name, path, stored: entry.Method == 0, cancellationToken, entry); // what Android maps (resources.arsc, media, libraries) stays uncompressed
         }
 
         foreach (var (name, path) in onDisk.Where(file => !IncludedFiles.IsTemporary(file.Key)).OrderBy(file => file.Key, StringComparer.Ordinal))
-            zip.Add(name, path, stored: Uncompressed.Contains(Path.GetExtension(name)));
+            zip.Add(name, path, stored: Signing.IsUncompressedExtension(name), cancellationToken);
         zip.Finish();
     }
-
-    // What the Android build tools leave uncompressed: the system maps these files or plays them straight from the package.
-    private static readonly HashSet<string> Uncompressed = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".so", ".arsc", ".ogg", ".mp3", ".wav", ".m4a", ".aac", ".mid", ".midi", ".amr", ".wma", ".mp4", ".m4v", ".webm", ".mkv", ".3gp", ".png", ".jpg", ".jpeg", ".gif",
-    };
 
     // A link would put a file from elsewhere on the computer into the package.
     private static IEnumerable<(string Path, string Name)> Files(string root)
@@ -250,125 +238,6 @@ public static partial class ApkPackage
 
     [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$")]
     private static partial System.Text.RegularExpressions.Regex PackageName();
-
-    /// <summary>The certificate Studio signs packages with, made once and kept in <paramref name="file"/> so a modded game installs over the last one.</summary>
-    public static string SigningPem(string file)
-    {
-        if (File.Exists(file)) return File.ReadAllText(file);
-        using var rsa = RSA.Create(3072);
-        using var certificate = SelfSigned(rsa);
-        var pem = Pem(certificate, rsa);
-        new FileInfo(file).Directory?.Create();
-        WritePrivate(file, System.Text.Encoding.ASCII.GetBytes(pem));
-        return pem;
-    }
-
-    private static X509Certificate2 SelfSigned(RSA rsa) => new CertificateRequest("CN=G3MStudio", rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)
-        .CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(30));
-
-    // A private key: owner-only where the system has modes; on Windows the per-user profile folder already keeps others out.
-    // The file takes its place only when it is whole, so a failed write leaves an earlier key as it was.
-    private static void WritePrivate(string file, byte[] bytes)
-    {
-        var temp = $"{file}.{Guid.NewGuid():N}.tmp";
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        try
-        {
-            using (var stream = new FileStream(temp, options)) stream.Write(bytes);
-            File.Move(temp, file, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temp);
-        }
-    }
-
-    /// <summary>
-    /// The user's own signing key, so a build can update an app signed with it: a PKCS#12 keystore (.p12, .pfx, or keytool's default .jks/.keystore since Java 9),
-    /// an older JKS keystore, or a PEM file with the certificate and the private key (encrypted when a password is given).
-    /// The key named <paramref name="alias"/> is used, or the first one when it is empty. <paramref name="keyPassword"/> is for a JKS key with a password of its own.
-    /// </summary>
-    /// <exception cref="KeyPasswordException">The key does not open with the password of its keystore.</exception>
-    public static string KeyPem(string file, string? password, string alias = "", string? keyPassword = null)
-    {
-        if (Path.GetExtension(file).Equals(".pem", StringComparison.OrdinalIgnoreCase))
-        {
-            using var fromPem = string.IsNullOrEmpty(password) ? X509Certificate2.CreateFromPemFile(file) : X509Certificate2.CreateFromEncryptedPemFile(file, password);
-            return Pem(fromPem);
-        }
-
-        var store = new Org.BouncyCastle.Security.JksStore();
-        bool jks;
-        using (var probe = File.OpenRead(file)) jks = store.Probe(probe); // the probe closes the stream it reads
-        if (jks)
-        {
-            using (var stream = File.OpenRead(file)) store.Load(stream, (password ?? "").ToCharArray());
-            var name = Pick(store.Aliases.Where(store.IsKeyEntry), alias);
-            try
-            {
-                return Pem(store.GetKey(name, (keyPassword ?? password ?? "").ToCharArray()), store.GetCertificate(name));
-            }
-            catch (IOException e) when (keyPassword is null)
-            {
-                throw new KeyPasswordException(name, e);
-            }
-        }
-
-        if (alias.Length > 0)
-        {
-            var named = new Org.BouncyCastle.Pkcs.Pkcs12StoreBuilder().Build();
-            using (var stream = File.OpenRead(file)) named.Load(stream, (password ?? "").ToCharArray());
-            var name = Pick(named.Aliases.Where(named.IsKeyEntry), alias);
-            return Pem(named.GetKey(name).Key, named.GetCertificate(name).Certificate);
-        }
-
-        using var fromStore = X509CertificateLoader.LoadPkcs12FromFile(file, password, X509KeyStorageFlags.Exportable);
-        return Pem(fromStore);
-    }
-
-    /// <summary>Makes a signing key of the user's own: a PKCS#12 keystore, which Android Studio, keytool and apksigner read as well. An existing file is replaced.</summary>
-    public static void CreateKey(string file, string password)
-    {
-        using var rsa = RSA.Create(3072);
-        using var certificate = SelfSigned(rsa);
-        var store = new Org.BouncyCastle.Pkcs.Pkcs12StoreBuilder().Build();
-        store.SetKeyEntry("key0", new Org.BouncyCastle.Pkcs.AsymmetricKeyEntry(Org.BouncyCastle.Security.PrivateKeyFactory.CreateKey(rsa.ExportPkcs8PrivateKey())),
-            [new Org.BouncyCastle.Pkcs.X509CertificateEntry(new Org.BouncyCastle.X509.X509Certificate(certificate.RawData))]);
-        using var bytes = new MemoryStream();
-        store.Save(bytes, password.ToCharArray(), new Org.BouncyCastle.Security.SecureRandom());
-        WritePrivate(file, bytes.ToArray());
-    }
-
-    private static string Pick(IEnumerable<string> keys, string alias)
-    {
-        var names = keys.ToList();
-        if (names.Count == 0) throw new CryptographicException(Localizer.Current["apkText.noPrivateKey"]);
-        return alias.Length == 0 ? names[0] : names.Find(n => n.Equals(alias, StringComparison.OrdinalIgnoreCase))
-            ?? throw new CryptographicException(Localizer.Current.Format("apkText.noAlias", ("name", alias), ("names", string.Join(", ", names))));
-    }
-
-    private static string Pem(Org.BouncyCastle.Crypto.AsymmetricKeyParameter key, Org.BouncyCastle.X509.X509Certificate certificate)
-    {
-        if (key is not Org.BouncyCastle.Crypto.Parameters.RsaKeyParameters) throw new CryptographicException(Localizer.Current["apkText.rsaOnly"]);
-        using var loaded = X509CertificateLoader.LoadCertificate(certificate.GetEncoded());
-        using var rsa = RSA.Create();
-        rsa.ImportPkcs8PrivateKey(Org.BouncyCastle.Pkcs.PrivateKeyInfoFactory.CreatePrivateKeyInfo(key).GetEncoded(), out _);
-        return Pem(loaded, rsa);
-    }
-
-    private static string Pem(X509Certificate2 certificate)
-    {
-        using var rsa = certificate.GetRSAPrivateKey() ?? throw new CryptographicException(Localizer.Current["apkText.rsaOnly"]);
-        return Pem(certificate, rsa);
-    }
-
-    private static string Pem(X509Certificate2 certificate, RSA rsa) => certificate.ExportCertificatePem() + "\n" + rsa.ExportRSAPrivateKeyPem(); // the signer reads PKCS#1 keys only
-
-    private static bool IsSignature(string name) =>
-        name.StartsWith("META-INF/", StringComparison.Ordinal) && name.IndexOf('/', 9) < 0
-        && (name.EndsWith(".SF", StringComparison.Ordinal) || name.EndsWith(".RSA", StringComparison.Ordinal) || name.EndsWith(".DSA", StringComparison.Ordinal)
-            || name.EndsWith(".EC", StringComparison.Ordinal) || name == "META-INF/MANIFEST.MF");
 
     // The folder may come from a download, marker and all: only the package it is named after, right beside it, is ever read and signed.
     private static Manifest? Read(string folder)

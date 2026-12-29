@@ -4,7 +4,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using G3MStudio.Core.Packages;
+using G3MLib.Packages;
 using G3MStudio.Core.Settings;
 using G3MStudio.Localization;
 using G3MStudio.Theme;

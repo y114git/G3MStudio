@@ -5171,15 +5171,7 @@
     "entryOutside": "{entry} 指向安装包之外。",
     "notUnpacked": "{folder} 不是已解包的安装包。",
     "badPackage": "{name} 不是有效的包名。",
-    "noPrivateKey": "密钥库中没有私钥。",
     "changed": "{name} 不是解包出 {folder} 的那个安装包。请移动或删除该文件夹，以便解包新的安装包。",
-    "noAlias": "密钥库中没有名为 {name} 的密钥。现有密钥：{names}。",
-    "rsaOnly": "只有 RSA 密钥才能为安装包签名。",
-    "notZip": "该安装包不是 ZIP 文件。",
-    "largeZipUnsupported": "不支持 ZIP64 安装包。",
-    "directoryDamaged": "安装包目录已损坏。",
-    "tooManyFiles": "该安装包中的文件过多，超出不含 ZIP64 的 ZIP 文件限制。",
-    "tooLarge": "该安装包大于 4 GB，需要使用 ZIP64。",
-    "truncated": "安装包在某个文件中间结束。"
+    "directoryDamaged": "安装包目录已损坏。"
   }
 }

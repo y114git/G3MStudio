@@ -1,5 +1,7 @@
 using G3MStudio.Core.Notifications;
-using G3MStudio.Core.Packages;
+using G3MLib.Packages;
+using ApkPackage = G3MStudio.Core.Packages.ApkPackage;
+using Signing = G3MLib.Packages.ApkPackage;
 using G3MStudio.Core.Settings;
 using G3MStudio.Localization;
 
@@ -14,7 +16,7 @@ public sealed partial class MainWindow
     private async Task<string?> ApkKeyAsync(AppSettings settings, CancellationToken cancellationToken)
     {
         var (own, alias) = (settings.ApkKeyPath, settings.ApkKeyAlias);
-        if (own.Length == 0) return await Task.Run(() => ApkPackage.SigningPem(Workspaces.UserData.Combine("apk-signing.pem")), cancellationToken);
+        if (own.Length == 0) return await Task.Run(() => Signing.SigningPem(Workspaces.UserData.Combine("apk-signing.pem")), cancellationToken);
         var known = _apkPasswords is { } typed && typed.File == own ? typed : default;
         _apkPasswords = null; // kept again only once they open the key
         var password = known.Password ?? await AskKeyPasswordAsync(Path.GetFileName(own));
@@ -23,13 +25,13 @@ public sealed partial class MainWindow
         string pem;
         try
         {
-            pem = await Task.Run(() => ApkPackage.KeyPem(own, password, alias, keyPassword), cancellationToken);
+            pem = await Task.Run(() => Signing.KeyPem(own, password, alias, keyPassword), cancellationToken);
         }
         catch (KeyPasswordException e)
         {
             keyPassword = await AskKeyPasswordAsync(e.Alias);
             if (keyPassword is null) return null;
-            pem = await Task.Run(() => ApkPackage.KeyPem(own, password, alias, keyPassword), cancellationToken);
+            pem = await Task.Run(() => Signing.KeyPem(own, password, alias, keyPassword), cancellationToken);
         }
 
         _apkPasswords = (own, alias, password, keyPassword);

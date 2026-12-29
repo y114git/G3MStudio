@@ -5171,15 +5171,7 @@
     "entryOutside": "{entry} points outside the package.",
     "notUnpacked": "{folder} is not an unpacked package.",
     "badPackage": "{name} is not a valid package name.",
-    "noPrivateKey": "The keystore holds no private key.",
     "changed": "{name} is not the package that {folder} was unpacked from. Move or delete the folder to unpack the new one.",
-    "noAlias": "The keystore has no key named {name}. It has: {names}.",
-    "rsaOnly": "Only RSA keys can sign the package.",
-    "notZip": "The package is not a ZIP file.",
-    "largeZipUnsupported": "ZIP64 packages are not supported.",
-    "directoryDamaged": "The package directory is damaged.",
-    "tooManyFiles": "The package has too many files for a ZIP file without ZIP64.",
-    "tooLarge": "The package is larger than 4 GB, which needs ZIP64.",
-    "truncated": "The package ends inside a file."
+    "directoryDamaged": "The package directory is damaged."
   }
 }

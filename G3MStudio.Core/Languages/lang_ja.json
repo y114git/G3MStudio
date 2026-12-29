@@ -5171,15 +5171,7 @@
     "entryOutside": "{entry} はパッケージの外を指しています。",
     "notUnpacked": "{folder} は展開されたパッケージではありません。",
     "badPackage": "{name} は有効なパッケージ名ではありません。",
-    "noPrivateKey": "キーストアに秘密キーが含まれていません。",
     "changed": "{name} は {folder} の展開元のパッケージではありません。新しいパッケージを展開するには、フォルダーを移動するか削除してください。",
-    "noAlias": "キーストアに {name} という名前のキーはありません。あるキー: {names}。",
-    "rsaOnly": "パッケージに署名できるのは RSA キーだけです。",
-    "notZip": "このパッケージは ZIP ファイルではありません。",
-    "largeZipUnsupported": "ZIP64 パッケージには対応していません。",
-    "directoryDamaged": "パッケージのディレクトリが破損しています。",
-    "tooManyFiles": "ZIP64 なしの ZIP ファイルとしては、パッケージ内のファイル数が多すぎます。",
-    "tooLarge": "パッケージが 4 GB を超えているため、ZIP64 が必要です。",
-    "truncated": "パッケージがファイルの途中で終わっています。"
+    "directoryDamaged": "パッケージのディレクトリが破損しています。"
   }
 }

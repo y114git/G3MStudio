@@ -5171,15 +5171,7 @@
     "entryOutside": "{entry} 指向安裝包之外。",
     "notUnpacked": "{folder} 不是已解包的安裝包。",
     "badPackage": "{name} 不是有效的套件名稱。",
-    "noPrivateKey": "金鑰庫中沒有私密金鑰。",
     "changed": "{name} 不是解開出 {folder} 的那個套件。請移動或刪除該資料夾，以便解開新的套件。",
-    "noAlias": "金鑰庫中沒有名為 {name} 的金鑰。現有金鑰：{names}。",
-    "rsaOnly": "只有 RSA 金鑰才能為安裝包簽署。",
-    "notZip": "此安裝包不是 ZIP 檔案。",
-    "largeZipUnsupported": "不支援 ZIP64 安裝包。",
-    "directoryDamaged": "安裝包目錄已損毀。",
-    "tooManyFiles": "此安裝包中的檔案過多，超出不含 ZIP64 的 ZIP 檔案限制。",
-    "tooLarge": "此安裝包大於 4 GB，需要使用 ZIP64。",
-    "truncated": "安裝包在某個檔案中間結束。"
+    "directoryDamaged": "安裝包目錄已損毀。"
   }
 }

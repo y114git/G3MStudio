@@ -5171,15 +5171,7 @@
     "entryOutside": "{entry} apunta fuera del paquete.",
     "notUnpacked": "{folder} no es un paquete desempaquetado.",
     "badPackage": "{name} no es un nombre de paquete válido.",
-    "noPrivateKey": "El almacén de claves no contiene ninguna clave privada.",
     "changed": "{name} no es el paquete del que se extrajo {folder}. Mueve o elimina la carpeta para extraer el nuevo.",
-    "noAlias": "El almacén no tiene ninguna clave llamada {name}. Tiene: {names}.",
-    "rsaOnly": "Solo las claves RSA pueden firmar el paquete.",
-    "notZip": "El paquete no es un archivo ZIP.",
-    "largeZipUnsupported": "No se admiten paquetes ZIP64.",
-    "directoryDamaged": "El directorio del paquete está dañado.",
-    "tooManyFiles": "El paquete tiene demasiados archivos para un archivo ZIP sin ZIP64.",
-    "tooLarge": "El paquete supera los 4 GB, lo que requiere ZIP64.",
-    "truncated": "El paquete termina dentro de un archivo."
+    "directoryDamaged": "El directorio del paquete está dañado."
   }
 }
