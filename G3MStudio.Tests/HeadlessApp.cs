@@ -109,6 +109,8 @@ public static class HeadlessApp
         }
         finally
         {
+            // The run ends on the UI thread of the session, which would then also run the next test and answer nobody meanwhile: go on elsewhere.
+            await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
             // Windows and workspaces of the finished test must not pile up in a long serial run: macOS arm64 CI has about 7 GB.
             GC.Collect();
             GC.WaitForPendingFinalizers();
