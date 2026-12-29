@@ -25,7 +25,7 @@ public static class CloseGuard
             {
                 await project.SaveToProjectAsync();
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException) // an unreadable project file must not keep the app open
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException || OutOfMemory.Is(e)) // an unreadable project file must not keep the app open
             {
             }
         }

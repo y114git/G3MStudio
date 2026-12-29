@@ -130,7 +130,13 @@ public sealed partial class ProjectLink
     /// <summary>Autosave: writes the resources changed since the last write. Returns how many resources were written.</summary>
     public async Task<int> SaveToProjectAsync(CancellationToken cancellationToken = default)
     {
-        if (IsUtmt) return HasPendingWrite ? await Exclusive(() => PublishUtmt(null, cancellationToken), cancellationToken, repeatable: true) : 0;
+        if (IsUtmt)
+        {
+            var published = HasPendingWrite ? await Exclusive(() => PublishUtmt(null, cancellationToken), cancellationToken, repeatable: true) : 0;
+            _outOfMemory = false;
+            return published;
+        }
+
         if (!HasPendingWrite) return 0;
         var full = _full;
         var touches = _touched.ToList();
@@ -152,13 +158,15 @@ public sealed partial class ProjectLink
 
             using (original)
             {
-                return await Exclusive(() =>
+                var count = await Exclusive(() =>
                 {
                     var written = WriteChanges(full, touches, original, cancellationToken);
                     // shortcut: stamped after the write, so a change made outside during the write itself waits for the next one; record per-file hashes if that shows up.
                     Know(DateTime.UtcNow);
                     return written;
                 }, cancellationToken, repeatable: true);
+                _outOfMemory = false;
+                return count;
             }
         }
         catch (OperationCanceledException)
@@ -213,6 +221,7 @@ public sealed partial class ProjectLink
             // An autosync that found the file changed asks nothing; the project shows the state and autosync waits until it is settled.
             if (result.Failure == SaveFailure.ChangedOnDisk && !interactive) DataFileChanged = true;
             if (!result.Saved) return result;
+            _outOfMemory = false;
             Record = Record with { Synced = _workspace.Identity };
             _registry.Put(Record);
             DataFileChanged = false;
@@ -283,7 +292,7 @@ public sealed partial class ProjectLink
     /// <summary>Call about once a second: runs the writes whose timer ran out.</summary>
     public async Task TickAsync(DateTimeOffset now, SavePipeline pipeline)
     {
-        if (IsBusy || _syncing || _reading || HasUtmtConflict || now < _retryAt) return;
+        if (IsBusy || _syncing || _reading || HasUtmtConflict || _outOfMemory || now < _retryAt) return;
         try
         {
             if (Settings is { AutoSave: Trigger.AfterDelay } && HasPendingWrite && _lastChange is { } changed && now - changed >= TimeSpan.FromSeconds(Settings.AutoSaveSeconds))
@@ -292,16 +301,19 @@ public sealed partial class ProjectLink
                 Succeeded(await SyncCoreAsync(pipeline, null, false, CancellationToken.None));
             _failures = 0;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException)
+        catch (Exception e)
         {
-            // A folder that stays unwritable is tried again after a growing pause (10 s up to 5 min), so the user gets one notice per attempt and not one per second.
-            _retryAt = now + TimeSpan.FromSeconds(Math.Min(300, 10 * Math.Pow(2, Math.Min(_failures++, 5))));
+            // Out of memory would only run out again: see _outOfMemory. Anything else, such as a folder that stays unwritable, is tried again after a growing
+            // pause (10 s up to 5 min), so the user gets one notice per attempt and not one per second.
+            if (OutOfMemory.Is(e)) _outOfMemory = true;
+            else _retryAt = now + TimeSpan.FromSeconds(Math.Min(300, 10 * Math.Pow(2, Math.Min(_failures++, 5))));
             throw;
         }
     }
 
     private DateTimeOffset _retryAt;
     private int _failures;
+    private bool _outOfMemory; // no write on its own until one the user asks for goes through
 
     /// <summary>A sync that did not replace the data file (it is locked) is a failure the user has to hear about.</summary>
     private static void Succeeded(SaveResult result)
@@ -313,9 +325,17 @@ public sealed partial class ProjectLink
     /// <summary>The window lost focus: writes what the autosave or autosync setting ties to that event.</summary>
     public async Task FocusLostAsync(SavePipeline pipeline)
     {
-        if (IsBusy || _syncing || _reading || HasUtmtConflict) return;
-        if (Settings.AutoSync == Trigger.OnFocusLoss && NotSynced > 0 && !DataFileChanged) Succeeded(await SyncCoreAsync(pipeline, null, false, CancellationToken.None));
-        else if (Settings.AutoSave == Trigger.OnFocusLoss) await SaveToProjectAsync();
+        if (IsBusy || _syncing || _reading || HasUtmtConflict || _outOfMemory) return;
+        try
+        {
+            if (Settings.AutoSync == Trigger.OnFocusLoss && NotSynced > 0 && !DataFileChanged) Succeeded(await SyncCoreAsync(pipeline, null, false, CancellationToken.None));
+            else if (Settings.AutoSave == Trigger.OnFocusLoss) await SaveToProjectAsync();
+        }
+        catch (Exception e) when (OutOfMemory.Is(e))
+        {
+            _outOfMemory = true;
+            throw;
+        }
     }
 
     public void UpdateSettings(ProjectSettings settings)

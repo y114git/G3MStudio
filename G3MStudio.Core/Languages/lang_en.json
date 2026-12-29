@@ -1684,7 +1684,8 @@
     "opFont": "the font change",
     "opRecord": "the recording",
     "opRepack": "planning the repack",
-    "opTask": "the last action"
+    "opTask": "the last action",
+    "projectPaused": "Not enough memory to write the project, so automatic saving of the project is paused. Your edits are still here. Close other programs or tabs, then save."
   },
   "git": {
     "noProject": "Git tracks the project folder. Enable the project for this data file to use Git.",

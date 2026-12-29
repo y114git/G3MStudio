@@ -90,6 +90,11 @@ public partial class MainWindow
             await ModBaseTask; // see SaveOrSyncAsync
             await run(link);
         }
+        catch (Exception e) when (OutOfMemory.Is(e))
+        {
+            Memory.Relieve();
+            Notify(NotificationLevel.Error, Loc.Current["memory.projectPaused"]);
+        }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException)
         {
             NotifyWriteFailed(link, Loc.Current.Format("project.writeFailed", ("reason", e.Message)));
