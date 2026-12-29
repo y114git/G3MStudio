@@ -199,6 +199,7 @@ public sealed partial class ImageCanvas
             return true;
         }
 
+        _freePointer = at;
         free.Drag = (grip, handle, ToPicture(at), free.Width, free.Height, free.Dx, free.Dy, free.Angle);
         e.Pointer.Capture(this);
         return true;

@@ -19,6 +19,7 @@ public sealed partial class ImageCanvas
     /// <summary>The ops a rectangle or ellipse drag runs on release; the preview runs the same ones.</summary>
     internal ImageOp[] ShapeOps(((int X, int Y) A, (int X, int Y) B) box)
     {
+        if (Tool == ImageTool.Line) return StrokeOps([box.A, box.B], [BrushSize, BrushSize]);
         var (outline, fill) = StyleColours();
         var kind = Tool == ImageTool.Rectangle ? ImageOps.Rect : ImageOps.Ellipse;
         return [.. Core.Workspace.Symmetry.Copies([box.A, box.B], Picture.Width, Picture.Height, Symmetry).Select(c => Smooth

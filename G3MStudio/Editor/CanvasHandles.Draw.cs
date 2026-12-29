@@ -9,24 +9,33 @@ namespace G3MStudio.Editor;
 
 internal sealed partial class CanvasHandles
 {
-    /// <summary>The eight handles outside the picture's edge, and while dragging the new canvas outline with its size.</summary>
-    public void Draw(DrawingContext context)
+    public Rect Preview
     {
-        var area = picture();
-        var zoomNow = zoom();
-        if (Drag is { } spec)
+        get
         {
+            var area = picture();
+            if (Drag is not { } spec) return area;
+            var zoomNow = zoom();
             var (w, h) = size();
             var (dx, dy) = ((spec.Width - w) * spec.AnchorX / 2, (spec.Height - h) * spec.AnchorY / 2);
-            var outline = new Rect(area.X - dx * zoomNow, area.Y - dy * zoomNow, spec.Width * zoomNow, spec.Height * zoomNow);
+            return new Rect(area.X - dx * zoomNow, area.Y - dy * zoomNow, spec.Width * zoomNow, spec.Height * zoomNow);
+        }
+    }
+
+    /// <summary>The eight handles outside the picture's edge, and while dragging the new canvas outline with its size.</summary>
+    public void Draw(DrawingContext context, Rect view)
+    {
+        if (!Enabled || Blocked?.Invoke() == true) return;
+        var area = Preview;
+        if (Drag is { } spec)
+        {
+            var outline = area.Inflate(2);
             // Dashed: only the canvas changes. Solid: the picture is stretched with it.
-            DrawOutline(context, outline, new Pen(Brushes.Black, 3));
-            DrawOutline(context, outline, new Pen(CanvasTheme.Point, 1.5, spec.Scale ? null : new DashStyle([4, 3], 0)));
-            DrawLabel(context, outline, spec);
-            return;
+            DrawOutline(context, outline, view, new Pen(Brushes.Black, 3));
+            DrawOutline(context, outline, view, new Pen(CanvasTheme.Handle, 1.5, spec.Scale ? null : new DashStyle([4, 3], 0)));
+            DrawLabel(context, area.Intersect(view), spec);
         }
 
-        if (!Enabled || Blocked?.Invoke() == true) return;
         foreach (var (sx, sy) in Sides)
         {
             var centre = Centre(area, sx, sy);
@@ -35,9 +44,9 @@ internal sealed partial class CanvasHandles
     }
 
     // Only the part of each edge on the control is drawn: a size dragged to the limit at a high zoom is far larger than any graphics card can draw as one shape.
-    private void DrawOutline(DrawingContext context, Rect outline, Pen pen)
+    private static void DrawOutline(DrawingContext context, Rect outline, Rect view, Pen pen)
     {
-        var view = new Rect(host.Bounds.Size).Inflate(8);
+        view = view.Inflate(8);
         foreach (var y in new[] { outline.Top, outline.Bottom })
             if (y >= view.Top && y <= view.Bottom && Math.Max(outline.Left, view.Left) <= Math.Min(outline.Right, view.Right))
                 context.DrawLine(pen, new Point(Math.Max(outline.Left, view.Left), y), new Point(Math.Min(outline.Right, view.Right), y));

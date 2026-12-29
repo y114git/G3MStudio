@@ -192,7 +192,7 @@ public sealed partial class ImageEditorView
     /// </summary>
     private bool CommitCanvasSize(ResizeSpec spec)
     {
-        if (RefuseStale()) return false;
+        if (RefuseStale() || Canvas.Refuse()) return false;
         if (_session.ResizeContext is null)
         {
             Canvas.SetSelection(null);

@@ -33,6 +33,7 @@ public sealed partial class ImageCanvas
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        if (ResizeOn || _drawing || _panFrom is not null || _free?.Drag is not null) return; // another button during a canvas drag or a stroke neither draws nor ends it
         Focus();
         _size = SizeOf(e);
         var properties = e.GetCurrentPoint(this).Properties;
@@ -46,7 +47,6 @@ public sealed partial class ImageCanvas
 
         if (PressFree(e)) return;
         if (!properties.IsLeftButtonPressed && !properties.IsRightButtonPressed) return;
-        if (ResizeOn || _drawing) return; // another button during a canvas drag or a stroke neither draws nor ends it
         if (properties.IsLeftButtonPressed && BeginResize(e, e.GetPosition(this))) return;
         (_secondary, _modifiers) = (properties.IsRightButtonPressed, e.KeyModifiers);
         var cell = Cell(e.GetPosition(this));
@@ -79,7 +79,7 @@ public sealed partial class ImageCanvas
     {
         if (Tool is not (ImageTool.Picker or ImageTool.Select or ImageTool.Lasso or ImageTool.Wand or ImageTool.Hand) && Refuse()) return;
         _before = State.Selection?.Copy();
-        (_start, _last) = (cell, cell);
+        _hoverCell = _start = _last = cell;
         switch (Tool)
         {
             case ImageTool.Picker: PickAt(cell); break;
@@ -164,7 +164,7 @@ public sealed partial class ImageCanvas
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (ReleaseFree(e)) return;
+        if (ReleaseFree(e) || _free?.Drag is not null) return;
         if (ResizeOn)
         {
             // Only the left button that started the drag ends it; the capture goes after, so losing it does not cancel the drag first.
@@ -183,6 +183,8 @@ public sealed partial class ImageCanvas
 
         if (_drawing)
         {
+            if (e.InitialPressMouseButton != (_secondary ? MouseButton.Right : MouseButton.Left)) return;
+            _modifiers = e.KeyModifiers;
             _drawing = false;
             Finish(Cell(e.GetPosition(this)));
             InvalidateVisual();
@@ -208,7 +210,7 @@ public sealed partial class ImageCanvas
                 _brush = null;
                 Emit(StrokeOps(_points, _sizes));
                 break;
-            case ImageTool.Line: Run(StrokeOps([_start, end], [BrushSize, BrushSize])); break;
+            case ImageTool.Line: RunShape((_start, end)); break;
             case ImageTool.Rectangle or ImageTool.Ellipse: RunShape(Corners(_start, end)); break;
             case ImageTool.Select: SetSelection(Combined(PixelSelection.Rectangle(Picture.Width, Picture.Height, _start.X, _start.Y, end.X, end.Y))); break;
             case ImageTool.Lasso: SetSelection(Combined(PixelSelection.Lasso(Picture.Width, Picture.Height, _points))); break;
@@ -243,7 +245,11 @@ public sealed partial class ImageCanvas
     private ((int X, int Y), (int X, int Y)) Corners((int X, int Y) from, (int X, int Y) to)
     {
         var (dx, dy) = (to.X - from.X, to.Y - from.Y);
-        if (_modifiers.HasFlag(KeyModifiers.Shift)) (dx, dy) = (Math.Sign(dx) * Math.Max(Math.Abs(dx), Math.Abs(dy)), Math.Sign(dy) * Math.Max(Math.Abs(dx), Math.Abs(dy)));
+        if (_modifiers.HasFlag(KeyModifiers.Shift))
+        {
+            var side = Math.Max(Math.Abs(dx), Math.Abs(dy));
+            (dx, dy) = (dx < 0 ? -side : side, dy < 0 ? -side : side);
+        }
         return _modifiers.HasFlag(KeyModifiers.Alt) ? ((from.X - dx, from.Y - dy), (from.X + dx, from.Y + dy)) : (from, (from.X + dx, from.Y + dy));
     }
 
@@ -345,8 +351,7 @@ public sealed partial class ImageCanvas
             e.Handled = true;
         }
 
-        _modifiers = e.KeyModifiers;
-        Handles.Modifiers(e.KeyModifiers);
+        UpdateModifiers(e.KeyModifiers);
         if (FreeKey(e)) return;
         if (e.Key == Key.Escape && CancelResize())
         {
@@ -380,8 +385,15 @@ public sealed partial class ImageCanvas
             UpdateCursor();
         }
 
-        _modifiers = e.KeyModifiers;
-        Handles.Modifiers(e.KeyModifiers);
+        UpdateModifiers(e.KeyModifiers);
+    }
+
+    private void UpdateModifiers(KeyModifiers modifiers)
+    {
+        _modifiers = modifiers;
+        Handles.Modifiers(modifiers);
+        if (_drawing) InvalidateVisual();
+        if (_free?.Drag is not null) MoveFree(_freePointer, modifiers);
     }
 
     // The key-up of Space goes to whoever has the focus then, so a held Space must not stay on.

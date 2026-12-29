@@ -16,17 +16,20 @@ public sealed partial class ImageCanvas
     {
         context.FillRectangle(Backdrop ?? CanvasTheme.Bg, new Rect(Bounds.Size));
         if (_disposed) return;
-        var area = PictureRect;
+        var area = Handles.Preview;
         if (TilePreview) DrawTiles(context, area);
-        Chequer.Draw(context, area, Math.Max(Zoom, 8), ChequerLight, ChequerDark);
-        DrawOnion(context, area);
-        DrawBitmap(context, _bitmap, Picture.Width, Picture.Height, area);
+        using (context.PushClip(area))
+        {
+            Chequer.Draw(context, area.Intersect(new Rect(Bounds.Size)), Math.Max(Zoom, 8), ChequerLight, ChequerDark);
+            DrawOnion(context, area);
+            DrawBitmap(context, _bitmap, Picture.Width, Picture.Height, ResizeDrag is { Scale: true } ? area : PictureRect);
+        }
         // The edge of the picture on the endless background.
         context.DrawRectangle(null, new Pen(CanvasTheme.Soft(CanvasTheme.Handle, 0.6), 1), area.Inflate(0.5));
-        if (ShowGrid) DrawGrid(context, area);
+        if (ShowGrid && !ResizeOn) DrawGrid(context, area);
         DrawGuides(context, area);
         DrawSelection(context);
-        DrawPreview(context);
+        if (!ResizeOn) DrawPreview(context);
         DrawHandles(context);
         DrawFreeBox(context);
     }
@@ -149,7 +152,9 @@ public sealed partial class ImageCanvas
         var pen = new Pen(CanvasTheme.Point, 2);
         var line = new Pen(CanvasTheme.Line, 1);
         if (_drawing && Tool is ImageTool.Line)
-            context.DrawLine(pen, Centre(_start), Centre(_hoverCell));
+        {
+            if (!DrawShape(context, (_start, _hoverCell))) context.DrawLine(pen, Centre(_start), Centre(_hoverCell));
+        }
         else if (_drawing && Tool is ImageTool.Rectangle or ImageTool.Ellipse && DrawShape(context, Corners(_start, _hoverCell))) { }
         else if (_drawing && Tool is ImageTool.Rectangle or ImageTool.Ellipse or ImageTool.Select)
             DrawBox(context, pen, Tool == ImageTool.Select ? (_start, _hoverCell) : Corners(_start, _hoverCell), Tool == ImageTool.Ellipse);
@@ -169,7 +174,7 @@ public sealed partial class ImageCanvas
     internal HashSet<(int X, int Y)> Footprint((int X, int Y) cell)
     {
         HashSet<(int X, int Y)> cells = [];
-        if (Locked || !Picture.Contains(cell.X, cell.Y)) return cells;
+        if (Locked || Hidden || !Picture.Contains(cell.X, cell.Y)) return cells;
         if (!BrushTool(Tool))
         {
             cells.Add(cell);
@@ -194,7 +199,7 @@ public sealed partial class ImageCanvas
     // The outline is rebuilt only when the cell or a brush setting changes, not on every render.
     private Geometry? FootprintGeometry((int X, int Y) cell)
     {
-        if (Locked || !Picture.Contains(cell.X, cell.Y)) return null;
+        if (Locked || Hidden || !Picture.Contains(cell.X, cell.Y)) return null;
         var key = (cell, BrushSize, Shape, Symmetry, Smooth, BrushTool(Tool), Picture.Width, Picture.Height);
         if (_footprintGeometry is not null && key.Equals(_footprintKey) && ReferenceEquals(_footprintSelection, State.Selection)) return _footprintGeometry;
         (_footprintKey, _footprintSelection) = (key, State.Selection);
@@ -256,7 +261,14 @@ public sealed partial class ImageCanvas
     {
         var bounds = State.Selection?.Bounds() ?? new Box(0, 0, Picture.Width, Picture.Height);
         var (dx, dy) = (_hoverCell.X - _start.X, _hoverCell.Y - _start.Y);
-        context.DrawRectangle(null, pen, new Rect(ToScreen(bounds.X + dx, bounds.Y + dy), new Size(bounds.Width * Zoom, bounds.Height * Zoom)));
+        var target = new Rect(ToScreen(bounds.X + dx, bounds.Y + dy), new Size(bounds.Width * Zoom, bounds.Height * Zoom));
+        if ((dx, dy) != (0, 0))
+        {
+            if (_shapeBitmap is null && Picture.Extract(State.Selection) is { } part) _shapeBitmap = Bitmap(part.Pixels);
+            if (_shapeBitmap is not null)
+                using (context.PushClip(PictureRect)) DrawBitmap(context, _shapeBitmap, bounds.Width, bounds.Height, target);
+        }
+        context.DrawRectangle(null, pen, target);
     }
 
     private void DrawPath(DrawingContext context, Pen pen, List<(int X, int Y)> points)

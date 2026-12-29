@@ -16,7 +16,7 @@ public sealed partial class ImageCanvas
 
     private CanvasHandles CreateHandles()
     {
-        var handles = new CanvasHandles(this, () => PictureRect, () => Zoom, () => (Picture.Width, Picture.Height)) { HandleSize = () => HandleSize, Blocked = () => Locked || _drawing || Collecting || _free is not null };
+        var handles = new CanvasHandles(this, () => PictureRect, () => Zoom, () => (Picture.Width, Picture.Height)) { HandleSize = () => HandleSize, Blocked = () => Locked || Hidden || _free is not null };
         handles.DragChanged += spec => ResizeDragging?.Invoke(spec);
         handles.Hovered += over => HandleHovered?.Invoke(over);
         handles.SideChanged += UpdateCursor;
@@ -73,7 +73,7 @@ public sealed partial class ImageCanvas
 
     internal static (int Width, int Height) DragSize((int Width, int Height) size, (int X, int Y) side, Vector delta, bool keepAspect) => CanvasHandles.DragSize(size, side, delta, keepAspect);
 
-    private bool BeginResize(PointerPressedEventArgs e, Point at) => Handles.Begin(e, at);
+    private bool BeginResize(PointerPressedEventArgs e, Point at) => !Collecting && Handles.Begin(e, at);
 
     private bool MoveResize(Point at, KeyModifiers modifiers) => Handles.Move(at, modifiers);
 
@@ -86,5 +86,5 @@ public sealed partial class ImageCanvas
 
     private static StandardCursorType SideCursor((int X, int Y) side) => CanvasHandles.SideCursor(side);
 
-    private void DrawHandles(DrawingContext context) => Handles.Draw(context);
+    private void DrawHandles(DrawingContext context) => Handles.Draw(context, new Rect(Bounds.Size));
 }

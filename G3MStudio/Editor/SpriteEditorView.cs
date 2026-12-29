@@ -65,13 +65,13 @@ public sealed class SpriteEditorView : ScrollViewer
         });
         SheetNav.Attach(viewer);
         _allFrames.Content = Loc.Current["image.allFramesToggle"];
-        _allFrames.IsVisible = sprite.Textures.Count > 1;
         ToolTip.SetTip(_allFrames, Loc.Current["image.allFramesToggleTip"]);
         _allFrames.IsCheckedChanged += (_, _) => Tools.Canvas.AllFrames = _allFrames.IsChecked == true;
         var zoomBar = new StackPanel { Height = BarHeight, Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8, 0), Children = { zoomOut, zoomText, zoomIn, _allFrames } };
         Frames.ResizeRequested += () => ResizeAsync(workspace, sprite).Forget();
         Tools.Canvas.ResizeDropped += spec => CommitCanvasSize(workspace, sprite, spec);
-        _hint.Text = ResizeScope.DragHint(sprite.Textures.Count > 1);
+        ShowDrag(sprite, null);
+        HistoryFollow.Of(this, workspace.History, () => ShowDrag(sprite, Tools.Canvas.ResizeDrag));
         Tools.Canvas.ResizeDragging += spec => ShowDrag(sprite, spec);
         Tools.Canvas.ZoomChanged += () => _zoomText.Text = ZoomSteps.Label(Tools.Canvas.Zoom);
         Grid.SetRow(_hint, 2);
@@ -100,7 +100,8 @@ public sealed class SpriteEditorView : ScrollViewer
     {
         if (spec is null)
         {
-            _hint.Text = ResizeScope.DragHint(sprite.Textures.Count > 1);
+            _allFrames.IsVisible = sprite.Textures.Count > 1;
+            _hint.Text = sprite.Textures.Count == 0 ? Loc.Current["why.noFrames"] : ResizeScope.DragHint(_allFrames.IsVisible);
             return;
         }
 

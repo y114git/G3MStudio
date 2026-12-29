@@ -76,14 +76,16 @@ internal sealed partial class CanvasHandles(Control host, Func<Rect> picture, Fu
         var area = picture();
         // A handle's reach crosses the edge a little; a press on a pixel of the picture always belongs to the picture.
         if (p.X > area.Left && p.X < area.Right && p.Y > area.Top && p.Y < area.Bottom) return null;
-        for (var sy = -1; sy <= 1; sy++)
-            for (var sx = -1; sx <= 1; sx++)
-            {
-                if (sx == 0 && sy == 0) continue;
-                var centre = Centre(area, sx, sy);
-                if (Math.Abs(p.X - centre.X) <= Reach && Math.Abs(p.Y - centre.Y) <= Reach) return (sx, sy);
-            }
+        (int, int)? nearest = null;
+        var distance = double.PositiveInfinity;
+        foreach (var (sx, sy) in Sides)
+        {
+            var delta = p - Centre(area, sx, sy);
+            var squared = delta.X * delta.X + delta.Y * delta.Y;
+            if (Math.Abs(delta.X) > Reach || Math.Abs(delta.Y) > Reach || squared >= distance) continue;
+            (nearest, distance) = ((sx, sy), squared);
+        }
 
-        return null;
+        return nearest;
     }
 }

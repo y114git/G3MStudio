@@ -221,6 +221,7 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
         ActiveLayer = Math.Clamp(ActiveLayer, 0, layers.Count - 1);
         if (Canvas.State.Picture.Width != layers.Width || Canvas.State.Picture.Height != layers.Height) Canvas.SetSelection(null);
         Canvas.SetLayers(layers, ActiveLayer);
+        _dragHint.Text = ResizeScope.DragHint(_session.FrameCount > 1 && Canvas.CanResize);
         UpdateOnion();
         Canvas.InvalidateVisual();
         RefreshButtons();

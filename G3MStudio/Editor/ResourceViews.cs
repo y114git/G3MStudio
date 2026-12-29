@@ -25,8 +25,8 @@ public sealed class Chequer : Control
         {
             Children =
             {
-                new GeometryDrawing { Brush = light ?? Light ?? G3MStudio.Theme.CanvasTheme.Bg, Geometry = new RectangleGeometry(new Rect(0, 0, pair, pair)) },
-                new GeometryDrawing { Brush = dark ?? Dark ?? G3MStudio.Theme.CanvasTheme.Stage, Geometry = new GeometryGroup { Children = { new RectangleGeometry(new Rect(0, 0, cell, cell)), new RectangleGeometry(new Rect(cell, cell, cell, cell)) } } },
+                new GeometryDrawing { Brush = light ?? Light ?? Brushes.DarkGray, Geometry = new RectangleGeometry(new Rect(0, 0, pair, pair)) },
+                new GeometryDrawing { Brush = dark ?? Dark ?? Brushes.Gray, Geometry = new GeometryGroup { Children = { new RectangleGeometry(new Rect(0, 0, cell, cell)), new RectangleGeometry(new Rect(cell, cell, cell, cell)) } } },
             },
         };
         context.FillRectangle(new DrawingBrush(tile) { TileMode = TileMode.Tile, DestinationRect = new RelativeRect(0, 0, pair, pair, RelativeUnit.Absolute) }, area);

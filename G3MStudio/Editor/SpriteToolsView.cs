@@ -49,6 +49,7 @@ public sealed class SpriteToolsView : StackPanel
         Spacing = 6;
         Margin = new Thickness(8, 0, 8, 8);
         Canvas = new SpriteCanvas(sprite, textures);
+        if (workspace is null) Canvas.GateKey("why.readOnly");
         _preset.ItemsSource = PresetKeys.Select(k => Loc.Current[k]).ToList();
         _mode.ItemsSource = ModeKeys.Select(k => Loc.Current[k]).ToList();
         _shape.ItemsSource = ShapeKeys.Select(k => Loc.Current[k]).ToList();

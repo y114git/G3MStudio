@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.VisualTree;
 using G3MLib.DataFile.Models;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Rooms;
@@ -64,8 +65,8 @@ public sealed class SpriteCanvas : Control
     private void Resize()
     {
         if (Zoom > FitZoom) Zoom = FitZoom; // a sprite that grew (a resize, an undo) must not keep a zoom that no longer fits
-        Width = (_sprite.Width * Zoom) + 1 + (2 * Pad);
-        Height = (_sprite.Height * Zoom) + 1 + (2 * Pad);
+        Width = (W * Zoom) + 1 + (2 * Pad);
+        Height = (H * Zoom) + 1 + (2 * Pad);
     }
 
     /// <summary>The editor toggle "All frames": a handle drag then applies to every frame of the sprite.</summary>
@@ -123,6 +124,7 @@ public sealed class SpriteCanvas : Control
             hash.Add(item is null ? 0 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(item));
             if (item is null) continue;
             hash.Add((item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight, item.TargetX, item.TargetY));
+            hash.Add((item.TargetWidth, item.TargetHeight));
             hash.Add(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(item.TexturePage?.TextureData?.Image));
         }
 
@@ -162,10 +164,10 @@ public sealed class SpriteCanvas : Control
     public int Frame { get; private set; }
 
     /// <summary>Show the collision box and its handles.</summary>
-    public bool ShowBox { get; set; } = true;
+    public bool ShowBox { get; set { field = value; InvalidateVisual(); } } = true;
 
     /// <summary>Show the nine-slice guides (drawn and draggable only when the sprite's nine-slice is on).</summary>
-    public bool ShowSlice { get; set; } = true;
+    public bool ShowSlice { get; set { field = value; InvalidateVisual(); } } = true;
 
     public event Action<int, int>? OriginChanged;
 
@@ -187,7 +189,7 @@ public sealed class SpriteCanvas : Control
     private async Task<(IImage Picture, Rect Target)?> CutAsync(int frame)
     {
         if (_sprite.Textures.ElementAtOrDefault(frame)?.Texture is not { TexturePage: not null, SourceWidth: > 0, SourceHeight: > 0 } item || await _textures.GetPieceAsync(item) is not { } bitmap) return null;
-        return (bitmap, new Rect(item.TargetX, item.TargetY, item.SourceWidth, item.SourceHeight));
+        return (bitmap, new Rect(item.TargetX, item.TargetY, item.TargetWidth, item.TargetHeight));
     }
 
     public Task ShowFrameAsync(int frame) => Ready = LoadAsync(frame);
@@ -225,13 +227,15 @@ public sealed class SpriteCanvas : Control
 
     private Point ToPixel(Point screen) => new((screen.X - Pad) / Zoom, (screen.Y - Pad) / Zoom);
 
-    private int W => (int)_sprite.Width;
+    private GameMakerTexturePageItem? Item => _sprite.Textures.ElementAtOrDefault(Frame)?.Texture;
 
-    private int H => (int)_sprite.Height;
+    private int W => Math.Max((int)_sprite.Width, Item is { } item ? item.TargetX + item.TargetWidth : 0);
+
+    private int H => Math.Max((int)_sprite.Height, Item is { } item ? item.TargetY + item.TargetHeight : 0);
 
     private string? GuideAt(Point pixel)
     {
-        if (_sprite.V3NineSlice is not { Enabled: true }) return null;
+        if (!ShowSlice || _sprite.V3NineSlice is not { Enabled: true }) return null;
         var (s, reach) = (Slice, 4.0 / Zoom);
         if (Math.Abs(pixel.X - s.Left) <= reach) return "left";
         if (Math.Abs(pixel.X - (W - s.Right)) <= reach) return "right";
@@ -396,47 +400,63 @@ public sealed class SpriteCanvas : Control
 
     public override void Render(DrawingContext context)
     {
-        var transform = context.PushTransform(Matrix.CreateTranslation(Pad, Pad));
-        var area = new Rect(0, 0, W * Zoom, H * Zoom);
-        Chequer.Draw(context, area, 8);
-        using (context.PushOpacity(0.3))
-            foreach (var (ghost, place) in _ghosts)
-                using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Smoothing })) context.DrawImage(ghost, new Rect(ghost.Size), new Rect(place.X * Zoom, place.Y * Zoom, place.Width * Zoom, place.Height * Zoom));
-        if (_picture is { } shown)
+        var view = this.GetVisualParent() is { } parent && parent.TranslatePoint(default, this) is { } top
+            ? new Rect(top, parent.Bounds.Size) : new Rect(Bounds.Size);
+        var area = _handles.Preview;
+        var drag = ResizeDrag;
+        var whole = drag is not null && (drag.AllFrames || _sprite.Textures.Count < 2);
+        var destination = drag is { Scale: true } ? area : PictureRect;
+        var sx = destination.Width / Math.Max(1, W);
+        var sy = destination.Height / Math.Max(1, H);
+        Rect Map(Rect r) => new(destination.X + r.X * sx, destination.Y + r.Y * sy, r.Width * sx, r.Height * sy);
+        Chequer.Draw(context, drag is null ? area : area.Intersect(view), 8);
+        using (context.PushClip(area))
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Smoothing }))
         {
-            var target = new Rect(shown.Target.X * Zoom, shown.Target.Y * Zoom, shown.Target.Width * Zoom, shown.Target.Height * Zoom);
-            using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Smoothing })) context.DrawImage(shown.Picture, new Rect(shown.Picture.Size), target);
+            using (context.PushOpacity(0.3))
+                foreach (var (ghost, place) in _ghosts)
+                    context.DrawImage(ghost, new Rect(ghost.Size), whole ? Map(place) : new Rect(Pad + place.X * Zoom, Pad + place.Y * Zoom, place.Width * Zoom, place.Height * Zoom));
+            if (_picture is { } shown) context.DrawImage(shown.Picture, new Rect(shown.Picture.Size), Map(shown.Target));
         }
 
-        if (ShowBox) DrawBox(context, CurrentBox);
-        if (_sprite.V3NineSlice is { Enabled: true } && ShowSlice) DrawSlice(context, _grab == Grab.Guide ? _slice : Slice);
+        var overlay = whole ? area : PictureRect;
+        var follow = whole && drag is not { Scale: true, ScaleBox: false };
+        if (ShowBox)
+        {
+            var box = CurrentBox;
+            var bounds = follow ? Map(new Rect(box.Left, box.Top, box.Width, box.Height))
+                : new Rect(overlay.X + box.Left * Zoom, overlay.Y + box.Top * Zoom, box.Width * Zoom, box.Height * Zoom);
+            if (follow && _sprite.BBoxMode == (uint)MaskMode.Full) bounds = area;
+            DrawBox(context, whole ? bounds.Intersect(area) : bounds);
+        }
+
+        if (_sprite.V3NineSlice is { Enabled: true } && ShowSlice) DrawSlice(context, overlay, _grab == Grab.Guide ? _slice : Slice);
         var (ox, oy) = _grab == Grab.Origin ? _origin : (_sprite.OriginX, _sprite.OriginY);
-        var at = new Point((ox + 0.5) * Zoom, (oy + 0.5) * Zoom);
+        var at = follow ? Map(new Rect(ox, oy, 1, 1)).Center : new Point(overlay.X + (ox + 0.5) * Zoom, overlay.Y + (oy + 0.5) * Zoom);
         foreach (var (pen, reach) in new[] { (new Pen(Brushes.Black, 3), 7.0), (new Pen(CanvasTheme.Handle, 1), 6.0) })
         {
             context.DrawLine(pen, at - new Vector(reach, 0), at + new Vector(reach, 0));
             context.DrawLine(pen, at - new Vector(0, reach), at + new Vector(0, reach));
         }
 
-        transform.Dispose();
-        _handles.Draw(context); // outside the picture, in control coordinates
+        _handles.Draw(context, view); // outside the picture, in control coordinates
     }
 
-    private void DrawBox(DrawingContext context, MaskBox box)
+    private static void DrawBox(DrawingContext context, Rect rect)
     {
-        var rect = new Rect(box.Left * Zoom, box.Top * Zoom, box.Width * Zoom, box.Height * Zoom);
+        context.DrawRectangle(null, new Pen(Brushes.Black, 4), rect);
         context.DrawRectangle(CanvasTheme.Soft(CanvasTheme.Point, 0.15), new Pen(CanvasTheme.Point, 2), rect);
         foreach (var corner in new[] { rect.TopLeft, rect.TopRight, rect.BottomLeft, rect.BottomRight, new Point(rect.Center.X, rect.Top), new Point(rect.Center.X, rect.Bottom), new Point(rect.Left, rect.Center.Y), new Point(rect.Right, rect.Center.Y) })
             context.DrawRectangle(CanvasTheme.Handle, new Pen(Brushes.Black, 2), new Rect(corner.X - 3, corner.Y - 3, 6, 6));
     }
 
-    private void DrawSlice(DrawingContext context, (int Left, int Top, int Right, int Bottom) s)
+    private void DrawSlice(DrawingContext context, Rect area, (int Left, int Top, int Right, int Bottom) s)
     {
         var pen = new Pen(CanvasTheme.Guide, 2, DashStyle.Dash);
-        double l = s.Left * Zoom, r = (W - s.Right) * Zoom, t = s.Top * Zoom, b = (H - s.Bottom) * Zoom;
-        context.DrawLine(pen, new Point(l, 0), new Point(l, H * Zoom));
-        context.DrawLine(pen, new Point(r, 0), new Point(r, H * Zoom));
-        context.DrawLine(pen, new Point(0, t), new Point(W * Zoom, t));
-        context.DrawLine(pen, new Point(0, b), new Point(W * Zoom, b));
+        double l = area.Left + s.Left * Zoom, r = area.Right - s.Right * Zoom, t = area.Top + s.Top * Zoom, b = area.Bottom - s.Bottom * Zoom;
+        context.DrawLine(pen, new Point(l, area.Top), new Point(l, area.Bottom));
+        context.DrawLine(pen, new Point(r, area.Top), new Point(r, area.Bottom));
+        context.DrawLine(pen, new Point(area.Left, t), new Point(area.Right, t));
+        context.DrawLine(pen, new Point(area.Left, b), new Point(area.Right, b));
     }
 }
