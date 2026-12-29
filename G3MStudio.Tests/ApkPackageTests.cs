@@ -22,6 +22,34 @@ public sealed class ApkPackageTests
         Assert.False(ApkPackage.SameSigner(reopened, Signing.SigningPem(dir.File("other.pem"))));
     }
 
+    [Theory]
+    [InlineData(0x7109871au)]
+    [InlineData(0xf05368c0u)]
+    public async Task APackageSignedOnlyInTheSigningBlockIsComparedByItsCertificate(uint scheme)
+    {
+        using var dir = new TempDir();
+        var apk = dir.File("game.apk");
+        var folder = UnpackAndEdit(apk);
+        var own = Signing.SigningPem(dir.File("key.pem"));
+        using var certificate = System.Security.Cryptography.X509Certificates.X509Certificate2.CreateFromPem(own);
+
+        // signer { signed data { digests, certificates } } before the central directory, and no META-INF signature files.
+        static byte[] Prefixed(byte[] value) => [.. BitConverter.GetBytes(value.Length), .. value];
+        var signer = Prefixed(Prefixed(Prefixed([.. Prefixed([]), .. Prefixed(Prefixed(certificate.RawData))])));
+        byte[] pair = [.. BitConverter.GetBytes(signer.LongLength + 4), .. BitConverter.GetBytes(scheme), .. signer];
+        var size = BitConverter.GetBytes(pair.LongLength + 24);
+        byte[] block = [.. size, .. pair, .. size, .. "APK Sig Block 42"u8];
+        var zip = await File.ReadAllBytesAsync(apk, TestContext.Current.CancellationToken);
+        var end = zip.Length - 22;
+        var directory = BitConverter.ToInt32(zip, end + 16);
+        byte[] signed = [.. zip[..directory], .. block, .. zip[directory..]];
+        BitConverter.GetBytes(directory + block.Length).CopyTo(signed, signed.Length - 22 + 16);
+        await File.WriteAllBytesAsync(apk, signed, TestContext.Current.CancellationToken);
+
+        Assert.True(ApkPackage.SameSigner(folder, own));
+        Assert.False(ApkPackage.SameSigner(folder, Signing.SigningPem(dir.File("other.pem"))));
+    }
+
     [Fact]
     public void PackageFilesIncludeOtherFoldersButKeepTheDataAndBuildMetadataOutOfReach()
     {
