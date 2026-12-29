@@ -12,7 +12,8 @@ public sealed class CommandSweepTests(ITestOutputHelper output)
 {
     private static readonly string[] TextTries = ["abc", "-1"];
 
-    private static readonly TimeSpan Budget = TimeSpan.FromSeconds(150);
+    // Only stops a sweep that never ends: every command has a limit of its own, and a slow Mac on CI needs more than 150 s for all of them.
+    private static readonly TimeSpan Budget = TimeSpan.FromMinutes(6);
 
     private static string Sample(TempDir dir, string name = "data.win")
     {
