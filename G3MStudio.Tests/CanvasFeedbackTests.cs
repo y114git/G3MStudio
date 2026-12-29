@@ -103,6 +103,10 @@ public sealed class CanvasFeedbackTests
                 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                 window.MouseUp(end, MouseButton.Left);
                 Assert.Equal((1, 1, 3, 3), preview.Area);
+
+                // What a drag puts back must fit a page that was resized meanwhile.
+                preview.SetArea((1, 1, preview.PictureSize!.Value.Width, 3));
+                Assert.Null(preview.Area);
             }
             finally { window.Close(); }
         });

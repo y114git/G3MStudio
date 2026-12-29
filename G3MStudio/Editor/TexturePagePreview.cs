@@ -128,9 +128,11 @@ public sealed class TexturePagePreview : Border
     /// <summary>The area picked on the picture, or null.</summary>
     public (int X, int Y, int W, int H)? Area => _area;
 
-    /// <summary>Picks an area of the page (clamped to the picture), or clears the pick with null.</summary>
+    /// <summary>Picks an area of the page, or clears the pick with null; an area that does not fit the picture clears it too.</summary>
     public void SetArea((int X, int Y, int W, int H)? area)
     {
+        // A page resized during a drag leaves the area from before the drag, which a lost capture puts back, outside the picture.
+        if (area is { } r && PictureSize is var (w, h) && (r.X + r.W > w || r.Y + r.H > h)) area = null;
         _area = area;
         Place(_pick, area);
         _areaPanel.IsVisible = area is not null;
@@ -271,8 +273,7 @@ public sealed class TexturePagePreview : Border
     private async Task ShowAsync(GameMakerEmbeddedTexture page, TextureBitmaps textures)
     {
         _image.Source = await textures.GetAsync(page);
-        // A resized page can leave the picked area outside the picture.
-        if (_area is { } a && PictureSize is var (w, h) && (a.X + a.W > w || a.Y + a.H > h)) SetArea(null);
+        SetArea(_area); // a resized page can leave the picked area outside the picture
         ApplyZoom();
         _size.Text = PictureSize is var (width, height) ? $"{width} x {height}" : "";
     }
