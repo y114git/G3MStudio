@@ -3352,6 +3352,7 @@
     "downloading": "Downloading G3MStudio {version}...",
     "translocated": "macOS is running G3MStudio from a temporary read-only copy; move it to Applications and open it again",
     "rateLimited": "GitHub limits how often one network can check; try again after {time}",
+    "notClosed": "The last update was not installed because G3MStudio did not close in time. Close every G3MStudio window and use Help > Check for Updates again.",
     "rolledBack": "The last update could not be installed, so the old version was restored. Try Help > Check for Updates again."
   },
   "sounds": {

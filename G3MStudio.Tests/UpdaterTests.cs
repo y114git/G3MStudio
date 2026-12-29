@@ -247,7 +247,7 @@ public sealed class UpdaterTests
 
         Directory.CreateDirectory(work);
         File.WriteAllText(UpdateInstaller.ResultFile(temp.Path), "failed: the app did not exit\r\n");
-        Assert.Null(UpdateInstaller.Finish(temp.Path));
+        Assert.Equal("failed: the app did not exit", UpdateInstaller.Finish(temp.Path));
         Assert.False(Directory.Exists(work));
         Assert.Null(UpdateInstaller.Finish(temp.Path));
     }
@@ -323,7 +323,7 @@ public sealed class UpdaterTests
         Assert.Equal("new", (await File.ReadAllTextAsync(Path.Combine(program, "data.txt"), TestContext.Current.CancellationToken)));
         Assert.Equal("extra", (await File.ReadAllTextAsync(Path.Combine(program, "sub", "extra.txt"), TestContext.Current.CancellationToken)));
         Assert.Equal("keep", (await File.ReadAllTextAsync(Path.Combine(program, "keep.txt"), TestContext.Current.CancellationToken)));
-        Assert.False(Directory.Exists(Path.Combine(program, UpdateInstaller.WorkFolder, "old")));
+        Assert.Empty(Directory.GetDirectories(Path.Combine(program, UpdateInstaller.WorkFolder), "old*"));
         Assert.False(Directory.Exists(Path.Combine(program, UpdateInstaller.WorkFolder, "new")));
     }
 
@@ -348,7 +348,28 @@ public sealed class UpdaterTests
         await WaitFor(() => File.Exists(UpdateInstaller.ResultFile(program)));
         Assert.Equal("ok", await ReadResultAsync(program));
         Assert.Equal(replacement, (await File.ReadAllBytesAsync(exe, TestContext.Current.CancellationToken)));
-        Assert.False(Directory.Exists(Path.Combine(program, UpdateInstaller.WorkFolder, "old")));
+        Assert.Empty(Directory.GetDirectories(Path.Combine(program, UpdateInstaller.WorkFolder), "old*"));
+    }
+
+    [Fact]
+    public async Task AWindowStillRunningFromTheLastUpdateDoesNotBringItsVersionBack()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows script");
+        using var temp = new TempDir();
+        var program = Program(temp, ("app.exe", "current"));
+        var leftover = Path.Combine(Directory.CreateDirectory(Path.Combine(program, UpdateInstaller.WorkFolder, "old")).FullName, "app.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), leftover);
+        var next = await File.ReadAllBytesAsync(Path.Combine(Environment.SystemDirectory, "hostname.exe"), TestContext.Current.CancellationToken);
+        var staged = Directory.CreateDirectory(Path.Combine(program, UpdateInstaller.WorkFolder, "new")).FullName;
+        await File.WriteAllBytesAsync(Path.Combine(staged, "app.exe"), next, TestContext.Current.CancellationToken);
+        using var second = Process.Start(new ProcessStartInfo(leftover, "-n 6 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
+
+        UpdateInstaller.Launch(UpdateInstaller.WriteScript(program, "app.exe", 99999999, Path.Combine(temp.Path, "script")));
+        await WaitFor(() => File.Exists(UpdateInstaller.ResultFile(program)));
+
+        Assert.Equal("ok", await ReadResultAsync(program));
+        Assert.Equal(next, await File.ReadAllBytesAsync(Path.Combine(program, "app.exe"), TestContext.Current.CancellationToken));
+        await second.WaitForExitAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -398,7 +419,7 @@ public sealed class UpdaterTests
         Assert.Equal("new", (await File.ReadAllTextAsync(Path.Combine(program, "data.txt"), TestContext.Current.CancellationToken)));
         Assert.Equal("new", (await File.ReadAllTextAsync(Path.Combine(program, "started.txt"), TestContext.Current.CancellationToken)).Trim());
         Assert.Equal("quote", (await File.ReadAllTextAsync(Path.Combine(program, "sub", "it's.txt"), TestContext.Current.CancellationToken)));
-        Assert.False(Directory.Exists(Path.Combine(program, UpdateInstaller.WorkFolder, "old")));
+        Assert.Empty(Directory.GetDirectories(Path.Combine(program, UpdateInstaller.WorkFolder), "old*"));
     }
 
     [Theory]

@@ -12,6 +12,8 @@ public sealed class UpdateWindowTests
         var apk = "the new apk"u8.ToArray();
         using var server = new UpdaterTests.FakeFeed(apk, "99.0.0");
         using var broken = new UpdaterTests.FakeFeed(apk, "99.0.0") { ServedBytes = "not that apk"u8.ToArray() };
+        var cached = Path.Combine(Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "updates")).FullName, server.Offer.AssetName);
+        File.Delete(cached); // an apk of an earlier run would be taken for this download
         await HeadlessApp.Run(async () =>
         {
             var window = TabsWorkspaceTests.NewWindow(dir);
@@ -53,6 +55,7 @@ public sealed class UpdateWindowTests
                 AppCommands.PretendMobile = false;
                 MainWindow.PackageInstaller = _ => false;
                 window.Close();
+                File.Delete(cached);
             }
         });
     }

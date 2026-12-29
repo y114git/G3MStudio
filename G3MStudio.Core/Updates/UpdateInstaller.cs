@@ -7,12 +7,15 @@ namespace G3MStudio.Core.Updates;
 /// <summary>
 /// Stages a verified zip next to the program files, then writes the native script that waits for the app to exit,
 /// moves each file in with a backup, rolls back on any failure, and starts the app again.
-/// Layout under the program folder: .g3mstudio-update/new (staged files), old (backups), result.txt ("ok" or "failed").
+/// Layout under the program folder: .g3mstudio-update/new (staged files), old-&lt;pid&gt; (backups), result.txt ("ok" or "failed ...").
 /// shortcut: outside a macOS bundle, files that exist only in the old version stay in the program folder, fine for the single-file app, add a delete list if a release ever drops files.
 /// </summary>
 public static class UpdateInstaller
 {
     public const string WorkFolder = ".g3mstudio-update";
+
+    // Written by a script that gave up waiting for the app and replaced nothing.
+    public const string NotClosed = "failed: the app did not exit";
 
     public static string ResultFile(string programDir) => Path.Combine(programDir, WorkFolder, "result.txt");
 
@@ -32,14 +35,14 @@ public static class UpdateInstaller
 
     /// <summary>
     /// Runs at start: when an update script ran (it left result.txt), removes the work folder with the downloaded zip and returns the failure text
-    /// the script wrote ("failed ..."), or null after a good update or when the script gave up waiting for the app to exit (nothing was replaced). A work folder without result.txt is kept so an interrupted download can resume.
+    /// the script wrote ("failed ..."), or null after a good update. A work folder without result.txt is kept so an interrupted download can resume.
     /// </summary>
     public static string? Finish(string programDir)
     {
         var result = ResultFile(programDir);
         if (!File.Exists(result)) return null;
         string? failure = null;
-        try { failure = File.ReadAllText(result).Trim() is var text && text.StartsWith("failed", StringComparison.Ordinal) && !text.Contains("did not exit", StringComparison.Ordinal) ? text : null; } // a script that gave up waiting changed nothing
+        try { failure = File.ReadAllText(result).Trim() is var text && text.StartsWith("failed", StringComparison.Ordinal) ? text : null; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // an unreadable note is treated as a good update
         Workspace.CopyPackage.TryDelete(Path.Combine(programDir, WorkFolder));
         return failure;
@@ -136,7 +139,9 @@ public static class UpdateInstaller
         var app = programDir.TrimEnd('\\');
         string App(string rel) => CmdQuote(Path.Combine(app, rel));
         string New(string rel) => CmdQuote(Path.Combine(app, WorkFolder, "new", rel));
-        string Old(string rel) => CmdQuote(Path.Combine(app, WorkFolder, "old", rel));
+        // Each run has its own backups: a window still running from an earlier update keeps that run's exe locked, and a rollback must not restore it.
+        var old = Path.Combine(app, WorkFolder, $"old-{pid}");
+        string Old(string rel) => CmdQuote(Path.Combine(old, rel));
         var result = CmdQuote(ResultFile(app));
         var folders = Folders(files);
         var sb = new StringBuilder();
@@ -151,7 +156,7 @@ public static class UpdateInstaller
         sb.AppendLine("ping -n 2 127.0.0.1 >nul");
         sb.AppendLine("goto wait");
         sb.AppendLine(":swap");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if not exist {CmdQuote(Path.Combine(app, WorkFolder, "old"))} mkdir {CmdQuote(Path.Combine(app, WorkFolder, "old"))}");
+        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if not exist {CmdQuote(old)} mkdir {CmdQuote(old)}");
         foreach (var d in folders)
         {
             sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if not exist {App(d)} mkdir {App(d)}");
@@ -162,7 +167,7 @@ public static class UpdateInstaller
             sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if exist {App(f)} move /Y {App(f)} {Old(f)} >nul || goto rollback");
             sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"move /Y {New(f)} {App(f)} >nul || goto rollback");
         }
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rmdir /S /Q {CmdQuote(Path.Combine(app, WorkFolder, "old"))}");
+        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rmdir /S /Q {CmdQuote(old)}");
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rmdir /S /Q {CmdQuote(Path.Combine(app, WorkFolder, "new"))}");
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $">{result} echo ok");
         sb.AppendLine("goto start");
@@ -170,11 +175,11 @@ public static class UpdateInstaller
         foreach (var f in Enumerable.Reverse(files))
             sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if exist {Old(f)} (move /Y {Old(f)} {App(f)} >nul) else if not exist {New(f)} del /F /Q {App(f)} 2>nul");
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rmdir /S /Q {CmdQuote(Path.Combine(app, WorkFolder, "new"))}");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rmdir {CmdQuote(Path.Combine(app, WorkFolder, "old"))} 2>nul");
+        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rmdir {CmdQuote(old)} 2>nul");
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $">{result} echo failed");
         sb.AppendLine("goto start");
         sb.AppendLine(":timeout");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $">{result} echo failed: the app did not exit");
+        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $">{result} echo {NotClosed}");
         sb.AppendLine("goto done");
         sb.AppendLine(":start");
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"start \"\" /D {CmdQuote(app)} {App(relaunch)}");
@@ -188,7 +193,8 @@ public static class UpdateInstaller
         var app = programDir.TrimEnd('/');
         string App(string rel) => ShQuote(app + "/" + rel.Replace('\\', '/'));
         string New(string rel) => ShQuote(app + "/" + WorkFolder + "/new/" + rel.Replace('\\', '/'));
-        string Old(string rel) => ShQuote(app + "/" + WorkFolder + "/old/" + rel.Replace('\\', '/'));
+        var old = app + "/" + WorkFolder + $"/old-{pid}";
+        string Old(string rel) => ShQuote(old + "/" + rel.Replace('\\', '/'));
         var result = ShQuote(app + "/" + WorkFolder + "/result.txt");
         var folders = Folders(files);
         var target = app + "/" + relaunch.Replace('\\', '/');
@@ -197,7 +203,7 @@ public static class UpdateInstaller
         sb.AppendLine("tries=0");
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"while kill -0 {pid} 2>/dev/null; do");
         sb.AppendLine("  tries=$((tries + 1))");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  if [ $tries -gt 120 ]; then echo 'failed: the app did not exit' > {result}; rm -f \"$0\"; exit 1; fi");
+        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  if [ $tries -gt 120 ]; then echo '{NotClosed}' > {result}; rm -f \"$0\"; exit 1; fi");
         sb.AppendLine("  sleep 1");
         sb.AppendLine("done");
         sb.AppendLine("start() {");
@@ -212,21 +218,20 @@ public static class UpdateInstaller
             sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  if [ -e {Old(f)} ]; then {clear}mv -f {Old(f)} {App(f)}; elif [ ! -e {New(f)} ]; then rm -rf {App(f)}; fi");
         }
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  rm -rf {ShQuote(app + "/" + WorkFolder + "/new")}");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  rmdir {ShQuote(app + "/" + WorkFolder + "/old")} 2>/dev/null");
+        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  rmdir {ShQuote(old)} 2>/dev/null");
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  echo failed > {result}");
         sb.AppendLine("  start");
         sb.AppendLine("  exit 1");
         sb.AppendLine("}");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"mkdir -p {ShQuote(app + "/" + WorkFolder + "/old")}");
+        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"mkdir -p {ShQuote(old)}");
         foreach (var d in folders)
             sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"mkdir -p {App(d)} {Old(d)}");
         foreach (var f in files)
         {
-            if (IsBundle(f)) sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rm -rf {Old(f)}");
             sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if [ -e {App(f)} ]; then mv -f {App(f)} {Old(f)} || rollback; fi");
             sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"mv -f {New(f)} {App(f)} || rollback");
         }
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rm -rf {ShQuote(app + "/" + WorkFolder + "/old")} {ShQuote(app + "/" + WorkFolder + "/new")}");
+        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rm -rf {ShQuote(old)} {ShQuote(app + "/" + WorkFolder + "/new")}");
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"echo ok > {result}");
         sb.AppendLine("start");
         return sb.ToString();

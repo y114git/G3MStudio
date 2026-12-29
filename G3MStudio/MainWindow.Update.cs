@@ -35,8 +35,8 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (Environment.ProcessPath is { } self && UpdateInstaller.Finish(UpdateInstaller.Target(self).Folder) is not null)
-            Notify(NotificationLevel.Error, Loc.Current["update.rolledBack"]);
+        if (Environment.ProcessPath is { } self && UpdateInstaller.Finish(UpdateInstaller.Target(self).Folder) is { } failure)
+            Notify(NotificationLevel.Error, Loc.Current[failure == UpdateInstaller.NotClosed ? "update.notClosed" : "update.rolledBack"]);
     }
 
     public void CheckForUpdates() => CheckForUpdatesAsync().Forget();

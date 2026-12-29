@@ -3352,6 +3352,7 @@
     "downloading": "正在下载 G3MStudio {version}...",
     "translocated": "macOS 正在从临时的只读副本运行 G3MStudio；请把它移到“应用程序”后重新打开",
     "rateLimited": "GitHub 限制同一网络的检查次数；请在 {time} 之后重试",
+    "notClosed": "G3MStudio 未能及时关闭，上次更新没有安装。请关闭所有 G3MStudio 窗口，然后再次使用 帮助 > 检查更新。",
     "rolledBack": "上次更新未能安装，已恢复旧版本。请再次尝试 帮助 > 检查更新。"
   },
   "sounds": {
