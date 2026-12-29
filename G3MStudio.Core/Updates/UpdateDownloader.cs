@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 
 namespace G3MStudio.Core.Updates;
 
-public enum UpdateError { DigestMismatch, NotWritable, BadArchive, BadFeed, Translocated, RateLimited }
+public enum UpdateError { DigestMismatch, NotWritable, BadArchive, BadFeed, Translocated, RateLimited, Unverified, Changed, StartFailed, BackupKept }
 
 /// <summary>Path is the file or folder the message names (the user may need it).</summary>
 public sealed class UpdateException(UpdateError error, string message, string? path = null) : Exception(message)
@@ -27,8 +27,12 @@ public static class UpdateDownloader
     public static async Task<string> DownloadAsync(HttpClient http, UpdateOffer offer, string folder, CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(folder);
+        cancellationToken.ThrowIfCancellationRequested();
         var zip = Path.Combine(folder, offer.AssetName);
         var part = zip + ".part";
+        using var download = new FileStream(Path.Combine(folder, "download.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+        foreach (var file in Directory.EnumerateFiles(folder, "G3MStudio-*" + Path.GetExtension(zip) + ".part"))
+            if (!string.Equals(file, part, StringComparison.OrdinalIgnoreCase)) File.Delete(file);
         if (File.Exists(zip))
         {
             if (await Sha256Async(zip, cancellationToken) == offer.Sha256) return zip;
@@ -56,7 +60,7 @@ public static class UpdateDownloader
         using var request = new HttpRequestMessage(HttpMethod.Get, offer.Url);
         if (have > 0) request.Headers.Range = new RangeHeaderValue(have, null);
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+        if (have > 0 && response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
         {
             File.Delete(part);
             return await FetchAsync(http, offer, part, cancellationToken);
@@ -64,7 +68,24 @@ public static class UpdateDownloader
         response.EnsureSuccessStatusCode();
         var append = have > 0 && response.StatusCode == HttpStatusCode.PartialContent;
         await using var file = new FileStream(part, append ? FileMode.Append : FileMode.Create, FileAccess.Write);
-        await response.Content.CopyToAsync(file, cancellationToken);
+        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var buffer = new byte[81920];
+        try
+        {
+            while (true)
+            {
+                idle.CancelAfter(http.Timeout);
+                var count = await body.ReadAsync(buffer, idle.Token);
+                if (count == 0) break;
+                idle.CancelAfter(Timeout.InfiniteTimeSpan);
+                await file.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+            }
+        }
+        catch (OperationCanceledException e) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("The update download timed out.", e);
+        }
         return append;
     }
 

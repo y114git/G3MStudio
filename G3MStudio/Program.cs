@@ -23,7 +23,9 @@ internal static class Program
                 // the handler of a crash must never crash itself
             }
         };
-        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        var code = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        MainWindow.AfterExit?.Invoke();
+        return code;
     }
 
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();

@@ -26,7 +26,13 @@ public sealed partial class MainWindow
 
     private static string ApkFolder => Path.Combine(Path.GetTempPath(), "updates"); // Android: the app's cache, shared through its FileProvider
 
-    /// <summary>After a restart by the update script: removes its leftovers and says so when it had to restore the old version.</summary>
+    // Read at start: when it differs later, another window or process installed something in between.
+    private static readonly (long, DateTime) InstalledProgram = Environment.ProcessPath is { } self ? UpdateInstaller.Stamp(UpdateInstaller.Target(self)) : default;
+
+    /// <summary>The installation that waits for the program to end (Program.Main runs it).</summary>
+    public static Action? AfterExit { get; private set; }
+
+    /// <summary>After a restart by the updater: removes its leftovers and says so when it had to restore the old version.</summary>
     private void ReportUpdateResult()
     {
         if (AppCommands.Mobile)
@@ -35,8 +41,9 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (Environment.ProcessPath is { } self && UpdateInstaller.Finish(UpdateInstaller.Target(self).Folder) is { } failure)
-            Notify(NotificationLevel.Error, Loc.Current[failure == UpdateInstaller.NotClosed ? "update.notClosed" : "update.rolledBack"]);
+        _ = InstalledProgram; // read now, before anything else can replace the program
+        if (Environment.ProcessPath is { } self && UpdateInstaller.Finish(UpdateInstaller.Target(self)) is { } failure)
+            Notify(NotificationLevel.Error, failure.StartsWith("failed ", StringComparison.Ordinal) ? Loc.Current.Format("update.backupKept", ("path", failure["failed ".Length..])) : Loc.Current["update.rolledBack"]);
     }
 
     public void CheckForUpdates() => CheckForUpdatesAsync().Forget();
@@ -64,7 +71,7 @@ public sealed partial class MainWindow
             if (!await Confirm(Loc.Current["update.title"], Loc.Current.Format(AppCommands.Mobile ? "update.askMobile" : "update.ask", ("version", offer.Version), ("current", current)))) return;
             await (UpdateRunner?.Invoke(offer) ?? InstallAsync(offer, http));
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UpdateException or IOException or System.Text.Json.JsonException)
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or TimeoutException or UpdateException or IOException or System.Text.Json.JsonException)
         {
             Telemetry.Log(SentryLogLevel.Warning, "update check", ("result", "failed"), ("error", e.GetType().Name));
             Notify(NotificationLevel.Error, Loc.Current.Format("update.failed", ("reason", Reason(e))));
@@ -73,37 +80,63 @@ public sealed partial class MainWindow
 
     private static string Reason(Exception e) => e switch
     {
+        TimeoutException => Loc.Current["update.timeout"],
+        UpdateException { Error: UpdateError.Unverified } => Loc.Current.Format("update.unverified", ("url", "https://github.com/" + Repository + "/releases")),
         UpdateException { Error: UpdateError.NotWritable } => Loc.Current["update.notWritable"],
+        UpdateException { Error: UpdateError.Changed } => Loc.Current["update.changed"],
         UpdateException { Error: UpdateError.Translocated } => Loc.Current["update.translocated"],
         UpdateException { Error: UpdateError.RateLimited, RetryAt: { } retry } => Loc.Current.Format("update.rateLimited", ("time", retry.ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture))),
         _ => e.Message,
     };
+
+    private async Task<string?> DownloadAsync(HttpClient http, UpdateOffer offer, string folder)
+    {
+        var text = Loc.Current.Format("update.downloading", ("version", offer.Version));
+        if (_exporting is not null) // the progress bar and its Cancel belong to the running task
+        {
+            Notify(NotificationLevel.Info, text);
+            return await UpdateDownloader.DownloadAsync(http, offer, folder);
+        }
+
+        string? file = null;
+        await WithProgressAsync(text, async (_, token) =>
+        {
+            try { file = await UpdateDownloader.DownloadAsync(http, offer, folder, token); }
+            catch (OperationCanceledException e) when (!token.IsCancellationRequested) { throw new TimeoutException(e.Message, e); }
+        });
+        return file;
+    }
 
     private async Task InstallAsync(UpdateOffer offer, HttpClient http)
     {
         // Only Android itself may replace an app: the checked apk goes to its installer, which asks the user.
         if (AppCommands.Mobile)
         {
-            Notify(NotificationLevel.Info, Loc.Current.Format("update.downloading", ("version", offer.Version)));
-            var apk = await UpdateDownloader.DownloadAsync(http, offer, ApkFolder);
+            if (await DownloadAsync(http, offer, ApkFolder) is not { } apk) return;
             if (!PackageInstaller(apk) && !UrlOpener(offer.Url.AbsoluteUri)) Notify(NotificationLevel.Warning, Loc.Current.Format("help.noBrowser", ("url", offer.Url)));
             return;
         }
 
         var self = Environment.ProcessPath ?? throw new InvalidOperationException("The running program has no path.");
         if (Path.GetFileNameWithoutExtension(self).Equals("dotnet", StringComparison.OrdinalIgnoreCase)) throw new UpdateException(UpdateError.NotWritable, "G3MStudio runs through the dotnet host.", Path.GetDirectoryName(self)); // a run from source has no program folder to replace
-        var (program, relaunch) = UpdateInstaller.Target(self);
-        UpdateInstaller.EnsureWritable(program);
-        var work = Path.Combine(program, UpdateInstaller.WorkFolder);
-        Directory.CreateDirectory(work);
-        Notify(NotificationLevel.Info, Loc.Current.Format("update.downloading", ("version", offer.Version)));
-        var zip = await UpdateDownloader.DownloadAsync(http, offer, work);
-        UpdateInstaller.Stage(zip, program);
-        var script = UpdateInstaller.WriteScript(program, relaunch, Environment.ProcessId, Directory.CreateTempSubdirectory("g3mstudio-update-").FullName);
-        await RestartForUpdateAsync(() => UpdateInstaller.Launch(script));
+        var target = UpdateInstaller.Target(self);
+        var folder = UpdateInstaller.Folder(target);
+        UpdateInstaller.EnsureWritable(folder);
+        if (await DownloadAsync(http, offer, Path.Combine(folder, UpdateInstaller.WorkFolder)) is not { } zip) return;
+        if (UpdateInstaller.Stamp(target) != InstalledProgram) throw new UpdateException(UpdateError.Changed, "The installed program changed since it started.", target);
+        var staged = UpdateInstaller.Stage(zip, target);
+        var scheduled = false;
+        await RestartForUpdateAsync(() =>
+        {
+            scheduled = true;
+            AfterExit = () => UpdateInstaller.Apply(staged, target, InstalledProgram, UpdateInstaller.Start, UpdateInstaller.Watch);
+        });
+        if (scheduled) return;
+        CopyPackage.TryDelete(UpdateInstaller.Folder(staged));
+        File.Delete(zip);
     }
 
-    /// <summary>Asks about unsaved changes, then starts the update script and closes without asking again.</summary>
+    /// <summary>Asks about unsaved changes, then schedules the installation and closes without asking again.</summary>
     internal async Task RestartForUpdateAsync(Action launch)
     {
         if (!await ConfirmCloseAsync()) return;

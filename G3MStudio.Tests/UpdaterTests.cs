@@ -13,9 +13,107 @@ public sealed class UpdaterTests
     private static readonly SemVer Current = new(1, 0, 0, "");
 
     [Fact]
+    public async Task AnUnverifiedReleaseIsNotReportedAsCurrent()
+    {
+        using var handler = new Replies(_ => new HttpResponseMessage
+        {
+            Content = new StringContent("""[{"tag_name":"2.0.0","assets":[{"name":"G3MStudio-Windows-x64-2.0.0.zip","size":10,"browser_download_url":"https://github.com/y114git/G3MStudio/releases/download/2.0.0/asset.zip"}]}]""")
+        });
+        using var http = new HttpClient(handler);
+        var error = await Assert.ThrowsAsync<UpdateException>(() => UpdateFeed.GitHub("y114git/G3MStudio").CheckAsync(http, Current, false, "Windows", "x64", TestContext.Current.CancellationToken));
+        Assert.Equal(UpdateError.Unverified, error.Error);
+        Assert.Contains("/releases", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(".zip")]
+    [InlineData(".apk")]
+    public async Task ANewDownloadPrunesOnlyObsoleteParts(string extension)
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var name = "G3MStudio-Android-arm64-2.0.0" + extension;
+            var offer = new UpdateOffer(Current, name, new Uri("https://example.org/update"), 2, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData("ab"u8)));
+            var obsolete = Path.Combine(folder.FullName, "G3MStudio-Android-arm64-1.1.0" + extension + ".part");
+            var token = TestContext.Current.CancellationToken;
+            await File.WriteAllTextAsync(obsolete, "x", token);
+            await File.WriteAllTextAsync(Path.Combine(folder.FullName, name + ".part"), "a", token);
+            using var handler = new Replies(request =>
+            {
+                Assert.Equal("bytes=1-", request.Headers.Range?.ToString());
+                return new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = new StringContent("b") };
+            });
+            using var http = new HttpClient(handler);
+            await UpdateDownloader.DownloadAsync(http, offer, folder.FullName, token);
+            Assert.False(File.Exists(obsolete));
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
+    }
+
+    private sealed class Replies(Func<HttpRequestMessage, HttpResponseMessage> reply) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) => Task.FromResult(reply(request));
+    }
+
+    [Fact]
+    public async Task AStableBuildCanBeOnPageTwo()
+    {
+        using var handler = new Replies(request =>
+        {
+            var first = request.RequestUri!.Query.EndsWith("&page=1", StringComparison.Ordinal);
+            var response = new HttpResponseMessage
+            {
+                Content = new StringContent(first ? "[]" : $$"""[{"tag_name":"2.0.0","assets":[{"name":"G3MStudio-Windows-x64-2.0.0.zip","size":10,"digest":"sha256:{{new string('a', 64)}}","browser_download_url":"https://github.com/o/r/releases/download/2.0.0/asset.zip"}]}]""")
+            };
+            if (first) response.Headers.Add("Link", "<https://api.github.com/>; rel=\"next\"");
+            return response;
+        });
+        using var http = new HttpClient(handler);
+        var offer = await UpdateFeed.GitHub("o/r").CheckAsync(http, Current, false, "Windows", "x64", TestContext.Current.CancellationToken);
+        Assert.Equal("2.0.0", offer?.Version.ToString());
+    }
+
+    [Fact]
+    public async Task ARejectedRangeRestartsOnlyOnce()
+    {
+        using var temp = new TempDir();
+        using var server = new FakeFeed([1, 2], "1.1.0");
+        var count = 0;
+        using var handler = new Replies(_ => new HttpResponseMessage(++count > 2 ? HttpStatusCode.BadRequest : HttpStatusCode.RequestedRangeNotSatisfiable));
+        using var http = new HttpClient(handler);
+        var token = TestContext.Current.CancellationToken;
+        await File.WriteAllBytesAsync(Path.Combine(temp.Path, server.Offer.AssetName + ".part"), [1], token);
+        await Assert.ThrowsAsync<HttpRequestException>(() => UpdateDownloader.DownloadAsync(http, server.Offer, temp.Path, token));
+        Assert.Equal(2, count);
+    }
+
+    [Fact]
+    public async Task AStalledBodyTimesOutAfterHeaders()
+    {
+        using var temp = new TempDir();
+        using var server = new FakeFeed([1], "1.1.0");
+        using var handler = new Replies(_ => new HttpResponseMessage { Content = new StreamContent(new StalledBody()) });
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromMilliseconds(100) };
+        await Assert.ThrowsAsync<TimeoutException>(() => UpdateDownloader.DownloadAsync(http, server.Offer, temp.Path, TestContext.Current.CancellationToken));
+    }
+
+    private sealed class StalledBody : MemoryStream
+    {
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(3000, cancellationToken);
+            return 0;
+        }
+    }
+
+    [Fact]
     public void FeedPicksTheHighestEligibleZipForThisSystem()
     {
-        const string hash = "AB12";
+        const string hash = "AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12";
         static string Extension(string os) => os == "Android" ? "apk" : "zip";
         string Asset(string version, string os = "Windows", string arch = "x64", string? digest = "sha256:" + hash, string host = "https://github.com/o/r/releases/download/") =>
             $$"""{"name":"G3MStudio-{{os}}-{{arch}}-{{version}}.{{Extension(os)}}","browser_download_url":"{{host}}v{{version}}/G3MStudio-{{os}}-{{arch}}-{{version}}.{{Extension(os)}}","size":10{{(digest is null ? "" : $",\"digest\":\"{digest}\"")}}}""";
@@ -90,7 +188,7 @@ public sealed class UpdaterTests
         using var server = new FakeFeed([1], "1.1.0");
         using var http = UpdateFeed.Client();
         await server.Feed.CheckAsync(http, Current, false, "Windows", "x64", cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal("?per_page=100", server.Query);
+        Assert.Equal("?per_page=100&page=1", server.Query);
     }
 
     [Theory]
@@ -202,7 +300,7 @@ public sealed class UpdaterTests
     public void PreReleasesAreOptInAndNeverBeatAHigherVersion()
     {
         static string Release(string version, bool pre) =>
-            $$"""{"tag_name":"{{version}}","prerelease":{{pre.ToString().ToLowerInvariant()}},"draft":false,"assets":[{"name":"G3MStudio-Windows-x64-{{version}}.zip","browser_download_url":"https://github.com/o/r/releases/download/{{version}}/G3MStudio-Windows-x64-{{version}}.zip","size":10,"digest":"sha256:ab"}]}""";
+            $$"""{"tag_name":"{{version}}","prerelease":{{pre.ToString().ToLowerInvariant()}},"draft":false,"assets":[{"name":"G3MStudio-Windows-x64-{{version}}.zip","browser_download_url":"https://github.com/o/r/releases/download/{{version}}/G3MStudio-Windows-x64-{{version}}.zip","size":10,"digest":"sha256:abababababababababababababababababababababababababababababababab"}]}""";
         var feed = UpdateFeed.GitHub("o/r");
         var json = "[" + string.Join(",", Release("1.0.0-beta.rc6", true), Release("1.0.1", false), Release("1.1.0-beta.1", true)) + "]";
 
@@ -217,70 +315,85 @@ public sealed class UpdaterTests
     }
 
     [Fact]
-    public void ABundleUpdatesTheFolderThatHoldsTheAppAndStartsTheApp()
+    public void TheTargetIsTheProgramThatRunsWhateverItsName()
     {
         var root = Path.GetFullPath(Path.Combine("apps", "Tools"));
-        var exe = Path.Combine(root, "G3MStudio.app", "Contents", "MacOS", "G3MStudio");
-        Assert.Equal((root, "G3MStudio.app"), UpdateInstaller.Target(exe));
-
-        var plain = Path.Combine(root, "G3MStudio.exe");
-        Assert.Equal((root, "G3MStudio.exe"), UpdateInstaller.Target(plain));
+        var bundle = Path.Combine(root, "Renamed.app");
+        Assert.Equal(bundle, UpdateInstaller.Target(Path.Combine(bundle, "Contents", "MacOS", "G3MStudio")));
+        Assert.Equal(bundle + ".old-1", UpdateInstaller.Target(Path.Combine(bundle + ".old-1", "Contents", "MacOS", "G3MStudio")));
+        var plain = Path.Combine(root, "Editor.exe");
+        Assert.Equal(plain, UpdateInstaller.Target(plain));
     }
 
     [Fact]
-    public void FinishRemovesTheWorkFolderAndReportsOnlyAFailedUpdate()
+    public void FinishReportsOnlyAFailedUpdateAndDeletesOnlyProvenBackups()
     {
         using var temp = new TempDir();
+        var target = Program(temp, "app.exe", "current");
         var work = Path.Combine(temp.Path, UpdateInstaller.WorkFolder);
         Directory.CreateDirectory(work);
-        File.WriteAllText(Path.Combine(work, "G3MStudio-Windows-x64-1.0.1.zip"), "zip");
-        Assert.Null(UpdateInstaller.Finish(temp.Path));
-        Assert.True(Directory.Exists(work)); // no script ran, an interrupted download may resume
+        File.WriteAllText(Path.Combine(work, "u.zip.part"), "x");
+        File.WriteAllText(target + ".done-1", "x");
+        File.WriteAllText(target + ".old-1", "the only working copy");
 
+        using (new FileStream(target + ".update-lock", FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            File.WriteAllText(UpdateInstaller.ResultFile(temp.Path), "failed");
+            Assert.Null(UpdateInstaller.Finish(target)); // an installation is running: nothing is touched
+            Assert.True(Directory.Exists(work));
+            Assert.True(File.Exists(target + ".done-1"));
+        }
+
+        Assert.Equal("failed", UpdateInstaller.Finish(target));
+        Assert.False(Directory.Exists(work));
+        Assert.False(File.Exists(target + ".done-1"));
+        Assert.True(File.Exists(target + ".old-1"));
+
+        Directory.CreateDirectory(work);
+        Assert.Null(UpdateInstaller.Finish(target)); // an interrupted download stays
+        Assert.True(Directory.Exists(work));
         File.WriteAllText(UpdateInstaller.ResultFile(temp.Path), "ok\r\n");
-        Assert.Null(UpdateInstaller.Finish(temp.Path));
+        Assert.Null(UpdateInstaller.Finish(target));
         Assert.False(Directory.Exists(work));
-
-        Directory.CreateDirectory(work);
-        File.WriteAllText(UpdateInstaller.ResultFile(temp.Path), "failed\r\n");
-        Assert.Equal("failed", UpdateInstaller.Finish(temp.Path));
-        Assert.False(Directory.Exists(work));
-
-        Directory.CreateDirectory(work);
-        File.WriteAllText(UpdateInstaller.ResultFile(temp.Path), "failed: the app did not exit\r\n");
-        Assert.Equal("failed: the app did not exit", UpdateInstaller.Finish(temp.Path));
-        Assert.False(Directory.Exists(work));
-        Assert.Null(UpdateInstaller.Finish(temp.Path));
     }
 
-    [Fact]
-    public void StageExtractsEverythingAndLeavesTheProgramFolderUntouched()
+    [Theory]
+    [InlineData("Editor.exe")]
+    [InlineData("G3MStudio.exe")]
+    public void StageTakesOnlyTheProgramAndKeepsTheFilesOfTheUser(string name)
     {
         using var temp = new TempDir();
+        var target = Program(temp, name, "old");
+        var license = Program(temp, "LICENSE", "of the user");
         var zip = Path.Combine(temp.Path, "u.zip");
-        File.WriteAllBytes(zip, MakeZip(("app.cmd", "new"), ("sub/data.txt", "d")));
-        var program = Directory.CreateDirectory(Path.Combine(temp.Path, "program")).FullName;
-        File.WriteAllText(Path.Combine(program, "app.cmd"), "old");
+        var entry = OperatingSystem.IsWindows() ? "G3MStudio.exe" : "G3MStudio";
+        File.WriteAllBytes(zip, MakeZip((entry, "new"), ("LICENSE", "of the release")));
 
-        var staging = UpdateInstaller.Stage(zip, program);
-        Assert.Equal("d", File.ReadAllText(Path.Combine(staging, "sub", "data.txt")));
-        Assert.Equal("old", File.ReadAllText(Path.Combine(program, "app.cmd")));
+        var staged = UpdateInstaller.Stage(zip, target);
+        var second = UpdateInstaller.Stage(zip, target);
+
+        Assert.NotEqual(staged, second); // each run has its own folder
+        Assert.Equal("new", File.ReadAllText(staged));
+        Assert.Equal([staged], Directory.GetFiles(Path.GetDirectoryName(staged)!));
+        Assert.Equal("old", File.ReadAllText(target));
+        Assert.Equal("of the user", File.ReadAllText(license));
     }
 
-    [Fact]
-    public void StageOfABrokenZipLeavesNothingBehind()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StageOfAnUnusableZipLeavesNothingBehind(bool cutShort)
     {
         using var temp = new TempDir();
-        var program = Directory.CreateDirectory(Path.Combine(temp.Path, "program")).FullName;
-        File.WriteAllText(Path.Combine(program, "app.cmd"), "old");
-        var bytes = MakeZip(("app.cmd", new string('x', 5000)), ("b.txt", "b"));
+        var target = Program(temp, "app.exe", "old");
+        var bytes = cutShort ? MakeZip(("G3MStudio.exe", new string('x', 5000))) : MakeZip(("other.txt", "b"));
         var zip = Path.Combine(temp.Path, "u.zip");
-        File.WriteAllBytes(zip, bytes[..(bytes.Length / 2)]);
+        File.WriteAllBytes(zip, cutShort ? bytes[..(bytes.Length / 2)] : bytes);
 
-        var error = Assert.Throws<UpdateException>(() => UpdateInstaller.Stage(zip, program));
+        var error = Assert.Throws<UpdateException>(() => UpdateInstaller.Stage(zip, target));
         Assert.Equal(UpdateError.BadArchive, error.Error);
-        Assert.False(Directory.Exists(Path.Combine(program, UpdateInstaller.WorkFolder, "new")));
-        Assert.Equal("old", File.ReadAllText(Path.Combine(program, "app.cmd")));
+        Assert.Empty(Directory.GetDirectories(Path.Combine(temp.Path, UpdateInstaller.WorkFolder)));
+        Assert.Equal("old", File.ReadAllText(target));
     }
 
     [Fact]
@@ -288,165 +401,151 @@ public sealed class UpdaterTests
     {
         using var temp = new TempDir();
         var program = Directory.CreateDirectory(Path.Combine(temp.Path, "program")).FullName;
-        File.WriteAllText(Path.Combine(program, "app.cmd"), "old");
+        var target = Path.Combine(program, "app.exe");
+        File.WriteAllText(target, "old");
         var zip = Path.Combine(temp.Path, "u.zip");
-        File.WriteAllBytes(zip, MakeZip(("app.cmd", "new")));
+        File.WriteAllBytes(zip, MakeZip(("G3MStudio.exe", "new")));
 
         using (new ReadOnlyFolder(program))
         {
             Assert.SkipWhen(CanWrite(program), "this account can write to the folder anyway (for example root)");
-            var error = Assert.Throws<UpdateException>(() => UpdateInstaller.Stage(zip, program));
+            var error = Assert.Throws<UpdateException>(() => UpdateInstaller.Stage(zip, target));
             Assert.Equal(UpdateError.NotWritable, error.Error);
             Assert.Equal(program, error.Path);
         }
-        Assert.Equal("old", File.ReadAllText(Path.Combine(program, "app.cmd")));
+        Assert.Equal("old", File.ReadAllText(target));
         Assert.False(Directory.Exists(Path.Combine(program, UpdateInstaller.WorkFolder)));
     }
 
-    [Fact]
-    public async Task ScriptWaitsForTheAppThenReplacesFilesAndRestarts()
+    // Real programs, started for real: the running one is replaced, the new one is watched.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARunningProgramIsReplacedAndRestoredWhenTheNewOneFails(bool fails)
     {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows script");
         using var temp = new TempDir();
-        var program = Program(temp, ("app.cmd", Marker), ("data.txt", "old"), ("keep.txt", "keep"));
-        var zip = Path.Combine(temp.Path, "u.zip");
-        await File.WriteAllBytesAsync(zip, MakeZip(("app.cmd", Marker), ("data.txt", "new"), ("sub/extra.txt", "extra")), TestContext.Current.CancellationToken);
-        UpdateInstaller.Stage(zip, program);
-
-        using var stub = Process.Start(new ProcessStartInfo("ping", "-n 4 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
-        UpdateInstaller.Launch(UpdateInstaller.WriteScript(program, "app.cmd", stub.Id, Path.Combine(temp.Path, "script")));
-        await Task.Delay(1000, cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Equal("old", (await File.ReadAllTextAsync(Path.Combine(program, "data.txt"), TestContext.Current.CancellationToken)));
-
-        await stub.WaitForExitAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await WaitFor(() => File.Exists(Path.Combine(program, "started.txt")));
-        Assert.Equal("ok", await ReadResultAsync(program));
-        Assert.Equal("new", (await File.ReadAllTextAsync(Path.Combine(program, "data.txt"), TestContext.Current.CancellationToken)));
-        Assert.Equal("extra", (await File.ReadAllTextAsync(Path.Combine(program, "sub", "extra.txt"), TestContext.Current.CancellationToken)));
-        Assert.Equal("keep", (await File.ReadAllTextAsync(Path.Combine(program, "keep.txt"), TestContext.Current.CancellationToken)));
-        Assert.Empty(Directory.GetDirectories(Path.Combine(program, UpdateInstaller.WorkFolder), "old*"));
-        Assert.False(Directory.Exists(Path.Combine(program, UpdateInstaller.WorkFolder, "new")));
-    }
-
-    [Fact]
-    public async Task ScriptReplacesTheExecutableOfARunningProgramFolder()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows script");
-        using var temp = new TempDir();
-        var system = Environment.SystemDirectory;
-        var program = Directory.CreateDirectory(Path.Combine(temp.Path, "Program Files (x86) 100% ü 日本")).FullName;
-        var exe = Path.Combine(program, "app.exe");
-        File.Copy(Path.Combine(system, "ping.exe"), exe);
-        var replacement = await File.ReadAllBytesAsync(Path.Combine(system, "hostname.exe"), TestContext.Current.CancellationToken);
-        var staged = Directory.CreateDirectory(Path.Combine(program, UpdateInstaller.WorkFolder, "new")).FullName;
-        await File.WriteAllBytesAsync(Path.Combine(staged, "app.exe"), replacement, TestContext.Current.CancellationToken);
-
-        using var running = Process.Start(new ProcessStartInfo(exe, "-n 4 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
-        Assert.Throws<UnauthorizedAccessException>(() => File.Delete(exe));
-        UpdateInstaller.Launch(UpdateInstaller.WriteScript(program, "app.exe", running.Id, Path.Combine(temp.Path, "script")));
-
-        await running.WaitForExitAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await WaitFor(() => File.Exists(UpdateInstaller.ResultFile(program)));
-        Assert.Equal("ok", await ReadResultAsync(program));
-        Assert.Equal(replacement, (await File.ReadAllBytesAsync(exe, TestContext.Current.CancellationToken)));
-        Assert.Empty(Directory.GetDirectories(Path.Combine(program, UpdateInstaller.WorkFolder), "old*"));
-    }
-
-    [Fact]
-    public async Task AWindowStillRunningFromTheLastUpdateDoesNotBringItsVersionBack()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows script");
-        using var temp = new TempDir();
-        var program = Program(temp, ("app.exe", "current"));
-        var leftover = Path.Combine(Directory.CreateDirectory(Path.Combine(program, UpdateInstaller.WorkFolder, "old")).FullName, "app.exe");
-        File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), leftover);
-        var next = await File.ReadAllBytesAsync(Path.Combine(Environment.SystemDirectory, "hostname.exe"), TestContext.Current.CancellationToken);
-        var staged = Directory.CreateDirectory(Path.Combine(program, UpdateInstaller.WorkFolder, "new")).FullName;
-        await File.WriteAllBytesAsync(Path.Combine(staged, "app.exe"), next, TestContext.Current.CancellationToken);
-        using var second = Process.Start(new ProcessStartInfo(leftover, "-n 6 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
-
-        UpdateInstaller.Launch(UpdateInstaller.WriteScript(program, "app.exe", 99999999, Path.Combine(temp.Path, "script")));
-        await WaitFor(() => File.Exists(UpdateInstaller.ResultFile(program)));
-
-        Assert.Equal("ok", await ReadResultAsync(program));
-        Assert.Equal(next, await File.ReadAllBytesAsync(Path.Combine(program, "app.exe"), TestContext.Current.CancellationToken));
-        await second.WaitForExitAsync(TestContext.Current.CancellationToken);
-    }
-
-    [Fact]
-    public async Task ScriptRollsBackWhenAFileCannotBeReplaced()
-    {
-        Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows script");
-        using var temp = new TempDir();
-        var program = Program(temp, ("app.cmd", Marker), ("a.txt", "old a"), ("b.txt", "old b"));
-        var staged = Directory.CreateDirectory(Path.Combine(program, UpdateInstaller.WorkFolder, "new")).FullName;
-        foreach (var (name, text) in new[] { ("a.txt", "new a"), ("b.txt", "new b"), ("c.txt", "new c") })
-            await File.WriteAllTextAsync(Path.Combine(staged, name), text, TestContext.Current.CancellationToken);
-
-        using (new FileStream(Path.Combine(program, "b.txt"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        var folder = Directory.CreateDirectory(Path.Combine(temp.Path, "it's 100% & (x86) ü 日本")).FullName;
+        var target = Path.Combine(folder, "app.exe");
+        var staged = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, UpdateInstaller.WorkFolder, "run")).FullName, "app.exe");
+        Dummy(target, Kind.Waits);
+        Dummy(staged, fails ? Kind.Fails : Kind.Works);
+        var old = await File.ReadAllBytesAsync(target, TestContext.Current.CancellationToken);
+        var next = await File.ReadAllBytesAsync(staged, TestContext.Current.CancellationToken);
+        using var running = Process.Start(new ProcessStartInfo(target, OperatingSystem.IsWindows() ? "-n 30 127.0.0.1" : "") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true })!;
+        try
         {
-            using var stub = Process.Start(new ProcessStartInfo("ping", "-n 2 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
-            UpdateInstaller.Launch(UpdateInstaller.WriteScript(program, "app.cmd", stub.Id, Path.Combine(temp.Path, "script")));
-            await WaitFor(() => File.Exists(Path.Combine(program, "started.txt")));
+            void Install() => UpdateInstaller.Install(staged, target, UpdateInstaller.Stamp(target), UpdateInstaller.Start, TimeSpan.FromSeconds(30));
+            if (fails) Assert.Equal(UpdateError.StartFailed, Assert.Throws<UpdateException>(Install).Error);
+            else Install();
+
+            Assert.Equal(fails ? old : next, await File.ReadAllBytesAsync(target, TestContext.Current.CancellationToken));
+            Assert.Empty(Directory.GetFiles(folder, "*.old-*"));
         }
-        Assert.StartsWith("failed", await ReadResultAsync(program), StringComparison.Ordinal);
-        Assert.Equal("old a", (await File.ReadAllTextAsync(Path.Combine(program, "a.txt"), TestContext.Current.CancellationToken)));
-        Assert.Equal("old b", (await File.ReadAllTextAsync(Path.Combine(program, "b.txt"), TestContext.Current.CancellationToken)));
-        Assert.False(File.Exists(Path.Combine(program, "c.txt")));
-        Assert.False(Directory.Exists(Path.Combine(program, UpdateInstaller.WorkFolder, "new")));
-    }
-
-    [Fact]
-    public async Task ShellScriptReplacesFilesAndRestarts()
-    {
-        var sh = OperatingSystem.IsWindows() ? @"C:\Program Files\Git\usr\bin\sh.exe" : "/bin/sh";
-        Assert.SkipUnless(File.Exists(sh), "no sh available");
-        using var temp = new TempDir();
-        var program = Path.Combine(temp.Path, "program").Replace('\\', '/');
-        Directory.CreateDirectory(program);
-        await File.WriteAllTextAsync(Path.Combine(program, "app.sh"), "#!/bin/sh\necho old > \"$(dirname \"$0\")/started.txt\"\n", TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(program, "data.txt"), "old", TestContext.Current.CancellationToken);
-        var staged = Directory.CreateDirectory(Path.Combine(program, UpdateInstaller.WorkFolder, "new", "sub")).Parent!.FullName;
-        await File.WriteAllTextAsync(Path.Combine(staged, "app.sh"), "#!/bin/sh\necho new > \"$(dirname \"$0\")/started.txt\"\n", TestContext.Current.CancellationToken);
-        await File.WriteAllTextAsync(Path.Combine(staged, "data.txt"), "new", TestContext.Current.CancellationToken);
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(Path.Combine(staged, "app.sh"), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-        await File.WriteAllTextAsync(Path.Combine(staged, "sub", "it's.txt"), "quote", TestContext.Current.CancellationToken);
-
-        // The script waits on a pid that is already gone, then swaps; sh must not use the Windows pid space, so give it an unused one.
-        await RunShell(sh, temp, UpdateInstaller.UnixScript(program, "app.sh", 99999999, ["app.sh", "data.txt", Path.Combine("sub", "it's.txt")]));
-        await WaitFor(() => File.Exists(Path.Combine(program, "started.txt")));
-
-        Assert.Equal("ok", await ReadResultAsync(program));
-        Assert.Equal("new", (await File.ReadAllTextAsync(Path.Combine(program, "data.txt"), TestContext.Current.CancellationToken)));
-        Assert.Equal("new", (await File.ReadAllTextAsync(Path.Combine(program, "started.txt"), TestContext.Current.CancellationToken)).Trim());
-        Assert.Equal("quote", (await File.ReadAllTextAsync(Path.Combine(program, "sub", "it's.txt"), TestContext.Current.CancellationToken)));
-        Assert.Empty(Directory.GetDirectories(Path.Combine(program, UpdateInstaller.WorkFolder), "old*"));
+        finally
+        {
+            running.Kill();
+            await running.WaitForExitAsync(TestContext.Current.CancellationToken);
+        }
+        // Windows may hold the file of an ended program for a moment.
+        for (var i = 0; i < 50 && Directory.GetFiles(folder).Length > 1; i++)
+        {
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+            Assert.Null(UpdateInstaller.Finish(target));
+        }
+        Assert.Equal([target], Directory.GetFiles(folder));
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AnAppBundleIsSwappedAsAWholeAndRestoredAsAWhole(bool fail)
+    public void ALockedBackupIsKeptAndNamed(bool fails)
     {
-        var sh = OperatingSystem.IsWindows() ? @"C:\Program Files\Git\usr\bin\sh.exe" : "/bin/sh";
-        Assert.SkipUnless(File.Exists(sh), "no sh available");
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Unix does not lock an open file");
         using var temp = new TempDir();
-        var program = Path.Combine(temp.Path, "program").Replace('\\', '/');
-        var staged = program + "/" + UpdateInstaller.WorkFolder + "/new";
-        foreach (var (path, text) in new[] { (program + "/G3MStudio.app/Contents/gone.txt", "old"), (program + "/G3MStudio.app/Contents/Info.plist", "old"), (staged + "/G3MStudio.app/Contents/Info.plist", "new") })
+        var target = Program(temp, "app.exe", "old");
+        var staged = Program(temp, "new.exe", "new");
+        FileStream? held = null;
+        Process Start(string _)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllTextAsync(path, text, TestContext.Current.CancellationToken);
+            held = new FileStream(Directory.GetFiles(temp.Path, "app.exe.old-*").Single(), FileMode.Open, FileAccess.Read, FileShare.Read);
+            return Exit(fails ? 1 : 0);
         }
-        var items = UpdateInstaller.Items(staged);
-        if (fail) items.Add("zz-missing"); // its move fails after the bundle was already swapped
+        try
+        {
+            void Install() => UpdateInstaller.Install(staged, target, UpdateInstaller.Stamp(target), Start, TimeSpan.FromSeconds(30));
+            if (fails)
+            {
+                var error = Assert.Throws<UpdateException>(Install);
+                Assert.Equal(UpdateError.BackupKept, error.Error);
+                Assert.Equal(held!.Name, error.Path);
+            }
+            else Install(); // the update worked: only the old file cannot be removed
+        }
+        finally { held?.Dispose(); }
+        Assert.Equal("old", File.ReadAllText(Directory.GetFiles(temp.Path, "app.exe.old-*").Single()));
+        Assert.Equal("new", File.ReadAllText(target));
+    }
 
-        await RunShell(sh, temp, UpdateInstaller.UnixScript(program, "none", 99999999, items));
+    [Fact]
+    public void AnInstallationRefusesAChangedProgramAndASecondOneAtTheSameTime()
+    {
+        using var temp = new TempDir();
+        var target = Program(temp, "app.exe", "old");
+        var seen = UpdateInstaller.Stamp(target);
+        var staged = Program(temp, "new.exe", "older than what is there now");
+        File.WriteAllText(target, "installed meanwhile");
+        void Install((long, DateTime) installed) => UpdateInstaller.Install(staged, target, installed, _ => Exit(0), TimeSpan.FromSeconds(30));
 
-        Assert.Equal(fail ? "failed" : "ok", await ReadResultAsync(program));
-        Assert.Equal(fail ? "old" : "new", await File.ReadAllTextAsync(program + "/G3MStudio.app/Contents/Info.plist", TestContext.Current.CancellationToken));
-        Assert.Equal(fail, File.Exists(program + "/G3MStudio.app/Contents/gone.txt"));
-        Assert.False(Directory.Exists(program + "/G3MStudio.app/G3MStudio.app"));
+        Assert.Equal(UpdateError.Changed, Assert.Throws<UpdateException>(() => Install(seen)).Error);
+        using (new FileStream(target + ".update-lock", FileMode.Create, FileAccess.Write, FileShare.None))
+            Assert.Throws<IOException>(() => Install(UpdateInstaller.Stamp(target)));
+        Assert.Equal("installed meanwhile", File.ReadAllText(target));
+        Assert.True(File.Exists(staged));
+        Assert.Empty(Directory.GetFiles(temp.Path, "*.old-*"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMacBundleIsSwappedAndRestoredAsAWhole(bool fails)
+    {
+        using var temp = new TempDir();
+        var target = Path.Combine(temp.Path, "Renamed.app");
+        var staged = Path.Combine(temp.Path, "run", "G3MStudio.app");
+        foreach (var (app, text) in new[] { (target, "old"), (staged, "newer") })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(UpdateInstaller.Executable(Directory.CreateDirectory(app).FullName))!);
+            File.WriteAllText(UpdateInstaller.Executable(app), text);
+        }
+        File.WriteAllText(Path.Combine(target, "Contents", "gone.txt"), "old");
+
+        var error = Record.Exception(() => UpdateInstaller.Install(staged, target, UpdateInstaller.Stamp(target), _ => Exit(fails ? 1 : 0), TimeSpan.FromSeconds(30)));
+
+        Assert.Equal(fails, error is UpdateException { Error: UpdateError.StartFailed });
+        Assert.Equal(fails ? "old" : "newer", File.ReadAllText(UpdateInstaller.Executable(target)));
+        Assert.Equal(fails, File.Exists(Path.Combine(target, "Contents", "gone.txt")));
+        Assert.Empty(Directory.GetDirectories(temp.Path, "*.old-*"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ApplyWritesTheResultAndStartsTheOldProgramAfterAFailure(bool fails)
+    {
+        using var temp = new TempDir();
+        var target = Program(temp, "app.exe", "old");
+        var staged = Program(temp, "new.exe", "new");
+        Directory.CreateDirectory(Path.Combine(temp.Path, UpdateInstaller.WorkFolder));
+        var started = new List<string>();
+
+        UpdateInstaller.Apply(staged, target, UpdateInstaller.Stamp(target), t =>
+        {
+            started.Add(File.ReadAllText(t));
+            return Exit(fails && started.Count == 1 ? 1 : 0);
+        }, TimeSpan.FromSeconds(30));
+
+        Assert.Equal(fails ? "new,old" : "new", string.Join(',', started));
+        Assert.Equal(fails ? "failed" : "ok", File.ReadAllText(UpdateInstaller.ResultFile(temp.Path)));
     }
 
     [Fact]
@@ -456,46 +555,29 @@ public sealed class UpdaterTests
         Assert.Equal(UpdateError.Translocated, error.Error);
     }
 
-    private static async Task RunShell(string sh, TempDir temp, string text)
-    {
-        var script = Path.Combine(temp.Path, "update.sh");
-        await File.WriteAllTextAsync(script, text.ReplaceLineEndings("\n"), TestContext.Current.CancellationToken);
-        var start = new ProcessStartInfo(sh, [script.Replace('\\', '/')]) { UseShellExecute = false, CreateNoWindow = true };
-        // The script calls mv, rm, nohup and dirname: on Windows they live next to Git's sh, which a plain PATH may not list.
-        if (OperatingSystem.IsWindows()) start.Environment["PATH"] = Path.GetDirectoryName(sh) + ";" + Environment.GetEnvironmentVariable("PATH");
-        using var run = Process.Start(start)!;
-        await run.WaitForExitAsync(cancellationToken: TestContext.Current.CancellationToken);
-    }
+    private enum Kind { Works, Fails, Waits }
 
-    private const string Marker = "@echo off\r\necho started> \"%~dp0started.txt\"\r\nexit\r\n";
-
-    private static string Program(TempDir temp, params (string Name, string Text)[] files)
+    // A program of the system on Windows, a script elsewhere: ends well, ends with an error, or keeps running.
+    private static void Dummy(string path, Kind kind)
     {
-        var program = Directory.CreateDirectory(Path.Combine(temp.Path, "program")).FullName;
-        foreach (var (name, text) in files) File.WriteAllText(Path.Combine(program, name), text);
-        return program;
-    }
-
-    /// <summary>The script's result file; the script may still hold it open for a moment after it appears, so a locked file is tried again.</summary>
-    private static async Task<string> ReadResultAsync(string program)
-    {
-        for (var attempt = 0; ; attempt++)
+        if (OperatingSystem.IsWindows())
         {
-            try
-            {
-                return (await File.ReadAllTextAsync(UpdateInstaller.ResultFile(program), TestContext.Current.CancellationToken)).Trim();
-            }
-            catch (IOException) when (attempt < 50)
-            {
-                await Task.Delay(100, TestContext.Current.CancellationToken);
-            }
+            File.Copy(Path.Combine(Environment.SystemDirectory, kind switch { Kind.Works => "hostname.exe", Kind.Fails => "findstr.exe", _ => "ping.exe" }), path);
+            return;
         }
+        File.WriteAllText(path, "#!/bin/sh\n" + kind switch { Kind.Works => "exit 0\n", Kind.Fails => "exit 1\n", _ => "sleep 30\n" });
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 
-    private static async Task WaitFor(Func<bool> condition)
+    private static Process Exit(int code) => Process.Start(OperatingSystem.IsWindows()
+        ? new ProcessStartInfo("cmd", ["/d", "/c", "exit " + code]) { CreateNoWindow = true, UseShellExecute = false }
+        : new ProcessStartInfo("/bin/sh", ["-c", "exit " + code]) { UseShellExecute = false })!;
+
+    private static string Program(TempDir temp, string name, string text)
     {
-        for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(100);
-        Assert.True(condition(), "timed out");
+        var path = Path.Combine(temp.Path, name);
+        File.WriteAllText(path, text);
+        return path;
     }
 
     private static byte[] Random(int size) => RandomNumberGenerator.GetBytes(size);

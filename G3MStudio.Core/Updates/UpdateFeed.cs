@@ -74,13 +74,22 @@ public sealed class UpdateFeed(Uri releasesUrl, string downloadPrefix)
 
     public async Task<UpdateOffer?> CheckAsync(HttpClient http, SemVer current, bool prerelease, string os, string arch, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(releasesUrl + "?per_page=100")); // the default page holds 30
-        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("G3MStudio", current.ToString()));
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
-        using var response = await http.SendAsync(request, cancellationToken);
-        if (RetryAt(response) is { } retry) throw new UpdateException(UpdateError.RateLimited, "GitHub limits how often the releases can be read.") { RetryAt = retry };
-        response.EnsureSuccessStatusCode();
-        return Pick(await response.Content.ReadAsStringAsync(cancellationToken), current, prerelease, os, arch);
+        UpdateOffer? best = null;
+        var unverified = false;
+        for (var page = 1; ; page++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"{releasesUrl}?per_page=100&page={page}"));
+            request.Headers.UserAgent.Add(new ProductInfoHeaderValue("G3MStudio", current.ToString()));
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+            using var response = await http.SendAsync(request, cancellationToken);
+            if (RetryAt(response) is { } retry) throw new UpdateException(UpdateError.RateLimited, "GitHub limits how often the releases can be read.") { RetryAt = retry };
+            response.EnsureSuccessStatusCode();
+            best = Pick(await response.Content.ReadAsStringAsync(cancellationToken), best?.Version ?? current, prerelease, os, arch, ref unverified) ?? best;
+            if (!response.Headers.TryGetValues("Link", out var links) || !links.Any(link => link.Contains("rel=\"next\"", StringComparison.Ordinal))) break;
+        }
+        if (best is null && unverified)
+            throw new UpdateException(UpdateError.Unverified, "A newer version is available, but its download cannot be verified. Visit https://github.com/y114git/G3MStudio/releases");
+        return best;
     }
 
     // Null when the response is not GitHub's rate limit: 429, or 403 with the headers that say so.
@@ -95,6 +104,12 @@ public sealed class UpdateFeed(Uri releasesUrl, string downloadPrefix)
 
     /// <summary>The highest eligible release above current that has a file for os and arch with a SHA-256 digest; null when none (never a downgrade).</summary>
     public UpdateOffer? Pick(string json, SemVer current, bool prerelease, string os, string arch)
+    {
+        var unverified = false;
+        return Pick(json, current, prerelease, os, arch, ref unverified);
+    }
+
+    private UpdateOffer? Pick(string json, SemVer current, bool prerelease, string os, string arch, ref bool unverified)
     {
         UpdateOffer? best = null;
         using var doc = JsonDocument.Parse(json);
@@ -111,7 +126,13 @@ public sealed class UpdateFeed(Uri releasesUrl, string downloadPrefix)
                 // An asset that lacks a field cannot be offered; it is skipped like one of another system.
                 if (asset.ValueKind != JsonValueKind.Object || Text(asset, "name") != name || Text(asset, "browser_download_url") is not { } url || !IsTrusted(url)) continue;
                 var digest = Text(asset, "digest") ?? "";
-                if (!digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) || !asset.TryGetProperty("size", out var size) || !size.TryGetInt64(out var length)) continue;
+                if (digest.Length != 71 || !digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ||
+                    !digest[7..].All(Uri.IsHexDigit) || !asset.TryGetProperty("size", out var size) ||
+                    size.ValueKind != JsonValueKind.Number || !size.TryGetInt64(out var length) || length <= 0)
+                {
+                    unverified = true;
+                    continue;
+                }
                 best = new UpdateOffer(version, name, new Uri(url), length, digest[7..].ToLowerInvariant());
             }
         }

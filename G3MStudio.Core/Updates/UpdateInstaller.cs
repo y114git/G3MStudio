@@ -1,51 +1,66 @@
 using System.Diagnostics;
 using System.IO.Compression;
-using System.Text;
 
 namespace G3MStudio.Core.Updates;
 
 /// <summary>
-/// Stages a verified zip next to the program files, then writes the native script that waits for the app to exit,
-/// moves each file in with a backup, rolls back on any failure, and starts the app again.
-/// Layout under the program folder: .g3mstudio-update/new (staged files), old-&lt;pid&gt; (backups), result.txt ("ok" or "failed ...").
-/// shortcut: outside a macOS bundle, files that exist only in the old version stay in the program folder, fine for the single-file app, add a delete list if a release ever drops files.
+/// Replaces the program, and nothing else beside it, with the one of a verified zip: staged in a folder of its own run, swapped in by one
+/// operation, started and watched, and the old one put back when the new one fails at once.
+/// Names beside the program: .g3mstudio-update/ (download, staging, result.txt), &lt;program&gt;.old-&lt;id&gt; (the old program until the new one proved itself),
+/// &lt;program&gt;.done-&lt;id&gt; (an old program that only waits to be deleted), &lt;program&gt;.update-lock.
 /// </summary>
 public static class UpdateInstaller
 {
     public const string WorkFolder = ".g3mstudio-update";
 
-    // Written by a script that gave up waiting for the app and replaced nothing.
-    public const string NotClosed = "failed: the app did not exit";
+    /// <summary>How long the new program must keep running before the old one is deleted.</summary>
+    public static readonly TimeSpan Watch = TimeSpan.FromSeconds(5);
 
     public static string ResultFile(string programDir) => Path.Combine(programDir, WorkFolder, "result.txt");
 
-    /// <summary>
-    /// The folder that receives the zip root and the path inside it that starts the app. A macOS bundle runs from Contents/MacOS,
-    /// but its zip holds G3MStudio.app at the root, so the folder is the one that holds the .app and the app to start is the .app.
-    /// </summary>
-    public static (string Folder, string Relaunch) Target(string processPath)
+    /// <summary>The program file at the path it really runs from, or the whole app bundle on macOS.</summary>
+    public static string Target(string processPath)
     {
-        var exeFolder = Path.GetDirectoryName(processPath) ?? "";
+        var exeFolder = Path.GetDirectoryName(processPath);
         var contents = Path.GetDirectoryName(exeFolder);
         var bundle = Path.GetDirectoryName(contents);
-        if (Path.GetFileName(exeFolder) == "MacOS" && Path.GetFileName(contents) == "Contents" && bundle is { Length: > 0 } && bundle.EndsWith(".app", StringComparison.Ordinal) && Path.GetDirectoryName(bundle) is { Length: > 0 } folder)
-            return (folder, "G3MStudio.app"); // the zip always holds G3MStudio.app, also when the user renamed the installed bundle
-        return (exeFolder, Path.GetFileName(processPath));
+        return Path.GetFileName(exeFolder) == "MacOS" && Path.GetFileName(contents) == "Contents" && bundle is not null && Path.GetFileName(bundle).Contains(".app", StringComparison.Ordinal) ? bundle : processPath;
+    }
+
+    public static string Folder(string path) => Path.GetDirectoryName(path) ?? throw new InvalidOperationException("The program has no folder.");
+
+    /// <summary>The file that starts the program: the target itself, or the executable inside the bundle.</summary>
+    public static string Executable(string target) => Directory.Exists(target) ? Path.Combine(target, "Contents", "MacOS", "G3MStudio") : target;
+
+    /// <summary>Tells one installed program from another: size and time of its executable.</summary>
+    public static (long Length, DateTime Written) Stamp(string target)
+    {
+        var file = new FileInfo(Executable(target));
+        return file.Exists ? (file.Length, file.LastWriteTimeUtc) : default;
     }
 
     /// <summary>
-    /// Runs at start: when an update script ran (it left result.txt), removes the work folder with the downloaded zip and returns the failure text
-    /// the script wrote ("failed ..."), or null after a good update. A work folder without result.txt is kept so an interrupted download can resume.
+    /// Runs at start: deletes old programs that are only waiting for it, and, when an update left result.txt, the work folder with the
+    /// downloaded zip. Returns the text of a failed update ("failed ..."), or null. A work folder without result.txt is kept so an
+    /// interrupted download can resume. Does nothing while an installation is running.
     /// </summary>
-    public static string? Finish(string programDir)
+    public static string? Finish(string target)
     {
-        var result = ResultFile(programDir);
-        if (!File.Exists(result)) return null;
-        string? failure = null;
-        try { failure = File.ReadAllText(result).Trim() is var text && text.StartsWith("failed", StringComparison.Ordinal) ? text : null; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // an unreadable note is treated as a good update
-        Workspace.CopyPackage.TryDelete(Path.Combine(programDir, WorkFolder));
-        return failure;
+        if (Path.GetDirectoryName(target) is not { Length: > 0 } folder) return null;
+        var result = ResultFile(folder);
+        try
+        {
+            // Most starts have nothing to clean, and then no lock file appears beside the program.
+            var done = Directory.GetFileSystemEntries(folder, Path.GetFileName(target) + ".done-*");
+            if (done.Length == 0 && !File.Exists(result)) return null;
+            using var held = Lock(target);
+            foreach (var old in done) TryDelete(old);
+            if (!File.Exists(result)) return null;
+            var text = File.ReadAllText(result).Trim();
+            Workspace.CopyPackage.TryDelete(Path.Combine(folder, WorkFolder));
+            return text.StartsWith("failed", StringComparison.Ordinal) ? text : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>Throws NotWritable naming the folder when a file cannot be created in it.</summary>
@@ -66,174 +81,145 @@ public static class UpdateInstaller
         }
     }
 
-    /// <summary>Extracts the whole zip into the staging folder (an earlier partial staging is removed first). Nothing in the program folder changes.</summary>
-    public static string Stage(string zipPath, string programDir)
+    /// <summary>
+    /// Extracts the program of the zip into a staging folder of this run and returns its path. Other files of the zip are left out, so
+    /// files of the user beside the program stay. Nothing outside the work folder changes.
+    /// </summary>
+    public static string Stage(string zipPath, string target)
     {
-        EnsureWritable(programDir);
-        var staging = Path.Combine(programDir, WorkFolder, "new");
-        Directory.CreateDirectory(Path.Combine(programDir, WorkFolder));
-        if (Directory.Exists(staging)) Directory.Delete(staging, true);
+        var folder = Folder(target);
+        EnsureWritable(folder);
+        var bundle = Directory.Exists(target);
+        var name = OperatingSystem.IsWindows() ? "G3MStudio.exe" : "G3MStudio";
+        var staging = Directory.CreateDirectory(Path.Combine(folder, WorkFolder, Guid.NewGuid().ToString("N"))).FullName;
+        var staged = Path.Combine(staging, bundle ? "G3MStudio.app" : name);
         try
         {
-            using var zip = ZipFile.OpenRead(zipPath);
-            zip.ExtractToDirectory(staging);
-            // Keep the execute bit the zip carries; extraction alone may not set it on Unix.
-            if (!OperatingSystem.IsWindows())
-                foreach (var entry in zip.Entries.Where(e => e.Name.Length > 0 && ((e.ExternalAttributes >> 16) & 0x49) != 0))
-                    File.SetUnixFileMode(Path.Combine(staging, entry.FullName), (UnixFileMode)((entry.ExternalAttributes >> 16) & 0x1FF));
+            using (var zip = ZipFile.OpenRead(zipPath))
+            {
+                if (bundle) zip.ExtractToDirectory(staging);
+                else zip.GetEntry(name)?.ExtractToFile(staged);
+            }
+            var executable = Executable(staged);
+            if (!File.Exists(executable)) throw new InvalidDataException("The program is missing.");
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(executable, File.GetUnixFileMode(executable) | UnixFileMode.UserExecute);
+            return staged;
         }
         catch (Exception e) when (e is InvalidDataException or IOException)
         {
             Workspace.CopyPackage.TryDelete(staging);
             throw new UpdateException(UpdateError.BadArchive, "The update file could not be unpacked.", zipPath);
         }
-        return staging;
     }
 
     /// <summary>
-    /// What the script moves, as paths inside the program folder: each file, but a macOS app bundle as a whole,
-    /// because a file left over from the old version breaks its signature.
+    /// Swaps the staged program in, starts it and watches it. The old program is deleted only after the new one kept running for the
+    /// watch time or ended without an error; otherwise it is put back and StartFailed is thrown, or BackupKept naming the old program
+    /// when it could not be put back. Changed when the installed program is no longer the one this process saw.
     /// </summary>
-    public static List<string> Items(string staging) =>
-        [.. Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories)
-            .Select(f => Path.GetRelativePath(staging, f))
-            .Select(f => f.Split(Path.DirectorySeparatorChar)[0] is var top && IsBundle(top) ? top : f)
-            .Distinct().Order()];
+    public static void Install(string staged, string target, (long, DateTime) installed, Func<string, Process> start, TimeSpan watch)
+    {
+        using var held = Lock(target);
+        if (Stamp(target) != installed) throw new UpdateException(UpdateError.Changed, "The installed program changed since it started.", target);
+        var id = Guid.NewGuid().ToString("N");
+        var backup = target + ".old-" + id;
+        Swap(staged, target, backup);
+        try
+        {
+            using var process = start(target);
+            if (process.WaitForExit(watch) && process.ExitCode != 0) throw new InvalidOperationException($"The new version ended with code {process.ExitCode}.");
+        }
+        catch (Exception failure)
+        {
+            try
+            {
+                if (Directory.Exists(backup))
+                {
+                    Directory.Move(target, staged);
+                    Directory.Move(backup, target);
+                }
+                else File.Move(backup, target, true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                throw new UpdateException(UpdateError.BackupKept, $"The old version could not be put back. It is here: {backup}", backup);
+            }
+            throw new UpdateException(UpdateError.StartFailed, failure.Message, target);
+        }
 
-    private static bool IsBundle(string item) => item.EndsWith(".app", StringComparison.Ordinal);
+        try { Delete(backup); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Windows cannot delete the program this process runs from, but it can rename it for the next start to delete.
+            try { File.Move(backup, target + ".done-" + id); }
+            catch (Exception locked) when (locked is IOException or UnauthorizedAccessException) { } // held by someone else: the old program stays as it is
+        }
+    }
+
+    public static Process Start(string target) =>
+        Process.Start(new ProcessStartInfo(Executable(target)) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target) }) ?? throw new InvalidOperationException("Could not start G3MStudio.");
 
     /// <summary>
-    /// Writes the update script into scriptFolder and returns its path. relaunch is the path inside programDir that starts the new
-    /// version (the exe, or the .app folder on macOS). pid is the process to wait for.
+    /// Runs after the window closed: Install, then result.txt. After a failure the program that is there again (or the kept old one)
+    /// is started, so that it can say what happened.
     /// </summary>
-    public static string WriteScript(string programDir, string relaunch, int pid, string scriptFolder)
+    public static void Apply(string staged, string target, (long, DateTime) installed, Func<string, Process> start, TimeSpan watch)
     {
-        var staging = Path.Combine(programDir, WorkFolder, "new");
-        var files = Items(staging);
-        if (files.Count == 0) throw new UpdateException(UpdateError.BadArchive, "The update file holds no files.", staging);
-        Directory.CreateDirectory(scriptFolder);
-        var path = Path.Combine(scriptFolder, $"g3mstudio-update-{pid}" + (OperatingSystem.IsWindows() ? ".cmd" : ".sh"));
-        File.WriteAllText(path, OperatingSystem.IsWindows() ? WindowsScript(programDir, relaunch, pid, files) : UnixScript(programDir, relaunch, pid, files), new UTF8Encoding(false));
-        return path;
+        var result = ResultFile(Folder(target));
+        try
+        {
+            Install(staged, target, installed, start, watch);
+            File.WriteAllText(result, "ok");
+        }
+        catch (Exception failure)
+        {
+            var kept = failure is UpdateException { Error: UpdateError.BackupKept } lost ? lost.Path : null;
+            try
+            {
+                File.WriteAllText(result, kept is null ? "failed" : "failed " + kept);
+                start(kept ?? target).Dispose();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // Nothing is left to show it with; the next start reads result.txt.
+            }
+        }
     }
 
-    /// <summary>Starts the script detached. The caller exits right after.</summary>
-    public static void Launch(string script)
+    // A file is replaced by one operation, so the program is never missing from its path.
+    // shortcut: a macOS bundle takes two renames and is missing between them, renamex_np(RENAME_SWAP) would close that gap.
+    private static void Swap(string staged, string target, string backup)
     {
-        var start = OperatingSystem.IsWindows()
-            ? new ProcessStartInfo("cmd", ["/d", "/c", script]) { CreateNoWindow = true }
-            : new ProcessStartInfo("/bin/sh", ["-c", $"nohup sh {ShQuote(script)} >/dev/null 2>&1 &"]);
-        start.UseShellExecute = false;
-        Process.Start(start)?.Dispose();
+        if (Directory.Exists(target))
+        {
+            Directory.Move(target, backup);
+            try { Directory.Move(staged, target); }
+            catch
+            {
+                Directory.Move(backup, target);
+                throw;
+            }
+        }
+        else if (OperatingSystem.IsWindows()) File.Replace(staged, target, backup);
+        else
+        {
+            File.Copy(target, backup);
+            File.Move(staged, target, true);
+        }
     }
 
-    private static List<string> Folders(List<string> files) =>
-        [.. files.Select(f => Path.GetDirectoryName(f) ?? "").Where(d => d.Length > 0).Distinct().Order()];
+    private static FileStream Lock(string target) => new(target + ".update-lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
 
-    private static string CmdQuote(string path) => "\"" + path.Replace("%", "%%", StringComparison.Ordinal) + "\"";
-
-    private static string ShQuote(string text) => "'" + text.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
-
-    private static string WindowsScript(string programDir, string relaunch, int pid, List<string> files)
+    // Another window may still run from an old program; a later start gets it.
+    private static void TryDelete(string path)
     {
-        var app = programDir.TrimEnd('\\');
-        string App(string rel) => CmdQuote(Path.Combine(app, rel));
-        string New(string rel) => CmdQuote(Path.Combine(app, WorkFolder, "new", rel));
-        // Each run has its own backups: a window still running from an earlier update keeps that run's exe locked, and a rollback must not restore it.
-        var old = Path.Combine(app, WorkFolder, $"old-{pid}");
-        string Old(string rel) => CmdQuote(Path.Combine(old, rel));
-        var result = CmdQuote(ResultFile(app));
-        var folders = Folders(files);
-        var sb = new StringBuilder();
-        sb.AppendLine("@echo off");
-        sb.AppendLine("chcp 65001 >nul");
-        sb.AppendLine("set TRIES=0");
-        sb.AppendLine(":wait");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"tasklist /FI \"PID eq {pid}\" /NH 2>nul | findstr /C:\" {pid} \" >nul");
-        sb.AppendLine("if errorlevel 1 goto swap");
-        sb.AppendLine("set /a TRIES+=1");
-        sb.AppendLine("if %TRIES% GTR 120 goto timeout");
-        sb.AppendLine("ping -n 2 127.0.0.1 >nul");
-        sb.AppendLine("goto wait");
-        sb.AppendLine(":swap");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if not exist {CmdQuote(old)} mkdir {CmdQuote(old)}");
-        foreach (var d in folders)
-        {
-            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if not exist {App(d)} mkdir {App(d)}");
-            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if not exist {Old(d)} mkdir {Old(d)}");
-        }
-        foreach (var f in files)
-        {
-            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if exist {App(f)} move /Y {App(f)} {Old(f)} >nul || goto rollback");
-            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"move /Y {New(f)} {App(f)} >nul || goto rollback");
-        }
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rmdir /S /Q {CmdQuote(old)}");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rmdir /S /Q {CmdQuote(Path.Combine(app, WorkFolder, "new"))}");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $">{result} echo ok");
-        sb.AppendLine("goto start");
-        sb.AppendLine(":rollback");
-        foreach (var f in Enumerable.Reverse(files))
-            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if exist {Old(f)} (move /Y {Old(f)} {App(f)} >nul) else if not exist {New(f)} del /F /Q {App(f)} 2>nul");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rmdir /S /Q {CmdQuote(Path.Combine(app, WorkFolder, "new"))}");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rmdir {CmdQuote(old)} 2>nul");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $">{result} echo failed");
-        sb.AppendLine("goto start");
-        sb.AppendLine(":timeout");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $">{result} echo {NotClosed}");
-        sb.AppendLine("goto done");
-        sb.AppendLine(":start");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"start \"\" /D {CmdQuote(app)} {App(relaunch)}");
-        sb.AppendLine(":done");
-        sb.AppendLine("(goto) 2>nul & del /F /Q \"%~f0\"");
-        return sb.ToString();
+        try { Delete(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    public static string UnixScript(string programDir, string relaunch, int pid, List<string> files)
+    private static void Delete(string path)
     {
-        var app = programDir.TrimEnd('/');
-        string App(string rel) => ShQuote(app + "/" + rel.Replace('\\', '/'));
-        string New(string rel) => ShQuote(app + "/" + WorkFolder + "/new/" + rel.Replace('\\', '/'));
-        var old = app + "/" + WorkFolder + $"/old-{pid}";
-        string Old(string rel) => ShQuote(old + "/" + rel.Replace('\\', '/'));
-        var result = ShQuote(app + "/" + WorkFolder + "/result.txt");
-        var folders = Folders(files);
-        var target = app + "/" + relaunch.Replace('\\', '/');
-        var sb = new StringBuilder();
-        sb.AppendLine("#!/bin/sh");
-        sb.AppendLine("tries=0");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"while kill -0 {pid} 2>/dev/null; do");
-        sb.AppendLine("  tries=$((tries + 1))");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  if [ $tries -gt 120 ]; then echo '{NotClosed}' > {result}; rm -f \"$0\"; exit 1; fi");
-        sb.AppendLine("  sleep 1");
-        sb.AppendLine("done");
-        sb.AppendLine("start() {");
-        sb.AppendLine(target.EndsWith(".app", StringComparison.Ordinal) ? $"  open {ShQuote(target)}" : $"  nohup {ShQuote(target)} >/dev/null 2>&1 &");
-        sb.AppendLine("  rm -f \"$0\"");
-        sb.AppendLine("}");
-        sb.AppendLine("rollback() {");
-        foreach (var f in Enumerable.Reverse(files))
-        {
-            // mv would put a folder inside the one that is there, so a swapped bundle is removed first.
-            var clear = IsBundle(f) ? $"rm -rf {App(f)}; " : "";
-            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  if [ -e {Old(f)} ]; then {clear}mv -f {Old(f)} {App(f)}; elif [ ! -e {New(f)} ]; then rm -rf {App(f)}; fi");
-        }
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  rm -rf {ShQuote(app + "/" + WorkFolder + "/new")}");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  rmdir {ShQuote(old)} 2>/dev/null");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  echo failed > {result}");
-        sb.AppendLine("  start");
-        sb.AppendLine("  exit 1");
-        sb.AppendLine("}");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"mkdir -p {ShQuote(old)}");
-        foreach (var d in folders)
-            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"mkdir -p {App(d)} {Old(d)}");
-        foreach (var f in files)
-        {
-            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if [ -e {App(f)} ]; then mv -f {App(f)} {Old(f)} || rollback; fi");
-            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"mv -f {New(f)} {App(f)} || rollback");
-        }
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rm -rf {ShQuote(old)} {ShQuote(app + "/" + WorkFolder + "/new")}");
-        sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"echo ok > {result}");
-        sb.AppendLine("start");
-        return sb.ToString();
+        if (Directory.Exists(path)) Directory.Delete(path, true);
+        else File.Delete(path);
     }
 }
