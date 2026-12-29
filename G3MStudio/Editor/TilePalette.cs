@@ -109,7 +109,8 @@ public sealed class TilePalette : ScrollViewer
 
     private void OnPointer(object? sender, PointerPressedEventArgs e)
     {
-        if (!e.GetCurrentPoint(_canvas).Properties.IsLeftButtonPressed) return;
+        var buttons = e.GetCurrentPoint(_canvas).Properties;
+        if (!buttons.IsLeftButtonPressed && !buttons.IsRightButtonPressed) return; // right selects the tile its menu is about
         var at = e.GetPosition(_canvas);
         var columns = Math.Max(1, (int)_set.GMS2TileColumns);
         if (at.X < 0 || at.Y < 0 || CellWidth <= 0 || CellHeight <= 0) return;

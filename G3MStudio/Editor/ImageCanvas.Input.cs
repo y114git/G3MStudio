@@ -390,10 +390,12 @@ public sealed partial class ImageCanvas
 
     private void UpdateModifiers(KeyModifiers modifiers)
     {
+        var changed = modifiers != _modifiers;
         _modifiers = modifiers;
         Handles.Modifiers(modifiers);
         if (_drawing) InvalidateVisual();
-        if (_free?.Drag is not null) MoveFree(_freePointer, modifiers);
+        // Only a changed modifier moves a transform again: an arrow nudge made during the drag must survive its key-up.
+        if (changed && _free?.Drag is not null) MoveFree(_freePointer, modifiers);
     }
 
     // The key-up of Space goes to whoever has the focus then, so a held Space must not stay on.

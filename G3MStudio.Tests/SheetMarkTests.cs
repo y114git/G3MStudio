@@ -34,11 +34,16 @@ public sealed class SheetMarkTests
                 var end = start + new Vector(3 * sheet.Zoom, 0);
                 window.MouseDown(start, MouseButton.Left);
                 window.MouseMove(end, RawInputModifiers.LeftMouseButton);
-                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                 window.MouseUp(end, MouseButton.Left);
+                Assert.Equal((4, 1, 10, 10), Assert.Single(seen)); // the same drag does move when nothing cancels it
+                seen.Clear();
+                window.MouseDown(end, MouseButton.Left);
+                window.MouseMove(end + (end - start), RawInputModifiers.LeftMouseButton);
+                window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+                window.MouseUp(end + (end - start), MouseButton.Left);
                 Assert.Empty(seen);
                 Assert.True(sheet.NudgeMark(Key.Right, false));
-                Assert.Equal((2, 1, 10, 10), Assert.Single(seen));
+                Assert.Equal((5, 1, 10, 10), Assert.Single(seen));
             }
             finally { window.Close(); }
         });
