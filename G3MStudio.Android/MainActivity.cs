@@ -68,6 +68,6 @@ public sealed class StudioApplication(IntPtr javaReference, JniHandleOwnership t
     }
 }
 
-[global::Android.Content.ContentProviderAttribute(["io.github.y114git.g3mstudio.audio"], Exported = false, GrantUriPermissions = true)]
+[global::Android.Content.ContentProviderAttribute(["space.y114.g3mstudio.audio"], Exported = false, GrantUriPermissions = true)]
 [MetaData("android.support.FILE_PROVIDER_PATHS", Resource = "@xml/audio_paths")]
 public sealed class AudioFileProvider : AndroidX.Core.Content.FileProvider;

@@ -8,7 +8,7 @@
     <!-- avares://G3MStudio/ links in the shared XAML name the assembly. -->
     <AssemblyName>G3MStudio</AssemblyName>
     <RootNamespace>G3MStudio</RootNamespace>
-    <ApplicationId>io.github.y114git.g3mstudio</ApplicationId>
+    <ApplicationId>space.y114.g3mstudio</ApplicationId>
     <ApplicationTitle>G3MStudio</ApplicationTitle>
     <!-- 1.2.3 becomes 10203: a phone installs an update only when this number is higher. -->
     <ApplicationVersion>$([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(Version)').Major), 10000)), $([MSBuild]::Add($([MSBuild]::Multiply($([System.Version]::Parse('$(Version)').Minor), 100)), $([System.Version]::Parse('$(Version)').Build)))))</ApplicationVersion>
