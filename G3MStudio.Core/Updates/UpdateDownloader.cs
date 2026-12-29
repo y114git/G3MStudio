@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 
 namespace G3MStudio.Core.Updates;
 
-public enum UpdateError { DigestMismatch, NotWritable, BadArchive, BadFeed }
+public enum UpdateError { DigestMismatch, NotWritable, BadArchive, BadFeed, Translocated }
 
 /// <summary>Path is the file or folder the message names (the user may need it).</summary>
 public sealed class UpdateException(UpdateError error, string message, string? path = null) : Exception(message)

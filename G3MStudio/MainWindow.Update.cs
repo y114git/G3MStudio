@@ -56,9 +56,16 @@ public sealed partial class MainWindow
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UpdateException or IOException or System.Text.Json.JsonException)
         {
             Telemetry.Log(SentryLogLevel.Warning, "update check", ("result", "failed"), ("error", e.GetType().Name));
-            Notify(NotificationLevel.Error, Loc.Current.Format("update.failed", ("reason", e is UpdateException { Error: UpdateError.NotWritable } ? Loc.Current["update.notWritable"] : e.Message)));
+            Notify(NotificationLevel.Error, Loc.Current.Format("update.failed", ("reason", Reason(e))));
         }
     }
+
+    private static string Reason(Exception e) => e switch
+    {
+        UpdateException { Error: UpdateError.NotWritable } => Loc.Current["update.notWritable"],
+        UpdateException { Error: UpdateError.Translocated } => Loc.Current["update.translocated"],
+        _ => e.Message,
+    };
 
     private async Task InstallAsync(UpdateOffer offer, HttpClient http)
     {

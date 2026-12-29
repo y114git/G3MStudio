@@ -3350,6 +3350,7 @@
     "failed": "更新失敗：{reason}",
     "notWritable": "無法寫入程式資料夾；請把 G3MStudio 移到你自己的資料夾",
     "downloading": "正在下載 G3MStudio {version}...",
+    "translocated": "macOS 正在從暫時的唯讀副本執行 G3MStudio；請將它移到「應用程式」後重新開啟",
     "rolledBack": "上次更新未能安裝，已還原舊版本。請再次嘗試 說明 > 檢查更新。"
   },
   "sounds": {

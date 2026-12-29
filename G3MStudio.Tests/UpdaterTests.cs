@@ -337,13 +337,7 @@ public sealed class UpdaterTests
         await File.WriteAllTextAsync(Path.Combine(staged, "sub", "it's.txt"), "quote", TestContext.Current.CancellationToken);
 
         // The script waits on a pid that is already gone, then swaps; sh must not use the Windows pid space, so give it an unused one.
-        var script = Path.Combine(temp.Path, "update.sh");
-        await File.WriteAllTextAsync(script, UpdateInstaller.UnixScript(program, "app.sh", 99999999, ["app.sh", "data.txt", Path.Combine("sub", "it's.txt")]).ReplaceLineEndings("\n"), TestContext.Current.CancellationToken);
-        var start = new ProcessStartInfo(sh, [script.Replace('\\', '/')]) { UseShellExecute = false, CreateNoWindow = true };
-        // The script calls mv, rm, nohup and dirname: on Windows they live next to Git's sh, which a plain PATH may not list.
-        if (OperatingSystem.IsWindows()) start.Environment["PATH"] = Path.GetDirectoryName(sh) + ";" + Environment.GetEnvironmentVariable("PATH");
-        using var run = Process.Start(start)!;
-        await run.WaitForExitAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await RunShell(sh, temp, UpdateInstaller.UnixScript(program, "app.sh", 99999999, ["app.sh", "data.txt", Path.Combine("sub", "it's.txt")]));
         await WaitFor(() => File.Exists(Path.Combine(program, "started.txt")));
 
         Assert.Equal("ok", await ReadResultAsync(program));
@@ -351,6 +345,50 @@ public sealed class UpdaterTests
         Assert.Equal("new", (await File.ReadAllTextAsync(Path.Combine(program, "started.txt"), TestContext.Current.CancellationToken)).Trim());
         Assert.Equal("quote", (await File.ReadAllTextAsync(Path.Combine(program, "sub", "it's.txt"), TestContext.Current.CancellationToken)));
         Assert.False(Directory.Exists(Path.Combine(program, UpdateInstaller.WorkFolder, "old")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnAppBundleIsSwappedAsAWholeAndRestoredAsAWhole(bool fail)
+    {
+        var sh = OperatingSystem.IsWindows() ? @"C:\Program Files\Git\usr\bin\sh.exe" : "/bin/sh";
+        Assert.SkipUnless(File.Exists(sh), "no sh available");
+        using var temp = new TempDir();
+        var program = Path.Combine(temp.Path, "program").Replace('\\', '/');
+        var staged = program + "/" + UpdateInstaller.WorkFolder + "/new";
+        foreach (var (path, text) in new[] { (program + "/G3MStudio.app/Contents/gone.txt", "old"), (program + "/G3MStudio.app/Contents/Info.plist", "old"), (staged + "/G3MStudio.app/Contents/Info.plist", "new") })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, text, TestContext.Current.CancellationToken);
+        }
+        var items = UpdateInstaller.Items(staged);
+        if (fail) items.Add("zz-missing"); // its move fails after the bundle was already swapped
+
+        await RunShell(sh, temp, UpdateInstaller.UnixScript(program, "none", 99999999, items));
+
+        Assert.Equal(fail ? "failed" : "ok", await ReadResultAsync(program));
+        Assert.Equal(fail ? "old" : "new", await File.ReadAllTextAsync(program + "/G3MStudio.app/Contents/Info.plist", TestContext.Current.CancellationToken));
+        Assert.Equal(fail, File.Exists(program + "/G3MStudio.app/Contents/gone.txt"));
+        Assert.False(Directory.Exists(program + "/G3MStudio.app/G3MStudio.app"));
+    }
+
+    [Fact]
+    public void ATranslocatedMacAppIsNamedAsSuch()
+    {
+        var error = Assert.Throws<UpdateException>(() => UpdateInstaller.EnsureWritable("/private/var/folders/ab/T/AppTranslocation/1F2E/d"));
+        Assert.Equal(UpdateError.Translocated, error.Error);
+    }
+
+    private static async Task RunShell(string sh, TempDir temp, string text)
+    {
+        var script = Path.Combine(temp.Path, "update.sh");
+        await File.WriteAllTextAsync(script, text.ReplaceLineEndings("\n"), TestContext.Current.CancellationToken);
+        var start = new ProcessStartInfo(sh, [script.Replace('\\', '/')]) { UseShellExecute = false, CreateNoWindow = true };
+        // The script calls mv, rm, nohup and dirname: on Windows they live next to Git's sh, which a plain PATH may not list.
+        if (OperatingSystem.IsWindows()) start.Environment["PATH"] = Path.GetDirectoryName(sh) + ";" + Environment.GetEnvironmentVariable("PATH");
+        using var run = Process.Start(start)!;
+        await run.WaitForExitAsync(cancellationToken: TestContext.Current.CancellationToken);
     }
 
     private const string Marker = "@echo off\r\necho started> \"%~dp0started.txt\"\r\nexit\r\n";

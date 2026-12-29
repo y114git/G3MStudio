@@ -8,7 +8,7 @@ namespace G3MStudio.Core.Updates;
 /// Stages a verified zip next to the program files, then writes the native script that waits for the app to exit,
 /// moves each file in with a backup, rolls back on any failure, and starts the app again.
 /// Layout under the program folder: .g3mstudio-update/new (staged files), old (backups), result.txt ("ok" or "failed").
-/// shortcut: files that exist only in the old version stay in the program folder, fine for the single-file app, add a delete list if a release ever drops files.
+/// shortcut: outside a macOS bundle, files that exist only in the old version stay in the program folder, fine for the single-file app, add a delete list if a release ever drops files.
 /// </summary>
 public static class UpdateInstaller
 {
@@ -48,6 +48,9 @@ public static class UpdateInstaller
     /// <summary>Throws NotWritable naming the folder when a file cannot be created in it.</summary>
     public static void EnsureWritable(string programDir)
     {
+        // Gatekeeper runs a downloaded app that was never moved from a read-only mirror of it.
+        if (programDir.Contains("/AppTranslocation/", StringComparison.Ordinal))
+            throw new UpdateException(UpdateError.Translocated, "macOS runs the app from a temporary read-only copy.", programDir);
         var probe = Path.Combine(programDir, $".write-test-{Guid.NewGuid():N}");
         try
         {
@@ -85,13 +88,25 @@ public static class UpdateInstaller
     }
 
     /// <summary>
+    /// What the script moves, as paths inside the program folder: each file, but a macOS app bundle as a whole,
+    /// because a file left over from the old version breaks its signature.
+    /// </summary>
+    public static List<string> Items(string staging) =>
+        [.. Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(staging, f))
+            .Select(f => f.Split(Path.DirectorySeparatorChar)[0] is var top && IsBundle(top) ? top : f)
+            .Distinct().Order()];
+
+    private static bool IsBundle(string item) => item.EndsWith(".app", StringComparison.Ordinal);
+
+    /// <summary>
     /// Writes the update script into scriptFolder and returns its path. relaunch is the path inside programDir that starts the new
     /// version (the exe, or the .app folder on macOS). pid is the process to wait for.
     /// </summary>
     public static string WriteScript(string programDir, string relaunch, int pid, string scriptFolder)
     {
         var staging = Path.Combine(programDir, WorkFolder, "new");
-        var files = Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(staging, f)).Order().ToList();
+        var files = Items(staging);
         if (files.Count == 0) throw new UpdateException(UpdateError.BadArchive, "The update file holds no files.", staging);
         Directory.CreateDirectory(scriptFolder);
         var path = Path.Combine(scriptFolder, $"g3mstudio-update-{pid}" + (OperatingSystem.IsWindows() ? ".cmd" : ".sh"));
@@ -191,7 +206,11 @@ public static class UpdateInstaller
         sb.AppendLine("}");
         sb.AppendLine("rollback() {");
         foreach (var f in Enumerable.Reverse(files))
-            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  if [ -e {Old(f)} ]; then mv -f {Old(f)} {App(f)}; elif [ ! -e {New(f)} ]; then rm -f {App(f)}; fi");
+        {
+            // mv would put a folder inside the one that is there, so a swapped bundle is removed first.
+            var clear = IsBundle(f) ? $"rm -rf {App(f)}; " : "";
+            sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  if [ -e {Old(f)} ]; then {clear}mv -f {Old(f)} {App(f)}; elif [ ! -e {New(f)} ]; then rm -rf {App(f)}; fi");
+        }
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  rm -rf {ShQuote(app + "/" + WorkFolder + "/new")}");
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  rmdir {ShQuote(app + "/" + WorkFolder + "/old")} 2>/dev/null");
         sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"  echo failed > {result}");
@@ -203,6 +222,7 @@ public static class UpdateInstaller
             sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"mkdir -p {App(d)} {Old(d)}");
         foreach (var f in files)
         {
+            if (IsBundle(f)) sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"rm -rf {Old(f)}");
             sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"if [ -e {App(f)} ]; then mv -f {App(f)} {Old(f)} || rollback; fi");
             sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"mv -f {New(f)} {App(f)} || rollback");
         }
