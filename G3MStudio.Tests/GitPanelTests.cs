@@ -167,6 +167,10 @@ public sealed class GitPanelTests
                 await panel.RefreshAsync();
                 Assert.False(Find<Button>(window, "GitPush").IsVisible);
                 Assert.Equal(why, Find<TextBlock>(window, "GitSync").Text);
+
+                await new GitService(folder, GitServiceTests.Identity).AddRemoteAsync("web", "https://host/owner/repo.git", ct);
+                await panel.RefreshAsync();
+                Assert.True(Find<Button>(window, "GitPush").IsVisible);
             }
             finally
             {

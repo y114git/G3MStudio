@@ -82,8 +82,9 @@ public sealed partial class GitPanel
         var current = branches.FirstOrDefault(b => b.Current)?.Name ?? await git.CurrentBranchAsync();
         var remotes = await git.RemotesAsync();
         var hasRemote = remotes.Count > 0;
-        // A remote set up on a computer can use SSH, which a phone does not have: the panel says so where the sync buttons would be.
-        var unusable = hasRemote && IsUnusable(await git.RemoteUrlAsync(remotes[0]));
+        // A remote set up on a computer can use SSH, which a phone does not have: with no other remote the panel says so where the sync buttons would be.
+        var unusable = hasRemote;
+        foreach (var remote in remotes) unusable = unusable && IsUnusable(await git.RemoteUrlAsync(remote));
         var ahead = hasRemote && !unusable ? await git.AheadBehindAsync() : null;
         if (git != _git) return; // another project was bound meanwhile
         _loadingBranches = true;
