@@ -275,7 +275,7 @@ public sealed class Shell : Panel
             IsCard = card;
             var back = new Button
             {
-                Content = Theme.GlyphIcons.Chevron(Orientation.Horizontal, false),
+                Content = G3MStudio.Theme.GlyphIcons.Chevron(Orientation.Horizontal, false),
                 Classes = { "icon", "ghost" },
                 MinWidth = 34,
                 MinHeight = 32,
@@ -326,7 +326,7 @@ public sealed class Shell : Panel
         {
             set
             {
-                if (_box is not null) _box.Margin = new Thickness(value.Left + 12, value.Top + 12, value.Right + 12, value.Bottom + 12);
+                _box?.Margin = new Thickness(value.Left + 12, value.Top + 12, value.Right + 12, value.Bottom + 12);
             }
         }
 
