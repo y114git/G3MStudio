@@ -222,9 +222,10 @@ internal static partial class PickedCopies
     internal static async Task<T> UnpackAsync<T>(string inside, Func<T> unpack, CancellationToken cancellationToken)
     {
         await Unpacking.WaitAsync(cancellationToken);
-        var sent = !Pending(inside);
+        var sent = false;
         try
         {
+            sent = !Pending(inside);
             return await Task.Run(unpack, cancellationToken);
         }
         finally
