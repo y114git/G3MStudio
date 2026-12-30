@@ -65,10 +65,17 @@ public sealed partial class MainWindow
         }
         else
         {
-            var (apks, obb) = await Task.Run(() => ApkPackage.ExtractParts(output, ApkFolder), cancellationToken);
-            if (obb) Notify(NotificationLevel.Warning, Loc.Current["apk.obbSkipped"]);
-            started = await SplitInstaller(apks, () => Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Warning, Loc.Current["apk.installRefused"])));
-            foreach (var apk in apks) File.Delete(apk); // the session holds its own copy
+            var (apks, obb, unsure) = await Task.Run(() => ApkPackage.ExtractParts(output, ApkFolder), cancellationToken);
+            try
+            {
+                if (obb) Notify(NotificationLevel.Warning, Loc.Current["apk.obbSkipped"]);
+                if (unsure) Notify(NotificationLevel.Warning, Loc.Current["apk.partsUnsure"]);
+                started = await SplitInstaller(apks, () => Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Warning, Loc.Current["apk.installRefused"])));
+            }
+            finally
+            {
+                foreach (var apk in apks) File.Delete(apk); // the session holds its own copy
+            }
         }
 
         if (!started) Notify(NotificationLevel.Warning, Loc.Current["apk.installFailed"]);
@@ -114,7 +121,7 @@ public sealed partial class MainWindow
                 // The package is built whatever becomes of its installation.
                 try { await InstallAsync(output, cancellationToken); }
                 catch (InvalidDataException e) { Notify(NotificationLevel.Warning, e.Message); }
-                catch (Exception e) when (e is not OutOfMemoryException) { Notify(NotificationLevel.Warning, $"{Loc.Current["apk.installFailed"]} {e.Message}"); }
+                catch (Exception e) { Notify(NotificationLevel.Warning, $"{Loc.Current["apk.installFailed"]} {e.Message}"); } // out of memory too: the build did not fail
             }
 #endif
             var message = settings.Suffix.Length > 0 ? "apk.builtAlongside" : settings.Path.Length > 0 ? "apk.builtOwnKey" : "apk.built";

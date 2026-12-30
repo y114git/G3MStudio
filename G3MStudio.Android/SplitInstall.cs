@@ -9,14 +9,14 @@ internal static class SplitInstall
 {
     internal static Action? Refused;
 
-    // The confirmation that arrived while Studio was in the background, where Android does not let an app open a screen.
-    private static Intent? _waiting;
+    // The confirmations that arrived while Studio was in the background, where Android does not let an app open a screen.
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<Intent> Waiting = new();
 
     internal static void Ask(Context context, Intent confirm)
     {
         if (Mobile.Device.Background)
         {
-            _waiting = confirm;
+            Waiting.Enqueue(confirm);
             return;
         }
 
@@ -25,8 +25,7 @@ internal static class SplitInstall
 
     internal static void AskWaiting(Activity activity)
     {
-        if (Interlocked.Exchange(ref _waiting, null) is not { } confirm) return;
-        activity.StartActivity(confirm);
+        while (Waiting.TryDequeue(out var confirm)) activity.StartActivity(confirm);
     }
 
     public static async Task<bool> StartAsync(Activity activity, IReadOnlyList<string> apks, Action refused)

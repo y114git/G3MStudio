@@ -57,15 +57,24 @@ public static partial class ApkPackage
     private static bool IsGameData(string entry) => entry.StartsWith("assets/", StringComparison.Ordinal) && entry.LastIndexOf('/') == "assets".Length
         && (entry.EndsWith(".droid", StringComparison.OrdinalIgnoreCase) || entry == "assets/data.win");
 
-    /// <summary>The package name an AndroidManifest.xml declares, and the name of its split when it is one.</summary>
-    public static (string? Package, string? Split) ManifestNames(Stream manifest)
+    // Far above any real manifest: the reader holds it whole in memory.
+    private const int MaxManifest = 16 * 1024 * 1024;
+
+    /// <summary>The package name an AndroidManifest.xml declares, the name of its split when it is one, and its version code.</summary>
+    public static (string? Package, string? Split, int? Code) ManifestNames(Stream manifest)
     {
         using var buffer = new MemoryStream(); // the reader seeks
-        manifest.CopyTo(buffer);
+        var chunk = new byte[81920];
+        for (int read; (read = manifest.Read(chunk)) > 0;)
+        {
+            if (buffer.Length + read > MaxManifest) throw new InvalidDataException(Localizer.Current["apkText.directoryDamaged"]);
+            buffer.Write(chunk, 0, read);
+        }
+
         buffer.Position = 0;
         var root = AxmlLoader.LoadDocument(buffer);
         string? Value(string name) => root.Attributes.FirstOrDefault(a => a.Name == name && a.Namespace is null)?.Value as string;
-        return (Value("package"), Value("split"));
+        return (Value("package"), Value("split"), root.Attributes.FirstOrDefault(a => a.Name == "versionCode" && a.Namespace == AndroidNamespace)?.Value as int?);
     }
 
     /// <summary>The GameMaker data file of an unpacked folder: assets/game.droid in an Android build.</summary>
@@ -74,16 +83,19 @@ public static partial class ApkPackage
         var assets = Path.Combine(folder, "assets");
         if (!Directory.Exists(assets)) return null;
         var main = Path.Combine(assets, "game.droid");
-        return File.Exists(main) ? main : Directory.EnumerateFiles(assets, "*.droid").Concat(Directory.EnumerateFiles(assets, "data.win")).FirstOrDefault();
+        return File.Exists(main) ? main : Directory.EnumerateFiles(assets).Where(file => IsGameData("assets/" + Path.GetFileName(file)))
+            .OrderByDescending(file => file.EndsWith(".droid", StringComparison.OrdinalIgnoreCase)).ThenBy(file => file, StringComparer.Ordinal).FirstOrDefault();
     }
 
     /// <summary>Unpacks the package, or keeps the folder of an earlier unpack of it so its edits stay.</summary>
     public static string Unpack(string apk, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
         apk = Path.GetFullPath(apk);
-        var folder = OwnFolderFor(apk);
-        if (Read(folder) is null && (Read(FolderFor(apk)) is not { } plain || plain.Apk.Equals(apk, PathCase))) folder = FolderFor(apk);
-        if (Read(folder) is { } earlier)
+        // Only a marker that names this package makes a folder its own: the other folder name of game.apk is the plain one of game.apk.xapk.
+        bool Ours(string candidate) => Read(candidate)?.Apk.Equals(apk, PathCase) == true;
+        var folder = Ours(OwnFolderFor(apk)) ? OwnFolderFor(apk) : FolderFor(apk);
+        if (!Ours(folder) && Read(folder) is not null) folder = OwnFolderFor(apk);
+        if (Ours(folder) && Read(folder) is { } earlier)
         {
             CheckContents(earlier, folder);
             return folder;

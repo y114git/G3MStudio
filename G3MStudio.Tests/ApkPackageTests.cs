@@ -58,11 +58,12 @@ public sealed class ApkPackageTests
         WritePackage(package, ("splits/base-master.apk", null), ("splits/base-arm64.apk", "config.arm64_v8a"), ("standalones/universal.apk", null));
         await using (var zip = await ZipFile.OpenAsync(package, ZipArchiveMode.Update, TestContext.Current.CancellationToken)) zip.CreateEntry("main.1.obb");
 
-        var (apks, obb) = ApkPackage.ExtractParts(package, Directory.CreateDirectory(dir.File("parts")).FullName);
+        var (apks, obb, unsure) = ApkPackage.ExtractParts(package, Directory.CreateDirectory(dir.File("parts")).FullName);
 
         Assert.Equal(2, apks.Count);
         Assert.All(apks, apk => Assert.True(File.Exists(apk)));
         Assert.True(obb);
+        Assert.False(unsure);
     }
 
     [Fact]
@@ -93,15 +94,45 @@ public sealed class ApkPackageTests
         Assert.Equal("splits/base-master.apk", await File.ReadAllTextAsync(ApkPackage.DataFile(folder)!, TestContext.Current.CancellationToken));
     }
 
+    [Theory]
+    [InlineData("com.game", 8)]
+    [InlineData("com.other", 7)]
+    [InlineData(null, 7)]
+    public void PartsOfAnotherAppOrVersionAreRefusedAndLeaveNothing(string? package, int code)
+    {
+        using var dir = new TempDir();
+        WritePackage(dir.File("game.apks"), ("base.apk", null, "com.game", 7), ("config.apk", "config.arm64_v8a", package, code));
+        var parts = Directory.CreateDirectory(dir.File("parts")).FullName;
+
+        Assert.Throws<InvalidDataException>(() => ApkPackage.ExtractParts(dir.File("game.apks"), parts));
+        Assert.Empty(Directory.GetFiles(parts));
+    }
+
+    [Fact]
+    public void APartWithoutAVersionCodeInstallsWithAWarningAndALoneStandaloneIsItsOwnPart()
+    {
+        using var dir = new TempDir();
+        WritePackage(dir.File("game.apks"), ("base.apk", null, "com.game", 7), ("config.apk", "config.arm64_v8a", "com.game", null));
+        WritePackage(dir.File("alone.apks"), ("standalones/universal.apk", null));
+        var parts = Directory.CreateDirectory(dir.File("parts")).FullName;
+
+        Assert.True(ApkPackage.ExtractParts(dir.File("game.apks"), parts).Unsure);
+        Assert.Single(ApkPackage.ExtractParts(dir.File("alone.apks"), parts).Apks);
+    }
+
     // A split package whose parts carry a manifest of com.game with the given split names.
-    private static void WritePackage(string package, params (string Name, string? Split)[] parts)
+    private static void WritePackage(string package, params (string Name, string? Split)[] parts) =>
+        WritePackage(package, [.. parts.Select(part => (part.Name, part.Split, (string?)"com.game", (int?)null))]);
+
+    private static void WritePackage(string package, params (string Name, string? Split, string? Package, int? Code)[] parts)
     {
         using var zip = ZipFile.Open(package, ZipArchiveMode.Create);
-        foreach (var (name, split) in parts)
+        foreach (var (name, split, app, code) in parts)
         {
             var manifest = new QuestPatcher.Axml.AxmlElement("manifest");
-            manifest.Attributes.Add(new QuestPatcher.Axml.AxmlAttribute("package", null, null, "com.game"));
+            if (app is not null) manifest.Attributes.Add(new QuestPatcher.Axml.AxmlAttribute("package", null, null, app));
             if (split is not null) manifest.Attributes.Add(new QuestPatcher.Axml.AxmlAttribute("split", null, null, split));
+            if (code is { } number) manifest.Attributes.Add(new QuestPatcher.Axml.AxmlAttribute("versionCode", new Uri("http://schemas.android.com/apk/res/android"), 0x0101021b, number));
             using var xml = new MemoryStream();
             QuestPatcher.Axml.AxmlSaver.SaveDocument(xml, manifest);
             using var part = new MemoryStream();
@@ -521,7 +552,8 @@ public sealed class ApkPackageTests
             zip.GetEntry("com.game.apk")!.Delete();
             await zip.CreateEntryFromFileAsync(part, "com.game.apk", token);
             Add(zip, "Android/obb/com.game/main.3.com.game.obb", "expansion", CompressionLevel.NoCompression);
-            Add(zip, "manifest.json", """{"package_name":"com.game","version_code":"3","version_name":"1.0","name":"Game","expansions":[{"file":"Android/obb/com.game/main.3.com.game.obb","install_path":"Android/obb/com.game/main.3.com.game.obb"}]}""", CompressionLevel.Optimal);
+            Add(zip, "manifest.json", """{"package_name":"com.game","version_code":"3","version_name":"1.0","name":"Game","expansions":[{"file":"Android/obb/com.game/main.3.com.game.obb","install_path":"Android/obb/com.game/main.3.com.game.obb"},{"file":"main.3.com.game.obb","install_path":"Android/obb/com.game"}]}""", CompressionLevel.Optimal);
+            Add(zip, "notmain.3.com.game.obb", "other", CompressionLevel.NoCompression);
         }
 
         var folder = ApkPackage.Unpack(package, cancellationToken: token);
@@ -530,7 +562,8 @@ public sealed class ApkPackageTests
         await using var built = await ZipFile.OpenReadAsync(output, token);
         Assert.Contains("Android/obb/org.other/main.7.org.other.obb", built.Entries.Select(e => e.FullName));
         Assert.Equal("expansion", Read(built, "Android/obb/org.other/main.7.org.other.obb"));
-        Assert.Equal("""{"package_name":"org.other","version_code":"7","version_name":"2.0","name":"Game","expansions":[{"file":"Android/obb/org.other/main.7.org.other.obb","install_path":"Android/obb/org.other/main.7.org.other.obb"}]}""", Read(built, "manifest.json"));
+        Assert.Equal("""{"package_name":"org.other","version_code":"7","version_name":"2.0","name":"Game","expansions":[{"file":"Android/obb/org.other/main.7.org.other.obb","install_path":"Android/obb/org.other/main.7.org.other.obb"},{"file":"main.7.org.other.obb","install_path":"Android/obb/org.other"}]}""", Read(built, "manifest.json"));
+        Assert.Equal("other", Read(built, "notmain.3.com.game.obb"));
     }
 
 
@@ -569,5 +602,20 @@ public sealed class ApkPackageTests
         Assert.NotEqual(first, second);
         Assert.Equal(second, ApkPackage.Unpack(split, cancellationToken: token));
         Assert.Equal(second, ApkPackage.FolderOf(ApkPackage.DataFile(second)!));
+    }
+
+    [Fact]
+    public async Task APackageNeverTakesTheFolderAnotherOneUnpackedInto()
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        await using (var zip = await ZipFile.OpenAsync(dir.File("game.apk"), ZipArchiveMode.Create, token)) Add(zip, "assets/game.droid", "plain", CompressionLevel.NoCompression);
+        var named = dir.File("game.apk.xapk"); // its plain folder is the second folder name of game.apk
+        await using (var zip = await ZipFile.OpenAsync(named, ZipArchiveMode.Create, token)) await zip.CreateEntryFromFileAsync(dir.File("game.apk"), "base.apk", token);
+        var other = ApkPackage.Unpack(named, cancellationToken: token);
+
+        var folder = ApkPackage.Unpack(dir.File("game.apk"), cancellationToken: token);
+
+        Assert.NotEqual(other, folder);
     }
 }

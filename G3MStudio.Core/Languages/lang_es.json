@@ -5167,7 +5167,7 @@
     "passwordLabel": "Contraseña de {name} (déjala vacía si no tiene):",
     "differentKey": "La firma es distinta o no se pudo comprobar. Con otra firma tendrás que desinstalar la aplicación original y perderás sus datos. Añade un sufijo como .mod para conservar ambas.",
     "install": "¿Instalar ahora la aplicación modificada?",
-    "installFailed": "No se pudo abrir el instalador.", "partsUnclear": "Este paquete no permite saber qué partes corresponden a este dispositivo, así que no se instaló.", "installRefused": "La aplicación no se instaló. Si la copia instalada tiene otra firma, desinstálala antes; se borrarán sus datos.", "obbSkipped": "El paquete incluye archivos de expansión (.obb) que no se instalan. Cópialos tú si el juego los pide.",
+    "installFailed": "No se pudo abrir el instalador.", "partsUnclear": "Este paquete no permite saber qué partes corresponden a este dispositivo, así que no se instaló.", "partsUnsure": "Algunas partes de este paquete no indican código de versión, así que el dispositivo puede rechazar la instalación.", "installRefused": "La aplicación no se instaló. Si la copia instalada tiene otra firma, desinstálala antes; se borrarán sus datos.", "obbSkipped": "El paquete incluye archivos de expansión (.obb) que no se instalan. Cópialos tú si el juego los pide.",
     "notBuilt": "El archivo de datos se guardó, pero el paquete no se compiló. Guarda otra vez para compilarlo.",
     "newPasswordLabel": "Contraseña de la clave nueva {name}:",
     "files": "Archivos del APK",

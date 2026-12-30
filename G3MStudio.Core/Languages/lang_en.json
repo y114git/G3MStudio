@@ -5167,7 +5167,7 @@
     "passwordLabel": "Password of {name} (leave empty if it has none):",
     "differentKey": "The signing key differs or could not be checked. With a different key, you must uninstall the original first and lose its data. Add a suffix such as .mod to keep both apps.",
     "install": "Install the rebuilt app now?",
-    "installFailed": "Could not open the installer.", "partsUnclear": "This package does not say which of its parts belong together on this device, so it was not installed.", "installRefused": "The app was not installed. If an installed copy has another signature, uninstall it first; that deletes its data.", "obbSkipped": "The package holds expansion files (.obb), which are not installed. Copy them yourself if the game asks for them.",
+    "installFailed": "Could not open the installer.", "partsUnclear": "This package does not say which of its parts belong together on this device, so it was not installed.", "partsUnsure": "Some parts of this package give no version code, so the device may refuse to install it.", "installRefused": "The app was not installed. If an installed copy has another signature, uninstall it first; that deletes its data.", "obbSkipped": "The package holds expansion files (.obb), which are not installed. Copy them yourself if the game asks for them.",
     "notBuilt": "The data file is saved, but the package was not built. Save again to build it.",
     "newPasswordLabel": "Password for the new key {name}:",
     "files": "APK files",
