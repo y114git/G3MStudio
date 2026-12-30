@@ -101,6 +101,13 @@ public sealed partial class CodeEditorTab : DockPanel
             e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _revert.Click += (_, _) => Revert();
+        // The editor asks for the keyboard only as it gains focus: a tap after the keyboard was hidden takes the focus again.
+        Editor.TextArea.AddHandler(InputElement.TappedEvent, (_, e) =>
+        {
+            if (e.Pointer.Type != PointerType.Touch || !Editor.TextArea.IsFocused || TopLevel.GetTopLevel(this) is not { InputPane.State: Avalonia.Controls.Platform.InputPaneState.Closed, FocusManager: { } focus }) return;
+            focus.Focus(null);
+            Editor.TextArea.Focus();
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         var mode = new TextBlock { Name = "TypingMode", Text = Loc.Current["editor.typingInsert"], Classes = { "muted" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, IsVisible = !Core.Commands.AppCommands.Mobile };
         Editor.TextArea.PropertyChanged += (_, e) =>
         {
@@ -109,7 +116,8 @@ public sealed partial class CodeEditorTab : DockPanel
             mode.IsVisible = e.NewValue is true || !Core.Commands.AppCommands.Mobile; // the usual mode costs a phone a second toolbar row
         };
         // The buttons and the message wrap onto more lines in a narrow tab or a long language; only the typing mode keeps its place at the end.
-        var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { _apply, _revert, _assembly, _outlineButton, _message, _copyDetails } };
+        var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { _apply, _revert, _assembly, _outlineButton } };
+        if (!Core.Commands.AppCommands.Mobile) buttons.Children.AddRange([_message, _copyDetails]);
         Control row = buttons;
         if (Core.Commands.AppCommands.Mobile)
         {
@@ -124,8 +132,18 @@ public sealed partial class CodeEditorTab : DockPanel
             row = slide;
         }
 
-        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Classes = { "toolbar" }, Children = { row, mode } };
+        var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 8, Classes = { "toolbar" }, Children = { row, mode } };
         Grid.SetColumn(mode, 1);
+        if (Core.Commands.AppCommands.Mobile)
+        {
+            // Beside the buttons of a phone the message would get a sliver: it has its own line, two at most (Copy details holds the whole text).
+            _message.MaxLines = 2;
+            _message.Margin = new Thickness(0, 4, 0, 0);
+            Grid.SetRow(_message, 1);
+            Grid.SetRow(_copyDetails, 1);
+            Grid.SetColumn(_copyDetails, 1);
+            bar.Children.AddRange([_message, _copyDetails]);
+        }
         _copyDetails.Click += (_, _) => CopyDetails();
         SetDock(bar, Avalonia.Controls.Dock.Top);
         Children.Add(bar);
@@ -144,7 +162,9 @@ public sealed partial class CodeEditorTab : DockPanel
         };
         _retokenize.Tick += (_, _) => Retokenize();
         WireLifetime(workspace, mode);
-        Ready = LoadAsync();
+        // A kept assembly text opens in its own view, or the edit looks lost.
+        if (HasDraft(CodeMode.Assembly) && !HasDraft(CodeMode.Decompiled)) ShowAssembly = true;
+        else Ready = LoadAsync();
     }
 
     // A tab follows the model, the language and the shortcuts only while it is shown.
@@ -480,6 +500,7 @@ public sealed partial class CodeEditorTab : DockPanel
     private void Show(string text, bool error)
     {
         _message.Text = text;
+        _message.IsVisible = text.Length > 0;
         ToolTip.SetTip(_message, text.Length > 0 ? text : null);
         _copyDetails.IsVisible = error && text.Length > 0;
         _message.Foreground = error ? (IBrush?)Application.Current?.FindResource("Danger") : (IBrush?)Application.Current?.FindResource("Text.Muted");

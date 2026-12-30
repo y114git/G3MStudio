@@ -81,7 +81,7 @@ internal static partial class ProjectDialogs
         StackPanel Row(TextBlock caption, Control combo, Control seconds) => new()
         {
             Spacing = 4,
-            Children = { caption, new WrapPanel { ItemSpacing = 8, Children = { combo.LabeledBy(caption), seconds, new TextBlock { Text = Loc.Current["project.settings.seconds"], VerticalAlignment = VerticalAlignment.Center } } } },
+            Children = { caption, new WrapPanel { ItemSpacing = 8, Children = { combo.LabeledBy(caption), new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { seconds, new TextBlock { Text = Loc.Current["project.settings.seconds"], VerticalAlignment = VerticalAlignment.Center } } } } } },
         };
         Frame(window, new StackPanel
         {

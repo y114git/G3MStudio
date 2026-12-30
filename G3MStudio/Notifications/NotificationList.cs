@@ -27,7 +27,7 @@ public sealed class NotificationList : Border
         _center = center;
         Focusable = true;
         Width = Math.Min(420, Core.Settings.UiSizing.ScreenFit);
-        MaxHeight = 440;
+        MaxHeight = Math.Min(440, Core.Settings.UiSizing.ScreenFit); // taller than a phone, the flyout would scroll around the list as well
         Padding = new Thickness(8);
         _all.Click += (_, _) => _center.Clear();
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8), Children = { _all, _title } };

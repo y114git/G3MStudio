@@ -98,8 +98,15 @@ public sealed class RenameWindow : Window
         _nickname.KeyDown += OnEnter;
         Opened += (_, _) =>
         {
-            _name.Focus();
-            _name.SelectAll();
+            void Select()
+            {
+                _name.Focus();
+                _name.SelectAll();
+            }
+
+            Select();
+            // On a phone the closing menu takes the focus back, which drops the selection, and the shell returns it without one.
+            Avalonia.Threading.Dispatcher.UIThread.Post(Select, Avalonia.Threading.DispatcherPriority.Background);
         };
         var fields = new StackPanel
         {

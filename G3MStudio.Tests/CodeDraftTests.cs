@@ -1,6 +1,7 @@
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using G3MStudio.Core.Commands;
+using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
 
 namespace G3MStudio.Tests;
@@ -38,6 +39,22 @@ public sealed class CodeDraftTests
                 await again.Ready;
                 Assert.Equal(applied, again.Text);
                 Assert.Empty(Directory.GetFiles(drafts));
+
+                // Kept assembly text opens in the assembly view. A tab with pending text does not switch views, so this one drops its own first.
+                tab.Revert();
+                await tab.Ready;
+                tab.ShowAssembly = true;
+                await tab.Ready;
+                tab.Editor.Text = "junk";
+                window.KeepDrafts();
+                var assembly = new CodeEditorTab(window.Workspaces.Current!, "gml_Script_probe", drafts: drafts);
+                await assembly.Ready;
+                Assert.Equal(CodeMode.Assembly, assembly.Mode);
+                Assert.Equal("junk", assembly.Text);
+                assembly.Revert();
+                tab.Revert();
+                tab.ShowAssembly = false;
+                await tab.Ready;
 
                 tab.Editor.Text = "global.total = 2;\n";
                 window.KeepDrafts();

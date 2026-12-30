@@ -82,6 +82,9 @@ public sealed partial class MainWindow
         // A cloud document holds one file: the others of an archive stay in the working folder.
         var behind = archive is not null && PickedCopies.IsCopy(target) ? await Task.Run(archive.Companions) : [];
         var saved = await SaveOrSyncAsync(workspace, async () => await workspace.SaveCopyAsync(Pipeline, target), Path.GetFileName(target));
+#if MOBILE
+        if (saved) Mobile.Device.Index(target); // the picker made the new file empty and would go on showing 0 B
+#endif
         if (saved && behind.Count > 0) Notify(NotificationLevel.Warning, Loc.Current.Format("save.cloudSingle", ("files", string.Join(", ", behind))));
         // Onto the open file itself this was a normal save: nothing moves.
         if (!saved || !move || PathRules.Same(workspace.Path, Path.GetFullPath(target))) return saved;

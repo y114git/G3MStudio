@@ -26,6 +26,7 @@ internal static class AndroidDevice
         // Without all-files access a path cannot be opened: the pick then goes through a copy in the cache.
         Mobile.Device.LocalPath = uri => uri.IsFile || HasFileAccess() ? LocalPath(uri) : null;
         Mobile.Device.HasFileAccess = HasFileAccess;
+        Mobile.Device.Index = path => global::Android.Media.MediaScannerConnection.ScanFile(Application.Context, [path], null, null);
         Mobile.Device.RequestFileAccess = () =>
         {
             if (Shown.Current is { } shown) RequestFileAccess(shown);

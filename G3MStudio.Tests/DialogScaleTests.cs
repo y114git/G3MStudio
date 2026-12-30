@@ -9,6 +9,33 @@ namespace G3MStudio.Tests;
 public sealed class DialogScaleTests
 {
     [Fact]
+    public async Task TheNameStaysSelectedWhenSomethingTakesTheSelectionAsTheDialogOpens()
+    {
+        using var dir = new TempDir();
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                var dialog = new RenameWindow("spr_a", _ => null);
+                TextBox Field() => dialog.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "NewName");
+                // As a phone's closing menu does: it takes the focus, which drops the selection, after the dialog made it.
+                dialog.Opened += (_, _) => Field().SelectionStart = Field().SelectionEnd = 0;
+                _ = dialog.AskAsync(window);
+                for (var i = 0; i < 5; i++)
+                {
+                    Dispatcher.UIThread.RunJobs();
+                    await Task.Delay(10);
+                }
+
+                Assert.Equal("spr_a", Field().SelectedText);
+                dialog.Close();
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task TheEntranceAnimationOfADialogLeavesItsInterfaceScaleInPlace()
     {
         using var dir = new TempDir();

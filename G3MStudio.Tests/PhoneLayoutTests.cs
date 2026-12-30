@@ -169,6 +169,20 @@ public sealed class PhoneLayoutTests
     }, width, height);
 
     [Fact]
+    public Task AnOpenBottomPanelLeavesTheEditorRoom() => OnAPhone(async window =>
+    {
+        window.Docking.OpenTab("code", ResourceTypes.KeyOf("code", window.Workspaces.Current!.Data.Code[0].Name.Content!), false);
+        if (window.Docking.IsFolded("bottom")) window.Docking.ToggleDock("bottom");
+        var bottom = window.Docking.Find<Dock.Model.Core.IDock>("BottomDock");
+        Assert.NotNull(bottom);
+        bottom.Proportion = 0.95; // a share saved on a tablet
+        await Settle(window);
+        Assert.False(window.Docking.IsFolded("bottom"));
+        var editor = window.GetVisualDescendants().OfType<G3MStudio.Editor.CodeEditorTab>().Single();
+        Assert.True(editor.Bounds.Height >= 60, $"{editor.Bounds}");
+    }, 800, 360);
+
+    [Fact]
     public Task TheCodeButtonsKeepToOneRowWhileTheTabIsLow() => OnAPhone(async window =>
     {
         window.Docking.OpenTab("code", ResourceTypes.KeyOf("code", window.Workspaces.Current!.Data.Code[0].Name.Content!), false);

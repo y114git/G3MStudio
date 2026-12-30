@@ -165,7 +165,8 @@ public sealed partial class StudioDock
     {
         var open = dock.Proportion > FoldedShare;
         dock.MinWidth = dock.Alignment is Alignment.Left or Alignment.Right && open ? MinPanelWidth : 0;
-        dock.MinHeight = dock.Alignment is Alignment.Bottom && open ? MinBottomHeight : 0;
+        // A phone on its side has no room for the editors and the desktop minimum: both keep less, and neither is squeezed away.
+        dock.MinHeight = dock.Alignment is Alignment.Bottom && open ? Core.Commands.AppCommands.Mobile ? 100 : MinBottomHeight : 0;
     }
 
     // On phones and tablets a splitter beside a folded dock would waste a border column or row beside the editor.

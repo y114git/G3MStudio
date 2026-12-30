@@ -13,6 +13,8 @@ public sealed partial class CodeEditorTab
     private string? DraftFile(CodeMode mode) => _drafts is null ? null
         : Path.Combine(_drafts, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Entry)))[..16] + (mode == CodeMode.Assembly ? ".asm" : ".gml"));
 
+    private bool HasDraft(CodeMode mode) => DraftFile(mode) is { } file && File.Exists(file);
+
     /// <summary>Writes the text that is not applied yet, also text that does not compile.</summary>
     internal void KeepDraft()
     {

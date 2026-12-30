@@ -537,7 +537,10 @@ public sealed partial class StudioDock
                     Show(document, tab);
                     Mark(document, tab);
                     break;
-                case DocumentDock group: group.EmptyContent = _panel("EmptyEditors"); break;
+                case DocumentDock group:
+                    group.EmptyContent = _panel("EmptyEditors");
+                    if (group.Id == "Editors") group.MinHeight = Core.Commands.AppCommands.Mobile ? 120 : 0;
+                    break;
             }
         }
     }

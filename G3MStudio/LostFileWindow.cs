@@ -37,16 +37,18 @@ public sealed class LostFileWindow : Window
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var name = System.IO.Path.GetFileName(request.Path);
+        // The app's own copy of a picked file has no path the user knows: its name says which file it is.
+        static string Shown(string path) => PickedCopies.InCache(path) ? System.IO.Path.GetFileName(path) : path;
         var message = request.Reason switch
         {
-            LostReason.Missing => Loc.Current.Format("lostFile.missing", ("name", name), ("path", request.Path)),
-            LostReason.Unreadable => Loc.Current.Format("lostFile.unreadable", ("name", name), ("path", request.Path), ("reason", request.Detail)),
+            LostReason.Missing => Loc.Current.Format("lostFile.missing", ("name", name), ("path", Shown(request.Path))),
+            LostReason.Unreadable => Loc.Current.Format("lostFile.unreadable", ("name", name), ("path", Shown(request.Path)), ("reason", request.Detail)),
             _ => Loc.Current.Format("lostFile.changed", ("name", name)),
         };
         var keep = new CheckBox { Name = "LostKeepLayout", IsChecked = request.KeepByDefault }.Tr(ContentControl.ContentProperty, "lostFile.keep");
         keep.IsVisible = false;
         var open = DialogFrame.Action(this, Loc.Current["lostFile.open"], "LostOpen", () => Done(LostChoiceKind.Open), DialogRole.Primary);
-        _list.ItemsSource = request.Entries.Select(e => $"{e.Path}  ({Loc.Current[e.SameHash ? "lostFile.sameHash" : "lostFile.sameName"]})").ToList();
+        _list.ItemsSource = request.Entries.Select(e => $"{Shown(e.Path)}  ({Loc.Current[e.SameHash ? "lostFile.sameHash" : "lostFile.sameName"]})").ToList();
         void Update()
         {
             var at = _list.SelectedIndex;
