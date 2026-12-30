@@ -41,7 +41,7 @@ internal static class AndroidDevice
                 OrientationPolicy.Auto => ScreenOrientation.FullUser, // follows the system rotation lock
                 _ => ScreenOrientation.SensorLandscape,
             };
-            if (shown.RequestedOrientation != wanted) shown.RequestedOrientation = wanted; // asking again while the window opens can leave it hidden
+            if (shown.RequestedOrientation != wanted) shown.RequestedOrientation = wanted;
         };
         AudioCaptureDevices.Source = new AndroidCaptureSource(() => Shown.Current);
         MainWindow.UrlOpener = target => Shown.Current is { } shown && OpenWeb(shown, target);
