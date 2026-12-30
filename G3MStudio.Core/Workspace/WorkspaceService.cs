@@ -64,7 +64,7 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
             try
             {
                 if (released is not null) await released.WaitAsync(cancellationToken);
-                Journal.EnsureFree(UserData, full);
+                await Journal.EnsureFreeAsync(UserData, full, cancellationToken);
             }
             catch
             {
@@ -82,7 +82,11 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         {
             if (reopen)
             {
-                try { await released.WaitAsync(cancellationToken); }
+                try
+                {
+                    await released.WaitAsync(cancellationToken);
+                    await Journal.EnsureFreeAsync(UserData, full, cancellationToken);
+                }
                 catch
                 {
                     data.Dispose();

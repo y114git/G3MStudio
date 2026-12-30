@@ -293,6 +293,21 @@ public sealed class DataSafetyTests
     }
 
     [Fact]
+    public async Task AJournalHeldForAMomentIsNotAnotherWindow()
+    {
+        using var dir = new TempDir();
+        var userData = new UserData(dir.File("user"));
+        var (first, _) = Journal.Open(userData, Identity);
+
+        var asked = Journal.EnsureFreeAsync(userData, Identity.Path, TestContext.Current.CancellationToken);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.False(asked.IsCompleted);
+        first.Dispose();
+
+        await asked;
+    }
+
+    [Fact]
     public async Task AFailedWriteBackKeepsTheEditsAndLetsTheNextSaveRetry()
     {
         using var dir = new TempDir();
