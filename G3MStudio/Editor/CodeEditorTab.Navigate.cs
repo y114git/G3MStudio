@@ -169,7 +169,7 @@ public sealed partial class CodeEditorTab
             case NavKind.Code: DefinitionRequested?.Invoke(target.Key, target.Name); break;
             case NavKind.Choice:
                 Editor.CaretOffset = offset; // the menu opens under the number, for a click and for F12 alike
-                new ContextMenu { ItemsSource = NumberResourceItems(target.Offset), Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft, PlacementRect = CaretRect() }.Open(Editor.TextArea);
+                new ContextMenu { ItemsSource = NumberResourceItems(target.Offset), Placement = Avalonia.Controls.PlacementMode.BottomEdgeAlignedLeft, PlacementRect = CaretRect() }.Open(Editor.TextArea.TextView);
                 break;
             default: HelpRequested?.Invoke(target.Name); break;
         }
