@@ -25,7 +25,7 @@ public sealed partial class MainWindow
         });
         if (files is not [{ } file, ..] || file.TryGetLocalPath() is not { } path) return;
         // Picking a plain file again comes back to the copy whose changes it has not got; an archive finds its working folder by itself.
-        if (!ArchivePaths.IsArchive(path) || ApkPackage.IsApk(path)) path = PickedCopies.PendingCopyOf(path) ?? path;
+        if (!ArchivePaths.IsArchive(path) || ApkPackage.IsApk(path)) path = await PickedCopies.PendingCopyOfAsync(path, Workspaces.UserData) ?? path;
         await OpenAsync(path);
     }
 

@@ -12,6 +12,8 @@ public abstract class IncludedBytesCommand(string dataFile, string relative, byt
 {
     private byte[]? _before;
 
+    internal void Recover(string before) => _before = Convert.FromBase64String(before);
+
     public override string Editor => "included";
 
     /// <summary>The journal name of the content (picture, text, audio).</summary>
@@ -26,8 +28,16 @@ public abstract class IncludedBytesCommand(string dataFile, string relative, byt
 
     protected abstract string RiskBody { get; }
 
-    public override IReadOnlyDictionary<string, string> Args => new Dictionary<string, string> { ["dataFile"] = dataFile, ["path"] = relative, [ArgName] = Convert.ToBase64String(given) }
-        .Concat(force ? [new KeyValuePair<string, string>("force", "1")] : []).ToDictionary();
+    public override IReadOnlyDictionary<string, string> Args
+    {
+        get
+        {
+            var args = new Dictionary<string, string> { ["dataFile"] = dataFile, ["path"] = relative, [ArgName] = Convert.ToBase64String(given) };
+            if (force) args["force"] = "1";
+            if (_before is not null) args["before"] = Convert.ToBase64String(_before);
+            return args;
+        }
+    }
 
     public override void Apply(GameMakerData data)
     {
@@ -139,6 +149,8 @@ public sealed class ReplaceEmbeddedAudioCommand(string name, byte[] audio) : Edi
     private List<(GameMakerSound Sound, float Length)> _lengths = [];
 
     public override string Kind => Name;
+
+    internal void Recover(string before) => _before = Convert.FromBase64String(before);
 
     public override string Editor => "embeddedAudio";
 

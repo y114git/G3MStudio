@@ -106,9 +106,40 @@ public sealed class PickedCopyTests : IDisposable
         var first = await PickAsync(document, New);
         var second = await PickAsync(document);
 
-        Assert.Equal(first, PickedCopies.PendingCopyOf(second));
+        Assert.Equal(first, await PickedCopies.PendingCopyOfAsync(second, new UserData(_dir.File("home"))));
         await File.WriteAllTextAsync(Path.GetDirectoryName(second) + ".json", "{", TestContext.Current.CancellationToken);
         Assert.Equal("app.pickLinkLost", await PickedCopies.WriteBackAsync(second)); // a record that cannot be read never counts as written
+    }
+
+    [Fact]
+    public async Task AJournalAloneKeepsTheCopyAndPickingAgainRestoresWriteAccess()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var home = new UserData(_dir.File("home"));
+        var service = new WorkspaceService(home, RecentFiles.Load(home));
+        var document = new Document(await File.ReadAllBytesAsync(TestData.WriteSample(_dir, objects: 1), token));
+        var copy = await PickAsync(document);
+        var first = await service.OpenAsync(copy, cancellationToken: token);
+        first.Edit(new RenameResourceCommand("objects", "obj_0", "obj_back"));
+        service.Close();
+        await first.Released;
+        PickedCopies.Forget();
+        var record = Path.GetDirectoryName(copy) + ".json";
+        var json = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(record, token))!;
+        var week = DateTime.UtcNow.AddDays(-7);
+        json["Settled"] = week;
+        await File.WriteAllTextAsync(record, json.ToJsonString(), token);
+        File.SetLastWriteTimeUtc(copy, week.AddHours(-1));
+        await PickedCopies.CleanAsync(home);
+        Assert.True(File.Exists(copy));
+        var fresh = await PickAsync(document);
+        Assert.Equal(copy, await PickedCopies.PendingCopyOfAsync(fresh, home));
+        PickedCopies.Trim(copy);
+        var again = await service.OpenAsync(copy, cancellationToken: token);
+        Assert.Equal("obj_back", again.Data.GameObjects[0].Name.Content);
+        Assert.True((await again.SaveAsync(new SavePipeline(home) { WriteBack = PickedCopies.WriteBackAsync }, cancellationToken: token)).Saved);
+        Assert.Equal(await File.ReadAllBytesAsync(copy, token), document.Content);
+        service.Close();
     }
 
     [Fact]
@@ -269,7 +300,7 @@ public sealed class PickedCopyTests : IDisposable
             File.SetLastWriteTimeUtc(copy, copy == unsent ? week.AddHours(1) : week.AddHours(-1));
         }
 
-        await PickedCopies.CleanAsync(open, null);
+        await PickedCopies.CleanAsync(new UserData(_dir.File("home")), open, null);
 
         Assert.False(File.Exists(delivered));
         Assert.True(File.Exists(unsent));

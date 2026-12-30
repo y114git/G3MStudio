@@ -290,7 +290,7 @@ public sealed class ArchiveDocumentTests
         public UserData UserData { get; }
         public Func<string, Task<string?>>? WriteBack { get; set; }
         private ArchiveEntry Entry => new(Path.Join(Zip, "data.win"), Zip, () => Task.FromResult<string?>(null), WriteBack: path => WriteBack?.Invoke(path) ?? Task.FromResult<string?>(null));
-        public string Folder => UserData.Combine("archives", UserData.KeyFor(Path.Join(Zip, "data.win")));
+        public string Folder => ArchiveDocument.HomeOf(UserData, Entry);
 
         public ArchiveDocument Open()
         {
@@ -385,6 +385,58 @@ public sealed class ArchiveDocumentTests
         File.SetLastWriteTimeUtc(packed.Zip, DateTime.UtcNow.AddMinutes(-2));
         await Assert.ThrowsAsync<IOException>(document.PrepareAsync);
         Assert.False(document.Pending());
+    }
+
+    [Fact]
+    public async Task AReplaceAfterATextEditSurvivesJournalReplay()
+    {
+        using var dir = new TempDir();
+        var source = TestData.WriteSample(dir, objects: 1);
+        var zip = dir.File("game.zip");
+        await using (var files = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, TestContext.Current.CancellationToken))
+        {
+            await files.CreateEntryFromFileAsync(source, "data.win", TestContext.Current.CancellationToken);
+            files.CreateEntry("lang.json");
+        }
+
+        var home = new UserData(dir.File("home"));
+        var service = new WorkspaceService(home, RecentFiles.Load(home));
+        var entry = new ArchiveEntry(Path.Join(zip, "data.win"), zip, () => Task.FromResult<string?>(null));
+        using var inputs = new G3MLib.Packages.ArchivePaths();
+        var document = ArchiveDocument.Keep(home, entry, inputs.Input(entry.Source), ArchiveDocument.StampOfFile(zip))!;
+        var first = await service.OpenAsync(document.Local, document, null, TestContext.Current.CancellationToken);
+        var text = Path.Join(Path.GetDirectoryName(first.Path), "lang.json");
+        first.Edit(new IncludedTextCommand(first.Path, "lang.json", "B", true));
+        first.History.Undo();
+        first.History.Redo();
+        await File.WriteAllTextAsync(text, "C", TestContext.Current.CancellationToken);
+        service.Close();
+        await first.Released;
+        var back = ArchiveDocument.Keep(home, entry)!;
+        var second = await service.OpenAsync(back.Local, back, null, TestContext.Current.CancellationToken);
+        Assert.Equal("C", await File.ReadAllTextAsync(text, TestContext.Current.CancellationToken));
+        second.History.Undo();
+        Assert.Empty(await File.ReadAllTextAsync(text, TestContext.Current.CancellationToken));
+        service.Close();
+    }
+
+    [Fact]
+    public async Task AnUnreadableRecordDoesNotDiscardPendingFiles()
+    {
+        using var packed = new Packed();
+        using (var document = packed.Open()) await File.WriteAllTextAsync(document.Local, "pending", TestContext.Current.CancellationToken);
+        using (var held = new FileStream(Path.Join(packed.Folder, "archive.json"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => packed.Open().Dispose());
+        using var back = packed.Open();
+        Assert.Equal("pending", await File.ReadAllTextAsync(back.Local, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public void EntryNamesKeepTheirCaseEvenOnACaseInsensitiveDrive()
+    {
+        using var packed = new Packed();
+        string Home(string name) => ArchiveDocument.HomeOf(packed.UserData, new ArchiveEntry(Path.Join(packed.Zip, name, "data.win"), packed.Zip, () => Task.FromResult<string?>(null)));
+        Assert.NotEqual(Home("A"), Home("a"));
     }
 
     [Fact]

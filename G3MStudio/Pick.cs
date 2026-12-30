@@ -38,8 +38,17 @@ internal static class Pick
         var window = _window?.TryGetTarget(out var target) == true ? target : null;
         var settings = window?.Workspaces.Settings.Current;
         // Copies that unsent changes or a project still name are kept too.
-        IEnumerable<string?> kept = window is null ? [] : [.. ArchiveDocument.Undelivered(window.Workspaces.UserData), .. window.Workspaces.Projects.Registry.Projects.Select(p => p.ArchiveSource)];
-        await PickedCopies.CleanAsync([window?.Workspaces.Current?.Path, window?.Workspaces.Current?.Archive?.Outer, settings?.ApkKeyPath, .. settings?.ApkGames.Values.Select(o => o.Path) ?? [], .. kept]);
+        if (window is not null)
+        {
+            try
+            {
+                await PickedCopies.CleanAsync(window.Workspaces.UserData, [window.Workspaces.Current?.Path, window.Workspaces.Current?.Archive?.Outer, settings?.ApkKeyPath, .. settings?.ApkGames.Values.Select(o => o.Path) ?? [], .. window.Workspaces.Projects.Registry.Projects.Select(p => p.ArchiveSource)]);
+            }
+            catch (Exception e) when (PickedCopies.Refused(e))
+            {
+                // An unreadable archive record can still name a pick. Leave all copies for the next cleanup.
+            }
+        }
         var local = await Task.WhenAll(files.Select(f => PickedCopies.LocalAsync(storage, f, read)));
         if (local.Any(f => f.TryGetLocalPath() is not null && !files.Contains(f))) Tell(Core.Notifications.NotificationLevel.Info, Loc.Current["app.pickCopied"]);
         return local;
@@ -81,7 +90,9 @@ internal static class Pick
     public static async Task<IStorageFile?> SaveAsync(IStorageProvider storage, FilePickerSaveOptions options)
     {
         options.SuggestedStartLocation ??= await StartAsync(storage);
+#if MOBILE
         NameOnce(options);
+#endif
         var file = await storage.SaveFilePickerAsync(options);
         if (file is not null) await FindPathsAsync([file]);
         if (file is not null) _last?.Remember(file.TryGetLocalPath());

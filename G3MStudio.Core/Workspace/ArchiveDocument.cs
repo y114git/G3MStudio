@@ -74,12 +74,12 @@ public sealed partial class ArchiveDocument : IDisposable
 
     public static string StampOfFile(string path) => FileStamp.Of(path) is { } stamp ? $"{stamp.Length}/{stamp.WriteUtc.Ticks}" : "";
 
-    private static string HomeOf(UserData userData, ArchiveEntry entry)
+    internal static string HomeOf(UserData userData, ArchiveEntry entry)
     {
-        var name = entry.Source;
-        if (entry.Document is { } document)
-            name = userData.Combine("picked", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(document))), Path.GetRelativePath(entry.Outer, entry.Source));
-        return userData.Combine("archives", UserData.KeyFor(name));
+        // Only the outer file follows the file system's case rules. ZIP entries are case sensitive.
+        var outer = entry.Document ?? UserData.KeyFor(entry.Outer);
+        var key = outer + "\0" + Path.GetRelativePath(entry.Outer, entry.Source);
+        return userData.Combine("archives", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(key))));
     }
 
     private static string RecordFile(string home) => Path.Join(home, "archive.json");
@@ -90,7 +90,7 @@ public sealed partial class ArchiveDocument : IDisposable
         {
             return JsonSerializer.Deserialize<Record>(File.ReadAllText(RecordFile(home))) is { Source: not null, Data: not null, Stamp: not null, Files: not null } record ? record : null;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or JsonException)
         {
             return null;
         }

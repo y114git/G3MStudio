@@ -51,9 +51,18 @@ public sealed partial class Workspace
             {
                 switch (record.Op)
                 {
-                    case "do": History.Execute(EditCommand.Create(record.Kind ?? "", record.Args ?? [])); break;
-                    case "undo": History.Undo(); break;
-                    case "redo": History.Redo(); break;
+                    case "do":
+                        var command = EditCommand.Create(record.Kind ?? "", record.Args ?? []);
+                        // An included file already holds its last edit, possibly a later Replace outside the history.
+                        if (Archive is not null && command is IncludedBytesCommand included)
+                        {
+                            included.Recover(record.Args!["before"]);
+                            History.Commit(command);
+                        }
+                        else History.Execute(command);
+                        break;
+                    case "undo": History.Undo(Archive is not null); break;
+                    case "redo": History.Redo(Archive is not null); break;
                     default: throw new InvalidDataException($"Unknown journal record '{record.Op}'.");
                 }
 

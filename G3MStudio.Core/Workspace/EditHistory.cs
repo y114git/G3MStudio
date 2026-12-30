@@ -38,23 +38,27 @@ public sealed partial class EditHistory(GameMakerData data)
         Notify("do", command);
     }
 
-    public void Undo()
+    public void Undo() => Undo(false);
+
+    internal void Undo(bool recoveredFiles)
     {
         ThrowIfFrozen();
         if (Position == 0) throw new InvalidOperationException("Nothing to undo.");
         var command = _items[Position - 1];
         if (command.ListedInstances is { } listed) listed.Room.InstanceCreationOrderIDs = listed.Before ?? new();
-        command.Revert(data);
+        if (!recoveredFiles || command is not IncludedBytesCommand) command.Revert(data);
         Position--;
         Notify("undo", command);
     }
 
-    public void Redo()
+    public void Redo() => Redo(false);
+
+    internal void Redo(bool recoveredFiles)
     {
         ThrowIfFrozen();
         if (Position == _items.Count) throw new InvalidOperationException("Nothing to redo.");
         var command = _items[Position];
-        command.Apply(data);
+        if (!recoveredFiles || command is not IncludedBytesCommand) command.Apply(data);
         command.ListedInstances = RoomFormat.ListFirstInstances(data);
         Position++;
         Notify("redo", command);

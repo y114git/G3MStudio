@@ -61,9 +61,31 @@ internal static partial class PickedCopies
     internal static string ContentOf(string path) => Read(path)?.Original ?? "";
 
     /// <summary>An earlier copy of the same picked file whose changes have not reached it, so that picking the file again comes back to them.</summary>
-    internal static string? PendingCopyOf(string path) => Read(path) is { } info
-        ? All().FirstOrDefault(other => other.Document == info.Document && other.Copy != info.Copy && File.Exists(other.Copy) && Changed(other))?.Copy
-        : null;
+    internal static async Task<string?> PendingCopyOfAsync(string path, UserData userData)
+    {
+        if (Read(path) is not { } info) return null;
+        await Gate.WaitAsync();
+        try
+        {
+            var old = await Task.Run(() => All().FirstOrDefault(other => other.Document == info.Document && other.Copy != info.Copy &&
+                File.Exists(other.Copy) && (Changed(other) || Journal.HasRecords(userData, other.Copy))));
+            if (old is null) return null;
+            Picked? fresh;
+            lock (Handles)
+            {
+                if (!Handles.TryGetValue(info.Copy, out fresh)) return old.Copy;
+                Handles[old.Copy] = fresh;
+            }
+
+            // A new grant replaces an expired bookmark, without accepting any outside file changes.
+            Store(old with { Bookmark = await fresh.Bookmark() });
+            return old.Copy;
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
 
     /// <summary>Whether two paths name one file: one path, or two copies of one picked file.</summary>
     internal static bool SameFile(string a, string b) => PathRules.Same(Path.GetFullPath(a), Path.GetFullPath(b)) || Read(a)?.Document is { } document && Read(b)?.Document == document;
@@ -88,18 +110,9 @@ internal static partial class PickedCopies
     {
         var folder = Directory.CreateDirectory(Path.Combine(Root, Guid.NewGuid().ToString("N")[..8])).FullName;
         var copy = Path.Combine(folder, string.Concat(file.Name.Split(Path.GetInvalidFileNameChars())));
-        if (read)
-        {
-            await using var from = await file.OpenRead();
-            await using var to = File.Create(copy);
-            await from.CopyToAsync(to);
-        }
-        else
-        {
-            await File.Create(copy).DisposeAsync();
-        }
-
-        Store(new Info(copy, null, read ? await HashAsync(copy) : null, null, DateTime.UtcNow, file.Document));
+        var hash = read ? await FetchAsync(file, copy) : null;
+        if (!read) await File.Create(copy).DisposeAsync();
+        Store(new Info(copy, null, hash, null, DateTime.UtcNow, file.Document));
         lock (Handles) Handles[copy] = file;
         return copy;
     }
@@ -114,7 +127,7 @@ internal static partial class PickedCopies
         await Gate.WaitAsync();
         try
         {
-            if (Read(path) is not { } info) return Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder && Path.GetDirectoryName(folder) == Root && Load(folder + ".json") is null ? "app.pickLinkLost" : null;
+            if (Read(path, out var lost) is not { } info) return lost ? "app.pickLinkLost" : null;
             if (await HandleAsync(info) is not { } original) return "app.pickLinkLost";
             var content = await HashAsync(path);
             info = await BookmarkAsync(info, original);
@@ -158,7 +171,7 @@ internal static partial class PickedCopies
     internal static async Task<string?> CheckAsync(string path)
     {
         if (!InCache(path)) return null;
-        if (Read(path) is not { } info) return Path.GetDirectoryName(Path.GetDirectoryName(path)) == Root ? "app.pickLinkLost" : null;
+        if (Read(path, out var lost) is not { } info) return lost ? "app.pickLinkLost" : null;
         try
         {
             if (await HandleAsync(info) is not { } file) return "app.pickLinkLost";
@@ -273,21 +286,22 @@ internal static partial class PickedCopies
     }
 
     /// <summary>Deletes copies of earlier days that hold nothing of their own: a data file can be hundreds of megabytes. <paramref name="used"/> are the files in use.</summary>
-    internal static async Task CleanAsync(params string?[] used)
+    internal static async Task CleanAsync(UserData userData, params string?[] used)
     {
         if (!Directory.Exists(Root)) return;
         await Gate.WaitAsync();
         try
         {
             var all = await Task.Run(() => All().ToList());
+            var kept = await Task.Run(() => ArchiveDocument.Undelivered(userData).Concat(used).ToList());
             foreach (var info in all)
             {
                 var folder = Folder(info);
-                if (info.Settled > DateTime.UtcNow.AddDays(-2) || info.Writing is not null || used.Any(u => u?.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal) == true)) continue;
+                if (info.Settled > DateTime.UtcNow.AddDays(-2) || info.Writing is not null || kept.Any(u => u?.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal) == true)) continue;
                 lock (Handles) if (Handles.ContainsKey(info.Copy)) continue;
                 try
                 {
-                    if (await Task.Run(() => Changed(info))) continue;
+                    if (await Task.Run(() => Changed(info) || Journal.HasRecords(userData, info.Copy))) continue;
                     if (Directory.Exists(folder)) await Task.Run(() => Directory.Delete(folder, true));
                     File.Delete(folder + ".json");
                     // The system keeps only so many permissions; one shared with another copy of the same file stays.
@@ -326,8 +340,17 @@ internal static partial class PickedCopies
     private static bool Changed(Info info) => Directory.Exists(Folder(info))
         && Directory.EnumerateFiles(Folder(info), "*", SearchOption.AllDirectories).Any(f => File.GetLastWriteTimeUtc(f) > info.Settled);
 
-    private static Info? Read(string path) =>
-        Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder && Path.GetDirectoryName(folder) == Root && Load(folder + ".json") is { } info && info.Copy == Path.GetFullPath(path) ? info : null;
+    private static Info? Read(string path) => Read(path, out _);
+
+    private static Info? Read(string path, out bool lost)
+    {
+        lost = false;
+        var full = Path.GetFullPath(path);
+        if (Path.GetDirectoryName(full) is not { } folder || Path.GetDirectoryName(folder) != Root) return null;
+        var info = Load(folder + ".json");
+        lost = info is null;
+        return info?.Copy == full ? info : null;
+    }
 
     private static Info? Load(string record)
     {
@@ -398,10 +421,13 @@ internal static partial class PickedCopies
 
     private static async Task<string> FetchAsync(Picked file, string path)
     {
-        await using (var from = await file.OpenRead())
-        await using (var to = File.Create(path))
-            await from.CopyToAsync(to);
-        return await HashAsync(path);
+        await using var from = await file.OpenRead();
+        await using var to = File.Create(path);
+        using var hash = SHA256.Create();
+        await using var stream = new CryptoStream(to, hash, CryptoStreamMode.Write);
+        await from.CopyToAsync(stream);
+        await stream.FlushFinalBlockAsync();
+        return Convert.ToHexString(hash.Hash ?? throw new IOException());
     }
 
     internal static async Task CopyToAsync(string path, Func<Task<Stream>> openWrite)

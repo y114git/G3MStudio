@@ -112,7 +112,7 @@ public sealed class Journal : IDisposable
     }
 
     /// <summary>Whether the journal of a data file has edits that were not saved.</summary>
-    internal static bool HasRecords(UserData userData, string dataFile)
+    public static bool HasRecords(UserData userData, string dataFile)
     {
         var file = FileFor(userData, dataFile);
         if (!File.Exists(file)) return false;
