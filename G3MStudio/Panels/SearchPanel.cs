@@ -27,7 +27,8 @@ public sealed class SearchPanel : UserControl
 {
     private const int HistorySize = 20;
 
-    private readonly Button _toggle = new Button { Name = "SearchReplaceToggle", Content = "▸", Padding = new Thickness(6, 2), VerticalAlignment = VerticalAlignment.Top }.Labeled("search.replaceToggle");
+    private readonly MarkText _toggleMark = new() { Text = MarkText.Closed };
+    private readonly Button _toggle = new Button { Name = "SearchReplaceToggle", Padding = new Thickness(6, 2), VerticalAlignment = VerticalAlignment.Top }.Labeled("search.replaceToggle");
     private readonly TextBox _query = new TextBox { Name = "SearchQuery" }.Tr(TextBox.PlaceholderTextProperty, "search.placeholder").Labeled("search.placeholder");
     private readonly CheckBox _case = new CheckBox { Name = "SearchCase" }.Tr(ContentControl.ContentProperty, "search.case");
     private readonly CheckBox _regex = new CheckBox { Name = "SearchRegex" }.Tr(ContentControl.ContentProperty, "search.regex").Tr(ToolTip.TipProperty, "search.regexTip");
@@ -85,6 +86,7 @@ public sealed class SearchPanel : UserControl
         };
         _flush.Tick += (_, _) => Flush();
 
+        _toggle.Content = _toggleMark;
         _toggle.Click += (_, _) => ReplaceMode = !ReplaceMode;
         _replaceOne.Click += async (_, _) => await ReplaceOneAsync();
         _replaceAll.Click += (_, _) => AskReplaceAll();
@@ -205,7 +207,7 @@ public sealed class SearchPanel : UserControl
         {
             if (_replaceRow.IsVisible == value) return;
             _replaceRow.IsVisible = value;
-            _toggle.Content = value ? "▾" : "▸";
+            _toggleMark.Text = value ? MarkText.Open : MarkText.Closed;
             _confirmRow.IsVisible = false;
             Rebuild();
             Changed(false);
@@ -737,7 +739,7 @@ public sealed class SearchPanel : UserControl
 
     private Grid GroupView(GroupRow group)
     {
-        var chevron = new TextBlock { Text = group.Collapsed ? "▸" : "▾", Classes = { "muted" }, Width = 14, VerticalAlignment = VerticalAlignment.Center };
+        var chevron = new MarkText { Text = group.Collapsed ? MarkText.Closed : MarkText.Open, Classes = { "muted" }, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
         var name = new MiddleEllipsisTextBlock { FullText = EntryLabel?.Invoke(group.Entry) ?? group.Entry, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         var count = new TextBlock { Text = group.Count.ToString(System.Globalization.CultureInfo.InvariantCulture), Classes = { "muted" }, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), Background = Brushes.Transparent };

@@ -56,8 +56,8 @@
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="ws:ExplorerRow">
             <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="{Binding IndentDepth, Converter={x:Static local:ExplorerView.Indent}}">
-              <TextBlock Name="RowChevron" Grid.Column="0" Width="16" Text="{Binding Chevron}" Classes="muted" VerticalAlignment="Center" />
-              <TextBlock Grid.Column="1" Text="&#x25CF;" Foreground="{Binding Colour, Converter={x:Static local:ExplorerView.ColourBrush}}" IsVisible="{Binding Colour, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" Margin="0,0,4,0" />
+              <theme:MarkText Name="RowChevron" Grid.Column="0" Width="16" Text="{Binding Chevron}" Classes="muted" VerticalAlignment="Center" />
+              <theme:MarkText Grid.Column="1" Text="{x:Static theme:MarkText.Dot}" Foreground="{Binding Colour, Converter={x:Static local:ExplorerView.ColourBrush}}" IsVisible="{Binding Colour, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" VerticalAlignment="Center" Margin="0,0,4,0" />
               <Image Name="Thumb" Grid.Column="2" IsVisible="False" Stretch="Uniform" Margin="0,0,8,0" />
               <theme:MiddleEllipsisTextBlock Grid.Column="3" FullText="{Binding Label}" VerticalAlignment="Center" />
               <TextBlock Grid.Column="4" Text="{Binding Count}" Classes="muted" VerticalAlignment="Center" IsVisible="{Binding HasCount}" />
@@ -68,7 +68,7 @@
       <!-- The category the top visible row belongs to stays pinned; a click folds or unfolds it. -->
       <Border Name="Sticky" IsVisible="False" VerticalAlignment="Top" Margin="0" Padding="8,0" Cursor="Hand" Background="{DynamicResource Bg.Raised}" BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="{DynamicResource Border.Bottom}">
         <Grid ColumnDefinitions="Auto,Auto,*,Auto" VerticalAlignment="Center">
-          <TextBlock Name="StickyChevron" Width="16" Classes="muted" VerticalAlignment="Center" />
+          <theme:MarkText Name="StickyChevron" Width="16" Classes="muted" VerticalAlignment="Center" />
           <Image Name="StickyThumb" Grid.Column="1" IsVisible="False" Stretch="Uniform" Margin="0,0,8,0" />
           <theme:MiddleEllipsisTextBlock Name="StickyText" Grid.Column="2" VerticalAlignment="Center" />
           <TextBlock Name="StickyCount" Grid.Column="3" Classes="muted" VerticalAlignment="Center" />

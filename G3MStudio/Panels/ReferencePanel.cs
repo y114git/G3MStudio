@@ -9,6 +9,7 @@ using G3MStudio.Core.GmlDocs;
 using G3MStudio.Core.Localization;
 using G3MStudio.Editor;
 using G3MStudio.Localization;
+using G3MStudio.Theme;
 
 namespace G3MStudio.Panels;
 
@@ -258,7 +259,7 @@ public sealed partial class ReferencePanel : UserControl
 
         if (entry.Kind == RefKind.Function)
         {
-            var star = new TextBlock { Name = "RowStar", Text = EditorOptions.IsFavourite(entry.Name) ? "★" : "☆", Cursor = new Cursor(StandardCursorType.Hand), Focusable = true };
+            var star = new MarkText { Name = "RowStar", Text = EditorOptions.IsFavourite(entry.Name) ? MarkText.Star : MarkText.EmptyStar, VerticalAlignment = VerticalAlignment.Center, Cursor = new Cursor(StandardCursorType.Hand), Focusable = true };
             var label = Loc.Current.Format("reference.favourite", ("name", entry.Name));
             Avalonia.Automation.AutomationProperties.SetName(star, label);
             ToolTip.SetTip(star, label);

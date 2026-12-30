@@ -12,7 +12,7 @@ public sealed partial class ObjectEventsView
     private Button EventTools(uint kind, uint subtype)
     {
         var name = _object.Name.Content ?? "";
-        var button = new Button { Name = $"EventMenu_{kind}_{subtype}", Content = "\u22EF", Classes = { "icon" }, VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button { Name = $"EventMenu_{kind}_{subtype}", Content = new G3MStudio.Theme.MarkText { Text = G3MStudio.Theme.MarkText.More }, Classes = { "icon" }, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(button, Loc.Current["editors.object.eventMenu"]);
         Avalonia.Automation.AutomationProperties.SetName(button, Loc.Current["editors.object.eventMenu"]);
         button.Click += (_, _) =>
