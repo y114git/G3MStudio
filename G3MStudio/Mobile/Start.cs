@@ -31,9 +31,11 @@ public static class Start
     }
 
     // Games, projects and mods are opened where they are, so the app asks for file access at start until it has it.
-    private static async Task AskFileAccessAsync(Window owner)
+    private static async Task AskFileAccessAsync(MainWindow owner)
     {
-        if (Device.HasFileAccess()) return;
-        if (await ProjectDialogs.AskEitherAsync(owner, Loc.Current["mobile.storageTitle"], Loc.Current["mobile.storageMessage"], "mobile.storageAllow", "mobile.storageLater")) Device.RequestFileAccess();
+        if (Device.HasFileAccess() || !owner.Workspaces.Settings.Current.AskFileAccess) return;
+        var (allow, never) = await ProjectDialogs.AskConfirmRememberAsync(owner, Loc.Current["mobile.storageTitle"], Loc.Current["mobile.storageMessage"], okKey: "mobile.storageAllow", cancelKey: "mobile.storageLater");
+        if (allow) Device.RequestFileAccess();
+        else if (never) owner.Workspaces.Settings.Update(s => s with { AskFileAccess = false });
     }
 }

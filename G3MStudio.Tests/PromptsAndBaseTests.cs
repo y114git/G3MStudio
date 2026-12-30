@@ -42,7 +42,8 @@ public sealed class PromptsAndBaseTests
         Assert.False(s.AskRiskyActions);
         // A prompt that only picks between two actions cannot be answered No.
         Assert.Equal(s, Prompts.Set(s, Prompts.TimelineCopyCode, PromptChoice.No));
-        var reset = Prompts.ResetAll(s);
+        var reset = Prompts.ResetAll(s with { AskFileAccess = false });
+        Assert.True(reset.AskFileAccess);
         Assert.All(Prompts.All, p => Assert.Equal(PromptChoice.Ask, Prompts.Get(reset, p.Id)));
         Assert.Empty(reset.Prompts);
         Assert.True(reset.AskOnClose && reset.AskRiskyActions && !reset.AllowUnsafeSilently);

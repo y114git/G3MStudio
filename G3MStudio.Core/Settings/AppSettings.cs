@@ -90,6 +90,8 @@ public sealed record AppSettings
 
     /// <summary>Ask before closing with unsaved changes (<c>files.closeUnsaved</c> = ask); off keeps them in the journal without asking.</summary>
     public bool AskOnClose { get; init; } = true;
+    /// <summary>Whether a phone asks at start for access to files while it has none; "Don't ask again" turns it off.</summary>
+    public bool AskFileAccess { get; init; } = true;
 
     /// <summary>Help > Check for Updates also offers pre-releases (<c>updates.prereleases</c>); off offers stable releases only. A version below the running one is never offered.</summary>
     public bool UpdatePrereleases { get; init; }

@@ -281,14 +281,14 @@ internal static partial class ProjectDialogs
     /// A yes or no question with a "Don't ask again" box; the answer, and whether the box was checked. Cancel and the close button answer no.
     /// With <paramref name="verbKey"/> the confirm button carries that verb with the danger look, and Cancel is the default button and takes the focus.
     /// </summary>
-    public static async Task<(bool Answer, bool Remember)> AskConfirmRememberAsync(Window owner, string title, string message, string? verbKey = null)
+    public static async Task<(bool Answer, bool Remember)> AskConfirmRememberAsync(Window owner, string title, string message, string? verbKey = null, string okKey = "common.ok", string cancelKey = "common.cancel")
     {
         var window = Shell("transfer.confirmTitle");
         window.Title = title;
         var answer = false;
         var remember = new CheckBox { Name = "DontAskAgain", Content = Loc.Current["prompts.dontAsk"] };
-        var ok = Btn(window, verbKey ?? "common.ok", "Ok", () => { answer = true; window.Close(); });
-        var cancel = Btn(window, "common.cancel", "Cancel", window.Close);
+        var ok = Btn(window, verbKey ?? okKey, "Ok", () => { answer = true; window.Close(); });
+        var cancel = Btn(window, cancelKey, "Cancel", window.Close);
         if (verbKey is not null)
         {
             ok.IsDefault = false;

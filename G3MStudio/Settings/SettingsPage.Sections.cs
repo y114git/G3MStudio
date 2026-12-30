@@ -444,9 +444,21 @@ public sealed partial class SettingsPage
         var checkBeforeSave = new CheckBox { Name = "CheckBeforeSave", Tag = Loc.Current["settings.checkBeforeSave"], Content = Loc.Current["settings.checkBeforeSave"], IsChecked = s.CheckBeforeSave };
         checkBeforeSave.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { CheckBeforeSave = checkBeforeSave.IsChecked == true }); };
 
+        Control[] access = [];
+#if MOBILE
+        // Where a user who said "Not now" at start gives the access later.
+        if (!Mobile.Device.HasFileAccess())
+        {
+            var allow = new Button { Name = "AllowFileAccess", Tag = Loc.Current["mobile.storageTitle"], Content = Loc.Current["mobile.storageTitle"] };
+            allow.Click += (_, _) => Mobile.Device.RequestFileAccess();
+            access = [allow];
+        }
+#endif
+
         return
         [
             Heading("settings.files"),
+            .. access,
             Row("settings.backups", backups),
             checkBeforeSave,
             Row("settings.replaceSize", replaceSize),

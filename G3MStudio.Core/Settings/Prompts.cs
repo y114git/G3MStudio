@@ -91,6 +91,7 @@ public static class Prompts
     public static AppSettings ResetAll(AppSettings s) => All.Aggregate(s with
     {
         Prompts = new Dictionary<string, string>(),
+        AskFileAccess = true,
         ApkGames = s.ApkGames.ToDictionary(g => g.Key, g => g.Value with { SkipWarning = false }),
     }, (x, p) => Set(x, p.Id, PromptChoice.Ask));
 
