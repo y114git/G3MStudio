@@ -1,4 +1,8 @@
+using System.Globalization;
 using System.IO.Compression;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using G3MLib.Packages;
 using G3MStudio.Core.Localization;
 using Signing = G3MLib.Packages.ApkPackage;
@@ -33,6 +37,64 @@ public static partial class ApkPackage
         return (apks, archive.Entries.Any(e => e.FullName.EndsWith(".obb", StringComparison.OrdinalIgnoreCase)));
     }
 
+    // The package name before and after, when the edits reach what an installer reads beside the parts.
+    private static async Task<(string Old, string New)?> PackageNamesAsync(ZipArchive archive, string game, string temp, (string Suffix, ApkEdits? Edits) changes, CancellationToken token)
+    {
+        if (changes is { Suffix.Length: 0, Edits: null }) return null;
+        var entry = archive.GetEntry(game) ?? throw new InvalidDataException(Localizer.Current["apk.noData"]);
+        await entry.ExtractToFileAsync(temp, overwrite: true, token);
+        await using var apk = await ZipFile.OpenReadAsync(temp, token);
+        if (apk.GetEntry(AndroidManifest) is not { } manifest) return null;
+        await using var content = await manifest.OpenAsync(token);
+        return ManifestNames(content).Package is { } old ? (old, Renamed(old, changes.Suffix, changes.Edits)) : null;
+    }
+
+    // An expansion file carries the app's name and version code: main.3.com.game.obb in Android/obb/com.game.
+    private static string ObbName(string path, (string Old, string New) names, ApkEdits? edits)
+    {
+        if (!path.EndsWith(".obb", StringComparison.OrdinalIgnoreCase)) return path;
+        var match = Regex.Match(path, $@"(main|patch)\.(\d+)\.{Regex.Escape(names.Old)}\.obb$", RegexOptions.None, TimeSpan.FromSeconds(1));
+        if (match.Success) path = $"{path[..match.Index]}{match.Groups[1].Value}.{edits?.Code?.ToString(CultureInfo.InvariantCulture) ?? match.Groups[2].Value}.{names.New}.obb";
+        return path.Replace($"obb/{names.Old}/", $"obb/{names.New}/", StringComparison.Ordinal);
+    }
+
+    // manifest.json of an xapk and info.json of an apkm. Fields this does not know stay as they are.
+    private static string Describe(string json, (string Old, string New) names, ApkEdits? edits)
+    {
+        JsonNode? root;
+        try { root = JsonNode.Parse(json); }
+        catch (JsonException) { return json; }
+        if (root is not JsonObject info) return json;
+        Set("package_name", names.New);
+        Set("pname", names.New);
+        if (edits?.Code is { } code)
+        {
+            var number = code.ToString(CultureInfo.InvariantCulture);
+            Set("version_code", number);
+            Set("versioncode", number);
+        }
+
+        if (edits is { Version.Length: > 0 })
+        {
+            Set("version_name", edits.Version);
+            Set("release_version", edits.Version);
+        }
+
+        if (info["expansions"] is JsonArray expansions)
+            foreach (var expansion in expansions.OfType<JsonObject>())
+                foreach (var key in new[] { "file", "install_path" })
+                    if (expansion[key] is JsonValue value && value.TryGetValue(out string? path))
+                        expansion[key] = ObbName(path, names, edits);
+        return info.ToJsonString();
+
+        // A field that was a number stays one.
+        void Set(string field, string value)
+        {
+            if (info[field] is not { } now) return;
+            info[field] = now.GetValueKind() == JsonValueKind.Number && long.TryParse(value, CultureInfo.InvariantCulture, out var number) ? JsonValue.Create(number) : JsonValue.Create(value);
+        }
+    }
+
     private static bool IsPart(string entry) => entry.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) && !entry.StartsWith("standalones/", StringComparison.Ordinal);
 
     private static bool Split(string path) => Path.GetExtension(path).ToLowerInvariant() is ".xapk" or ".apks" or ".apkm";
@@ -62,13 +124,26 @@ public static partial class ApkPackage
         var signed = part + ".signed";
         try
         {
+            var names = await PackageNamesAsync(archive, manifest.Part ?? "", part, changes, token);
             var found = false;
             foreach (var entry in ZipRewrite.Read(original))
             {
                 token.ThrowIfCancellationRequested();
                 if (!entry.Name.EndsWith(".apk", StringComparison.OrdinalIgnoreCase))
                 {
-                    output.Copy(original, entry, token);
+                    var name = names is { } n ? ObbName(entry.Name, n, edits) : entry.Name;
+                    var listing = names is not null && entry.Name is "manifest.json" or "info.json";
+                    if (name == entry.Name && !listing)
+                    {
+                        output.Copy(original, entry, token);
+                        continue;
+                    }
+
+                    var kept = archive.GetEntry(entry.Name) ?? throw new InvalidDataException(Localizer.Current["apkText.directoryDamaged"]);
+                    await kept.ExtractToFileAsync(part, overwrite: true, token);
+                    if (listing) await File.WriteAllTextAsync(part, Describe(await File.ReadAllTextAsync(part, token), names.GetValueOrDefault(), edits), token);
+                    // A replaced entry hands on its stored name too, so a renamed one gets none.
+                    output.Add(name, part, entry.Method == 0, token, name == entry.Name ? entry : null);
                     continue;
                 }
 

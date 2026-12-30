@@ -248,7 +248,7 @@ public static partial class ApkPackage
             else field.Value = value;
         }
 
-        var renamed = (edits is { Package.Length: > 0 } ? edits.Package : old) + suffix;
+        var renamed = Renamed(old, suffix, edits);
         if (renamed == old)
         {
             using var unchanged = File.Create(target);
@@ -285,6 +285,8 @@ public static partial class ApkPackage
 
         static IEnumerable<AxmlElement> Walk(AxmlElement element) => element.Children.SelectMany(Walk).Prepend(element);
     }
+
+    private static string Renamed(string old, string suffix, ApkEdits? edits) => (edits is { Package.Length: > 0 } ? edits.Package : old) + suffix;
 
     [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$")]
     private static partial System.Text.RegularExpressions.Regex PackageName();

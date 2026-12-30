@@ -504,4 +504,32 @@ public sealed class ApkPackageTests
         using var reader = new StreamReader(zip.GetEntry(name)!.Open());
         return reader.ReadToEnd();
     }
+
+
+    [Fact]
+    public async Task ARenamedSplitPackageNamesItsNewSelfInItsListingAndExpansionFile()
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var package = dir.File("game.xapk");
+        WritePackage(package, ("com.game.apk", null), ("config.apk", "config.arm64_v8a"));
+        await using (var zip = await ZipFile.OpenAsync(package, ZipArchiveMode.Update, token))
+        {
+            var part = dir.File("data.apk");
+            await zip.GetEntry("com.game.apk")!.ExtractToFileAsync(part, token);
+            await using (var apk = await ZipFile.OpenAsync(part, ZipArchiveMode.Update, token)) Add(apk, "assets/game.droid", "data", CompressionLevel.NoCompression);
+            zip.GetEntry("com.game.apk")!.Delete();
+            await zip.CreateEntryFromFileAsync(part, "com.game.apk", token);
+            Add(zip, "Android/obb/com.game/main.3.com.game.obb", "expansion", CompressionLevel.NoCompression);
+            Add(zip, "manifest.json", """{"package_name":"com.game","version_code":"3","version_name":"1.0","name":"Game","expansions":[{"file":"Android/obb/com.game/main.3.com.game.obb","install_path":"Android/obb/com.game/main.3.com.game.obb"}]}""", CompressionLevel.Optimal);
+        }
+
+        var folder = ApkPackage.Unpack(package, cancellationToken: token);
+        var output = await ApkPackage.BuildAsync(folder, Signing.SigningPem(dir.File("test.pem")), edits: new Core.Packages.ApkEdits("org.other", "2.0", 7), cancellationToken: token);
+
+        await using var built = await ZipFile.OpenReadAsync(output, token);
+        Assert.Contains("Android/obb/org.other/main.7.org.other.obb", built.Entries.Select(e => e.FullName));
+        Assert.Equal("expansion", Read(built, "Android/obb/org.other/main.7.org.other.obb"));
+        Assert.Equal("""{"package_name":"org.other","version_code":"7","version_name":"2.0","name":"Game","expansions":[{"file":"Android/obb/org.other/main.7.org.other.obb","install_path":"Android/obb/org.other/main.7.org.other.obb"}]}""", Read(built, "manifest.json"));
+    }
 }
