@@ -45,6 +45,7 @@
 - Patched data keeps its file extension, and mod builds suggest a file name.
 - The hang report is no longer sent when the whole computer was asleep or stalled.
 - The bottom panel of a short window folds instead of covering the editor.
+- A panel made small and then large again no longer keeps scroll bars with nothing to scroll.
 - More texts are translated: font weights, size units, dock menus, plugin and save errors.
 
 ## [1.2.2] - 2026-12-11

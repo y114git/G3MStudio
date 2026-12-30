@@ -52,6 +52,27 @@ public sealed class MinSizeScrollerTests
     }
 
     [Fact]
+    public async Task BarsShownInASmallSpaceGoAwayWhenItGrows()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            var (window, panel, scroll) = Show(120, 400);
+            try
+            {
+                Assert.True(scroll.Viewport.Width < scroll.Extent.Width);
+                Assert.Equal(scroll.Viewport.Height, scroll.Extent.Height, 1); // only the short side scrolls
+                window.Width = 500;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                Assert.Equal(new Avalonia.Size(500, 400), scroll.Viewport);
+                Assert.Equal(new Avalonia.Size(500, 400), scroll.Extent);
+                Assert.Equal(new Avalonia.Size(500, 400), panel.Bounds.Size);
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task AnUnboundedParentDoesNotKeepTheLayoutBusy()
     {
         await HeadlessApp.Run(() =>

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 
 namespace G3MStudio.Docking;
 
@@ -10,15 +11,16 @@ namespace G3MStudio.Docking;
 internal sealed class MinSizeScroller : Decorator
 {
     private readonly Filler _inner;
+    private readonly double _minWidth, _minHeight;
 
     public MinSizeScroller(Control content, double minWidth, double minHeight)
     {
+        (_minWidth, _minHeight) = (minWidth, minHeight);
         _inner = new Filler(minWidth, minHeight);
         // A new layout is filled before the old one is released: the panel leaves the old wrapper here.
         if (content.Parent is Filler { Parent: ScrollViewer { Parent: MinSizeScroller old } }) old.Release();
         _inner.Child = content;
-        // Without a least width it never scrolls sideways: the panel gets the width the vertical bar leaves it.
-        Child = new ScrollViewer { Classes = { "fit" }, HorizontalScrollBarVisibility = minWidth > 0 ? Avalonia.Controls.Primitives.ScrollBarVisibility.Auto : Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, Content = _inner };
+        Child = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = _inner };
     }
 
     /// <summary>
@@ -34,7 +36,19 @@ internal sealed class MinSizeScroller : Decorator
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        _inner.Fit(availableSize, this.TryFindResource("Scrollbar.Width", ActualThemeVariant, out var width) && width is double bar ? bar : 0);
+        var bar = this.TryFindResource("Scrollbar.Width", ActualThemeVariant, out var found) && found is double size ? size : 0;
+        // The bars follow the space of the host, never the viewport. Left to themselves (Auto) they would stay once shown:
+        // they shrink the viewport below the panel, which keeps the size of the host, so there is "something to scroll" for good.
+        var narrow = availableSize.Width < _minWidth;
+        var low = availableSize.Height - (narrow ? bar : 0) < _minHeight;
+        narrow |= low && availableSize.Width - bar < _minWidth && _minWidth > 0;
+        if (Child is ScrollViewer scroll)
+        {
+            scroll.HorizontalScrollBarVisibility = narrow ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+            scroll.VerticalScrollBarVisibility = low ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        }
+
+        _inner.Fit(availableSize, low ? bar : 0);
         return base.MeasureOverride(availableSize);
     }
 
@@ -45,22 +59,24 @@ internal sealed class MinSizeScroller : Decorator
     private sealed class Filler(double minWidth, double minHeight) : Decorator
     {
         private Size _space = new(minWidth, minHeight);
+        private Size _measured;
 
         // In a low space the vertical bar takes its width from the panel, or it would scroll sideways as well.
-        public void Fit(Size available, double bar)
+        public void Fit(Size available, double tall)
         {
-            var tall = available.Height < minHeight ? bar : 0;
             var space = new Size(double.IsInfinity(available.Width) ? minWidth : Math.Max(available.Width - tall, minWidth), double.IsInfinity(available.Height) ? minHeight : Math.Max(available.Height, minHeight));
             if (space == _space) return;
             _space = space;
             InvalidateMeasure(); // the scroll viewer asks with the same unlimited size as before, so the panel would keep its old measure
         }
 
+        // A side that does not scroll is measured with the viewport; one that does, without a limit.
         protected override Size MeasureOverride(Size availableSize)
         {
-            var space = double.IsInfinity(availableSize.Width) ? _space : _space.WithWidth(Math.Max(availableSize.Width, minWidth));
-            Child?.Measure(space);
-            return space;
+            _measured = new Size(double.IsInfinity(availableSize.Width) ? _space.Width : Math.Max(availableSize.Width, minWidth),
+                double.IsInfinity(availableSize.Height) ? _space.Height : Math.Max(availableSize.Height, minHeight));
+            Child?.Measure(_measured);
+            return _measured;
         }
 
         protected override Size ArrangeOverride(Size finalSize)
@@ -70,7 +86,7 @@ internal sealed class MinSizeScroller : Decorator
             // the measured 721.4 is arranged as 722, and measuring the panel again at 722 invalidates this control, whose measure puts it back at 721.4, so the layout
             // loops until the pass gives up and leaves the whole panel stale (a fold or a longer text that shows only after the window is resized).
             // shortcut: rounding differences are taken as anything under 4 px, which holds above a 50 percent UI scale; upgrade if a real host arranges within 4 px of its measure.
-            if (Math.Abs(size.Width - DesiredSize.Width) >= 4 || Math.Abs(size.Height - _space.Height) >= 4) Child?.Measure(size);
+            if (Math.Abs(size.Width - _measured.Width) >= 4 || Math.Abs(size.Height - _measured.Height) >= 4) Child?.Measure(size);
             Child?.Arrange(new Rect(size));
             return size;
         }

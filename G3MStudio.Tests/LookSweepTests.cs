@@ -273,7 +273,7 @@ public sealed class LookSweepTests
     });
 
     [Fact]
-    public Task ScrollViewerReservesGutterWithNoLayoutJumpWhenContentGrows() => HeadlessApp.Run(async () =>
+    public Task AScrollBarTakesSpaceOnlyWhileThereIsSomethingToScroll() => HeadlessApp.Run(async () =>
     {
         var inner = new StackPanel();
         var box = new Border { Height = 20 };
@@ -287,9 +287,12 @@ public sealed class LookSweepTests
         for (var i = 0; i < 20; i++) inner.Children.Add(new Border { Height = 20 });
         await Settle(window);
         var widthAfter = box.Bounds.Width;
+        var bar = scroller.GetVisualDescendants().OfType<ScrollBar>().Single(b => b.Orientation == Avalonia.Layout.Orientation.Vertical).Bounds.Width;
         window.Close();
 
-        Assert.Equal(widthBefore, widthAfter, 0.5);
+        Assert.Equal(scroller.Width, widthBefore, 0.5);
+        Assert.True(bar > 0);
+        Assert.Equal(widthBefore - bar, widthAfter, 0.5);
     });
 
     [Fact]
