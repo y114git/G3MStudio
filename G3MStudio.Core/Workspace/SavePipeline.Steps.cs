@@ -136,7 +136,7 @@ public sealed partial class SavePipeline
             {
                 CheckRoom(side.Target);
                 await DeleteWithRetry(temp, cancellationToken);
-                await Task.Run(() => side.Build(temp), CancellationToken.None); // reads and writes a whole file: not on the UI thread
+                side.Build(temp);
             }
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -168,7 +168,7 @@ public sealed partial class SavePipeline
                     try
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(copy) ?? ".");
-                        await Task.Run(() => File.Copy(side.Target, copy, overwrite: true), CancellationToken.None);
+                        File.Copy(side.Target, copy, overwrite: true);
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
@@ -264,7 +264,8 @@ public sealed partial class SavePipeline
     public async Task<SaveResult> SaveAsync(GameMakerData data, string target, IProgress<GameMakerProgress>? progress = null, IReadOnlyList<SidecarWrite>? sidecars = null, Func<Task<Action?>>? changeModel = null, CancellationToken cancellationToken = default)
         => await SendAsync(target, await SaveLocalAsync(data, target, progress, sidecars, changeModel, cancellationToken));
 
-    internal async Task<SaveResult> SaveLocalAsync(GameMakerData data, string target, IProgress<GameMakerProgress>? progress = null, IReadOnlyList<SidecarWrite>? sidecars = null, Func<Task<Action?>>? changeModel = null, CancellationToken cancellationToken = default)
+    // All of it runs away from the window's thread: a window that ends halfway would otherwise never give the gate back, and every later save would wait for it.
+    internal Task<SaveResult> SaveLocalAsync(GameMakerData data, string target, IProgress<GameMakerProgress>? progress = null, IReadOnlyList<SidecarWrite>? sidecars = null, Func<Task<Action?>>? changeModel = null, CancellationToken cancellationToken = default) => Task.Run(async () =>
     {
         await OneSave.WaitAsync(cancellationToken);
         try
@@ -277,14 +278,14 @@ public sealed partial class SavePipeline
             }
             finally
             {
-                if (undo is not null) await Task.Run(undo, CancellationToken.None); // it waits for readers of the model, which must not stop the window
+                undo?.Invoke();
             }
         }
         finally
         {
             OneSave.Release();
         }
-    }
+    }, CancellationToken.None);
 
     // A scanner or sync client can hold a file for a moment right after it was written; a short wait ends most of those.
     private static async Task DeleteWithRetry(string path, CancellationToken cancellationToken)

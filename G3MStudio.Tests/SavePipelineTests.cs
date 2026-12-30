@@ -48,6 +48,32 @@ public sealed class SavePipelineTests
     }
 
     [Fact]
+    public async Task ASaveWhoseWindowThreadIsGoneStillEndsAndLetsTheNextOneRun()
+    {
+        using var dir = new TempDir();
+        using var data = TestData.Create(2);
+        SaveFromADeadLoop(Pipeline(dir), data, dir.File("one.win"));
+
+        var second = await Pipeline(dir).SaveAsync(data, dir.File("two.win"), cancellationToken: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        Assert.True(second.Saved);
+        AssertValidFile(dir.File("one.win"), 2);
+    }
+
+    private static void SaveFromADeadLoop(SavePipeline pipeline, GameMakerData data, string target)
+    {
+        var before = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new DeadLoop());
+        try { _ = pipeline.SaveAsync(data, target); }
+        finally { SynchronizationContext.SetSynchronizationContext(before); }
+    }
+
+    // The loop of a window that ended: what is posted to it never runs.
+    private sealed class DeadLoop : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state) { }
+    }
+
+    [Fact]
     public async Task ATemporaryModelChangeForACopyWaitsForARunningSaveAndIsUndone()
     {
         using var dir = new TempDir();
