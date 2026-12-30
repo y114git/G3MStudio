@@ -200,4 +200,21 @@ public sealed class StartPageTests
             return Task.CompletedTask;
         });
     }
+
+
+    [Fact]
+    public async Task ARecentEntryOfAnArchiveThatIsThereIsNotCalledMissing()
+    {
+        using var dir = new TempDir();
+        await File.WriteAllTextAsync(dir.File("mod.zip"), "", TestContext.Current.CancellationToken);
+        var recent = RecentFiles.Load(new UserData(dir.File("user")));
+        recent.Add(Path.Join(dir.File("mod.zip"), "data.win"), "data", "1.0", DateTimeOffset.UtcNow);
+        await HeadlessApp.Run(() =>
+        {
+            var page = new StartPage();
+            page.Bind(recent);
+            Assert.True(Assert.Single(page.Shown).Exists);
+            return Task.CompletedTask;
+        });
+    }
 }

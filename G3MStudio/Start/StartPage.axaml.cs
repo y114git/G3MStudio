@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia;
 using Avalonia.Interactivity;
+using G3MLib.Packages;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Localization;
 
@@ -93,7 +94,7 @@ public partial class StartPage : UserControl
         Shown = [.. (_recent?.Entries ?? []).Select(e => new RecentCard(
             e.Path, e.Name, e.Version, loc.Format("start.opened", ("time", e.LastOpened.LocalDateTime.ToString("g", System.Globalization.CultureInfo.CurrentCulture))))
         {
-            Exists = File.Exists(e.Path), Pinned = e.Pinned, Missing = loc["start.missing"], PinText = loc[e.Pinned ? "start.unpin" : "start.pin"], RemoveText = loc["start.remove"],
+            Exists = File.Exists(ArchivePaths.OuterArchive(e.Path, output: true) ?? e.Path), Pinned = e.Pinned, Missing = loc["start.missing"], PinText = loc[e.Pinned ? "start.unpin" : "start.pin"], RemoveText = loc["start.remove"],
             PinName = loc.Format(e.Pinned ? "start.unpinNamed" : "start.pinNamed", ("name", e.Name)), RemoveName = loc.Format("start.removeNamed", ("name", e.Name)),
         })];
         Cards.ItemsSource = Shown;
