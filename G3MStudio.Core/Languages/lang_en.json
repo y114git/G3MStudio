@@ -932,7 +932,7 @@
     },
     "rebuild": {
       "title": "Data file cannot be opened",
-      "message": "{name} is missing or damaged, but it has a project. Build it again from the project?",
+      "message": "{name} is damaged, but it has a project. Build it again from the project?",
       "button": "Rebuild from project",
       "base": "Choose a copy of the game's data file to build on"
     },

@@ -932,7 +932,7 @@
     },
     "rebuild": {
       "title": "No se puede abrir el archivo de datos",
-      "message": "Falta {name} o está dañado, pero tiene un proyecto. ¿Volver a construirlo desde el proyecto?",
+      "message": "{name} está dañado, pero tiene un proyecto. ¿Volver a construirlo desde el proyecto?",
       "button": "Reconstruir desde el proyecto",
       "base": "Elige una copia del archivo de datos del juego como base"
     },
