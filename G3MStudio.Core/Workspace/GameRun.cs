@@ -15,6 +15,7 @@ public sealed class GameRun : IDisposable
 
     private readonly Process _process;
     private readonly Queue<string> _tail;
+    private readonly TaskCompletionSource _leaveOutput = new();
 
     private GameRun(Process process, string dataFile, Queue<string> tail)
     {
@@ -186,8 +187,15 @@ public sealed class GameRun : IDisposable
     /// <summary>Asks the game to close (the window on Windows, SIGTERM elsewhere) and kills it when it is still there after <paramref name="grace"/>.</summary>
     public async Task StopAsync(TimeSpan grace)
     {
-        if (!IsRunning) return;
+        if (Exited.IsCompleted) return;
         StopRequested = true;
+        if (_process.HasExited)
+        {
+            _leaveOutput.TrySetResult(); // only something it started still holds the output pipe
+            await Exited;
+            return;
+        }
+
         // A launcher script that ended while its game lives on keeps the output pipe open, so the whole tree gets the signals, not only the process Studio started.
         var tree = OperatingSystem.IsWindows() ? [] : Tree();
         try
@@ -206,6 +214,11 @@ public sealed class GameRun : IDisposable
         {
             if (!OperatingSystem.IsWindows()) Signal("-KILL", tree);
             Stop();
+            // a child that started while the tree was read can hold the output pipe for good
+            while (await Task.WhenAny(Exited, Task.Delay(TimeSpan.FromSeconds(2))) != Exited)
+            {
+                if (_process.HasExited) _leaveOutput.TrySetResult();
+            }
         }
 
         await wait.CancelAsync(); // the timer must not run on after the game ended
@@ -255,7 +268,7 @@ public sealed class GameRun : IDisposable
 
     private async Task<int> WaitAsync()
     {
-        await _process.WaitForExitAsync();
+        await await Task.WhenAny(_process.WaitForExitAsync(), _leaveOutput.Task);
         return _process.ExitCode;
     }
 

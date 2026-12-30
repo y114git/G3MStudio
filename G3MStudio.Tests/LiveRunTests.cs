@@ -72,6 +72,20 @@ public sealed class LiveRunTests
     }
 
     [Fact]
+    public async Task StopReturnsWhenAnEndedLauncherLeftItsOutputOpen()
+    {
+        using var dir = new TempDir();
+        var live = new LiveRun();
+        await live.StartAsync(() => Task.FromResult<RunSpec?>(Child(dir.File("d.win"), "start /b ping -n 12 127.0.0.1", "sleep 12 &")));
+        await Task.Delay(1000, TestContext.Current.CancellationToken);
+        Assert.Equal(RunState.Running, live.State);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await live.StopAsync();
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(6), "stop waited for the output of the 12 s child: " + watch.Elapsed);
+        Assert.Equal(RunState.Idle, live.State);
+    }
+
+    [Fact]
     public async Task RestartRunsThePrepareStepAgainAndStartsANewProcess()
     {
         using var dir = new TempDir();
