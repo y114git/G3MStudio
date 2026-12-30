@@ -87,7 +87,12 @@ public static class Prompts
         };
     }
 
-    public static AppSettings ResetAll(AppSettings s) => All.Aggregate(s with { Prompts = new Dictionary<string, string>() }, (x, p) => Set(x, p.Id, PromptChoice.Ask));
+    // The signature question of a package is silenced per game, outside the list above.
+    public static AppSettings ResetAll(AppSettings s) => All.Aggregate(s with
+    {
+        Prompts = new Dictionary<string, string>(),
+        ApkGames = s.ApkGames.ToDictionary(g => g.Key, g => g.Value with { SkipWarning = false }),
+    }, (x, p) => Set(x, p.Id, PromptChoice.Ask));
 
     /// <summary>True for a prompt in the list and a choice it allows.</summary>
     public static bool IsKnown(string id, PromptChoice choice) => All.FirstOrDefault(p => p.Id == id) is { } def && (choice != PromptChoice.No || def.CanSayNo);

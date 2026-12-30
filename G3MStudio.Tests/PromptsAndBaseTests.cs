@@ -348,4 +348,17 @@ public sealed class PromptsAndBaseTests
             }
         });
     }
+
+
+    [Fact]
+    public void ResettingThePromptsAsksAboutTheSignatureAgain()
+    {
+        var s = new AppSettings();
+        s = s.WithSigning("com.game", s.SigningFor("com.game") with { Alias = "own", SkipWarning = true });
+
+        var options = Prompts.ResetAll(s).SigningFor("com.game");
+
+        Assert.False(options.SkipWarning);
+        Assert.Equal("own", options.Alias);
+    }
 }
