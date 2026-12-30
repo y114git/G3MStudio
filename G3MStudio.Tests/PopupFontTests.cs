@@ -109,6 +109,32 @@ public sealed class PopupFontTests
         finally { window.Close(); }
     });
 
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(14, false)]
+    public Task ACompletionListNeverCoversItsLine(int lineNumber, bool under) => HeadlessApp.Run(async () =>
+    {
+        var editor = new AvaloniaEdit.TextEditor { Text = string.Join('\n', Enumerable.Range(0, 15).Select(i => "line" + i)) };
+        var window = new Window { Width = 500, Height = 330, Content = editor };
+        window.Show();
+        try
+        {
+            await Settle();
+            editor.CaretOffset = editor.Document.GetLineByNumber(lineNumber).Offset;
+            var list = new AvaloniaEdit.CodeCompletion.CompletionWindow(editor.TextArea);
+            for (var i = 0; i < 5; i++) list.CompletionList.CompletionData.Add(new Entry());
+            G3MStudio.Theme.OverlayPopups.ShowAtLine(list);
+            await Settle();
+            var view = editor.TextArea.TextView;
+            var line = view.GetVisualPosition(editor.TextArea.Caret.Position, AvaloniaEdit.Rendering.VisualYPosition.LineTop).Y - view.ScrollOffset.Y;
+            var shown = new Rect(list.CompletionList.Bounds.Size).TransformToAABB(list.CompletionList.TransformToVisual(view)!.Value);
+            Assert.True(under ? shown.Top >= line + view.DefaultLineHeight - 1 : shown.Bottom <= line + 1, $"line {line}, list {shown}");
+            Assert.True(shown.Top >= -1, $"list {shown}");
+            list.Close();
+        }
+        finally { window.Close(); }
+    });
+
     private sealed class Entry : AvaloniaEdit.CodeCompletion.ICompletionData
     {
         public IImage? Image => null;

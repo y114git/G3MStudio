@@ -285,7 +285,7 @@ public sealed partial class CodeEditorTab
         if (Editor.IsReadOnly) return;
         var window = new CompletionWindow(Editor.TextArea) { StartOffset = Editor.CaretOffset, EndOffset = Editor.CaretOffset };
         foreach (var snippet in GmlSnippets.All) window.CompletionList.CompletionData.Add(new SnippetEntry(snippet));
-        window.Show();
+        G3MStudio.Theme.OverlayPopups.ShowAtLine(window);
     }
 
     private sealed class SnippetEntry(Snippet snippet) : ICompletionData

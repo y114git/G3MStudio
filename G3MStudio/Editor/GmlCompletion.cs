@@ -129,7 +129,7 @@ public sealed class GmlCompletion
         foreach (var (nick, real) in nicknames) window.CompletionList.CompletionData.Add(new Entry(nick, _names().FirstOrDefault(n => n.Key == real).Value ?? "Asset", false, () => null, this, real));
         window.Closed += (_, _) => _window = null;
         _window = window;
-        window.Show();
+        Theme.OverlayPopups.ShowAtLine(window);
     }
 
     private Entry Make(string name, string kind) => new(name, kind, kind == "Function" && _isGame(name), kind == "Function" ? () => _signature(name) : () => null, this);

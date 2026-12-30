@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
@@ -151,11 +152,17 @@ public sealed class Shell : Panel
         root.BackRequested += OnBack;
         root.InputPane?.StateChanged += OnKeyboard;
         root.AddHandler(GotFocusEvent, OnFocus, RoutingStrategies.Bubble, true);
+        // The layer of the popups is made when the first one opens.
+        var page = this.FindAncestorOfType<VisualLayerManager>();
+        var layers = page?.GetVisualChildren() as INotifyCollectionChanged;
+        layers?.CollectionChanged += OnLayer;
+        void OnLayer(object? sender, NotifyCollectionChangedEventArgs e) => FitPopups(page);
         DetachedFromVisualTree += Detach;
         void Detach(object? sender, VisualTreeAttachmentEventArgs e)
         {
             DetachedFromVisualTree -= Detach;
             background.Dispose();
+            layers?.CollectionChanged -= OnLayer;
             root.BackRequested -= OnBack;
             root.InputPane?.StateChanged -= OnKeyboard;
             root.RemoveHandler(GotFocusEvent, OnFocus);
@@ -206,7 +213,6 @@ public sealed class Shell : Panel
 
     private void ShowField()
     {
-        // The layer manager holds the popups too, so a list opened from the field moves with it.
         if (this.FindAncestorOfType<VisualLayerManager>() is not { } page) return;
         var pan = 0.0;
         if (double.IsFinite(_keyboardTop) && _field is { } field && _typing is { } typing && field.TransformToVisual(page) is { } place)
@@ -217,9 +223,32 @@ public sealed class Shell : Panel
             pan = Core.Settings.UiSizing.KeyboardPan(area.Top - 8, area.Bottom + 8, _keyboardTop, _pan);
         }
 
-        if (Math.Abs(pan - _pan) < 0.5) return;
-        _pan = pan;
-        page.RenderTransform = pan > 0 ? new TranslateTransform(0, -pan) : null;
+        if (Math.Abs(pan - _pan) >= 0.5)
+        {
+            foreach (var host in Popups(page)?.Children.OfType<OverlayPopupHost>() ?? []) Canvas.SetTop(host, Canvas.GetTop(host) + _pan - pan);
+            _pan = pan;
+            page.RenderTransform = pan > 0 ? new TranslateTransform(0, -pan) : null;
+        }
+
+        FitPopups(page);
+    }
+
+    private static Canvas? Popups(Visual page) => page.GetVisualChildren().OfType<Canvas>().FirstOrDefault(l => l.GetType().Name == "PopupOverlayLayer");
+
+    // A popup gets its place on the screen, not on the page: its layer stays where it is when the page slides up, and ends where the keyboard starts.
+    private void FitPopups(Visual? page)
+    {
+        if (page is null || Popups(page) is not { } layer) return;
+        layer.RenderTransform = _pan > 0 ? new TranslateTransform(0, _pan) : null;
+        layer.Margin = new Thickness(0, 0, 0, Math.Max(0, page.Bounds.Height - _keyboardTop));
+    }
+
+    /// <summary>The height (in the units of <paramref name="view"/>) a popup can have above or below <paramref name="line"/> of <paramref name="view"/>, whichever is more, without going under the keyboard.</summary>
+    internal double RoomBeside(Visual view, Rect line)
+    {
+        if (this.FindAncestorOfType<VisualLayerManager>() is not { } page || view.TransformToVisual(page) is not { } place) return double.PositiveInfinity;
+        var at = line.TransformToAABB(place).Translate(new Vector(0, -_pan));
+        return Math.Max(at.Top - _safeArea.Top, Math.Min(page.Bounds.Height, _keyboardTop) - _safeArea.Bottom - at.Bottom) / place.M22;
     }
 
     // A paused app's view is laid out at 0 x 0, and the dock would squeeze its middle column to nothing and keep it that way: skip that pass.

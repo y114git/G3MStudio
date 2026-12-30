@@ -38,6 +38,7 @@
 - Scripts made in Studio work when the game calls them: a new global script and the functions in it run instead of always returning 0, also from code that was written before the function. Copied and imported scripts keep functions of their own, and a deleted script leaves no function behind.
 - New data files work in GameMaker 2026 games with fonts and with assets placed on a layer. A file made by an older Studio is repaired when it is saved.
 - New rooms have the shape of the game's GameMaker version.
+- The list of suggestions in code opens above a line near the bottom of the window instead of covering it.
 - **Play This Room** also starts a room that is not in the room order.
 - Files without code, strings or audio and files with empty places in their resource lists open and can be edited.
 - Studio waits for project files that another program holds, does not block programs that write to the project folder, and says when a file could not be deleted.
