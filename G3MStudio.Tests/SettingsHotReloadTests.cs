@@ -122,10 +122,11 @@ public sealed class SettingsHotReloadTests
         Assert.Equal("Ada", nameOnly["GIT_AUTHOR_NAME"]);
         Assert.False(nameOnly.ContainsKey("GIT_AUTHOR_EMAIL"));
 
-        File.WriteAllText(userData.Combine("settings.json"), /*lang=json,strict*/ "{ \"gitName\": null, \"gitEmail\": null }");
+        File.WriteAllText(userData.Combine("settings.json"), /*lang=json,strict*/ "{ \"gitName\": null, \"gitEmail\": null, \"decompiler\": null }");
         Assert.True(reloaded.Reload());
         Assert.Equal("", reloaded.Current.GitName);
         Assert.Equal("", reloaded.Current.GitEmail);
         Assert.Null(reloaded.Current.GitEnvironment());
+        Assert.Empty(reloaded.Current.Decompiler);
     }
 }

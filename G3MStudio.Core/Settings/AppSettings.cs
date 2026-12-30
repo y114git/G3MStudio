@@ -468,6 +468,7 @@ public sealed record AppSettings
             ShortcutAliases = ShortcutAliases is null ? [] : ShortcutAliases.Where(p => p.Value is not null).ToDictionary(p => p.Key, p => p.Value.Where(a => a is not null).ToArray()),
             Colors = (Colors ?? new Dictionary<string, string>()).Where(p => ThemeColors.Editable.Contains(p.Key) && ThemeColors.IsValid(p.Value)).ToDictionary(),
             Sizes = ThemeSizes.Clamp(Sizes),
+            Decompiler = Decompiler ?? new Dictionary<string, string>(),
             Overrides = (Overrides ?? new Dictionary<string, string>()).Where(p => !string.IsNullOrWhiteSpace(p.Key) && p.Value is not null).ToDictionary(),
             Prompts = (Prompts ?? new Dictionary<string, string>()).Where(p => Enum.TryParse<PromptChoice>(p.Value, true, out var c) && c != PromptChoice.Ask && Settings.Prompts.IsKnown(p.Key, c)).ToDictionary(),
             ModBaseMaxMb = Math.Clamp(ModBaseMaxMb, 64, 1_048_576),

@@ -45,7 +45,7 @@ public sealed partial class SettingsPage
             }
             else
             {
-                var check = DecompilerSwitch(name, label, current == "true", Store);
+                var check = DecompilerSwitch(name, label, string.Equals(current, "true", StringComparison.OrdinalIgnoreCase), Store);
                 ToolTip.SetTip(check, tip);
                 rows.Add(check);
             }
