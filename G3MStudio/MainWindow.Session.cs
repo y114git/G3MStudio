@@ -37,11 +37,7 @@ public sealed partial class MainWindow
     /// <summary>Opens a data file Studio remembers (the last session or a recent entry), checking it first. False when the user ended up at Home.</summary>
     public async Task<bool> OpenRememberedAsync(string path, long size, string? md5)
     {
-        if (G3MLib.Packages.ArchivePaths.IsArchivePath(path))
-        {
-            await OpenAsync(path);
-            return Workspaces.Current?.Archive is { } archive && PathRules.Same(archive.Source, path);
-        }
+        if (G3MLib.Packages.ArchivePaths.IsArchivePath(path)) return await OpenRememberedEntryAsync(path, size, md5);
 
         var settings = Workspaces.Settings;
         string detail = "";
@@ -98,6 +94,47 @@ public sealed partial class MainWindow
         }
 
         return false;
+    }
+
+    // An entry of an archive is only there to be checked once it is extracted, so the open asks in between.
+    private async Task<bool> OpenRememberedEntryAsync(string path, long size, string? md5)
+    {
+        LostChoice? answer = null;
+        await OpenAsync(path, askAboutUnsaved: true, async local =>
+        {
+            if (await LostFile.CheckAsync(local, size, md5) != LostReason.Changed) return true;
+            var policy = Workspaces.Settings.Current.HashMismatch;
+            if (policy == MismatchPolicy.Refuse)
+            {
+                Notify(NotificationLevel.Warning, Loc.Current.Format("lostFile.refused", ("name", Path.GetFileName(path))));
+                return false;
+            }
+
+            var keep = LostFile.KeepLayout(policy);
+            if (keep is null)
+            {
+                var request = new LostRequest(path, LostReason.Changed, "", [new Candidate(path, false)], true, true, Workspaces.Recent.Find(path) is not null);
+                answer = LostFileAsker is { } test ? await test(request) : await new LostFileWindow(request).AskAsync(this);
+                if (answer.Kind != LostChoiceKind.Open || answer.Path != path) return false;
+                keep = answer.KeepLayout;
+            }
+
+            if (keep == false) Workspaces.UserData.ForgetLayout(local);
+            return true;
+        });
+
+        switch (answer?.Kind)
+        {
+            case LostChoiceKind.Retry:
+                return await OpenRememberedEntryAsync(path, size, md5);
+            case LostChoiceKind.RemoveRecent:
+                Workspaces.Recent.Remove(path);
+                return false;
+            case LostChoiceKind.Browse:
+                return await PickPatchFile(Loc.Current["lostFile.pickTitle"], false) is { } chosen && await OpenReplacementAsync(path, chosen, answer.KeepLayout, size, md5);
+            default:
+                return Workspaces.Current?.Archive is { } archive && PathRules.Same(archive.Source, path);
+        }
     }
 
     /// <summary>A recent entry or Home card was clicked: a file that is there and unchanged opens at once, anything else goes through the lost-file steps.</summary>

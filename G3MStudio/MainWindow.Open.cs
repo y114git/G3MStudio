@@ -92,7 +92,10 @@ public sealed partial class MainWindow
         else if (list.FirstOrDefault() is { } path) OpenAsync(path).Forget();
     }
 
-    public async Task OpenAsync(string path, bool askAboutUnsaved = true)
+    public Task OpenAsync(string path, bool askAboutUnsaved = true) => OpenAsync(path, askAboutUnsaved, null);
+
+    // confirm sees the extracted file of an archive entry before it opens, and false calls the open off.
+    private async Task OpenAsync(string path, bool askAboutUnsaved, Func<string, Task<bool>>? confirm)
     {
         HangMonitor.Note("open data file");
         var display = ArchivePaths.Mask(path);
@@ -116,6 +119,7 @@ public sealed partial class MainWindow
                 path = await PickedCopies.UnpackAsync(apk, () => ApkPackage.DataFile(ApkPackage.Unpack(apk, unpacking, source.Token)), source.Token) ?? throw new FileNotFoundException(Loc.Current["apk.noData"]);
             }
             else archive = await ExtractArchiveAsync(path, source.Token);
+            if (archive is not null && confirm is not null && !await confirm(archive.Local)) throw new OperationCanceledException();
             await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(archive?.Local ?? path, archive, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token), Memory.Relieve);
             if (Workspaces.Current is { } opened)
             {

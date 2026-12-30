@@ -379,4 +379,42 @@ public sealed class SessionTests
             }
         });
     }
+
+
+    [Fact]
+    public async Task ARememberedArchiveEntryThatChangedIsAskedAboutLikeAFile()
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var zip = dir.File("game.zip");
+        async Task Pack(int objects)
+        {
+            File.Delete(zip);
+            await using var archive = await System.IO.Compression.ZipFile.OpenAsync(zip, System.IO.Compression.ZipArchiveMode.Create, token);
+            await System.IO.Compression.ZipFileExtensions.CreateEntryFromFileAsync(archive, TestData.WriteSample(dir, "packed.win", objects: objects), "data.win", token);
+        }
+
+        await Pack(2);
+        await HeadlessApp.Run(async () =>
+        {
+            var first = Start(dir);
+            await first.OpenAsync(Path.Join(zip, "data.win"));
+            Assert.NotNull(first.Workspaces.Current);
+            first.Close();
+            await Pack(5);
+            var window = Start(dir);
+            try
+            {
+                LostRequest? seen = null;
+                window.LostFileAsker = request => { seen = request; return Task.FromResult(new LostChoice(LostChoiceKind.Home)); };
+                await window.StartSessionAsync();
+                Assert.Equal(LostReason.Changed, seen?.Reason);
+                Assert.Null(window.Workspaces.Current);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
 }
