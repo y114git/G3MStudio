@@ -8,6 +8,48 @@ namespace G3MStudio.Tests;
 /// <summary>A dialog keeps the interface scale after its entrance animation: the animation must not wipe the scale transform of the sizing host.</summary>
 public sealed class DialogScaleTests
 {
+    [Theory]
+    [InlineData(100)]
+    [InlineData(150)]
+    [InlineData(200)]
+    public Task WrappingInASelfSizingDialogSettlesWithOrWithoutAScrollBar(int scale) => HeadlessApp.Run(() =>
+    {
+        using var dir = new TempDir();
+        var owner = TabsWorkspaceTests.NewWindow(dir);
+        var dialog = new Window { Width = 360, SizeToContent = SizeToContent.Height };
+        try
+        {
+            owner.Workspaces.Settings.Update(s => s with { UiScale = scale });
+            var text = new TextBlock { Text = string.Join(' ', Enumerable.Repeat("Wrap this line", 14)), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            DialogFrame.Show(dialog, text, [DialogFrame.Close(dialog)], scroll: DialogScroll.Vertical);
+            var passes = 0;
+            dialog.LayoutUpdated += (_, _) => Assert.InRange(++passes, 1, 32);
+            dialog.Show(owner);
+            var viewer = dialog.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "DialogScroll");
+            for (var i = 0; i < 12; i++)
+            {
+                passes = 0;
+                dialog.Width = (320 + i * 3.25) * scale / 100;
+                dialog.MaxHeight = (410 + i * 0.25) * scale / 100;
+                Dispatcher.UIThread.RunJobs();
+                dialog.UpdateLayout();
+                Assert.True(viewer.Extent.Height <= viewer.Viewport.Height + 0.5);
+                var width = viewer.Viewport.Width;
+                passes = 0;
+                dialog.MaxHeight = (105 + i * 0.25) * scale / 100;
+                Dispatcher.UIThread.RunJobs();
+                dialog.UpdateLayout();
+                Assert.True(viewer.Extent.Height > viewer.Viewport.Height);
+                Assert.Equal(width, viewer.Viewport.Width, 0.5);
+            }
+        }
+        finally
+        {
+            dialog.Close();
+            owner.Close();
+        }
+    });
+
     [Fact]
     public async Task TheNameStaysSelectedWhenSomethingTakesTheSelectionAsTheDialogOpens()
     {

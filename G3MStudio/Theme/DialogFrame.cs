@@ -102,11 +102,18 @@ internal static class DialogFrame
             // Not on the grid itself: the interface scale (DialogSizing) turns it into the transform root of a LayoutTransformControl, and the grow animation would wipe that scale.
             Motion.Enter(body, scale: true);
             Motion.Enter(bottom, scale: true);
-            if (grid.FindAncestorOfType<Window>(true) is { } window && !window.GetValue(FadeHookedProperty))
+            if (grid.FindAncestorOfType<Window>(true) is not { } window) return;
+            // A bar that changes the wrapping width makes a self-sizing window alternate between two heights for ever, so the bar has its space from the start, out of the padding.
+            if (window.SizeToContent != SizeToContent.Manual && body is ScrollViewer { Name: "DialogScroll" } viewer && !viewer.Classes.Contains("stable"))
             {
-                window.SetValue(FadeHookedProperty, true);
-                FadeOnClose(window);
+                viewer.Classes.Add("stable");
+                if (viewer.TryFindResource("Scrollbar.Width", viewer.ActualThemeVariant, out var width) && width is double bar)
+                    viewer.Margin = new Thickness(0, 0, -Math.Min(pad, bar), 0);
             }
+
+            if (window.GetValue(FadeHookedProperty)) return;
+            window.SetValue(FadeHookedProperty, true);
+            FadeOnClose(window);
         };
         return grid;
     }
