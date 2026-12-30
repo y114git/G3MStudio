@@ -27,6 +27,7 @@ public class Window : ContentControl
     public static readonly RoutedEvent<RoutedEventArgs> WindowOpenedEvent = RoutedEvent.Register<Window, RoutedEventArgs>("WindowOpened", RoutingStrategies.Direct);
 
     private TaskCompletionSource<object?>? _result;
+    private object? _dialogResult;
 
     public Window()
     {
@@ -98,6 +99,7 @@ public class Window : ContentControl
 
     public async Task<TResult> ShowDialog<TResult>(Window owner)
     {
+        _dialogResult = null;
         _result = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
         Open(owner);
         var value = await _result.Task;
@@ -108,9 +110,15 @@ public class Window : ContentControl
     public void Hide() => Close();
     internal void LoseFocus() => Deactivated?.Invoke(this, EventArgs.Empty);
     internal void GainFocus() => Activated?.Invoke(this, EventArgs.Empty);
-    public void Close() => Close(null);
 
     public void Close(object? dialogResult)
+    {
+        _dialogResult = dialogResult;
+        Close();
+    }
+
+    /// <summary>Keeps the answer of an earlier Close(answer), as the desktop Window does: a dialog that fades out closes a second time without one.</summary>
+    public void Close()
     {
         if (!IsOpen) return;
         var closing = new WindowClosingEventArgs();
@@ -120,7 +128,7 @@ public class Window : ContentControl
         Mobile.Shell.Current?.Remove(this);
         Deactivated?.Invoke(this, EventArgs.Empty);
         OnClosed(EventArgs.Empty);
-        _result?.TrySetResult(dialogResult);
+        _result?.TrySetResult(_dialogResult);
     }
 
     protected virtual void OnOpened(EventArgs e) => Opened?.Invoke(this, e);
