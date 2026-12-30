@@ -41,6 +41,7 @@
 - Studio waits for project files that another program holds, does not block programs that write to the project folder, and says when a file could not be deleted.
 - The free space check before a save looks at the drive that holds the file.
 - **Save As** with an open project says that it cannot move the file before it asks for a place.
+- Saving edited pictures or saving to a slow drive no longer stops the window.
 - Saving, closing and the search index no longer hold up or break an edit made at the same time.
 - A missing audio device or audio library shows a message instead of stopping Studio.
 - Patched data keeps its file extension, and mod builds suggest a file name.

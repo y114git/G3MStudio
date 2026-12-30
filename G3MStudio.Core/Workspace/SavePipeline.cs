@@ -114,13 +114,11 @@ public sealed partial class SavePipeline(UserData userData, int backupCount = 3)
             Hook?.Invoke(SaveStep.Writing, next);
             // A file or link left under this name (a shared folder can carry one) is removed, never written through; CreateNew refuses one that appears meanwhile.
             await DeleteWithRetry(next, cancellationToken);
-            PagePixels.EncodeAll(data); // pages the editors keep as raw pixels go back to their stored format
+            await Task.Run(() => PagePixels.EncodeAll(data), cancellationToken); // pages the editors keep as raw pixels go back to their stored format
             await using (var stream = new FileStream(next, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
             {
                 await GameMakerIO.WriteAsync(stream, data, Hook is null ? progress ?? NoProgress.Instance : new HookedProgress(progress, () => Hook(SaveStep.Writing, next)), cancellationToken);
-#pragma warning disable CA1849 // FlushAsync does not force the bytes to the disk, Flush(true) does, and this is the one place that needs it
-                stream.Flush(true);
-#pragma warning restore CA1849
+                await Task.Run(() => stream.Flush(true), CancellationToken.None); // FlushAsync does not force the bytes to the disk; a slow drive must not stop the UI thread
             }
 
             Hook?.Invoke(SaveStep.Written, next);

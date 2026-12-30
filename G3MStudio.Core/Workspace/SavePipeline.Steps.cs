@@ -168,7 +168,7 @@ public sealed partial class SavePipeline
                     try
                     {
                         Directory.CreateDirectory(Path.GetDirectoryName(copy) ?? ".");
-                        File.Copy(side.Target, copy, overwrite: true);
+                        await Task.Run(() => File.Copy(side.Target, copy, overwrite: true), CancellationToken.None);
                     }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                     {
