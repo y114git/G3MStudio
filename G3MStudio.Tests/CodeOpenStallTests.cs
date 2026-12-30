@@ -23,6 +23,14 @@ public sealed class CodeOpenStallTests(ITestOutputHelper output)
         var code = BigCode(6000); // about 600,000 characters
         await HeadlessApp.Run(async () =>
         {
+            // The first editor of the process compiles its code, which takes longer than any entry: a small one goes first.
+            var warm = new CodeEditorTab(workspace, "gml_Script_probe", () => new CodeLoad(BigCode(10), CodeMode.Decompiled));
+            var warmWindow = new Window { Content = warm, Width = 900, Height = 600 };
+            warmWindow.Show();
+            await warm.Ready;
+            Dispatcher.UIThread.RunJobs();
+            warmWindow.Close();
+
             var tab = new CodeEditorTab(workspace, "gml_Script_probe", () => new CodeLoad(code, CodeMode.Decompiled));
             var window = new Window { Content = tab, Width = 900, Height = 600 };
             window.Show();
@@ -36,7 +44,9 @@ public sealed class CodeOpenStallTests(ITestOutputHelper output)
             }
 
             await tab.Ready;
+            var last = Stopwatch.StartNew();
             Dispatcher.UIThread.RunJobs();
+            worst = Math.Max(worst, last.Elapsed.TotalMilliseconds);
             output.WriteLine($"longest UI job while opening: {worst:F0} ms");
             Assert.Equal(code, tab.Editor.Text);
             Assert.True(tab.Doc.Tokens.Count > 100_000);
