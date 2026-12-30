@@ -117,8 +117,8 @@ public sealed class PromptAndNotificationTests
             Dispatcher.UIThread.RunJobs();
             Assert.True(window.IsVisible);
             Assert.NotNull(window.Workspaces.Current);
-            Assert.Single(prompts);
-            Assert.Equal(1, prompts[0].Changes);
+            var item = Assert.Single(prompts);
+            Assert.Equal(1, item.Changes);
 
             window.Close();
             for (var i = 0; i < 50 && window.IsVisible; i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }

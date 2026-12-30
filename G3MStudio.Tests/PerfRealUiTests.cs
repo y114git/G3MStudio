@@ -134,7 +134,7 @@ public sealed class PerfRealUiTests(ITestOutputHelper output)
         Step(window, () => { });
 
         var hits = Enumerable.Range(0, Perf.Count(50_000)).Select(i => new UsageHit("objects", "obj_" + i, "Sprite")).ToList();
-        var panel = new G3MStudio.Panels.UsagesPanel();
+        var panel = new Panels.UsagesPanel();
         var host = new Window { Content = panel, Width = 600, Height = 500 };
         host.Show();
         var usage = new List<double>();
@@ -257,7 +257,7 @@ public sealed class PerfRealUiTests(ITestOutputHelper output)
             if (pure.Count % 2 == 1) model.Toggle(biggest.Key);
             Step(window, () => { });
             output.WriteLine($"  model alone (Rebuild without the view): {string.Join(", ", pure.Select(x => x.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)))} ms; rows {model.Rows.Count}");
-            var showRows = typeof(G3MStudio.Explorer.ExplorerView).GetMethod("ShowRows", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            var showRows = typeof(Explorer.ExplorerView).GetMethod("ShowRows", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
             var t2 = Stopwatch.StartNew();
             showRows.Invoke(explorer, null);
             output.WriteLine($"  ShowRows (ItemsSource, footer): {t2.Elapsed.TotalMilliseconds:F1} ms");
@@ -365,7 +365,7 @@ public sealed class PerfRealUiTests(ITestOutputHelper output)
         Step(window, () => { });
 
         // Which part of a tab change costs: the handlers of Docking.Changed one by one, then the dock operation and the frame alone.
-        var changed = (Delegate)typeof(G3MStudio.Docking.StudioDock).GetField("Changed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(window.Docking);
+        var changed = (Delegate)typeof(Docking.StudioDock).GetField("Changed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(window.Docking);
         foreach (var handler in changed.GetInvocationList())
         {
             var watch = Stopwatch.StartNew();

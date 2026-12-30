@@ -112,7 +112,7 @@ public sealed class RunGameTests
         await HeadlessApp.Run(() =>
         {
             var log = new RunLog();
-            var center = new G3MStudio.Core.Notifications.NotificationCenter();
+            var center = new Core.Notifications.NotificationCenter();
             var panel = new OutputPanel();
             panel.Bind(center, log);
             log.Add("hello", false);
@@ -139,7 +139,7 @@ public sealed class RunGameTests
         {
             var loc = G3MStudio.Localization.Loc.Current;
             var panel = new OutputPanel();
-            var center = new G3MStudio.Core.Notifications.NotificationCenter();
+            var center = new Core.Notifications.NotificationCenter();
             panel.Bind(center, new RunLog());
             var window = new Avalonia.Controls.Window { Content = panel };
             window.Show();

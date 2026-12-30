@@ -371,8 +371,8 @@ public sealed class CommandSweepTests(ITestOutputHelper output)
                 await window.OpenAsync(path);
                 for (var i = 0; i < 3; i++) Assert.True(window.Registry.Execute(id));
                 await CommandSweep.Pump(2);
-                Assert.Single(CommandSweep.Dialogs(window));
-                CommandSweep.Dialogs(window)[0].Close();
+                var item = Assert.Single(CommandSweep.Dialogs(window));
+                item.Close();
                 await CommandSweep.Pump(2);
                 Assert.True(window.Registry.Execute(id)); // closed, so the next call opens it again
                 Assert.Single(CommandSweep.Dialogs(window));
@@ -451,7 +451,7 @@ public sealed class CommandSweepTests(ITestOutputHelper output)
             try
             {
                 var calls = 0;
-                var gate = new TaskCompletionSource<G3MStudio.Core.Updates.UpdateOffer?>();
+                var gate = new TaskCompletionSource<Core.Updates.UpdateOffer?>();
                 window.UpdateCheck = _ =>
                 {
                     calls++;
@@ -533,7 +533,7 @@ public sealed class CommandSweepTests(ITestOutputHelper output)
             finally
             {
                 // the options, fonts and scale the sweep changed live in statics the next test would read: put the defaults back through the same listeners
-                window.Workspaces.Settings.Update(x => new G3MStudio.Core.Settings.AppSettings() with { ModBaseEnabled = x.ModBaseEnabled, NewProjectKind = x.NewProjectKind });
+                window.Workspaces.Settings.Update(x => new Core.Settings.AppSettings() with { ModBaseEnabled = x.ModBaseEnabled, NewProjectKind = x.NewProjectKind });
                 window.Close();
                 Loc.Current.SetLanguage("en");
             }

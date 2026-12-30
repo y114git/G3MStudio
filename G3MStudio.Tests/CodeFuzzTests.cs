@@ -84,7 +84,7 @@ public sealed class CodeFuzzTests(ITestOutputHelper output)
         Assert.True(probe.Errors.Count == 0, $"seed {seed}, last steps: {string.Join(" | ", log.TakeLast(6))}\n{string.Join("\n", probe.Errors.Take(5))}");
     }
 
-    private static string Act(MainWindow window, SweepProbe probe, CodeEditorTab code, List<G3MStudio.Core.Commands.Command> commands, Random random)
+    private static string Act(MainWindow window, SweepProbe probe, CodeEditorTab code, List<Core.Commands.Command> commands, Random random)
     {
         var editor = code.Editor;
         var roll = random.Next(100);

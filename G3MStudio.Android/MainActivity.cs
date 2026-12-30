@@ -3,11 +3,11 @@ using Android.Content.PM;
 using Android.Runtime;
 using Avalonia.Android;
 
-[assembly: UsesPermission(global::Android.Manifest.Permission.ManageExternalStorage)]
-[assembly: UsesPermission(global::Android.Manifest.Permission.RecordAudio)]
-[assembly: UsesPermission(global::Android.Manifest.Permission.RequestInstallPackages)]
-[assembly: UsesPermission(global::Android.Manifest.Permission.ReadExternalStorage, MaxSdkVersion = 32)]
-[assembly: UsesPermission(global::Android.Manifest.Permission.WriteExternalStorage, MaxSdkVersion = 29)]
+[assembly: UsesPermission(Android.Manifest.Permission.ManageExternalStorage)]
+[assembly: UsesPermission(Android.Manifest.Permission.RecordAudio)]
+[assembly: UsesPermission(Android.Manifest.Permission.RequestInstallPackages)]
+[assembly: UsesPermission(Android.Manifest.Permission.ReadExternalStorage, MaxSdkVersion = 32)]
+[assembly: UsesPermission(Android.Manifest.Permission.WriteExternalStorage, MaxSdkVersion = 29)]
 
 namespace G3MStudio;
 
@@ -15,10 +15,10 @@ namespace G3MStudio;
 // A mouse or keyboard plugged in and a new text size or language must not restart the activity. A new density must: Avalonia reads it only for a new view.
 [Activity(Label = "G3MStudio", Icon = "@mipmap/icon", MainLauncher = true, Exported = true, Theme = "@style/G3MStudio.Theme", ScreenOrientation = ScreenOrientation.SensorLandscape,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.UiMode | ConfigChanges.Keyboard | ConfigChanges.KeyboardHidden | ConfigChanges.Navigation | ConfigChanges.Touchscreen | ConfigChanges.FontScale | ConfigChanges.Locale | ConfigChanges.LayoutDirection,
-    WindowSoftInputMode = global::Android.Views.SoftInput.AdjustResize)]
+    WindowSoftInputMode = Android.Views.SoftInput.AdjustResize)]
 public sealed class MainActivity : AvaloniaMainActivity
 {
-    protected override void OnCreate(global::Android.OS.Bundle? savedInstanceState)
+    protected override void OnCreate(Android.OS.Bundle? savedInstanceState)
     {
         AndroidDevice.Use(this);
         Core.Settings.UiSizing.TextScale = Resources?.Configuration?.FontScale ?? 1;
@@ -45,7 +45,7 @@ public sealed class MainActivity : AvaloniaMainActivity
         base.OnDestroy();
     }
 
-    public override void OnConfigurationChanged(global::Android.Content.Res.Configuration newConfig)
+    public override void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
     {
         base.OnConfigurationChanged(newConfig);
         if (Math.Abs(Core.Settings.UiSizing.TextScale - newConfig.FontScale) < 0.01) return;
@@ -88,6 +88,6 @@ public sealed class StudioApplication(IntPtr javaReference, JniHandleOwnership t
     }
 }
 
-[global::Android.Content.ContentProviderAttribute(["space.y114.g3mstudio.audio"], Exported = false, GrantUriPermissions = true)]
+[Android.Content.ContentProvider(["space.y114.g3mstudio.audio"], Exported = false, GrantUriPermissions = true)]
 [MetaData("android.support.FILE_PROVIDER_PATHS", Resource = "@xml/audio_paths")]
 public sealed class AudioFileProvider : AndroidX.Core.Content.FileProvider;

@@ -194,7 +194,7 @@ internal sealed unsafe class OpenAlOutput : IAudioOutput
     private long HeardFrame(PcmFeeder feeder)
     {
         Use();
-        _al.GetSourceProperty(_source, GetSourceInteger.SampleOffset, out int offset);
+        _al.GetSourceProperty(_source, GetSourceInteger.SampleOffset, out var offset);
         foreach (var (_, frames, from) in _queued)
         {
             if (offset < frames) return feeder.Wrap(from + offset);
@@ -249,7 +249,7 @@ internal sealed unsafe class OpenAlOutput : IAudioOutput
     private bool QueuedOutside(long from, long to)
     {
         Use();
-        _al.GetSourceProperty(_source, GetSourceInteger.SampleOffset, out int offset);
+        _al.GetSourceProperty(_source, GetSourceInteger.SampleOffset, out var offset);
         var first = true;
         foreach (var (_, frames, at) in _queued)
         {
@@ -355,7 +355,7 @@ internal sealed unsafe class OpenAlOutput : IAudioOutput
         _active = _paused = _drained = false;
         Use();
         _al.SourceStop(_source);
-        _al.GetSourceProperty(_source, GetSourceInteger.BuffersQueued, out int queued);
+        _al.GetSourceProperty(_source, GetSourceInteger.BuffersQueued, out var queued);
         if (queued > 0)
         {
             var taken = new uint[queued];
@@ -409,7 +409,7 @@ internal sealed unsafe class OpenAlOutput : IAudioOutput
         {
             if (!_active || _paused) return;
             Use();
-            _al.GetSourceProperty(_source, GetSourceInteger.BuffersProcessed, out int processed);
+            _al.GetSourceProperty(_source, GetSourceInteger.BuffersProcessed, out var processed);
             for (; processed > 0; processed--)
             {
                 uint buffer;
@@ -425,7 +425,7 @@ internal sealed unsafe class OpenAlOutput : IAudioOutput
             }
             else
             {
-                _al.GetSourceProperty(_source, GetSourceInteger.SourceState, out int state);
+                _al.GetSourceProperty(_source, GetSourceInteger.SourceState, out var state);
                 if ((SourceState)state != SourceState.Playing) _al.SourcePlay(_source); // the device ran dry before the refill
             }
         }

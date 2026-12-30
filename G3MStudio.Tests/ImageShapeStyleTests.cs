@@ -70,7 +70,7 @@ public sealed class ImageShapeStyleTests
         Assert.Equal(3, PixelBuffer.OutlineSize(5, 7, 40));
         Assert.Equal(2, PixelBuffer.OutlineSize(2, 40, 40));
         var small = Draw(ImageOps.Rect, 2, 4, false);
-        Assert.All<(int, int)>([(4, 4), (5, 4), (4, 5), (5, 5)], p => Assert.Equal(Red, small.Get(p.Item1, p.Item2)));
+        Assert.All([(4, 4), (5, 4), (4, 5), (5, 5)], p => Assert.Equal(Red, small.Get(p.Item1, p.Item2)));
         var seven = Draw(ImageOps.Rect, 7, 6, false);
         Assert.Equal(Rgba.Clear, seven.Get(7, 7)); // the single pixel in the middle stays clear
         Assert.Equal(Red, seven.Get(6, 7));

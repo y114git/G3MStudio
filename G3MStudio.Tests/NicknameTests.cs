@@ -99,8 +99,8 @@ public sealed class NicknameTests
         await HeadlessApp.Run(() =>
         {
             var (applied, saved) = (0, "");
-            var dialog = new G3MStudio.RenameWindow("obj_a", _ => { applied++; return null; },
-                options: new G3MStudio.RenameOptions(null, null, (_, nick) => saved = nick, (_, nick) => nick == "Hero" ? "Hero is taken" : null));
+            var dialog = new RenameWindow("obj_a", _ => { applied++; return null; },
+                options: new RenameOptions(null, null, (_, nick) => saved = nick, (_, nick) => nick == "Hero" ? "Hero is taken" : null));
             dialog.Show();
             var parts = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(dialog).ToList();
             var name = parts.OfType<Avalonia.Controls.TextBox>().Single(t => t.Name == "NewName");

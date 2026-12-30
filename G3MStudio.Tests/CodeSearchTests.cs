@@ -133,7 +133,7 @@ public sealed class CodeSearchTests(ITestOutputHelper output)
         await HeadlessApp.Run(() =>
         {
             var panel = new SearchPanel();
-            var git = new G3MStudio.Git.GitPanel();
+            var git = new Git.GitPanel();
             var window = new Window { Content = new StackPanel { Children = { panel, git } } };
             window.Show();
             try
@@ -313,7 +313,7 @@ public sealed class CodeSearchTests(ITestOutputHelper output)
                 await window.OpenAsync(path);
                 var workspace = window.Workspaces.Current!;
                 var entry = workspace.Data.Code.First().Name.Content!;
-                var tab = new G3MStudio.Editor.CodeEditorTab(workspace, entry);
+                var tab = new Editor.CodeEditorTab(workspace, entry);
                 await tab.Ready;
                 var gml = tab.Text;
                 tab.ShowAssembly = true;

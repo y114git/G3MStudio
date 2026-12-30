@@ -109,7 +109,7 @@ public sealed partial class AudioTransport : StackPanel
         _seek.AddHandler(PointerPressedEvent, (_, e) => _scrubbing = e.GetCurrentPoint(_seek).Properties.IsLeftButtonPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
         _seek.AddHandler(PointerReleasedEvent, (_, _) => EndScrub(), Avalonia.Interactivity.RoutingStrategies.Bubble, true);
         // Alt+Tab or a popup mid drag takes the pointer without a release; the capture is on the thumb, so the event is not seen higher up.
-        _seek.TemplateApplied += (_, e) => e.NameScope.Find<Avalonia.Controls.Primitives.Thumb>("thumb")?.PointerCaptureLost += (_, _) => EndScrub();
+        _seek.TemplateApplied += (_, e) => e.NameScope.Find<Thumb>("thumb")?.PointerCaptureLost += (_, _) => EndScrub();
         _loop.IsCheckedChanged += (_, _) =>
         {
             _output?.Loop = _loop.IsChecked == true;

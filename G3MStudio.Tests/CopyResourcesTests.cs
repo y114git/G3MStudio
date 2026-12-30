@@ -192,11 +192,11 @@ public sealed class CopyResourcesTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => ResourceDuplicate.CheckCopyFree(workspace.Data, items[0].Type, items[0].Name));
     }
 
-    private static List<G3MLib.DataFile.Models.GameMakerTexturePageItem> Pictures(G3MLib.DataFile.GameMakerData data, string type, string name) => ResourceTypes.Find(data, ResourceTypes.KeyOf(type, name)) switch
+    private static List<GameMakerTexturePageItem> Pictures(GameMakerData data, string type, string name) => ResourceTypes.Find(data, ResourceTypes.KeyOf(type, name)) switch
     {
-        G3MLib.DataFile.Models.GameMakerSprite s => [.. s.Textures.Select(t => t.Texture!)],
-        G3MLib.DataFile.Models.GameMakerFont { Texture: { } t } => [t],
-        G3MLib.DataFile.Models.GameMakerBackground { Texture: { } t } => [t],
+        GameMakerSprite s => [.. s.Textures.Select(t => t.Texture!)],
+        GameMakerFont { Texture: { } t } => [t],
+        GameMakerBackground { Texture: { } t } => [t],
         _ => [],
     };
 
@@ -588,7 +588,7 @@ public sealed class CopyNamesTests
         Assert.False(File.Exists(Path.Combine(Path.GetTempPath(), "g3mstudio-copy-", "..", "g3m_evil_entry.txt")));
     }
 
-    private static async Task<Workspace> OpenWith(TempDir dir, string name, Action<G3MLib.DataFile.GameMakerData> shape)
+    private static async Task<Workspace> OpenWith(TempDir dir, string name, Action<GameMakerData> shape)
     {
         using (var data = TestData.Create(0))
         {

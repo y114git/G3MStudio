@@ -19,7 +19,7 @@ public static class GmlHover
     }
 
     /// <summary>An Explorer key (sprites:spr_x) as the card writes it.</summary>
-    public static string Place(string key, G3MStudio.Core.Workspace.Nicknames? nicknames = null) =>
+    public static string Place(string key, Core.Workspace.Nicknames? nicknames = null) =>
         nicknames?.Of(key) is { } nick && key.IndexOf(':', StringComparison.Ordinal) is var colon and >= 0 ? key[..colon] + ": " + nick : key.Replace(":", ": ", StringComparison.Ordinal);
 
     /// <summary>The first token that assigns the name (name = ...), as a plain name or as global.name; -1 when the text never assigns it.</summary>

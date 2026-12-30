@@ -94,7 +94,7 @@ public sealed class SynthWindowTests
                 await window.OpenAsync(Corpus.Files(Corpus.Fixtures).First());
                 var workspace = window.Workspaces.Current!;
                 var dialog = await Open(window);
-                Assert.All<string>(["SynthPlay", "AudioStop", "AudioPlayRegion", "AudioClearRegion", "AudioLoop", "ZoomIn", "ZoomOut", "ZoomFit", "AudioVisualizerShow", "AudioSeek", "AudioVolume", "SynthRegionStart", "SynthRegionEnd"], name => Assert.True(dialog.GetVisualDescendants().OfType<Control>().Any(c => c.Name == name), name));
+                Assert.All(["SynthPlay", "AudioStop", "AudioPlayRegion", "AudioClearRegion", "AudioLoop", "ZoomIn", "ZoomOut", "ZoomFit", "AudioVisualizerShow", "AudioSeek", "AudioVolume", "SynthRegionStart", "SynthRegionEnd"], name => Assert.True(dialog.GetVisualDescendants().OfType<Control>().Any(c => c.Name == name), name));
                 Assert.NotNull(Named<TextBlock>(dialog, "AudioRegionHint"));
                 var (start, end) = (Named<NumericUpDown>(dialog, "SynthRegionStart"), Named<NumericUpDown>(dialog, "SynthRegionEnd"));
                 Assert.Equal(Loc.Current["audio.saveRegionHint"], Named<TextBlock>(dialog, "SynthSaveHint").Text); // next to the buttons, outside the scrolled body
@@ -187,14 +187,14 @@ public sealed class SynthWindowTests
                 var result = new TaskCompletionSource<bool>();
                 results.Add(result);
                 return result.Task;
-            }, "snd", () => new G3MStudio.Core.Settings.AudioOptions());
+            }, "snd", () => new Core.Settings.AudioOptions());
             dialog.Show();
             try
             {
                 Click(dialog, "SynthReplace");
                 Click(dialog, "SynthReplace"); // a second click while the first edit works
-                Assert.Single(results);
-                results[0].SetResult(false); // refused: the dialog stays and the button works again
+                var item = Assert.Single(results);
+                item.SetResult(false); // refused: the dialog stays and the button works again
                 await AudioPlaybackTests.Until(() => { Click(dialog, "SynthReplace"); return results.Count == 2; }); // the refusal is handled on the next turn of the UI thread
                 Assert.Equal(2, results.Count);
                 results[1].SetResult(true);
@@ -219,7 +219,7 @@ public sealed class SynthWindowTests
             {
                 created = wav;
                 return null;
-            }, null, null, () => new G3MStudio.Core.Settings.AudioOptions());
+            }, null, null, () => new Core.Settings.AudioOptions());
             dialog.Show();
             try
             {
@@ -288,7 +288,7 @@ public sealed class SynthWindowTests
         await HeadlessApp.Run(async () =>
         {
             AudioPlaybackTests.UseNullDevice();
-            var dialog = new SynthWindow((_, _) => null, _ => Task.FromResult(true), "snd", () => new G3MStudio.Core.Settings.AudioOptions());
+            var dialog = new SynthWindow((_, _) => null, _ => Task.FromResult(true), "snd", () => new Core.Settings.AudioOptions());
             dialog.Show();
             try
             {
@@ -335,7 +335,7 @@ public sealed class SynthWindowTests
         {
             AudioPlaybackTests.UseNullDevice();
             SynthWindow? opened = null;
-            var editor = new AudioEditorWindow("Edit audio", ScreenshotTests.ToneWav(), _ => { }, null, null, _ => opened = new SynthWindow(null, _ => Task.FromResult(true), "snd", () => new G3MStudio.Core.Settings.AudioOptions()));
+            var editor = new AudioEditorWindow("Edit audio", ScreenshotTests.ToneWav(), _ => { }, null, null, _ => opened = new SynthWindow(null, _ => Task.FromResult(true), "snd", () => new Core.Settings.AudioOptions()));
             editor.Show();
             try
             {
@@ -419,7 +419,7 @@ public sealed class SynthWindowTests
                 {
                     Loc.Current.SetLanguage(language);
                     AudioPlaybackTests.UseNullDevice();
-                    var dialog = new SynthWindow((_, _) => null, _ => Task.FromResult(true), "a_very_long_sound_name_" + language, () => new G3MStudio.Core.Settings.AudioOptions());
+                    var dialog = new SynthWindow((_, _) => null, _ => Task.FromResult(true), "a_very_long_sound_name_" + language, () => new Core.Settings.AudioOptions());
                     dialog.Show(owner);
                     await LayoutAudit.Settle();
                     problems.AddRange(DialogLayoutTests.Audit(dialog).Concat(LayoutAudit.CutText(dialog)).Select(p => $"{scale}% {language}: {p}"));

@@ -155,7 +155,7 @@ public sealed class IncludedFilesView : Grid
 
     private static void Cell(Grid row, int column, string text, bool right = false, bool muted = false)
     {
-        var cell = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = text, TextAlignment = right ? Avalonia.Media.TextAlignment.Right : Avalonia.Media.TextAlignment.Left, Margin = new Thickness(0, 0, 8, 0) };
+        var cell = new MiddleEllipsisTextBlock { FullText = text, TextAlignment = right ? Avalonia.Media.TextAlignment.Right : Avalonia.Media.TextAlignment.Left, Margin = new Thickness(0, 0, 8, 0) };
         if (muted) cell.Classes.Add("muted");
         SetColumn(cell, column);
         row.Children.Add(cell);

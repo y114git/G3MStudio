@@ -291,7 +291,7 @@ public sealed class WaveformZoomTests
         {
             AudioPlaybackTests.UseNullDevice();
             using var gate = new ManualResetEventSlim();
-            var transport = new AudioTransport(1, () => { gate.Wait(); return new PcmAudio(new float[Rate], 1, Rate); }, () => new G3MStudio.Core.Settings.AudioOptions());
+            var transport = new AudioTransport(1, () => { gate.Wait(); return new PcmAudio(new float[Rate], 1, Rate); }, () => new AudioOptions());
             var window = new Window { Width = 700, Height = 600, Content = transport };
             window.Show();
             try

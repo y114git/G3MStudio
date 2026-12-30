@@ -40,7 +40,7 @@ public sealed partial class MainWindow
         if (G3MLib.Packages.ArchivePaths.IsArchivePath(path) || HasKept(path)) return await OpenRememberedEntryAsync(path, size, md5);
 
         var settings = Workspaces.Settings;
-        string detail = "";
+        var detail = "";
         // A bounded loop: every round is a question the user answered, and Try again is the only answer that stays in it.
         for (var round = 0; round < 20; round++)
         {
@@ -62,7 +62,7 @@ public sealed partial class MainWindow
             }
 
             if (reason == LostReason.Unreadable) detail = await Task.Run(() => Unreadable(path));
-            IReadOnlyList<Candidate> found = now.LostFileSearch && md5 is { Length: > 0 } hash ? await Task.Run(() => LostFile.FindAsync(path, size, hash, RecentFolders(path))) : [];
+            var found = now.LostFileSearch && md5 is { Length: > 0 } hash ? await Task.Run(() => LostFile.FindAsync(path, size, hash, RecentFolders(path))) : [];
             if (reason == LostReason.Missing && now.LostFileAutoUse && LostFile.Unique(found) is { } sure)
             {
                 Notify(NotificationLevel.Info, Loc.Current.Format("lostFile.found", ("name", Path.GetFileName(sure.Path)), ("path", sure.Path)));

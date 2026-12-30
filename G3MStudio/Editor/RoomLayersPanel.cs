@@ -27,7 +27,7 @@ public sealed class RoomLayersPanel : DockPanel
     private readonly Dictionary<string, NumericUpDown> _props = [];
     private static readonly DataFormat<string> LayerDrag = DataFormat.CreateStringApplicationFormat("g3mstudio.roomlayer");
     private static readonly string[] EffectTypes = ["_filter_blur", "_filter_tint", "_filter_vignette"];
-    private Avalonia.Input.PointerPressedEventArgs? _press;
+    private PointerPressedEventArgs? _press;
     private static readonly string[] Kinds = [RoomLayerCommand.AddInstances, RoomLayerCommand.AddAssets, RoomLayerCommand.AddBackground, RoomLayerCommand.AddTiles, RoomLayerCommand.AddPath, RoomLayerCommand.AddEffect, UiLayerCommand.AddUi];
     private static readonly (string Operation, string Label)[] Props =
     [
@@ -396,7 +396,7 @@ public sealed class RoomLayersPanel : DockPanel
                 else Locked.Remove(layer.LayerId);
                 LockChanged?.Invoke();
             };
-            var row = new DockPanel { Children = { visible, locked, new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = layer.LayerName.Content, Margin = new Avalonia.Thickness(6, 0), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center } } };
+            var row = new DockPanel { Children = { visible, locked, new MiddleEllipsisTextBlock { FullText = layer.LayerName.Content, Margin = new Avalonia.Thickness(6, 0), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center } } };
             DockPanel.SetDock(visible, Avalonia.Controls.Dock.Left);
             DockPanel.SetDock(locked, Avalonia.Controls.Dock.Right);
             var item = new ListBoxItem { Content = row, Tag = layer, Padding = new Avalonia.Thickness(2) }.BindSize(MinHeightProperty, "Control.Height");

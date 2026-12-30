@@ -76,7 +76,7 @@ public sealed class SettingsLazyTests(ITestOutputHelper output)
             try
             {
                 var editor = new ShortcutsEditor(window.Registry, window.Workspaces.Settings);
-                int rows() => editor.GetVisualDescendants().Count(c => c is Avalonia.Controls.Border b && b.Classes.Contains("row"));
+                int rows() => editor.GetVisualDescendants().Count(c => c is Border b && b.Classes.Contains("row"));
                 var host = new Window { Content = editor, Width = 900, Height = 700 };
                 host.Show();
                 var first = rows();

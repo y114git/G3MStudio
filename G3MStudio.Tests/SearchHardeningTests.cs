@@ -53,8 +53,8 @@ public sealed class SearchHardeningTests
         var lf = Scan("a = foo;\nb = 1;", options);
         var crlf = Scan("a = foo;\r\nb = 1;\r\n", options);
         Assert.Equal(lf.Select(h => (h.Line, h.Text)), crlf.Select(h => (h.Line, h.Text)));
-        Assert.Single(crlf);
-        Assert.DoesNotContain('\r', crlf[0].Text);
+        var item = Assert.Single(crlf);
+        Assert.DoesNotContain('\r', item.Text);
     }
 
     [Fact]
@@ -270,7 +270,7 @@ public sealed class SearchHardeningTests
         using var workspace = await Open(dir, ("gml_Script_a", "var a = 1;\nvar b = 2;\nvar c = 3;"));
         await HeadlessApp.Run(async () =>
         {
-            var tab = new G3MStudio.Editor.CodeEditorTab(workspace, "gml_Script_a");
+            var tab = new Editor.CodeEditorTab(workspace, "gml_Script_a");
             var panel = new SearchPanel();
             panel.Bind(workspace);
             panel.Configure(0, 5000, false);

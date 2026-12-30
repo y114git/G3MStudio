@@ -79,3 +79,21 @@ dotnet_diagnostic.CA1054.severity = none
 dotnet_diagnostic.CA2234.severity = none
 # The simplified member access fix rewrites MenuItem.HeaderProperty into the base class name, which reads worse.
 dotnet_diagnostic.IDE0002.severity = none
+
+[*.cs]
+# Parentheses that show how the operators group are kept.
+dotnet_diagnostic.IDE0047.severity = none
+dotnet_diagnostic.IDE0048.severity = none
+# A braced using block ends the lifetime where it says.
+dotnet_diagnostic.IDE0063.severity = none
+# A primary constructor whose parameters are only copied into fields adds nothing.
+dotnet_diagnostic.IDE0290.severity = none
+
+# The tests write JSON as ordinary strings, broken on purpose where a test needs it.
+[G3MStudio.Tests/**.cs]
+dotnet_diagnostic.JSON001.severity = none
+dotnet_diagnostic.JSON002.severity = none
+
+# Android has its own Window and WindowClosingEventArgs, so shared code has to name the Avalonia ones.
+[G3MStudio/{Docking/FloatHost,Theme/PopupScale}.cs]
+dotnet_diagnostic.IDE0001.severity = none

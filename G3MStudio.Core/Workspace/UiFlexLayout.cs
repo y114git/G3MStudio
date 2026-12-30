@@ -144,7 +144,7 @@ public static class UiFlexLayout
 
     private static void LayLine(GameMakerUIContainer box, List<Item> line, bool reverse, double mainSpace, double gap, double lineCross)
     {
-        double total = line.Sum(i => i.Main + i.MarginMainStart + i.MarginMainEnd) + gap * Math.Max(0, line.Count - 1);
+        var total = line.Sum(i => i.Main + i.MarginMainStart + i.MarginMainEnd) + gap * Math.Max(0, line.Count - 1);
         var free = mainSpace - total;
         if (free > 0 && line.Sum(i => i.Grow) is > 0 and var grow)
         {

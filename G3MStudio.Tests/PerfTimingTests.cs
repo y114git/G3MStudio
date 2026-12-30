@@ -57,7 +57,7 @@ public sealed class PerfTimingTests(ITestOutputHelper output)
             for (var i = 0; i < 3; i++)
             {
                 var raw = Stopwatch.StartNew();
-                using (var read = await G3MLib.DataFile.GameMakerIO.ReadAsync(file, new Progress<G3MLib.DataFile.GameMakerProgress>(), TestContext.Current.CancellationToken)) output.WriteLine($"  bare ReadAsync: {raw.Elapsed.TotalMilliseconds:F1} ms {read.Code.Count}");
+                using (var read = await G3MLib.DataFile.GameMakerIO.ReadAsync(file, new Progress<GameMakerProgress>(), TestContext.Current.CancellationToken)) output.WriteLine($"  bare ReadAsync: {raw.Elapsed.TotalMilliseconds:F1} ms {read.Code.Count}");
                 raw.Restart();
                 _ = await DataFileIdentity.ComputeAsync(file, TestContext.Current.CancellationToken);
                 output.WriteLine($"  identity hash: {raw.Elapsed.TotalMilliseconds:F1} ms");

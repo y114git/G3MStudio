@@ -55,7 +55,7 @@ public sealed class GmlLintUiTests
     {
         var data = TestData.Create();
         data.GeneralInfo.Major = 1;
-        using var workspace = new Core.Workspace.Workspace("old.win", new Core.Workspace.DataFileIdentity("old.win", 0, ""), data, []);
+        using var workspace = new Workspace("old.win", new DataFileIdentity("old.win", 0, ""), data, []);
         Assert.False(GmlLintSource.For(workspace).IsDeprecated("draw_background"));
     }
 
@@ -65,7 +65,7 @@ public sealed class GmlLintUiTests
         await CodeIntelUiTests.WithTab((_, workspace, _) =>
         {
             var before = GmlLintSource.For(workspace);
-            workspace.Edit(new Core.Workspace.CodeEntryCommand("gml_Script_more"));
+            workspace.Edit(new CodeEntryCommand("gml_Script_more"));
             var after = GmlLintSource.For(workspace);
             Assert.NotSame(before, after);
             Assert.Same(before.IsReadOnly.Target, after.IsReadOnly.Target);

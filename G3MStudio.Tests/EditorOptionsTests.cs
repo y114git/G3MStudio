@@ -51,7 +51,7 @@ public sealed class EditorOptionsTests
     [Fact]
     public async Task TheCompletionSwitchIsOnByDefaultIsReadFromSettingsAndFollowsAChange()
     {
-        Assert.True(new G3MStudio.Core.Settings.AppSettings().CodeAutoComplete);
+        Assert.True(new Core.Settings.AppSettings().CodeAutoComplete);
         using var dir = new TempDir();
         await HeadlessApp.Run(async () =>
         {

@@ -49,12 +49,12 @@ public sealed class LayoutAuditTests
                 ("Object events", new ObjectEventsView(data.GameObjects[0], _ => { })),
             };
             if (data.Fonts.Count > 0) cases.Add(("Font glyphs", new ScrollViewer { Content = new FontGlyphsView(data.Fonts[0], workspace) }));
-            var explorer = new G3MStudio.Explorer.ExplorerView();
+            var explorer = new Explorer.ExplorerView();
             explorer.Load("game.win", data);
             cases.Add(("Explorer", explorer));
             if (data.Shaders.FirstOrDefault() is { } shader) cases.Add(("Shader", new ScrollViewer { Content = new ShaderSourceView(shader, workspace) }));
             if (data.Backgrounds.FirstOrDefault(b => b.Texture is not null) is { } tileSet) cases.Add(("Tile set", new ScrollViewer { Content = new TilePickerView(tileSet, textures, workspace) }));
-            cases.Add(("Sound", new SoundPlayerView(AudioPlaybackTests.Sound(2), _ => true, () => new G3MStudio.Core.Settings.AudioOptions())));
+            cases.Add(("Sound", new SoundPlayerView(AudioPlaybackTests.Sound(2), _ => true, () => new Core.Settings.AudioOptions())));
             foreach (var (name, view) in cases)
             {
                 var window = await LayoutAudit.Host(view, width);

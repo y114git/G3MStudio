@@ -47,7 +47,7 @@ public sealed class HideEntriesTests
         Assert.Equal(ChildEntryKind.Inner, ChildEntries.KindOf(inner));
         Assert.Null(ChildEntries.KindOf(parent));
         Assert.Null(ChildEntries.KindOf("text"));
-        var settings = new G3MStudio.Core.Settings.AppSettings { ExplorerInnerFunctions = G3MStudio.Core.Settings.EntryVisibility.Hide };
+        var settings = new Core.Settings.AppSettings { ExplorerInnerFunctions = G3MStudio.Core.Settings.EntryVisibility.Hide };
         Assert.Equal(G3MStudio.Core.Settings.EntryVisibility.Dim, ChildEntries.VisibilityOf(anonymous, settings));
         Assert.Equal(G3MStudio.Core.Settings.EntryVisibility.Hide, ChildEntries.VisibilityOf(inner, settings));
         Assert.Equal(G3MStudio.Core.Settings.EntryVisibility.Show, ChildEntries.VisibilityOf(parent, settings));

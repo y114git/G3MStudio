@@ -39,8 +39,8 @@ public sealed class ToastMotionTests
                     await Task.Delay(10, TestContext.Current.CancellationToken);
                 }
 
-                Assert.Single(host.Children);
-                Assert.Same(before[1], host.Children[0]); // the other toast is the same control
+                var item = Assert.Single(host.Children);
+                Assert.Same(before[1], item); // the other toast is the same control
             }
             finally
             {

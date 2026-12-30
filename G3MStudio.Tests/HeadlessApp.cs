@@ -65,7 +65,7 @@ public static class HeadlessApp
             Window.WindowOpenedEvent.AddClassHandler<Window>((w, _) => Opened.Add(new WeakReference<Window>(w)));
         }
 
-        G3MStudio.Theme.DialogSizing.ScreenOverride = new G3MStudio.Core.Settings.ScreenInfo(1920, 1080, 1.0); // automatic scale = 100%
+        G3MStudio.Theme.DialogSizing.ScreenOverride = new Core.Settings.ScreenInfo(1920, 1080, 1.0); // automatic scale = 100%
         G3MStudio.Theme.DialogSizing.Unhook();
         Environment.SetEnvironmentVariable("G3MSTUDIO_DATA", Path.Combine(Path.GetTempPath(), "g3mstudio-tests", Guid.NewGuid().ToString("N")));
     }
@@ -87,7 +87,7 @@ public static class HeadlessApp
                 FreshUserData();
                 G3MStudio.Settings.SettingsPage.BuildAllUpFront = true;
                 // Every test also guards against a frozen window: a UI thread that does not answer for 30 s fails the test, with the stack of what it was doing.
-                using var monitor = new HangMonitor(new G3MStudio.Core.Workspace.UserData(Path.Combine(Path.GetTempPath(), "g3mstudio-tests", "hangs", Guid.NewGuid().ToString("N"))), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1));
+                using var monitor = new HangMonitor(new Core.Workspace.UserData(Path.Combine(Path.GetTempPath(), "g3mstudio-tests", "hangs", Guid.NewGuid().ToString("N"))), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(1));
                 try
                 {
                     await body();

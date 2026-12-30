@@ -12,7 +12,7 @@ internal static class LayoutAudit
     private static readonly Type[] Targets = [typeof(Button), typeof(TextBox), typeof(ComboBox), typeof(NumericUpDown), typeof(CheckBox), typeof(RadioButton), typeof(ToggleButton), typeof(Slider), typeof(ListBox), typeof(AutoCompleteBox)];
 
     // A control inside one of these is a part of its template (a spin button, a drop arrow), not a neighbour.
-    private static readonly Type[] Composite = [typeof(ComboBox), typeof(NumericUpDown), typeof(TextBox), typeof(ListBox), typeof(Slider), typeof(AutoCompleteBox), typeof(Expander), typeof(Avalonia.Controls.Primitives.ScrollBar), typeof(ToggleButton), typeof(Button), typeof(CheckBox), typeof(RadioButton), typeof(TabControl), typeof(TreeView)];
+    private static readonly Type[] Composite = [typeof(ComboBox), typeof(NumericUpDown), typeof(TextBox), typeof(ListBox), typeof(Slider), typeof(AutoCompleteBox), typeof(Expander), typeof(ScrollBar), typeof(ToggleButton), typeof(Button), typeof(CheckBox), typeof(RadioButton), typeof(TabControl), typeof(TreeView)];
 
     public static async Task Settle()
     {
@@ -90,7 +90,7 @@ internal static class LayoutAudit
     {
         foreach (var block in Visible(window).OfType<TextBlock>().Where(b => b is not Avalonia.Controls.Primitives.AccessText && b.Text is { Length: > 0 } && !b.GetVisualAncestors().Any(a => Captioned.Any(t => t.IsInstanceOfType(a)) || a is TextBox or ComboBox or NumericUpDown or ListBoxItem or TreeViewItem or MenuItem)))
         {
-            if (block is G3MStudio.Theme.MiddleEllipsisTextBlock || ToolTip.GetTip(block) is not null) continue;
+            if (block is Theme.MiddleEllipsisTextBlock || ToolTip.GetTip(block) is not null) continue;
             var probe = new TextBlock { Text = block.Text, FontSize = block.FontSize, FontFamily = block.FontFamily, FontWeight = block.FontWeight, FontStyle = block.FontStyle, TextWrapping = block.TextWrapping, MaxLines = block.MaxLines };
             probe.Measure(block.TextWrapping == Avalonia.Media.TextWrapping.NoWrap ? Size.Infinity : new Size(block.Bounds.Width, double.PositiveInfinity));
             var needs = probe.DesiredSize;
@@ -145,7 +145,7 @@ internal static class LayoutAudit
         var rows = new Dictionary<Visual, List<(Control Control, Rect Rect)>>();
         foreach (var control in Visible(window).Where(c => (IsTarget(c) || c is DropDownButton) && c is not (ListBox or CheckBox or RadioButton) && Horizontal(c.GetVisualParent())))
         {
-            Visual row = control.GetVisualParent()!;
+            var row = control.GetVisualParent()!;
             while (Horizontal(row.GetVisualParent())) row = row.GetVisualParent()!;
             if (!rows.TryGetValue(row, out var list)) rows[row] = list = [];
             list.Add((control, Where(control, window)));
@@ -180,7 +180,7 @@ internal static class LayoutAudit
     public static async Task<List<string>> DropDowns(Window window)
     {
         var found = new List<string>();
-        foreach (var bar in window.GetVisualDescendants().OfType<G3MStudio.Theme.OverflowBar>())
+        foreach (var bar in window.GetVisualDescendants().OfType<Theme.OverflowBar>())
         {
             var holds = bar.Spill is ScrollViewer { Content: Panel { Children.Count: > 0 } };
             var onBar = bar.More.GetVisualParent() is not null; // a detached control counts as visible

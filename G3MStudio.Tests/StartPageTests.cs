@@ -100,7 +100,7 @@ public sealed class StartPageTests
                         Assert.True(t.TranslatePoint(default, card)!.Value.X < 40, $"'{t.Text}' starts at the left of the card (the status after its icon)");
                     });
                     // The path wraps and a name too long for a line is cut in the middle; the card tip shows it whole.
-                    Assert.Equal(Avalonia.Media.TextWrapping.Wrap, texts.OfType<G3MStudio.Theme.MiddleEllipsisTextBlock>().Single(t => t.FullText == (string)card.Tag!).TextWrapping);
+                    Assert.Equal(Avalonia.Media.TextWrapping.Wrap, texts.OfType<Theme.MiddleEllipsisTextBlock>().Single(t => t.FullText == (string)card.Tag!).TextWrapping);
                     var status = texts.Single(t => t.Text == Loc.Current["start.missing"]);
                     Assert.Equal(!File.Exists((string)card.Tag!), status.IsEffectivelyVisible);
                     if (status.IsEffectivelyVisible) Assert.Equal(((Avalonia.Media.ISolidColorBrush)Application.Current!.FindResource("Warning")!).Color, ((Avalonia.Media.ISolidColorBrush)status.Foreground!).Color);
@@ -152,11 +152,11 @@ public sealed class StartPageTests
                 var cards = page.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "Cards");
                 Assert.False(drop.IsVisible);
                 Assert.True(clear.IsVisible);
-                var headingBottom = heading.TranslatePoint(new Avalonia.Point(0, heading.Bounds.Height), page)!.Value.Y;
+                var headingBottom = heading.TranslatePoint(new Point(0, heading.Bounds.Height), page)!.Value.Y;
                 var clearTop = clear.TranslatePoint(default, page)!.Value.Y;
                 var cardsTop = cards.TranslatePoint(default, page)!.Value.Y;
                 Assert.True(clearTop >= headingBottom - 0.5 && clearTop < headingBottom + 24, $"clear at {clearTop}, heading ends {headingBottom}");
-                Assert.True(cardsTop >= clear.TranslatePoint(new Avalonia.Point(0, clear.Bounds.Height), page)!.Value.Y);
+                Assert.True(cardsTop >= clear.TranslatePoint(new Point(0, clear.Bounds.Height), page)!.Value.Y);
                 NoEmptyBand();
 
                 for (var i = 0; i < 40; i++) recent.Add(dir.File($"x{i}.win"), $"x{i}", "1.0", DateTimeOffset.UtcNow);

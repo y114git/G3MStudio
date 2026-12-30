@@ -20,9 +20,9 @@ public sealed class DialogLeaveTests
                 DialogFrame.Leave(window, window.Close);
                 DialogFrame.RequestClose(window);
                 Dispatcher.UIThread.RunJobs();
-                Assert.Single(window.OwnedWindows);
+                var item = Assert.Single(window.OwnedWindows);
 
-                window.OwnedWindows[0].Close(); // Keep editing
+                item.Close(); // Keep editing
                 await Task.Delay(50, TestContext.Current.CancellationToken);
                 Dispatcher.UIThread.RunJobs();
                 Assert.Empty(window.OwnedWindows);
@@ -30,8 +30,8 @@ public sealed class DialogLeaveTests
 
                 DialogFrame.Leave(window, window.Close);
                 Dispatcher.UIThread.RunJobs();
-                Assert.Single(window.OwnedWindows);
-                window.OwnedWindows[0].Close();
+                var second = Assert.Single(window.OwnedWindows);
+                second.Close();
             }
             finally { window.Close(); }
         });

@@ -145,7 +145,7 @@ public sealed class ParticleEmittersView : StackPanel
                 _solo?.Invoke(_soloIndex < 0 ? null : Emitter(_soloIndex)); // editor state only; the preview shows just this emitter
                 Rebuild();
             };
-            var tools = new WrapPanel { ItemSpacing = 4, Margin = new Avalonia.Thickness(12, 0, 40, 0), Children = { eye, solo, lockBox, copy, remove } };
+            var tools = new WrapPanel { ItemSpacing = 4, Margin = new Thickness(12, 0, 40, 0), Children = { eye, solo, lockBox, copy, remove } };
             if (_editImage is { } open && PictureRefs.KeyOf(Emitter(i)) is { } picture)
             {
                 var edit = new Button { Name = "EmitterEditImage_" + i, Content = Loc.Current["textureItem.edit"] }.NamedFor("textureItem.edit", line);

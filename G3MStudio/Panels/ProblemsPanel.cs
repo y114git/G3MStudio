@@ -24,7 +24,7 @@ public sealed class ProblemsPanel : UserControl
     {
         _list.ItemTemplate = new FuncDataTemplate<Problem>((p, _) =>
         {
-            var text = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = p is null ? "" : $"{SourceLabel?.Invoke(p.Source) ?? p.Source}{(p.Line > 0 ? $"({p.Line},{p.Column})" : "")} {p.Code}: {MessageLabel?.Invoke(p.Message) ?? p.Message}" };
+            var text = new MiddleEllipsisTextBlock { FullText = p is null ? "" : $"{SourceLabel?.Invoke(p.Source) ?? p.Source}{(p.Line > 0 ? $"({p.Line},{p.Column})" : "")} {p.Code}: {MessageLabel?.Invoke(p.Message) ?? p.Message}" };
             // A thin bar in the colour of the severity, the same colours as the squiggles.
             var bar = new Border { Width = 3, Margin = new Avalonia.Thickness(0, 0, 6, 0), Background = Avalonia.Application.Current?.FindResource(p?.Severity switch { "Error" => "Danger", "Info" => "Info", _ => "Warning" }) as Avalonia.Media.IBrush };
             DockPanel.SetDock(bar, Avalonia.Controls.Dock.Left);

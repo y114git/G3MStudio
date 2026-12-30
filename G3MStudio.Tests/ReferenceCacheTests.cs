@@ -21,7 +21,7 @@ public sealed class ReferenceCacheTests
         var cached = Index(workspace);
         var fresh = ReferenceIndex.Build(workspace.Data, TestContext.Current.CancellationToken);
         Assert.Equal(fresh.ReferenceCount, cached.ReferenceCount);
-        var lists = typeof(G3MLib.DataFile.GameMakerData).GetProperties().Where(p => p.GetIndexParameters().Length == 0).Select(p => p.GetValue(workspace.Data)).OfType<System.Collections.IList>();
+        var lists = typeof(GameMakerData).GetProperties().Where(p => p.GetIndexParameters().Length == 0).Select(p => p.GetValue(workspace.Data)).OfType<System.Collections.IList>();
         foreach (var item in lists.SelectMany(l => l.Cast<object?>()).OfType<object>())
         {
             HashSet<Reference> expected = [.. fresh.FindUsages(item)], actual = [.. cached.FindUsages(item)];

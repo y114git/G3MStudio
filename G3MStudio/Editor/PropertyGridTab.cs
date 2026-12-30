@@ -287,7 +287,7 @@ public sealed partial class PropertyGridTab : DockPanel
         var heading = row.Kind is PropertyKind.Group or PropertyKind.List;
         var text = new TextBlock { Text = Label(row.Name), VerticalAlignment = VerticalAlignment.Center, Classes = { heading ? "accent" : "plain" } };
         var label = new DockPanel { Background = Avalonia.Media.Brushes.Transparent, Margin = new Thickness(row.Depth * 16, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        if (heading) label.Children.Add(new G3MStudio.Theme.MarkText { Text = IsClosed(row) ? G3MStudio.Theme.MarkText.Closed : G3MStudio.Theme.MarkText.Open, Classes = { "accent" }, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
+        if (heading) label.Children.Add(new Theme.MarkText { Text = IsClosed(row) ? G3MStudio.Theme.MarkText.Closed : G3MStudio.Theme.MarkText.Open, Classes = { "accent" }, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center });
         label.Children.Add(text);
         // Read-only rows have no box, so they get the height of an editable row to keep the list evenly spaced.
         var line = new DockPanel { LastChildFill = true, MinHeight = heading ? 0 : 32 };
@@ -304,7 +304,7 @@ public sealed partial class PropertyGridTab : DockPanel
         };
         if (heading)
         {
-            label.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+            label.Cursor = new Cursor(Avalonia.Input.StandardCursorType.Hand);
             label.PointerPressed += (_, _) => Toggle(row.Path);
         }
 

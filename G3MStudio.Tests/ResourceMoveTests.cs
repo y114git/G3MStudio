@@ -145,7 +145,7 @@ public sealed class ResourceMoveTests
                 // Text typed in a code tab and not applied yet holds the ID of obj_1.
                 window.Docking.OpenTab("code", "code:gml_Script_probe", false);
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                var code = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<G3MStudio.Editor.CodeEditorTab>().Single();
+                var code = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Editor.CodeEditorTab>().Single();
                 await code.Ready;
                 code.Editor.Document.Text = "instance_create_layer(0, 0, \"Instances\", 1);";
                 Assert.False(await window.MoveResourceAsync(workspace, "objects", "obj_0", 1));

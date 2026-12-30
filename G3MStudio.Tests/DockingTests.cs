@@ -175,18 +175,18 @@ public sealed class DockingTests
     public Task TheCodePresetMakesTheBottomDockTallStartsItOnProblemsAndKeepsEveryPanelAndEditor() => Run((dock, _) =>
     {
         Open(dock, "spr_a");
-        var studioBottom = dock.Find<Dock.Model.Controls.IToolDock>("BottomDock")!;
+        var studioBottom = dock.Find<IToolDock>("BottomDock")!;
         Assert.Equal("History", studioBottom.ActiveDockable?.Id);
 
         dock.ApplyCodePreset();
-        var bottom = dock.Find<Dock.Model.Controls.IToolDock>("BottomDock")!;
+        var bottom = dock.Find<IToolDock>("BottomDock")!;
         Assert.Equal("Problems", bottom.ActiveDockable?.Id);
         Assert.True(bottom.Proportion > studioBottom.Proportion);
         foreach (var panel in StudioDock.Panels.Where(p => p is not ("EmptyEditors" or StudioDock.OpenEditorsId))) Assert.NotNull(dock.Find<IDockable>(panel));
         Assert.Equal("spr_a", Titles(dock.Groups().Single()));
 
         dock.Reset(); // the default placement again
-        Assert.Equal("History", dock.Find<Dock.Model.Controls.IToolDock>("BottomDock")!.ActiveDockable?.Id);
+        Assert.Equal("History", dock.Find<IToolDock>("BottomDock")!.ActiveDockable?.Id);
     });
 
     [Fact]
@@ -217,10 +217,10 @@ public sealed class DockingTests
         var doc = dock.Documents().First(d => d.Id == first);
         Assert.Equal("a,b,c", Titles(dock.Groups().Single()));
 
-        window.MouseMove(new Avalonia.Point(window.Bounds.Width / 2, window.Bounds.Height - 40)); // over the editor, not a strip
+        window.MouseMove(new Point(window.Bounds.Width / 2, window.Bounds.Height - 40)); // over the editor, not a strip
         Assert.False(dock.KeepInStrip(doc));
 
-        var empty = strip.TranslatePoint(new Avalonia.Point(strip.Bounds.Width - 20, strip.Bounds.Height / 2), window)!.Value;
+        var empty = strip.TranslatePoint(new Point(strip.Bounds.Width - 20, strip.Bounds.Height / 2), window)!.Value;
         window.MouseMove(empty);
         Assert.True(dock.KeepInStrip(doc));
         Assert.Equal("b,c,a", Titles(dock.Groups().Single()));
@@ -231,9 +231,9 @@ public sealed class DockingTests
     public Task TheCanvasPresetNarrowsTheSideDocksAndKeepsEveryPanelAndEditor() => Run((dock, _) =>
     {
         Open(dock, "spr_a");
-        var studio = dock.Find<Dock.Model.Controls.IToolDock>("LeftDock")!.Proportion;
+        var studio = dock.Find<IToolDock>("LeftDock")!.Proportion;
         dock.ApplyCanvasPreset();
-        Assert.True(dock.Find<Dock.Model.Controls.IToolDock>("LeftDock")!.Proportion < studio);
+        Assert.True(dock.Find<IToolDock>("LeftDock")!.Proportion < studio);
         foreach (var panel in StudioDock.Panels.Where(p => p is not ("EmptyEditors" or StudioDock.OpenEditorsId))) Assert.NotNull(dock.Find<IDockable>(panel));
         Assert.Equal("spr_a", Titles(dock.Groups().Single()));
     });
@@ -242,12 +242,12 @@ public sealed class DockingTests
     public Task TheCanvasPresetSurvivesSavingAndRestoringTheViewOfAFile() => Run((dock, _) =>
     {
         dock.ApplyCanvasPreset();
-        var left = dock.Find<Dock.Model.Controls.IToolDock>("LeftDock")!.Proportion;
+        var left = dock.Find<IToolDock>("LeftDock")!.Proportion;
         var state = dock.Capture(null);
         dock.Reset();
-        Assert.NotEqual(left, dock.Find<Dock.Model.Controls.IToolDock>("LeftDock")!.Proportion);
+        Assert.NotEqual(left, dock.Find<IToolDock>("LeftDock")!.Proportion);
         dock.Restore(state.Dock);
-        Assert.Equal(left, dock.Find<Dock.Model.Controls.IToolDock>("LeftDock")!.Proportion);
+        Assert.Equal(left, dock.Find<IToolDock>("LeftDock")!.Proportion);
     });
 
     [Fact]
@@ -327,7 +327,7 @@ public sealed class DockingTests
         Assert.Empty(dock.Documents());
         Assert.Single(dock.Groups());
         Open(dock, "spr_b");
-        Assert.Equal("spr_b", Titles(dock.Groups().Single()));
+        Assert.Equal("spr_b", Titles(Assert.Single(dock.Groups())));
     });
 
     [Fact]

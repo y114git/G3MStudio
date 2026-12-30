@@ -98,7 +98,7 @@ public sealed partial class MainWindow
     /// <summary>Resource commands for the code editor and the room canvas; the key follows the tab in front when the menu opens.</summary>
     private List<Control> FrontResourceMenu()
     {
-        List<Control> items = NavigationItems();
+        var items = NavigationItems();
         if (Docking.ActiveTabId is { } id && Docking.Tabs.Get(id) is { } tab && ResourceMenuFor(tab.Key) is { Count: > 0 } resource)
         {
             if (items.Count > 0) items.Add(new Separator());

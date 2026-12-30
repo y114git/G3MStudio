@@ -166,7 +166,7 @@ public sealed class ModsTests
                     patches.Add(dir.File(name));
                 }
 
-                window.FilePicker = (_, _) => Task.FromResult<string?>(Path.GetFileName(original) == "original.win" ? merged : null);
+                window.FilePicker = (_, _) => Task.FromResult(Path.GetFileName(original) == "original.win" ? merged : null);
                 window.FilesPicker = _ => Task.FromResult<IReadOnlyList<string>>(patches);
                 await window.OpenAsync(original);
                 await window.MergePatchesAsync();

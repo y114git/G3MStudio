@@ -38,7 +38,7 @@ public sealed class PathEditor : DockPanel
         var sideScroll = new ScrollViewer { Content = side, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
         // The property splitter below sizes the tab, so the view fills its row instead of a fixed height with its own drag bar.
         View.Height = double.NaN;
-        Children.Add(G3MStudio.Theme.SideSplit.Around(View, new G3MStudio.Theme.SideColumn(sideScroll, "path.side", 200, 150, true, 260)));
+        Children.Add(G3MStudio.Theme.SideSplit.Around(View, new Theme.SideColumn(sideScroll, "path.side", 200, 150, true, 260)));
         _points.SelectionChanged += (_, _) =>
         {
             if (!_building) View.Selected = _points.SelectedIndex;

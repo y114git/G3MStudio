@@ -111,7 +111,7 @@ public sealed class ImageEditorStudioTests
     {
         await HeadlessApp.Run(() =>
         {
-            var options = new G3MStudio.Core.Settings.ImageOptions { BrushSize = 5, Smooth = true, Tolerance = 20, GridCell = 8, HandleSize = 6, GridColour = "#FF0000", OnionFrames = 2 };
+            var options = new Core.Settings.ImageOptions { BrushSize = 5, Smooth = true, Tolerance = 20, GridCell = 8, HandleSize = 6, GridColour = "#FF0000", OnionFrames = 2 };
             using var view = new ImageEditorView(new LocalImageSession(new PixelBuffer(8, 8)), 0, options);
             Assert.Equal(5, view.Canvas.BrushSize);
             Assert.True(view.Canvas.Smooth);
@@ -128,8 +128,8 @@ public sealed class ImageEditorStudioTests
     {
         using var dir = new TempDir();
         var userData = new UserData(dir.File("user"));
-        using (var store = new G3MStudio.Core.Settings.SettingsStore(userData)) store.Update(s => s with { Image = s.Image with { BrushSize = 999, Smooth = true, GridColour = "#112233", CheckerLight = "bad" } });
-        using var again = new G3MStudio.Core.Settings.SettingsStore(userData);
+        using (var store = new Core.Settings.SettingsStore(userData)) store.Update(s => s with { Image = s.Image with { BrushSize = 999, Smooth = true, GridColour = "#112233", CheckerLight = "bad" } });
+        using var again = new Core.Settings.SettingsStore(userData);
         Assert.Equal(256, again.Current.Image.BrushSize);
         Assert.True(again.Current.Image.Smooth);
         Assert.Equal("#112233", again.Current.Image.GridColour);

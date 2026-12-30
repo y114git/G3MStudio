@@ -144,7 +144,7 @@ public sealed class ResourcePicker : DockPanel
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         row.Children.Add(LinkThumb.Make(ResourceTypes.KeyOf(_type, name)));
         var label = _workspace.Nicknames.Label(_type, name);
-        row.Children.Add(new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = label, VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new Theme.MiddleEllipsisTextBlock { FullText = label, VerticalAlignment = VerticalAlignment.Center });
         if (label != name) ToolTip.SetTip(row, name);
         return row;
     }

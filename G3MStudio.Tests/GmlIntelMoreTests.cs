@@ -76,7 +76,7 @@ public sealed class GmlIntelMoreTests
     [Fact]
     public void TheIndentGuideSettingDefaultsOnAndTheSettingsPageCanTurnItOff()
     {
-        Assert.True(new G3MStudio.Core.Settings.AppSettings().CodeIndentGuides);
+        Assert.True(new Core.Settings.AppSettings().CodeIndentGuides);
         Assert.True(EditorOptions.IndentGuides);
     }
 }

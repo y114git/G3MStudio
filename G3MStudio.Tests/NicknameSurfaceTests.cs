@@ -130,7 +130,7 @@ public sealed class NicknameSurfaceTests
                 copy.Close();
 
                 window.Registry.Execute("edit.findUsages");
-                var usages = (G3MStudio.Panels.UsagesPanel)typeof(MainWindow).GetField("_usages", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(window)!;
+                var usages = (Panels.UsagesPanel)typeof(MainWindow).GetField("_usages", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(window)!;
                 for (var wait = 0; wait < 100 && !usages.Status.Contains(Nick, StringComparison.Ordinal); wait++)
                 {
                     await Task.Delay(50, TestContext.Current.CancellationToken);
@@ -160,10 +160,10 @@ public sealed class NicknameSurfaceTests
                 Assert.Contains(window.Notifications.Active, n => n.Text == $"Nothing uses '{Nick} (obj_0)'.");
 
                 // A picker row shows the nickname and holds the real name in its tip.
-                var row = Assert.IsAssignableFrom<TextBlock>(NicknameUi.Template(workspace.Nicknames, "objects").Build("obj_0"));
+                var row = Assert.IsType<TextBlock>(NicknameUi.Template(workspace.Nicknames, "objects").Build("obj_0"), exactMatch: false);
                 Assert.Equal(Nick, Shown(row));
                 Assert.Equal($"{Nick} (obj_0)", ToolTip.GetTip(row));
-                var plain = Assert.IsAssignableFrom<TextBlock>(NicknameUi.Template(workspace.Nicknames, "objects").Build("obj_1"));
+                var plain = Assert.IsType<TextBlock>(NicknameUi.Template(workspace.Nicknames, "objects").Build("obj_1"), exactMatch: false);
                 Assert.Equal("obj_1", Shown(plain));
                 Assert.Null(ToolTip.GetTip(plain));
             }
@@ -172,5 +172,5 @@ public sealed class NicknameSurfaceTests
     }
 
     // A picker row is a text block or the middle-trimming one, which keeps the whole text apart from what it shows.
-    private static string? Shown(Avalonia.Controls.TextBlock block) => block is G3MStudio.Theme.MiddleEllipsisTextBlock middle ? middle.FullText : block.Text;
+    private static string? Shown(TextBlock block) => block is Theme.MiddleEllipsisTextBlock middle ? middle.FullText : block.Text;
 }

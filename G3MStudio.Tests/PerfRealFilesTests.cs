@@ -138,7 +138,7 @@ public sealed class PerfRealFilesTests(ITestOutputHelper output)
             var script = data.Code.FirstOrDefault(c => c.Name.Content.StartsWith("gml_Script_", StringComparison.Ordinal) && c.Instructions.Count > 20);
             if (script is not null)
             {
-                string text = "";
+                var text = "";
                 Time("decompile " + script.Name.Content, () => { using (workspace.Lock.Read()) text = CodeText.Decompile(data, script.Name.Content, workspace.DecompileContext()); });
                 for (var i = 0; i < 3; i++) Time("EditCodeCommand " + i, () => workspace.Edit(new EditCodeCommand(script.Name.Content, text + "\n// " + i)));
             }

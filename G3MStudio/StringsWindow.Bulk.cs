@@ -102,12 +102,12 @@ public sealed partial class StringsWindow
 
     private async Task ExportAsync()
     {
-        var file = await Pick.SaveAsync(StorageProvider, new Avalonia.Platform.Storage.FilePickerSaveOptions
+        var file = await Pick.SaveAsync(StorageProvider, new FilePickerSaveOptions
         {
             Title = Loc.Current["strings.export"].TrimEnd('.'),
             DefaultExtension = "csv",
             SuggestedFileName = "string_table.csv",
-            FileTypeChoices = [new Avalonia.Platform.Storage.FilePickerFileType("CSV") { Patterns = ["*.csv"] }],
+            FileTypeChoices = [new FilePickerFileType("CSV") { Patterns = ["*.csv"] }],
         });
         if (file?.TryGetLocalPath() is not { } path) return;
         ExportTo(path);
@@ -123,11 +123,11 @@ public sealed partial class StringsWindow
 
     private async Task ImportAsync()
     {
-        var files = await Pick.FilesAsync(StorageProvider, new Avalonia.Platform.Storage.FilePickerOpenOptions
+        var files = await Pick.FilesAsync(StorageProvider, new FilePickerOpenOptions
         {
             Title = Loc.Current["strings.import"].TrimEnd('.'),
             AllowMultiple = false,
-            FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("CSV") { Patterns = ["*.csv"] }],
+            FileTypeFilter = [new FilePickerFileType("CSV") { Patterns = ["*.csv"] }],
         });
         if (files.Count == 1 && files[0].TryGetLocalPath() is { } path) await ImportFromAsync(path);
     }

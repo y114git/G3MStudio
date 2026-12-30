@@ -148,7 +148,7 @@ public sealed class StartupTests
                 Assert.True(window.IsVisible);
 
                 // A file argument, with and without --smoke, opens that file.
-                foreach (string[] args in (string[][])[[path], ["--smoke", path]])
+                foreach (var args in (string[][])[[path], ["--smoke", path]])
                 {
                     window.OpenStartupFile(args);
                     for (var i = 0; i < 500 && window.Workspaces.Current is null; i++)

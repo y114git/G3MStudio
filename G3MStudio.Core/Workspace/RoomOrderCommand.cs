@@ -47,7 +47,7 @@ public sealed class RoomOrderCommand : EditCommand
             case Add:
                 var room = data.Rooms.FirstOrDefault(r => r?.Name?.Content == _room) ?? throw new InvalidOperationException($"Room '{_room}' does not exist.");
                 if (order.Any(r => r.Resource == room)) throw new InvalidOperationException($"'{_room}' is in the room order already.");
-                var added = new GameMakerResourceById<GameMakerRoom, G3MLib.DataFile.GameMakerChunkROOM>(room);
+                var added = new GameMakerResourceById<GameMakerRoom, GameMakerChunkROOM>(room);
                 order.Add(added);
                 _entry = added;
                 break;
@@ -61,7 +61,7 @@ public sealed class RoomOrderCommand : EditCommand
                 Check(order.Count, _to);
                 _entry = order[_index];
                 order.RemoveAt(_index);
-                order.Insert(_to, (GameMakerResourceById<GameMakerRoom, G3MLib.DataFile.GameMakerChunkROOM>)_entry);
+                order.Insert(_to, (GameMakerResourceById<GameMakerRoom, GameMakerChunkROOM>)_entry);
                 break;
             default:
                 throw new InvalidDataException($"Unknown room order operation '{_operation}'.");
@@ -71,7 +71,7 @@ public sealed class RoomOrderCommand : EditCommand
     public override void Revert(GameMakerData data)
     {
         var order = data.GeneralInfo.RoomOrder;
-        var entry = (GameMakerResourceById<GameMakerRoom, G3MLib.DataFile.GameMakerChunkROOM>?)_entry ?? throw new InvalidOperationException("The edit was never applied.");
+        var entry = (GameMakerResourceById<GameMakerRoom, GameMakerChunkROOM>?)_entry ?? throw new InvalidOperationException("The edit was never applied.");
         switch (_operation)
         {
             case Add:

@@ -113,8 +113,8 @@ public sealed class ExplorerZoomTests
                 foreach (var chevron in chevrons)
                 {
                     // A shape as large as the text, never a glyph of whichever font the system picks.
-                    Assert.IsType<G3MStudio.Theme.MarkText>(chevron);
-                    var glyph = new G3MStudio.Theme.MarkText { Text = chevron.Text, FontSize = chevron.FontSize };
+                    Assert.IsType<Theme.MarkText>(chevron);
+                    var glyph = new Theme.MarkText { Text = chevron.Text, FontSize = chevron.FontSize };
                     glyph.Measure(Avalonia.Size.Infinity);
                     Assert.True(chevron.Bounds.Width - glyph.DesiredSize.Width >= 1.5, $"zoom {percent}: slot {chevron.Bounds.Width} for a glyph {glyph.DesiredSize.Width} wide");
                 }

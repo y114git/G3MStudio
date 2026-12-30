@@ -41,8 +41,8 @@ public sealed class ReviewEdgeTests
         var view = new FontGlyphsView(font, workspace) { Notify = (_, text) => said.Add(text) };
         var before = font.Glyphs.Count;
         Assert.False(view.DeleteRange("0-5000"));
-        Assert.Single(said);
-        Assert.Contains("2048", said[0], StringComparison.Ordinal);
+        var item = Assert.Single(said);
+        Assert.Contains("2048", item, StringComparison.Ordinal);
         Assert.Equal(before, font.Glyphs.Count);
     });
 
@@ -85,7 +85,7 @@ public sealed class ReviewEdgeTests
                 Dispatcher.UIThread.RunJobs();
                 var heading = view.Model.Rows.ToList().FindIndex(r => r is { Kind: ExplorerRowKind.Type, Key: "objects" });
                 var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
-                scroll.Offset = new Avalonia.Vector(0, 24 * (heading + 100));
+                scroll.Offset = new Vector(0, 24 * (heading + 100));
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 Assert.True(sticky.IsVisible);
@@ -121,7 +121,7 @@ public sealed class ReviewEdgeTests
                 static ContentPresenter Presenter(ListBox l) => l.GetRealizedContainers().First().GetVisualDescendants().OfType<ContentPresenter>().First(p => p.Name == "PART_ContentPresenter");
                 var list = view.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "List");
                 Assert.True(Presenter(plain).Transitions?.Count > 0);
-                Assert.True((Presenter(list).Transitions?.Count ?? 0) == 0);
+                Assert.Equal(0, (Presenter(list).Transitions?.Count ?? 0));
                 window.Close();
             }
             finally
@@ -177,7 +177,7 @@ public sealed class ReviewEdgeTests
         Dispatcher.UIThread.RunJobs();
         list.GetVisualDescendants().OfType<Button>().First(b => b.Tag as string == "dismiss").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
-        var focused = window.FocusManager?.GetFocusedElement() as Avalonia.Visual;
+        var focused = window.FocusManager?.GetFocusedElement() as Visual;
         Assert.True(focused is not null && (ReferenceEquals(focused, list) || list.IsVisualAncestorOf(focused)));
         window.Close();
     });

@@ -42,7 +42,7 @@ public sealed class DockSplitterTests
     public Task APreviewCanvasHasADragHandleThatResizesIt() => HeadlessApp.Run(() =>
     {
         var system = new G3MLib.DataFile.Models.GameMakerParticleSystem();
-        var view = new G3MStudio.Editor.ParticlePreviewView(system);
+        var view = new Editor.ParticlePreviewView(system);
         var window = new Window { Width = 600, Height = 600, Content = view };
         window.Show();
         var canvas = view.Children[0];

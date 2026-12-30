@@ -223,7 +223,7 @@ public sealed class GameCodeIntelTests
             try
             {
                 T Find<T>(string name) where T : Control => panel.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
-                Assert.Contains(panel.GetVisualDescendants().OfType<TextBlock>(), t => t is G3MStudio.Theme.MiddleEllipsisTextBlock { FullText: "scr_hit(power)" } || t.Text == "scr_hit(power)"); // the row shows the real argument, not (...)
+                Assert.Contains(panel.GetVisualDescendants().OfType<TextBlock>(), t => t is Theme.MiddleEllipsisTextBlock { FullText: "scr_hit(power)" } || t.Text == "scr_hit(power)"); // the row shows the real argument, not (...)
                 string? usages = null;
                 (string, string)? definition = null;
                 panel.FindUsagesRequested += name => usages = name;

@@ -87,7 +87,7 @@ internal static class ContrastSweep
     private static double OpacityAbove(Visual visual)
     {
         var o = 1.0;
-        for (Visual? v = visual; v is not null; v = v.GetVisualParent()) o *= double.IsNaN(v.Opacity) ? 1 : v.Opacity;
+        for (var v = visual; v is not null; v = v.GetVisualParent()) o *= double.IsNaN(v.Opacity) ? 1 : v.Opacity;
         return o;
     }
 
@@ -103,7 +103,7 @@ internal static class ContrastSweep
     private static string Describe(Visual v, Visual root)
     {
         var chain = new List<string>();
-        for (Visual? c = v; c is not null && chain.Count < 3; c = c.GetVisualParent())
+        for (var c = v; c is not null && chain.Count < 3; c = c.GetVisualParent())
         {
             if (c is ContentPresenter or Border or Panel or ScrollContentPresenter && c != v) continue;
             if (c is Control { Name: { Length: > 0 } n } && c != v) chain.Add(c.GetType().Name + "#" + n);
@@ -122,7 +122,7 @@ internal static class ContrastSweep
         {
             if (visual is not Control control || !Shown(control)) continue;
             if (visual.GetVisualAncestors().OfType<Control>().Any(a => Skip.Contains(a.Name ?? ""))) continue;
-            (IBrush? brush, string kind, double need, string what) = visual switch
+            var (brush, kind, need, what) = visual switch
             {
                 TextBlock { Text.Length: > 0 } t => (t.Foreground, "text", Large18(t) ? Large : Text, $"\"{Trim(t.Text)}\""),
                 TextPresenter { Text.Length: > 0 } p => (p.Foreground, "input", Text, $"\"{Trim(p.Text)}\""),

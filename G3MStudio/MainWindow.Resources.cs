@@ -187,7 +187,7 @@ public partial class MainWindow
             }
             while (workspace.History.Version != version);
 
-            ResourceMoveCommand command = to.Length > 0 ? ResourceMoveCommand.To(type, name, to) : new(type, name, by);
+            var command = to.Length > 0 ? ResourceMoveCommand.To(type, name, to) : new(type, name, by);
             workspace.Edit(command);
             return true;
         }

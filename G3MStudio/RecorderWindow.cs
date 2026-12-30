@@ -78,7 +78,7 @@ public sealed partial class RecorderWindow : Window
         _refresh.Content = Loc.Current["record.refresh"];
         ToolTip.SetShowOnDisabled(_refresh, true);
         _refresh.Click += (_, _) => { if (!_listing) Listing = RefreshAsync(); };
-        _device.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((text, _) => new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = text }); // a long driver name is cut with an ellipsis, whole in the list
+        _device.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((text, _) => new MiddleEllipsisTextBlock { FullText = text }); // a long driver name is cut with an ellipsis, whole in the list
         _device.SelectionChanged += (_, _) => Remember();
         ToolTip.SetShowOnDisabled(_device, true);
         Avalonia.Automation.AutomationProperties.SetName(_device, Loc.Current["record.device"]);

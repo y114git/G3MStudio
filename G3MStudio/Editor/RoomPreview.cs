@@ -290,7 +290,7 @@ public sealed partial class RoomPreview : DockPanel
         var enabled = _room.Views.Select((v, i) => (v, i)).Where(p => p.v.Enabled).ToList();
         View.ViewSlots = [.. enabled.Select(p => p.i)];
         View.ViewLabels = [.. enabled.Select(p => Loc.Current.Format("rooms.viewLabel", ("slot", p.i), ("x", p.v.ViewX), ("y", p.v.ViewY), ("w", p.v.ViewWidth), ("h", p.v.ViewHeight), ("px", p.v.PortX), ("py", p.v.PortY), ("pw", p.v.PortWidth), ("ph", p.v.PortHeight)))];
-        View.Views = [.. enabled.Select(p => new Avalonia.Rect(p.v.ViewX, p.v.ViewY, p.v.ViewWidth, p.v.ViewHeight))];
+        View.Views = [.. enabled.Select(p => new Rect(p.v.ViewX, p.v.ViewY, p.v.ViewWidth, p.v.ViewHeight))];
     }
 
     private void Edit(IEnumerable<EditCommand> commands)

@@ -7,7 +7,7 @@ namespace G3MStudio.Editor;
 
 /// <summary>
 /// Asks for a new size of a texture page and shows, while the numbers change, what happens to the pictures on it: a larger page keeps them in place,
-/// a smaller one moves the ones outside it (see <see cref="Core.Workspace.PageResizeCommand"/>).
+/// a smaller one moves the ones outside it (see <see cref="PageResizeCommand"/>).
 /// </summary>
 public sealed class ResizePageWindow : Window
 {

@@ -4,7 +4,7 @@ namespace G3MStudio;
 
 public sealed partial class MainWindow
 {
-    private Avalonia.Controls.Image? TabIcon(G3MStudio.Core.Workspace.TabInfo tab)
+    private Avalonia.Controls.Image? TabIcon(TabInfo tab)
     {
         if (tab.Key.IndexOf(':', StringComparison.Ordinal) is not (>= 0 and var colon)) return null;
         var type = tab.Key[..colon];
@@ -31,7 +31,7 @@ public sealed partial class MainWindow
     private Avalonia.Media.Color TabIconColour(bool selected, bool pointerOver) =>
         Avalonia.Controls.ResourceNodeExtensions.TryFindResource(this, selected ? "Text.OnAccent" : pointerOver ? "Text" : "Text.Muted", ActualThemeVariant, out var found) && found is Avalonia.Media.ISolidColorBrush brush ? brush.Color : Avalonia.Media.Colors.Gray;
 
-    private static async Task ShowTabPicture(Avalonia.Controls.Image image, G3MStudio.Explorer.ThumbnailService pictures, string key)
+    private static async Task ShowTabPicture(Avalonia.Controls.Image image, Explorer.ThumbnailService pictures, string key)
     {
         try
         {
@@ -58,7 +58,7 @@ public sealed partial class MainWindow
         Explorer.OptionsFoldChanged += folded => Workspaces.Settings.Update(x => x with { ExplorerOptionsFolded = folded });
         Explorer.ZoomChanged += zoom => Workspaces.Settings.Update(x => x with { ExplorerZoom = zoom }, notify: false);
         Explorer.CommandRequested += id => Registry?.Execute(id);
-        Explorer.Pictures = _thumbs = new G3MStudio.Explorer.ThumbnailService(() => Workspaces.Current, () => _textures, () => Memory.IsLow);
+        Explorer.Pictures = _thumbs = new Explorer.ThumbnailService(() => Workspaces.Current, () => _textures, () => Memory.IsLow);
         G3MStudio.Editor.LinkContext.SetPictures(this, _thumbs);
         Docking.TabIcon = TabIcon;
         AddHandler(G3MStudio.Editor.LinkContext.RequestedEvent, OnLinkRequested);

@@ -68,7 +68,7 @@ public sealed class ExplorerEmptyTypesTests
         await HeadlessApp.Run(() =>
         {
             Loc.Current.SetLanguage("en");
-            var settings = new G3MStudio.Core.Settings.AppSettings();
+            var settings = new Core.Settings.AppSettings();
             var popup = ExplorerFilterPopup.Build(QuickAccess.Empty.Filter, [], "", _ => { }, settings, change => settings = change(settings));
             var anonymous = popup.GetLogicalDescendants().OfType<ComboBox>().Single(b => b.Name == "ExplorerAnonymousFunctions");
             Assert.Equal(1, anonymous.SelectedIndex); // gray out is the default
@@ -89,7 +89,7 @@ public sealed class ExplorerEmptyTypesTests
         await HeadlessApp.Run(async () =>
         {
             Loc.Current.SetLanguage(language);
-            var popup = ExplorerFilterPopup.Build(QuickAccess.Empty.Filter, [], "", _ => { }, new G3MStudio.Core.Settings.AppSettings(), _ => { });
+            var popup = ExplorerFilterPopup.Build(QuickAccess.Empty.Filter, [], "", _ => { }, new Core.Settings.AppSettings(), _ => { });
             var window = new Window { Width = 420, Height = 1000, Content = new ScrollViewer { Content = popup } };
             window.Show();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();

@@ -123,8 +123,7 @@ public sealed class RiskyRefusalTests
         Assert.Single(data.GameObjects);
         await AssertFileRoundTripsAsync(data);
         forced.Revert(data);
-        Assert.Single(events);
-        Assert.Equal(1u, events[0].EventSubtype);
+        Assert.Equal(1u, Assert.Single(events).EventSubtype);
         Assert.Equal(code, data.Code.Count);
         Assert.Equal(2, data.GameObjects.Count);
     }

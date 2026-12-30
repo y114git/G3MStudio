@@ -78,7 +78,7 @@ public sealed class ExtensionListTests
         history.Execute(remove);
         Assert.Single(extension.Files[0].Functions);
         history.Undo();
-        Assert.Equal("ext_fn", extension.Files[0].Functions[0].ExtName.Content);
+        Assert.Equal(["ext_fn", ""], extension.Files[0].Functions.Select(f => f.ExtName.Content));
 
         // The journal rebuilds the same edit from its arguments.
         var replay = EditCommand.Create(remove.Kind, remove.Args);

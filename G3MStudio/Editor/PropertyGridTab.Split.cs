@@ -20,7 +20,7 @@ public sealed partial class PropertyGridTab
         // A header that is not tall takes the room its content needs, at most 60% of the tab, and scrolls beyond that, until the user drags the splitter (a sound player is short: no cap, except on a phone, where it is not).
         // The cap is also set on the scroller itself: a row limit alone leaves the scroller measured at its full height with nothing to scroll.
         // It never scrolls sideways (the content wraps or ends in an ellipsis instead of being cut), and the right padding keeps the overlay scroll bar off the content.
-        ScrollViewer? stacked = header is RoomPreview or SpriteEditorView or TexturePagePreview or TextureItemView or PathEditor or CurveEditor ? null : new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = header };
+        var stacked = header is RoomPreview or SpriteEditorView or TexturePagePreview or TextureItemView or PathEditor or CurveEditor ? null : new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = header };
         var page = new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Background = Avalonia.Media.Brushes.Transparent, Content = split };
         // The property list keeps the height the user gave it and the header takes what is left; the height is kept per editor type.
         var (key, sized) = ("properties." + type, false);

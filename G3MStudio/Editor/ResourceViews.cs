@@ -238,7 +238,7 @@ public sealed class TextureItemView : DockPanel
         if (item is null || TopLevel.GetTopLevel(this) is not { } top) return;
         try
         {
-            var target = await Pick.SaveAsync(top.StorageProvider, new Avalonia.Platform.Storage.FilePickerSaveOptions { Title = Loc.Current["textureItem.export"], DefaultExtension = "png", SuggestedFileName = "texture.png" });
+            var target = await Pick.SaveAsync(top.StorageProvider, new FilePickerSaveOptions { Title = Loc.Current["textureItem.export"], DefaultExtension = "png", SuggestedFileName = "texture.png" });
             if (target?.TryGetLocalPath() is not { } path) return;
             var png = await Task.Run(() => FramePicture.ItemToPng(item, "texture"));
             await File.WriteAllBytesAsync(path, png);

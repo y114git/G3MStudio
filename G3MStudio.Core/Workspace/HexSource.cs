@@ -262,7 +262,7 @@ public sealed class HexSource : IDisposable
     public string OffsetMap()
     {
         var chunks = Chunks();
-        var text = new System.Text.StringBuilder();
+        var text = new StringBuilder();
         for (var i = 0; i < chunks.Count; i++)
         {
             var next = i + 1 < chunks.Count ? chunks[i + 1].Offset : Math.Min(Length, 8L + BitConverter.ToUInt32(Read(4, 4)));

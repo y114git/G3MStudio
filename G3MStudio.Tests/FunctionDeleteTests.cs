@@ -77,7 +77,7 @@ public sealed class FunctionDeleteTests
             window.Confirmer = (title, message) => { shown = title + "|" + message; return Task.FromResult(true); };
             await window.DeleteFunctionAsync(workspace, "gml_Script_foo");
             Assert.Contains("gml_GlobalScript_lib", shown, StringComparison.Ordinal);
-            Assert.True(!Functions(workspace).Contains("gml_Script_foo"), string.Join(" ", window.Notifications.Active.Select(n => n.Text)));
+            Assert.False(Functions(workspace).Contains("gml_Script_foo"), string.Join(" ", window.Notifications.Active.Select(n => n.Text)));
             Assert.Null(workspace.Data.Code.ByName("gml_Script_foo"));
             Assert.NotNull(workspace.Data.Code.ByName("gml_Script_bar"));
             Assert.Contains("gml_Script_bar", Functions(workspace));
@@ -178,7 +178,7 @@ public sealed class FunctionDeleteTests
         var userData = new UserData(dir.File("user"));
         using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(path, null, TestContext.Current.CancellationToken);
         var child = workspace.Data.Code.First(c => c.ParentEntry is not null).Name.Content!;
-        var preview = await MainWindow.GoToPreviewAsync(workspace, new G3MStudio.Core.Navigation.GoToEntry(G3MStudio.Core.Navigation.GoToKind.Code, child, "code:" + child, "code"));
+        var preview = await MainWindow.GoToPreviewAsync(workspace, new Core.Navigation.GoToEntry(G3MStudio.Core.Navigation.GoToKind.Code, child, "code:" + child, "code"));
         Assert.False(string.IsNullOrWhiteSpace(preview));
     }
 }

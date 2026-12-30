@@ -89,7 +89,7 @@ public sealed class UiLayerView : StackPanel
     private List<string> AssetNames(string kind)
     {
         var data = _workspace.Data;
-        IEnumerable<string?>? names = kind switch
+        var names = kind switch
         {
             "Sprite" => data.Sprites.Select(s => s?.Name?.Content),
             "Object" => data.GameObjects.Select(o => o?.Name?.Content),

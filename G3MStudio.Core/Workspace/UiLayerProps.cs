@@ -92,7 +92,7 @@ public static class UiLayerProps
         var info = Info(node, name);
         var old = info.GetValue(node);
         var type = info.PropertyType;
-        object value = type == typeof(GameMakerFlexValue) ? ParseFlex(text)
+        var value = type == typeof(GameMakerFlexValue) ? ParseFlex(text)
             : type == typeof(float) ? Number(text)
             : type == typeof(bool) ? bool.TryParse(text, out var b) ? b : throw new InvalidOperationException($"{text} is not true or false.")
             : type == typeof(int) ? int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : throw new InvalidOperationException($"{text} is not a whole number.")

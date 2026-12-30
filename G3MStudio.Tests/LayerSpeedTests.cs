@@ -94,7 +94,7 @@ public sealed class LayerSpeedTests(ITestOutputHelper output)
         LayerStore.Of(workspace.Data).Set("spr_a", 0, stack);
         await HeadlessApp.Run(async () =>
         {
-            using var view = new G3MStudio.Editor.ImageEditorView(new G3MStudio.Editor.WorkspaceImageSession(workspace, "spr_a"));
+            using var view = new Editor.ImageEditorView(new Editor.WorkspaceImageSession(workspace, "spr_a"));
             var window = await LayoutAudit.Host(view, 1200, 800);
             Assert.Equal(Count, view.Canvas.Layers.Count);
             var times = new List<double>();

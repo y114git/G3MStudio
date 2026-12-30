@@ -336,7 +336,7 @@ public sealed class RecorderWindowTests
                 await LayoutAudit.Settle();
                 Assert.True(hint.IsVisible);
                 Assert.Equal(Loc.Current["audio.saveRegionHint"], hint.Text);
-                Assert.All<string>(["RecordPlay", "AudioStop", "AudioPlayRegion", "AudioClearRegion", "AudioLoop", "ZoomIn", "ZoomOut", "ZoomFit", "AudioVisualizerShow", "AudioSeek", "RecordRegionStart", "RecordRegionEnd"], name => Assert.True(rig.Dialog.GetVisualDescendants().OfType<Control>().Any(c => c.Name == name && c.IsEffectivelyVisible), name));
+                Assert.All(["RecordPlay", "AudioStop", "AudioPlayRegion", "AudioClearRegion", "AudioLoop", "ZoomIn", "ZoomOut", "ZoomFit", "AudioVisualizerShow", "AudioSeek", "RecordRegionStart", "RecordRegionEnd"], name => Assert.True(rig.Dialog.GetVisualDescendants().OfType<Control>().Any(c => c.Name == name && c.IsEffectivelyVisible), name));
 
                 (Named<NumericUpDown>(rig.Dialog, "RecordRegionStart").Value, Named<NumericUpDown>(rig.Dialog, "RecordRegionEnd").Value) = (0.1m, 0.3m); // typed, not dragged
                 Assert.Contains("0.20", Named<TextBlock>(rig.Dialog, "RecordInfo").Text, StringComparison.Ordinal);
@@ -1005,8 +1005,8 @@ public sealed class RecorderWindowTests
                 Assert.True(Named<Button>(dialog, "RecordReplace").IsDefault); // no name field: Replace is the main action
                 Click(dialog, "RecordReplace");
                 Click(dialog, "RecordReplace"); // a second click while the first edit works
-                Assert.Single(results);
-                results[0].SetResult(false); // refused: the dialog stays and the button works again
+                var item = Assert.Single(results);
+                item.SetResult(false); // refused: the dialog stays and the button works again
                 await AudioPlaybackTests.Until(() => { Click(dialog, "RecordReplace"); return results.Count == 2; });
                 results[1].SetResult(true);
                 await AudioPlaybackTests.Until(() => !dialog.IsVisible);

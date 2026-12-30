@@ -58,8 +58,8 @@ public sealed partial class ThemeHueTests
     {
         using var dir = new TempDir();
         var path = TestData.WriteSample(dir, withCode: true);
-        var userData = new G3MStudio.Core.Workspace.UserData(dir.File("user"));
-        using var workspace = await new G3MStudio.Core.Workspace.WorkspaceService(userData, G3MStudio.Core.Workspace.RecentFiles.Load(userData)).OpenAsync(path, null, TestContext.Current.CancellationToken);
+        var userData = new Core.Workspace.UserData(dir.File("user"));
+        using var workspace = await new Core.Workspace.WorkspaceService(userData, G3MStudio.Core.Workspace.RecentFiles.Load(userData)).OpenAsync(path, null, TestContext.Current.CancellationToken);
         await HeadlessApp.Run(async () =>
         {
             var tab = new CodeEditorTab(workspace, "gml_Script_probe");
@@ -70,8 +70,8 @@ public sealed partial class ThemeHueTests
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
             var margins = tab.Editor.TextArea.LeftMargins.OfType<AvaloniaEdit.Folding.FoldingMargin>().ToList();
-            Assert.Single(margins);
-            Assert.IsType<ChevronFoldingMargin>(margins[0]);
+            var item = Assert.Single(margins);
+            Assert.IsType<ChevronFoldingMargin>(item);
             window.Close();
         });
     }

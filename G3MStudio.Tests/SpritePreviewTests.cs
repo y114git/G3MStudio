@@ -162,7 +162,7 @@ public sealed class SpritePreviewTests
             _player.Bind(sprite, image);
             _player.ShowFirst();
             await _player.FirstShown;
-            return Assert.IsAssignableFrom<Avalonia.Media.Imaging.Bitmap>(image.Source).PixelSize;
+            return Assert.IsType<Avalonia.Media.Imaging.Bitmap>(image.Source, exactMatch: false).PixelSize;
         }
 
         public void Dispose() => _player.Stop();

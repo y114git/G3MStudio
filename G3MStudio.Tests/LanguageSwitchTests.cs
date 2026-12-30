@@ -96,8 +96,8 @@ public sealed class LanguageSwitchTests(ITestOutputHelper output)
                     window.Docking.OpenTab("resource", key, false);
                     Settle(window);
                     var buttons = window.DockHost.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "AddEventMenu" && b.IsEffectivelyVisible).ToList();
-                    Assert.Single(buttons);
-                    Assert.Equal(english, buttons[0].Content);
+                    var item = Assert.Single(buttons);
+                    Assert.Equal(english, item.Content);
                 }
             }
             finally { Loc.Current.SetLanguage("en"); window.Close(); }

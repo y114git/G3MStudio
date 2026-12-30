@@ -165,8 +165,8 @@ public sealed class SearchResultsTests
             Assert.Equal(["needle"], [.. panel.Hits.Select(h => h.Text[h.Matches![0].Start..(h.Matches[0].Start + h.Matches[0].Length)])]);
 
             panel.ToggleFold("gml_Script_b");
-            Assert.Single(panel.Rows);
-            Assert.True(((GroupRow)panel.Rows[0]).Collapsed);
+            var item = Assert.Single(panel.Rows);
+            Assert.True(((GroupRow)item).Collapsed);
 
             Named<CheckBox>(panel, "SearchRegex").IsChecked = true;
             Named<TextBox>(panel, "SearchQuery").Text = "(";

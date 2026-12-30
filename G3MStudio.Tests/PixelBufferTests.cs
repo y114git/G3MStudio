@@ -102,7 +102,7 @@ public sealed class PixelBufferTests
                 var painted = FramePicture.Read(workspace.Data, name, 1);
                 painted.Stamp(0, 0, 1, Red);
                 var pages = workspace.Data.EmbeddedTextures.Count;
-                workspace.Edit(new G3MStudio.Core.Workspace.FrameOwnPictureCommand(name, 1, FramePicture.ToPng(painted)));
+                workspace.Edit(new FrameOwnPictureCommand(name, 1, FramePicture.ToPng(painted)));
                 Assert.NotSame(sprite.Textures[0].Texture, sprite.Textures[1].Texture);
                 Assert.Equal(Red, FramePicture.Read(workspace.Data, name, 1).Get(0, 0));
                 Assert.Equal(original.Get(0, 0), FramePicture.Read(workspace.Data, name, 0).Get(0, 0));

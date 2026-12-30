@@ -150,8 +150,8 @@ public sealed class ArchiveDocumentTests
                 await archive.CreateEntryFromFileAsync(TestData.WriteSample(dir, objects: 2), "data.win", token);
             await window.OpenAsync(zip);
             Assert.Equal(local, service.Current!.Path);
-            Assert.Single(service.Current.Data.GameObjects);
-            Assert.Equal("obj_one", service.Current.Data.GameObjects[0].Name.Content);
+            var item = Assert.Single(service.Current.Data.GameObjects);
+            Assert.Equal("obj_one", item.Name.Content);
             var refused = await service.Current.SaveUnattendedAsync(new SavePipeline(service.UserData), token);
             Assert.Equal(SaveFailure.ChangedOnDisk, refused.Failure);
         }

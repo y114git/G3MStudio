@@ -61,7 +61,7 @@ public partial class MainWindow
         workspace.QueuedEditFailed += (_, e) => Notify(NotificationLevel.Error, Loc.Current.Format("project.queueFailed", ("reason", e.Message)));
         BindGit();
         (_reloadFailed, _folderPendingShown) = (false, false); // they were about the file before
-        _plugins?.Notify(new G3MStudio.Core.Plugins.PluginEvent("workspace.opened"));
+        _plugins?.Notify(new Core.Plugins.PluginEvent("workspace.opened"));
         if (workspace.Project is { } link)
         {
             link.Changed += UpdateTexts;

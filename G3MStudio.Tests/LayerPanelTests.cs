@@ -72,7 +72,7 @@ public sealed class LayerPanelTests
                 Assert.True(view.HandleKey(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.F2, Source = view }));
                 Assert.Equal(view.ActiveLayer, view.RenamingLayer);
                 view.CommitRename("Top");
-                NameButton(view, 0).RaiseEvent(new Avalonia.Input.TappedEventArgs(InputElement.DoubleTappedEvent, null!));
+                NameButton(view, 0).RaiseEvent(new TappedEventArgs(InputElement.DoubleTappedEvent, null!));
                 Assert.Equal(0, view.RenamingLayer);
                 view.CommitRename("Bottom");
                 Assert.Equal(["Bottom", "Top"], view.Canvas.Layers.Layers.Select(l => l.Name));

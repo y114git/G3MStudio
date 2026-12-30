@@ -332,7 +332,7 @@ public sealed class SearchPanel : UserControl
     private CodeSearchOptions Options()
     {
         var scope = (_scope.SelectedItem as ComboBoxItem)?.Tag as string;
-        IReadOnlyCollection<string>? entries = scope switch
+        var entries = scope switch
         {
             "current" => CurrentEntry?.Invoke() is { } one ? [one] : [],
             "selected" => SelectedEntries?.Invoke() ?? [],

@@ -111,7 +111,7 @@ public sealed class PopupFontTests
 
     private sealed class Entry : AvaloniaEdit.CodeCompletion.ICompletionData
     {
-        public Avalonia.Media.IImage? Image => null;
+        public IImage? Image => null;
         public string Text => "alpha";
         public object Content => "alpha";
         public object Description => "described";

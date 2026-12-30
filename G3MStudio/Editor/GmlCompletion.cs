@@ -261,9 +261,9 @@ public sealed class GmlCompletion
             else if ((kind == "Asset" || game) && HoverCards.KeyOfName?.Invoke(name) is { } own && HoverCards.Describe?.Invoke(own)?.Nickname is { } nickname) row.Children.Add(new TextBlock { Text = nickname, Opacity = 0.6 });
             var doc = Doc;
             var hint = _signature.Value is not null && doc is not null ? doc.Signature[name.Length..] : doc?.Summary;
-            if (hint is { Length: > 0 }) row.Children.Add(new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = hint, Opacity = 0.6, MaxWidth = 360 });
+            if (hint is { Length: > 0 }) row.Children.Add(new Theme.MiddleEllipsisTextBlock { FullText = hint, Opacity = 0.6, MaxWidth = 360 });
             if (kind == "Function") row.Children.Add(new TextBlock { Text = Loc.Current[game ? "code.tag.game" : "code.tag.builtin"], Opacity = 0.5, FontSize = 10, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
-            if (EditorOptions.IsFavourite(name)) row.Children.Add(new G3MStudio.Theme.MarkText { Text = G3MStudio.Theme.MarkText.Star, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+            if (EditorOptions.IsFavourite(name)) row.Children.Add(new Theme.MarkText { Text = G3MStudio.Theme.MarkText.Star, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
             return row;
         }
 

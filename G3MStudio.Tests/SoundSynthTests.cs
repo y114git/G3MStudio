@@ -123,7 +123,7 @@ public sealed class SoundSynthTests
 
         Assert.All(SoundSynth.Generate(new SynthSettings { Shape = (SynthShape)99 }).Samples, s => Assert.True(float.IsFinite(s))); // a shape that is not one
         Assert.True(Peak(SoundSynth.Generate(new SynthSettings { Slide = 8, Frequency = 20000, VibratoDepth = 12, VibratoSpeed = 40, Duration = 1 })) > 0); // the top of every range together
-        Assert.True(SoundSynth.Limited(new SynthSettings { LowPass = 10 }).LowPass == 0); // a cut off that would mute the sound is off
+        Assert.Equal(0, SoundSynth.Limited(new SynthSettings { LowPass = 10 }).LowPass); // a cut off that would mute the sound is off
     }
 
     [Fact]

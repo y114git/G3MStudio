@@ -79,10 +79,10 @@ public sealed class TextureReleaseWhileShownTests
                 var page = window.Workspaces.Current!.Data.EmbeddedTextures[0].Name.Content!;
                 window.Docking.OpenTab("resource", "embeddedTextures:" + page, false);
                 await Pump();
-                var preview = window.GetVisualDescendants().OfType<G3MStudio.Editor.TexturePagePreview>().Single();
+                var preview = window.GetVisualDescendants().OfType<Editor.TexturePagePreview>().Single();
                 await preview.Ready;
                 var image = preview.GetVisualDescendants().OfType<Image>().First(i => i.Name == "PageImage");
-                var bitmap = Assert.IsAssignableFrom<Bitmap>(image.Source);
+                var bitmap = Assert.IsType<Bitmap>(image.Source, exactMatch: false);
                 Assert.True(bitmap.PixelSize.Width > 0);
 
                 if (how == "file.close") Assert.True(window.Registry.Execute("file.close"));

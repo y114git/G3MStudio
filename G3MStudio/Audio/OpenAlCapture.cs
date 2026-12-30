@@ -18,7 +18,7 @@ internal sealed unsafe class OpenAlCaptureSource : IAudioCaptureSource
         {
             using var alc = ALContext.GetApi(true);
             var getString = (delegate* unmanaged[Cdecl]<Device*, int, byte*>)alc.GetProcAddress(null, "alcGetString");
-            List<string> names = getString == null || !alc.IsExtensionPresent(null, "ALC_ENUMERATION_EXT") ? [] : OpenAlOutput.Names(getString, CaptureSpecifier);
+            var names = getString == null || !alc.IsExtensionPresent(null, "ALC_ENUMERATION_EXT") ? [] : OpenAlOutput.Names(getString, CaptureSpecifier);
             var first = getString == null ? null : getString(null, CaptureDefaultSpecifier);
             var fallback = first == null ? "" : System.Runtime.InteropServices.Marshal.PtrToStringUTF8((IntPtr)first) ?? "";
             return new(names, fallback, MicrophoneAccess.IsDenied() ? CaptureFailure.AccessDenied : names.Count == 0 ? CaptureFailure.NoDevice : null);

@@ -33,16 +33,16 @@ public sealed partial class MainWindow
         _ => null,
     };
 
-    private readonly Panels.InspectorPanel _inspector;
+    private readonly InspectorPanel _inspector;
     private readonly HistoryView _history = new();
     private readonly GitPanel _git = new();
     private readonly ProblemsPanel _problems = new();
-    private readonly Panels.SearchPanel _search = new();
+    private readonly SearchPanel _search = new();
     private System.Text.RegularExpressions.Regex? _searchPattern;
     private readonly UsagesPanel _usages = new();
     private readonly ReferencePanel _reference = new(G3MStudio.Core.GmlDocs.GmlReference.Default);
     private TextureBitmaps _textures = new();
-    private G3MStudio.Explorer.ThumbnailService? _thumbs; // made in WireExplorer
+    private Explorer.ThumbnailService? _thumbs; // made in WireExplorer
     private readonly OutputPanel _output = new();
     private readonly Dictionary<string, CodeEditorTab> _codeTabs = [];
     private readonly HashSet<string> _followed = []; // tabs whose editor went on to the new entry name: the dock shows that editor again

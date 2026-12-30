@@ -135,7 +135,7 @@ public sealed class LayoutsAndGoToTests
         foreach (var preset in LayoutBook.BuiltIn)
         {
             dock.ApplyPreset(preset);
-            foreach (var panel in StudioDock.Panels.Where(p => p != StudioDock.OpenEditorsId)) Assert.NotNull(dock.Find<Dock.Model.Core.IDockable>(panel)); // the Open Editors panel is optional
+            foreach (var panel in StudioDock.Panels.Where(p => p != StudioDock.OpenEditorsId)) Assert.NotNull(dock.Find<IDockable>(panel)); // the Open Editors panel is optional
             Assert.Equal(["spr_a"], dock.Documents().Select(d => d.Title));
         }
 

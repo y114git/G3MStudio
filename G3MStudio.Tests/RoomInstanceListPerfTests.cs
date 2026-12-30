@@ -65,7 +65,7 @@ public sealed class RoomInstanceListPerfTests(ITestOutputHelper output)
         {
             var layer = new GameMakerRoom.Layer { LayerName = new GameMakerString("l"), LayerType = GameMakerRoom.LayerType.Instances, Data = new GameMakerRoom.Layer.LayerInstancesData { Instances = [] } };
             for (var i = 0; i < 300; i++) layer.InstancesData.Instances.Add(new GameMakerRoom.GameObject { InstanceID = (uint)i, X = i, ObjectDefinition = new GameMakerGameObject { Name = new GameMakerString("obj_" + i) } });
-            var nicknames = new G3MStudio.Core.Workspace.Nicknames();
+            var nicknames = new Core.Workspace.Nicknames();
             var list = new RoomElementList(new GameMakerRoom { Layers = [layer] }, nicknames);
             var window = new Window { Content = list, Width = 500, Height = 400 };
             window.Show();
@@ -96,7 +96,7 @@ public sealed class RoomInstanceListPerfTests(ITestOutputHelper output)
     }
 
     // A reused row must not keep the text of the element it showed before.
-    private static void AssertRowsMatch(RoomElementList list, G3MStudio.Core.Workspace.Nicknames nicknames)
+    private static void AssertRowsMatch(RoomElementList list, Core.Workspace.Nicknames nicknames)
     {
         var rows = list.GetVisualDescendants().OfType<ListBoxItem>().Where(i => i.IsVisible && i.DataContext is GameMakerRoom.GameObject).ToList();
         Assert.NotEmpty(rows);

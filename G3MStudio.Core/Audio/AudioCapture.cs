@@ -29,7 +29,7 @@ public sealed record CaptureDevices(IReadOnlyList<string> Names, string Default,
 /// </summary>
 public interface IAudioCapture : IDisposable
 {
-    public const int SampleRate = 44100;
+    const int SampleRate = 44100;
 
     /// <summary>Started and not stopped.</summary>
     bool IsCapturing { get; }

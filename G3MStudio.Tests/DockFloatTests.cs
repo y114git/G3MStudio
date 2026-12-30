@@ -68,7 +68,7 @@ public sealed class DockFloatTests
         Assert.Empty(dock.Layout.Windows ?? []);
         dock.Restore(state, _ => true);
         Dispatcher.UIThread.RunJobs();
-        var host = Assert.IsAssignableFrom<Window>(Assert.Single(dock.Layout.Windows!).Host);
+        var host = Assert.IsType<Window>(Assert.Single(dock.Layout.Windows!).Host, exactMatch: false);
         Assert.True(host.IsVisible);
     });
 
@@ -102,7 +102,7 @@ public sealed class DockFloatTests
     {
         dock.Factory.FloatDockable(dock.Find<IDockable>("Inspector")!);
         Dispatcher.UIThread.RunJobs();
-        var host = Assert.IsAssignableFrom<Window>(dock.Layout.Windows!.Single().Host);
+        var host = Assert.IsType<Window>(dock.Layout.Windows!.Single().Host, exactMatch: false);
         Assert.True(host.IsVisible);
         dock.Reset();
         Dispatcher.UIThread.RunJobs();
@@ -114,7 +114,7 @@ public sealed class DockFloatTests
     {
         dock.Factory.FloatDockable(dock.Find<IDockable>("Inspector")!);
         Dispatcher.UIThread.RunJobs();
-        var host = Assert.IsAssignableFrom<Window>(dock.Layout.Windows!.Single().Host);
+        var host = Assert.IsType<Window>(dock.Layout.Windows!.Single().Host, exactMatch: false);
         dock.Factory.CloseDockable(dock.Find<IDockable>("Inspector")!);
         Dispatcher.UIThread.RunJobs();
         Assert.False(host.IsVisible);
@@ -128,7 +128,7 @@ public sealed class DockFloatTests
         Dispatcher.UIThread.RunJobs();
         dock.Factory.CloseDockable(inspector);
         Dispatcher.UIThread.RunJobs();
-        Assert.Equal("RightDock", Assert.IsAssignableFrom<IDock>(inspector.Owner).Id);
+        Assert.Equal("RightDock", Assert.IsType<IDock>(inspector.Owner, exactMatch: false).Id);
         Assert.Empty(dock.Layout.Windows ?? []);
     });
 
@@ -137,7 +137,7 @@ public sealed class DockFloatTests
     {
         dock.Factory.FloatDockable(dock.Find<IDockable>("Inspector")!);
         Dispatcher.UIThread.RunJobs();
-        var host = Assert.IsAssignableFrom<Window>(dock.Layout.Windows!.Single().Host);
+        var host = Assert.IsType<Window>(dock.Layout.Windows!.Single().Host, exactMatch: false);
         var app = Avalonia.Application.Current!;
         Assert.True(app.TryGetResource("Font.Weight", app.ActualThemeVariant, out var weight));
         Assert.Equal(weight, host.FontWeight);
@@ -154,7 +154,7 @@ public sealed class DockFloatTests
         var inspector = dock.Find<IDockable>("Inspector")!;
         dock.Factory.FloatDockable(inspector);
         Dispatcher.UIThread.RunJobs();
-        var host = Assert.IsAssignableFrom<Window>(dock.Layout.Windows!.Single().Host);
+        var host = Assert.IsType<Window>(dock.Layout.Windows!.Single().Host, exactMatch: false);
         host.Width = 555;
         host.Height = 444;
         Dispatcher.UIThread.RunJobs();
@@ -162,7 +162,7 @@ public sealed class DockFloatTests
         Dispatcher.UIThread.RunJobs();
         dock.Factory.FloatDockable(inspector);
         Dispatcher.UIThread.RunJobs();
-        var again = Assert.IsAssignableFrom<Window>(dock.Layout.Windows!.Single().Host);
+        var again = Assert.IsType<Window>(dock.Layout.Windows!.Single().Host, exactMatch: false);
         Assert.Equal(555, again.Width, 1);
         Assert.Equal(444, again.Height, 1);
     });
@@ -172,7 +172,7 @@ public sealed class DockFloatTests
     {
         dock.Factory.FloatDockable(dock.Find<IDockable>("Inspector")!);
         Dispatcher.UIThread.RunJobs();
-        var host = Assert.IsAssignableFrom<Window>(dock.Layout.Windows!.Single().Host);
+        var host = Assert.IsType<Window>(dock.Layout.Windows!.Single().Host, exactMatch: false);
         host.Width = 555;
         host.Height = 444;
         Dispatcher.UIThread.RunJobs();
@@ -181,7 +181,7 @@ public sealed class DockFloatTests
         Dispatcher.UIThread.RunJobs();
         dock.Restore(saved);
         Dispatcher.UIThread.RunJobs();
-        var again = Assert.IsAssignableFrom<Window>(dock.Layout.Windows!.Single().Host);
+        var again = Assert.IsType<Window>(dock.Layout.Windows!.Single().Host, exactMatch: false);
         Assert.Equal(555, again.Width, 1);
         Assert.Equal(444, again.Height, 1);
     });

@@ -47,7 +47,7 @@ public sealed partial class StudioDock
     }
 
     /// <summary>The little picture at the start of an editor tab (see <see cref="SetTabIcons"/>); null leaves that tab without one.</summary>
-    public Func<G3MStudio.Core.Workspace.TabInfo, Avalonia.Controls.Control?>? TabIcon { get; set; }
+    public Func<Core.Workspace.TabInfo, Avalonia.Controls.Control?>? TabIcon { get; set; }
 
     private bool _tabIcons;
 
@@ -91,7 +91,7 @@ public sealed partial class StudioDock
     public const string OpenEditorsId = "OpenEditors";
 
     /// <summary>The open tabs, group by group in tab order, with the title each shows.</summary>
-    public IEnumerable<(G3MStudio.Core.Workspace.TabInfo Tab, string Title)> OpenTabs() => Groups().SelectMany(g => g.VisibleDockables ?? []).OfType<Document>()
+    public IEnumerable<(Core.Workspace.TabInfo Tab, string Title)> OpenTabs() => Groups().SelectMany(g => g.VisibleDockables ?? []).OfType<Document>()
         .SelectMany(d => Tabs.Get(d.Id) is { } tab ? new[] { (tab, d.Title ?? "") } : []);
 
     /// <summary>Brings a tab to the front of its group, wherever the group is.</summary>

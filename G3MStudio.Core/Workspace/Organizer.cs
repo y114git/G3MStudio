@@ -168,7 +168,7 @@ public sealed record Organizer
         foreach (var key in keys)
         {
             var now = FoldersOfKey(key);
-            IEnumerable<string?> next = from is not null && now.Contains(from) ? now.Select(f => f == from ? to : f) : to is null ? now : now.Append(to);
+            var next = from is not null && now.Contains(from) ? now.Select(f => f == from ? to : f) : to is null ? now : now.Append(to);
             Assign(map, more, key, [.. next.OfType<string>().Distinct()]);
         }
 

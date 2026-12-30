@@ -304,7 +304,7 @@ public sealed class UpdaterTests
         var feed = UpdateFeed.GitHub("o/r");
         var json = "[" + string.Join(",", Release("1.0.0-beta.rc6", true), Release("1.0.1", false), Release("1.1.0-beta.1", true)) + "]";
 
-        Assert.False(new G3MStudio.Core.Settings.AppSettings().UpdatePrereleases);
+        Assert.False(new Core.Settings.AppSettings().UpdatePrereleases);
         Assert.Equal("1.0.1", feed.Pick(json, new SemVer(1, 0, 0, ""), false, "Windows", "x64")?.Version.ToString());
         Assert.Equal("1.1.0-beta.1", feed.Pick(json, new SemVer(1, 0, 0, ""), true, "Windows", "x64")?.Version.ToString());
         Assert.Equal("1.1.0-beta.1", feed.Pick(json, new SemVer(1, 0, 1, ""), true, "Windows", "x64")?.Version.ToString());

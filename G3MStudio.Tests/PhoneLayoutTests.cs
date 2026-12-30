@@ -178,7 +178,7 @@ public sealed class PhoneLayoutTests
         bottom.Proportion = 0.95; // a share saved on a tablet
         await Settle(window);
         Assert.False(window.Docking.IsFolded("bottom"));
-        var editor = window.GetVisualDescendants().OfType<G3MStudio.Editor.CodeEditorTab>().Single();
+        var editor = window.GetVisualDescendants().OfType<Editor.CodeEditorTab>().Single();
         Assert.True(editor.Bounds.Height >= 60, $"{editor.Bounds}");
     }, 800, 360);
 
@@ -204,7 +204,7 @@ public sealed class PhoneLayoutTests
         await Settle(window);
         var row = Named<ScrollViewer>(window, "ToolbarSlide");
         var width = row.Bounds.Width;
-        var tab = window.GetVisualDescendants().OfType<G3MStudio.Editor.CodeEditorTab>().Single();
+        var tab = window.GetVisualDescendants().OfType<Editor.CodeEditorTab>().Single();
         tab.Editor.Text = "vspeed( = 86;";
         tab.Apply();
         await Settle(window);
@@ -222,7 +222,7 @@ public sealed class PhoneLayoutTests
         }
 
         await Settle(window);
-        var hosts = window.GetVisualDescendants().OfType<G3MStudio.Docking.MinSizeScroller>().Where(h => h.IsEffectivelyVisible).ToList();
+        var hosts = window.GetVisualDescendants().OfType<Docking.MinSizeScroller>().Where(h => h.IsEffectivelyVisible).ToList();
         Assert.True(hosts.Count >= 2, $"{hosts.Count} panels");
         Assert.All(hosts, h => Assert.True(((ScrollViewer)h.Child!).HorizontalScrollBarVisibility == Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, $"{h.Bounds}"));
     });
@@ -294,7 +294,7 @@ public sealed class PhoneLayoutTests
     {
         window.Docking.OpenTab("resource", ResourceTypes.KeyOf("rooms", window.Workspaces.Current!.Data.Rooms[0].Name.Content!), false);
         await Settle(window);
-        var room = window.GetVisualDescendants().OfType<G3MStudio.Editor.RoomPreview>().Single();
+        var room = window.GetVisualDescendants().OfType<Editor.RoomPreview>().Single();
         var search = Named<TextBox>(room, "RoomElementSearch");
         Rect Place(Control c) => new(c.TranslatePoint(default, room)!.Value, c.Bounds.Size);
         for (var turn = 0; turn < 2; turn++)

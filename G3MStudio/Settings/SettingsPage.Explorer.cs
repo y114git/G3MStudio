@@ -19,7 +19,7 @@ public sealed partial class SettingsPage
     private static readonly ExplorerSort[] SortOrders = [ExplorerSort.ListOrder, ExplorerSort.NameAscending, ExplorerSort.NameDescending];
 
     /// <summary>The Explorer options: default view, counts, folder behaviour, the sort order of files without a saved view and the size of the row pictures.</summary>
-    private Control[] ExplorerSection(Core.Settings.AppSettings s)
+    private Control[] ExplorerSection(AppSettings s)
     {
         var folderView = new CheckBox { Name = "ExplorerFolderView", Tag = Loc.Current["settings.explorerFolderView"], Content = Loc.Current["settings.explorerFolderView"], IsChecked = s.ExplorerFolderView };
         folderView.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { ExplorerFolderView = folderView.IsChecked == true }); };

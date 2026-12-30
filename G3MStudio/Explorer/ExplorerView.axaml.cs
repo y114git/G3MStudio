@@ -58,9 +58,9 @@ public partial class ExplorerView : UserControl
     public Action<Func<QuickAccess, QuickAccess>>? EditQuick { get; set; }
 
     /// <summary>The settings the popup edits (what code entries to hide) and the way to change them; the window sets both.</summary>
-    public Func<G3MStudio.Core.Settings.AppSettings>? CurrentSettings { get; set; }
+    public Func<Core.Settings.AppSettings>? CurrentSettings { get; set; }
 
-    public Action<Func<G3MStudio.Core.Settings.AppSettings, G3MStudio.Core.Settings.AppSettings>>? EditSettings { get; set; }
+    public Action<Func<Core.Settings.AppSettings, Core.Settings.AppSettings>>? EditSettings { get; set; }
 
     private void ShowFilterOptions()
     {

@@ -9,7 +9,7 @@ public sealed class HistoryDescribeTests
     public void AGoToRowCarriesTheFullDescriptionInItsTip()
     {
         var text = "Converts a value to a string, using the current locale and the given number of decimals.";
-        var tip = GoToWindow.Tip(new G3MStudio.Core.Navigation.GoToEntry(G3MStudio.Core.Navigation.GoToKind.Reference, "string_format", "ref:string_format", "", text));
+        var tip = GoToWindow.Tip(new Core.Navigation.GoToEntry(G3MStudio.Core.Navigation.GoToKind.Reference, "string_format", "ref:string_format", "", text));
         Assert.EndsWith(text, tip, StringComparison.Ordinal);
     }
 

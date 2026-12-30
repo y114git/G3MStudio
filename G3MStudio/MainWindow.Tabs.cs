@@ -200,7 +200,7 @@ public sealed partial class MainWindow
     {
         if (Workspaces.Current is null) return;
         // In a code editor F2 renames the name under the caret; elsewhere the selected resource.
-        if (KeyFocus?.GetFocusedElement() is Avalonia.Controls.Control focused && focused.FindAncestorOfType<CodeEditorTab>() is { } code)
+        if (KeyFocus?.GetFocusedElement() is Control focused && focused.FindAncestorOfType<CodeEditorTab>() is { } code)
         {
             code.RenameSymbol();
             return;

@@ -9,7 +9,7 @@ public sealed class TabMemoryTests
     private static int Held(MainWindow window, string field) => ((System.Collections.IDictionary)typeof(MainWindow).GetField(field, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window)!).Count;
 
     private static int Listeners(MainWindow window) =>
-        (typeof(G3MStudio.Core.Commands.CommandRegistry).GetField("ShortcutChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window.Registry) as Delegate)?.GetInvocationList().Length ?? 0;
+        (typeof(Core.Commands.CommandRegistry).GetField("ShortcutChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(window.Registry) as Delegate)?.GetInvocationList().Length ?? 0;
 
     [Fact]
     public async Task ClosedTabsAreNotKeptAliveByTheWindow()

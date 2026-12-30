@@ -240,7 +240,7 @@ public sealed partial class ReferencePanel : UserControl
         row.Children.Add(new TextBlock { Text = GmlReference.Badge(entry.Kind), Width = 12, FontWeight = FontWeight.Bold, Foreground = Application.Current?.FindResource(key) as IBrush });
         // A game function lists with its name only; its parameters come from the script read in the background, and the row follows when that is done.
         string Label() => entry.Kind == RefKind.Function ? Detail(entry).Signature : entry.Name;
-        var name = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = Label(), Opacity = entry.Deprecated ? 0.55 : 1 };
+        var name = new MiddleEllipsisTextBlock { FullText = Label(), Opacity = entry.Deprecated ? 0.55 : 1 };
         if (entry.Game)
         {
             void Read(Core.Workspace.Workspace _) => name.Text = Label();
@@ -286,7 +286,7 @@ public sealed partial class ReferencePanel : UserControl
         if (_building) return;
         var index = _category.SelectedIndex;
         var query = _search.Text?.Trim() ?? "";
-        IEnumerable<RefEntry> pool = index switch
+        var pool = index switch
         {
             FavouritesIndex => Favourites(),
             GameIndex => Games,

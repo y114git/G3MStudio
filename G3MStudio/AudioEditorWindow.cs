@@ -27,7 +27,7 @@ public sealed class AudioEditorWindow : Window
     private readonly TextBlock _info = new() { Name = "AudioInfo", Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail };
     private readonly TextBlock _message = new() { Name = "AudioMessage", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
 
-    public AudioEditorWindow(string title, byte[] wav, Action<byte[]> apply, Func<G3MStudio.Core.Settings.AudioOptions>? audio = null, PcmAudio? decoded = null, Action<AudioEditorWindow>? generate = null)
+    public AudioEditorWindow(string title, byte[] wav, Action<byte[]> apply, Func<Core.Settings.AudioOptions>? audio = null, PcmAudio? decoded = null, Action<AudioEditorWindow>? generate = null)
         : this(title, wav, bytes =>
         {
             apply(bytes);
@@ -37,7 +37,7 @@ public sealed class AudioEditorWindow : Window
     }
 
     /// <summary><paramref name="apply"/> returns false when the sound was not changed (a declined warning, a refused edit): the window then stays open with a message.</summary>
-    public AudioEditorWindow(string title, byte[] wav, Func<byte[], Task<bool>> apply, Func<G3MStudio.Core.Settings.AudioOptions>? audio = null, PcmAudio? decoded = null, Action<AudioEditorWindow>? generate = null)
+    public AudioEditorWindow(string title, byte[] wav, Func<byte[], Task<bool>> apply, Func<Core.Settings.AudioOptions>? audio = null, PcmAudio? decoded = null, Action<AudioEditorWindow>? generate = null)
     {
         _audio = decoded ?? AudioCodec.Decode(wav);
         _kind = SoundAudio.Format(wav) is "wav" ? "wav" : "ogg"; // an MP3 is stored again as OGG

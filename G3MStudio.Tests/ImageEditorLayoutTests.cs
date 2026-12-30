@@ -64,7 +64,7 @@ public sealed class ImageEditorLayoutTests
     private static List<string> Unreached(ImageEditorView view)
     {
         var found = new List<string>();
-        var bar = view.GetVisualDescendants().OfType<G3MStudio.Theme.OverflowBar>().Single();
+        var bar = view.GetVisualDescendants().OfType<Theme.OverflowBar>().Single();
         foreach (var group in bar.Groups.Where(g => g.IsVisible))
         {
             if (!(bar.IsSpilled(group) || group.IsEffectivelyVisible && group.Bounds.Width > 0)) found.Add($"group {group.GetType().Name} at {group.Bounds} is neither on the bar nor in the drop-down");

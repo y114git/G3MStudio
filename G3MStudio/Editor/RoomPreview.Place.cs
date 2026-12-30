@@ -93,7 +93,7 @@ public sealed partial class RoomPreview
 
         var value = tool == RoomTool.Erase ? 0u : _palette?.TileValue ?? 0;
         var tooLarge = cells.Count > RoomTilesCommand.MaxCells;
-        List<(int X, int Y, uint Value)> changes = tooLarge ? []
+        var changes = tooLarge ? []
             : tool == RoomTool.Fill && layer.TilesData is { TileData: { } rows } && cells.Count > 0
                 ? RoomTilesCommand.FloodFill(rows, cells[0].X, cells[0].Y, value, out tooLarge)
                 : [.. cells.Select(c => (c.X, c.Y, value))];

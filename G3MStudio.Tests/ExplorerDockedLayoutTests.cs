@@ -45,7 +45,7 @@ public sealed class ExplorerDockedLayoutTests
     private static void AssertArrowShown(Button fold, string when)
     {
         Assert.True(fold.IsEffectivelyVisible && fold.Bounds is { Width: > 0, Height: > 0 }, $"{when}: fold button {fold.Bounds}");
-        var arrow = Assert.IsAssignableFrom<Control>(fold.Content);
+        var arrow = Assert.IsType<Control>(fold.Content, exactMatch: false);
         Assert.True(arrow.IsEffectivelyVisible && arrow.Bounds is { Width: > 0, Height: > 0 }, $"{when}: arrow {arrow.Bounds}");
         Assert.True(arrow.DesiredSize.Width > 0 && arrow.DesiredSize.Height > 0, $"{when}: arrow was not measured");
     }

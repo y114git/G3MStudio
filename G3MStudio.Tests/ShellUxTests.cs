@@ -239,7 +239,7 @@ public sealed class ShellUxTests
                 Assert.Equal("Notifications", button.Content);
                 window.Notify(NotificationLevel.Info, "hello");
                 Assert.Equal("Notifications (1)", button.Content);
-                var flyout = Assert.IsType<Avalonia.Controls.Flyout>(button.Flyout);
+                var flyout = Assert.IsType<Flyout>(button.Flyout);
                 flyout.ShowAt(button);
                 Dispatcher.UIThread.RunJobs();
                 Assert.IsType<NotificationList>(flyout.Content);

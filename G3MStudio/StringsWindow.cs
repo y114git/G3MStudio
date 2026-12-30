@@ -75,7 +75,7 @@ public sealed partial class StringsWindow : Window
         {
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("56,110,*") };
             if (row is null) return grid;
-            var kind = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = row.Kind, Classes = { "muted" }, Margin = new Avalonia.Thickness(0, 0, 8, 0) };
+            var kind = new MiddleEllipsisTextBlock { FullText = row.Kind, Classes = { "muted" }, Margin = new Avalonia.Thickness(0, 0, 8, 0) };
             ToolTip.SetTip(kind, row.Kind);
             var text = new TextBlock { Text = row.Shown, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
             ToolTip.SetTip(text, row.Shown);
@@ -331,7 +331,7 @@ public sealed partial class StringsWindow : Window
         var index = _indexVersion == _workspace.History.Version ? _index : null;
         var names = index is null ? ResourceNames() : [];
         string kindName = Loc.Current["strings.kindName"], kindText = Loc.Current["strings.kindText"];
-        var kinds = new Dictionary<G3MLib.DataFile.References.StringUse, string>();
+        var kinds = new Dictionary<StringUse, string>();
         // A string that names a resource with a nickname shows it (the filter finds it by either); the text itself stays the name.
         var nicks = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (key, nickname) in _workspace.Nicknames.All)
@@ -392,10 +392,10 @@ public sealed partial class StringsWindow : Window
         return _names = ResourceTypes.All.Where(t => !t.IsData).SelectMany(t => t.Items(_workspace.Data) ?? []).Select(ResourceTypes.NameOf).ToHashSet(StringComparer.Ordinal);
     }
 
-    private static string KindOf(G3MLib.DataFile.References.StringUse use, Dictionary<G3MLib.DataFile.References.StringUse, string> cache) =>
+    private static string KindOf(StringUse use, Dictionary<StringUse, string> cache) =>
         cache.TryGetValue(use, out var known) ? known : cache[use] = KindOf(use);
 
-    private static string KindOf(G3MLib.DataFile.References.StringUse use) => Loc.Current[use switch
+    private static string KindOf(StringUse use) => Loc.Current[use switch
     {
         G3MLib.DataFile.References.StringUse.ResourceName => "strings.kindName",
         G3MLib.DataFile.References.StringUse.CodeLiteral => "strings.kindCode",

@@ -150,7 +150,7 @@ public sealed partial class ObjectEventsView : StackPanel
 
     private Button Link(string text, string code)
     {
-        var button = new Button { Content = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = text, TextWrapping = Avalonia.Media.TextWrapping.NoWrap }, HorizontalContentAlignment = HorizontalAlignment.Left, Classes = { "link" } };
+        var button = new Button { Content = new Theme.MiddleEllipsisTextBlock { FullText = text, TextWrapping = Avalonia.Media.TextWrapping.NoWrap }, HorizontalContentAlignment = HorizontalAlignment.Left, Classes = { "link" } };
         button.Click += (_, _) => _open(ResourceTypes.KeyOf("code", code));
         HoverCards.Attach(button, ResourceTypes.KeyOf("code", code), text);
         return button;

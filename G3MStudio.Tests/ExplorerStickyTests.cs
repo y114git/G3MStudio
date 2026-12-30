@@ -42,14 +42,14 @@ public sealed class ExplorerStickyTests
                 Dispatcher.UIThread.RunJobs();
                 var heading = view.Model.Rows.ToList().FindIndex(r => r is { Kind: ExplorerRowKind.Type, Key: "objects" });
                 var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
-                scroll.Offset = new Avalonia.Vector(0, 24 * (heading + 100));
+                scroll.Offset = new Vector(0, 24 * (heading + 100));
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 Assert.True(sticky.IsVisible);
                 Assert.Equal("objects", view.StickyRow?.Key);
                 Assert.Equal("Objects", Named<TextBlock>(view, "StickyText").Text);
 
-                var at = sticky.TranslatePoint(new Avalonia.Point(40, 10), window)!.Value;
+                var at = sticky.TranslatePoint(new Point(40, 10), window)!.Value;
                 Avalonia.Headless.HeadlessWindowExtensions.MouseDown(window, at, MouseButton.Left);
                 Avalonia.Headless.HeadlessWindowExtensions.MouseUp(window, at, MouseButton.Left);
                 Dispatcher.UIThread.RunJobs();
@@ -86,12 +86,12 @@ public sealed class ExplorerStickyTests
                 var bosses = rows.FindIndex(r => r.Kind == ExplorerRowKind.Folder && r.Text == "Bosses");
                 Assert.True(heroes >= 0 && bosses > heroes);
 
-                scroll.Offset = new Avalonia.Vector(0, 24 * (heroes + 100));
+                scroll.Offset = new Vector(0, 24 * (heroes + 100));
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 Assert.Equal("Heroes", view.StickyRow?.Text);
 
-                scroll.Offset = new Avalonia.Vector(0, 24 * (bosses + 20));
+                scroll.Offset = new Vector(0, 24 * (bosses + 20));
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 Assert.Equal("Bosses", view.StickyRow?.Text);
@@ -115,13 +115,13 @@ public sealed class ExplorerStickyTests
                 Dispatcher.UIThread.RunJobs();
                 var heading = view.Model.Rows.ToList().FindIndex(r => r is { Kind: ExplorerRowKind.Type, Key: "objects" });
                 var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
-                scroll.Offset = new Avalonia.Vector(0, 24 * (heading + 100));
+                scroll.Offset = new Vector(0, 24 * (heading + 100));
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 var offset = scroll.Offset;
                 ExplorerRow? asked = null;
                 view.MenuRequested += (row, _) => asked = row;
-                var at = Named<Border>(view, "Sticky").TranslatePoint(new Avalonia.Point(40, 10), window)!.Value;
+                var at = Named<Border>(view, "Sticky").TranslatePoint(new Point(40, 10), window)!.Value;
                 Avalonia.Headless.HeadlessWindowExtensions.MouseDown(window, at, MouseButton.Right);
                 Avalonia.Headless.HeadlessWindowExtensions.MouseUp(window, at, MouseButton.Right);
                 Dispatcher.UIThread.RunJobs();
@@ -161,11 +161,11 @@ public sealed class ExplorerStickyTests
                 var heading = view.Model.Rows.ToList().FindIndex(r => r is { Kind: ExplorerRowKind.Type, Key: "objects" });
                 var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
                 var row = list.GetRealizedContainers().First().Bounds.Height;
-                scroll.Offset = new Avalonia.Vector(0, row * (heading + 0.5)); // the heading row is half above the top edge, so it is realized
+                scroll.Offset = new Vector(0, row * (heading + 0.5)); // the heading row is half above the top edge, so it is realized
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 var offset = scroll.Offset;
-                var at = Named<Border>(view, "Sticky").TranslatePoint(new Avalonia.Point(40, 10), window)!.Value;
+                var at = Named<Border>(view, "Sticky").TranslatePoint(new Point(40, 10), window)!.Value;
                 window.MouseDown(at, MouseButton.Right);
                 window.MouseUp(at, MouseButton.Right);
                 for (var i = 0; i < 10; i++)
@@ -197,7 +197,7 @@ public sealed class ExplorerStickyTests
                 Dispatcher.UIThread.RunJobs();
                 var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
                 var at = view.Model.Rows.ToList().FindIndex(r => r is { IsItem: true, Key: "objects" } && r.Text == "obj_300");
-                scroll.Offset = new Avalonia.Vector(0, 26 * (at + 2)); // the row is two rows above the top edge, close enough to be in the list already
+                scroll.Offset = new Vector(0, 26 * (at + 2)); // the row is two rows above the top edge, close enough to be in the list already
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 view.Select("objects:obj_300");
@@ -230,7 +230,7 @@ public sealed class ExplorerStickyTests
                 Dispatcher.UIThread.RunJobs();
                 var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
                 var at = view.Model.Rows.ToList().FindIndex(r => r is { IsItem: true, Key: "objects" } && r.Text == "obj_300");
-                scroll.Offset = new Avalonia.Vector(0, 26 * (at + 2));
+                scroll.Offset = new Vector(0, 26 * (at + 2));
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 view.Select("objects:obj_300");
@@ -330,7 +330,7 @@ public sealed class ExplorerStickyTests
                 static bool Heading(ExplorerRow r) => r.Kind is ExplorerRowKind.Type or ExplorerRowKind.Group;
                 for (double y = 0; y < scroll.Extent.Height - scroll.Viewport.Height; y += 7)
                 {
-                    scroll.Offset = new Avalonia.Vector(0, y);
+                    scroll.Offset = new Vector(0, y);
                     Dispatcher.UIThread.RunJobs();
                     window.UpdateLayout();
                     // The row at the top edge decides: its heading is pinned, unless it is a heading flush at the top.
@@ -344,7 +344,7 @@ public sealed class ExplorerStickyTests
                     if (expected != shown) bad.Add($"{y}: top row {top} ({rows[top].Text}) expects {expected ?? "none"}, shows {shown ?? "none"} vis={sticky.IsVisible} sr={view.StickyRow?.Key} off={scroll.Offset.Y}");
                     // A pinned copy never reaches over the next heading.
                     var next = rows.FindIndex(top + 1, Heading);
-                    if (shown is not null && next >= 0 && list.ContainerFromIndex(next) is { } below && sticky.TranslatePoint(new Avalonia.Point(0, sticky.Bounds.Height), list)!.Value.Y > below.TranslatePoint(default, list)!.Value.Y + 1)
+                    if (shown is not null && next >= 0 && list.ContainerFromIndex(next) is { } below && sticky.TranslatePoint(new Point(0, sticky.Bounds.Height), list)!.Value.Y > below.TranslatePoint(default, list)!.Value.Y + 1)
                         bad.Add($"{y}: the copy of {shown} reaches over {rows[next].Text}");
                 }
 
@@ -368,7 +368,7 @@ public sealed class ExplorerStickyTests
                 var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
                 foreach (var key in view.Model.Rows.Where(r => r.Kind == ExplorerRowKind.Type && !r.Expanded).Select(r => r.Key).ToList()) view.Model.Toggle(key);
                 Dispatcher.UIThread.RunJobs();
-                scroll.Offset = new Avalonia.Vector(0, scroll.Extent.Height - scroll.Viewport.Height);
+                scroll.Offset = new Vector(0, scroll.Extent.Height - scroll.Viewport.Height);
                 Dispatcher.UIThread.RunJobs();
                 Assert.True(scroll.Offset.Y > 1000);
                 Named<TextBox>(view, "FilterBox").Text = "obj_300";
@@ -408,7 +408,7 @@ public sealed class ExplorerStickyTests
                 window.UpdateLayout();
                 var scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
                 var heading = view.Model.Rows.ToList().FindIndex(r => r is { Kind: ExplorerRowKind.Type, Key: "objects" });
-                scroll.Offset = new Avalonia.Vector(0, list.GetRealizedContainers().First().Bounds.Height * (heading + 100));
+                scroll.Offset = new Vector(0, list.GetRealizedContainers().First().Bounds.Height * (heading + 100));
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
                 Assert.True(sticky.IsVisible);

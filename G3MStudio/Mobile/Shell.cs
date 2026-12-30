@@ -324,10 +324,7 @@ public sealed class Shell : Panel
 
         public Thickness SafeArea
         {
-            set
-            {
-                _box?.Margin = new Thickness(value.Left + 12, value.Top + 12, value.Right + 12, value.Bottom + 12);
-            }
+            set => _box?.Margin = new Thickness(value.Left + 12, value.Top + 12, value.Right + 12, value.Bottom + 12);
         }
 
         public void Release()

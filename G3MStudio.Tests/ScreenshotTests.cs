@@ -144,8 +144,8 @@ public sealed class ScreenshotTests
                 // A code entry with GML in it, and the Settings page.
                 var codeName = workspace.Data.Code.Where(c => c.Name.Content is { } n && n.Contains("Step_0", StringComparison.Ordinal)).OrderBy(c => c.Name.Content!.Length).First().Name.Content!;
                 window.Docking.OpenTab("code", ResourceTypes.KeyOf("code", codeName), false);
-                await CommandSweep.Until(() => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<G3MStudio.Editor.CodeEditorTab>().Any());
-                await Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<G3MStudio.Editor.CodeEditorTab>().First().Ready;
+                await CommandSweep.Until(() => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Editor.CodeEditorTab>().Any());
+                await Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Editor.CodeEditorTab>().First().Ready;
                 await CommandSweep.Pump(4);
 
                 Shoot(window, Path.Combine(folder, "02-code.png"));
@@ -178,7 +178,7 @@ public sealed class ScreenshotTests
                 Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Button>().First(b => b.Name == "SettingsClose").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 window.Explorer.Select(ResourceTypes.KeyOf("objects", workspace.Data.GameObjects.First(o => o.Sprite is not null).Name.Content!));
                 window.Registry.Execute("edit.findUsages");
-                await CommandSweep.Until(() => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<G3MStudio.Panels.UsagesPanel>().Any(p => p.Hits.Count > 0));
+                await CommandSweep.Until(() => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Panels.UsagesPanel>().Any(p => p.Hits.Count > 0));
                 await CommandSweep.Pump(4);
 
                 foreach (var panel in (string[])["git", "problems", "output", "usages"])
@@ -194,7 +194,7 @@ public sealed class ScreenshotTests
                 }
 
                 // The tool windows, shown on their own so each picture is only that window.
-                var host = new G3MStudio.Core.Plugins.PluginHost(new UserData(dir.File("plugin-user")), new G3MStudio.Core.Commands.CommandRegistry(), () => null, (_, _) => { });
+                var host = new Core.Plugins.PluginHost(new UserData(dir.File("plugin-user")), new Core.Commands.CommandRegistry(), () => null, (_, _) => { });
                 host.CreateTemplate("Sample Plugin");
                 host.Load();
                 var room = workspace.Data.Rooms.OrderByDescending(r => RoomInstanceCommand.Lists(r).Sum(l => l.Count)).First();
@@ -223,7 +223,7 @@ public sealed class ScreenshotTests
                 Shoot(window, Path.Combine(folder, "05-blue-theme.png"));
                 // A real right click on an Explorer entry, taken from the window's own frame so the menu that opens is in the picture.
                 window.Workspaces.Settings.Update(x => x with { Colors = new Dictionary<string, string>() });
-                var row = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window.Explorer).OfType<ListBoxItem>().First(i => i.DataContext is G3MStudio.Core.Workspace.ExplorerRow { IsItem: true });
+                var row = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window.Explorer).OfType<ListBoxItem>().First(i => i.DataContext is ExplorerRow { IsItem: true });
                 var at = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), window)!.Value;
                 Avalonia.Headless.HeadlessWindowExtensions.MouseDown(window, at, Avalonia.Input.MouseButton.Right);
                 Avalonia.Headless.HeadlessWindowExtensions.MouseUp(window, at, Avalonia.Input.MouseButton.Right);

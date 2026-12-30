@@ -316,5 +316,5 @@ public sealed class DeferredImageSessionTests
     }
 
     [Fact]
-    public void TheImageEditsAreDeferredByDefault() => Assert.False(new G3MStudio.Core.Settings.ImageOptions().ApplyImmediately);
+    public void TheImageEditsAreDeferredByDefault() => Assert.False(new Core.Settings.ImageOptions().ApplyImmediately);
 }

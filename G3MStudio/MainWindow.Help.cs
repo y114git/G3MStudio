@@ -244,7 +244,7 @@ public sealed partial class MainWindow
     }
 
     // A link of a grid nested in another editor (room layers, extensions) has no listener of its own.
-    private void OnLinkRequested(object? sender, G3MStudio.Editor.LinkRequestedEventArgs e)
+    private void OnLinkRequested(object? sender, LinkRequestedEventArgs e)
     {
         switch (e.Action)
         {
@@ -337,7 +337,7 @@ public sealed partial class MainWindow
             case Control control when control.FindAncestorOfType<ImageEditorView>() is { } image: image.Run("img.selectAll"); break;
             case Control control when control.FindAncestorOfType<CodeEditorTab>() is { } tab: tab.Editor.SelectAll(); break;
             case Rooms.RoomView room: room.SelectAll(); break;
-            case Control control when control.FindAncestorOfType<Editor.SpriteFramesView>(true) is { } frames: frames.SelectAll(); break;
+            case Control control when control.FindAncestorOfType<SpriteFramesView>(true) is { } frames: frames.SelectAll(); break;
         }
     }
 

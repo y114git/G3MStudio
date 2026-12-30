@@ -141,7 +141,7 @@ public sealed class FinishOrganizeTests
                 var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().First(v => v.Content is StackPanel);
                 Assert.True(scroller.Extent.Width <= scroller.Viewport.Width + 1, "the header never scrolls sideways");
                 Assert.Empty(LayoutAudit.Overflows(window));
-                var link = events.GetVisualDescendants().OfType<G3MStudio.Theme.MiddleEllipsisTextBlock>().First(t => t.FullText?.Contains('→', StringComparison.Ordinal) == true);
+                var link = events.GetVisualDescendants().OfType<Theme.MiddleEllipsisTextBlock>().First(t => t.FullText?.Contains('→', StringComparison.Ordinal) == true);
                 Assert.True(link.Bounds.Width <= scroller.Viewport.Width + 1, "the link is cut in the middle to fit the room"); // the hover card has the whole name
                 Assert.NotEqual(link.FullText, link.Text);
             }

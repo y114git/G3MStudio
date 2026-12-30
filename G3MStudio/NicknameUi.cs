@@ -16,9 +16,9 @@ public static class NicknameUi
         new FuncDataTemplate<string>((name, _) => Row(name is null ? "" : nicknames.Shown(name), name is null ? "" : nicknames.BothNamed(name)));
 
     // The row shows the nickname; the tip adds the real name behind it.
-    private static G3MStudio.Theme.MiddleEllipsisTextBlock Row(string text, string both)
+    private static Theme.MiddleEllipsisTextBlock Row(string text, string both)
     {
-        var row = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = text };
+        var row = new Theme.MiddleEllipsisTextBlock { FullText = text };
         if (both != text) ToolTip.SetTip(row, both);
         return row;
     }

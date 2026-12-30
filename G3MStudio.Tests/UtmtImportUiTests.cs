@@ -375,8 +375,8 @@ public sealed class UtmtImportUiTests
                 var recent = Flatten(window.Bar.Items).Single(i => i.Name == "RecentProjects");
                 Assert.Same(menu, recent.Parent);
                 window.RefreshRecentProjects();
-                Assert.Single(recent.Items);
-                Assert.False(((MenuItem)recent.Items[0]!).IsEnabled);
+                var item = Assert.Single(recent.Items);
+                Assert.False(((MenuItem)item!).IsEnabled);
 
                 await window.OpenAsync(path);
                 var link = await window.Workspaces.Projects.EnableAsync(window.Workspaces.Current!, dir.File("projects"), cancellationToken: TestContext.Current.CancellationToken);

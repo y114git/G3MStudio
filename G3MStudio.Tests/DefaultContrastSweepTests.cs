@@ -117,7 +117,7 @@ public sealed class DefaultContrastSweepTests(ITestOutputHelper output)
             var button = new Button { Content = "probe" };
             var window = new Window { Content = new StackPanel { Children = { button } }, Width = 400, Height = 300 };
             window.Show();
-            HoverCards.Describe = key => new G3MStudio.Core.Workspace.ResourceHoverInfo(key, "sprites", "spr_face_s6", null, 7);
+            HoverCards.Describe = key => new Core.Workspace.ResourceHoverInfo(key, "sprites", "spr_face_s6", null, 7);
             ToolTip.SetTip(button, new HoverTip("sprites:spr_face_s6", "spr_face_s6", "More text here"));
             ToolTip.SetIsOpen(button, true);
             await Pump(6);
@@ -152,7 +152,7 @@ public sealed class DefaultContrastSweepTests(ITestOutputHelper output)
                 (() => new Dock.Avalonia.Controls.DocumentTabStripItem { Content = "probe" }, [":pointerover", ":selected", ":selected:pointerover"]),
                 (() => new Dock.Avalonia.Controls.ToolTabStripItem { Content = "probe" }, [":pointerover", ":selected", ":selected:pointerover"]),
             };
-            HoverCards.Describe = key => new G3MStudio.Core.Workspace.ResourceHoverInfo(key, "sprites", "spr_face_s6", null, 14);
+            HoverCards.Describe = key => new Core.Workspace.ResourceHoverInfo(key, "sprites", "spr_face_s6", null, 14);
             foreach (var (make, states) in kinds)
             {
                 var control = make();

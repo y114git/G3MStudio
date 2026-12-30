@@ -446,7 +446,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
     public void Zoom(int step)
     {
         // The zoom keys zoom the room under the focus, not the whole window.
-        if (KeyFocus?.GetFocusedElement() is Rooms.RoomView room)
+        if (KeyFocus?.GetFocusedElement() is RoomView room)
         {
             if (step == 0) room.FitRoom();
             else room.ZoomCentre(step > 0 ? 1.25 : 0.8);

@@ -121,7 +121,7 @@ public sealed class DialogShotTests
                 window.Explorer.Select(G3MStudio.Core.Workspace.ResourceTypes.KeyOf("objects", names[0]));
                 Dispatcher.UIThread.RunJobs();
                 var list = window.Explorer.GetVisualDescendants().OfType<ListBox>().First();
-                foreach (var row in list.ItemsSource!.OfType<G3MStudio.Core.Workspace.ExplorerRow>().Where(r => r.IsItem && r.Key == "objects" && names.Contains(r.Text)))
+                foreach (var row in list.ItemsSource!.OfType<Core.Workspace.ExplorerRow>().Where(r => r.IsItem && r.Key == "objects" && names.Contains(r.Text)))
                     if (!list.SelectedItems!.Contains(row)) list.SelectedItems.Add(row);
                 Dispatcher.UIThread.RunJobs();
                 Assert.Equal(3, window.Explorer.SelectedKeys.Count);
@@ -173,7 +173,7 @@ public sealed class DialogShotTests
 
                 G3MStudio.Explorer.HoverCards.Describe = k => G3MStudio.Core.Workspace.ResourceHover.Describe(data, window.Workspaces.Current!.Nicknames, k);
                 G3MStudio.Explorer.HoverCards.Picture = (_, _) => Task.FromResult<Avalonia.Media.IImage?>(picture);
-                var tip = new G3MStudio.Explorer.ResourceHoverCard(new G3MStudio.Explorer.HoverTip(key, sprite.Name.Content!));
+                var tip = new Explorer.ResourceHoverCard(new Explorer.HoverTip(key, sprite.Name.Content!));
                 var holder = new Window { Width = 220, Height = 180, Content = new Border { Padding = new Thickness(8), Child = tip } };
                 holder.Show();
                 for (var i = 0; i < 10; i++)

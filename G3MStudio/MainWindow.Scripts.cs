@@ -131,7 +131,7 @@ public sealed partial class MainWindow
     private void SetBlocked(bool on)
     {
         _blocked = on;
-        foreach (var part in new Avalonia.Controls.Control[] { TabButtons, MainMenu, StatusBar, Start, WorkArea, SettingsHost }) part.IsEnabled = !on;
+        foreach (var part in new Control[] { TabButtons, MainMenu, StatusBar, Start, WorkArea, SettingsHost }) part.IsEnabled = !on;
     }
 
     // The script runs on a pool thread and holds the write lock, so a prompt is shown on the UI thread and the script waits for the answer. The answer never touches the data.

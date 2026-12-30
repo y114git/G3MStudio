@@ -160,7 +160,7 @@ public sealed class ShortcutsEditor : UserControl
         reset.Click += (_, _) => Apply(id, _registry.DefaultShortcut(id), _registry.DefaultAliases(id));
         buttons.Children.Add(reset);
         // The title takes the width the keys leave, cut with an ellipsis and complete in its tooltip.
-        var label = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = title, VerticalAlignment = VerticalAlignment.Center, Margin = new Avalonia.Thickness(0, 0, 8, 0) };
+        var label = new MiddleEllipsisTextBlock { FullText = title, VerticalAlignment = VerticalAlignment.Center, Margin = new Avalonia.Thickness(0, 0, 8, 0) };
         ToolTip.SetTip(label, title);
         var border = new Border { Classes = { "row" }, Child = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { label, buttons } } };
         border.Classes.Set("alt", alt);

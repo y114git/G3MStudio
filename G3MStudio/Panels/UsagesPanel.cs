@@ -26,7 +26,7 @@ public sealed class UsagesPanel : UserControl
         _status.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) _empty.IsVisible = string.IsNullOrEmpty(_status.Text); };
         _list.ItemTemplate = new FuncDataTemplate<UsageHit>((hit, scope) =>
         {
-            var text = new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = hit is null ? "" : $"{OwnerLabel?.Invoke(hit) ?? hit.OwnerName}  {hit.Where}".TrimEnd() };
+            var text = new MiddleEllipsisTextBlock { FullText = hit is null ? "" : $"{OwnerLabel?.Invoke(hit) ?? hit.OwnerName}  {hit.Where}".TrimEnd() };
             if (hit is null) return text;
             HoverCards.Attach(text, hit.OwnerType is null ? null : ResourceTypes.KeyOf(hit.OwnerType, hit.OwnerName), text.FullText ?? "", hit.Where);
             if (hit.OwnerType == "code" && hit.Where.Contains(" @", StringComparison.Ordinal) && DetailOf is { } detail) ShowDetailAsync(text, hit, detail).Forget();

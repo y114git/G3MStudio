@@ -82,12 +82,12 @@ internal static class CommandSweep
         window.Confirmer = (_, _) => Task.FromResult(yes);
         window.TransferChooser = () => Task.FromResult<string?>(null);
         window.FrameSizeChooser = () => Task.FromResult<int?>(null);
-        window.SizeChooser = _ => Task.FromResult<(G3MStudio.Core.Settings.ReplaceSizePolicy, bool)?>((G3MStudio.Core.Settings.ReplaceSizePolicy.OwnSize, false));
-        window.SizeChangeChooser = _ => Task.FromResult<G3MStudio.Core.Workspace.SpriteSizeChange?>(G3MStudio.Core.Workspace.SpriteSizeChange.Default);
+        window.SizeChooser = _ => Task.FromResult<(Core.Settings.ReplaceSizePolicy, bool)?>((G3MStudio.Core.Settings.ReplaceSizePolicy.OwnSize, false));
+        window.SizeChangeChooser = _ => Task.FromResult<SpriteSizeChange?>(G3MStudio.Core.Workspace.SpriteSizeChange.Default);
         window.CopyTargetChooser = _ => Task.FromResult<Workspace?>(null);
         window.ImportFromFileChooser = _ => Task.FromResult<Workspace?>(null);
         window.DiffRightChooser = _ => Task.FromResult<Workspace?>(null);
-        window.PackInfoAsker = (_, _) => Task.FromResult<G3MStudio.Core.ModPack.PackInfo?>(null);
+        window.PackInfoAsker = (_, _) => Task.FromResult<Core.ModPack.PackInfo?>(null);
         window.MomentCopyAsker = () => Task.FromResult<(bool, bool)?>(null);
         window.SaveAsker = _ => Task.FromResult<(bool? Sync, bool Remember)?>((null, false));
         window.AskClose = _ => Task.FromResult(yes ? CloseChoice.DoItLater : CloseChoice.Cancel);

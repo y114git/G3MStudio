@@ -21,7 +21,7 @@ public sealed class ObjectPlayerTests
     private static Task Run(int frames, Func<GameMakerData, ObjectLinksView, Window, SpritePreviewPlayer, Task> body) =>
         RunIn(frames, (workspace, view, window, player) => body(workspace.Data, view, window, player));
 
-    private static async Task RunIn(int frames, Func<G3MStudio.Core.Workspace.Workspace, ObjectLinksView, Window, SpritePreviewPlayer, Task> body)
+    private static async Task RunIn(int frames, Func<Core.Workspace.Workspace, ObjectLinksView, Window, SpritePreviewPlayer, Task> body)
     {
         var file = Corpus.Files(Corpus.Folder).First();
         await HeadlessApp.Run(async () =>
@@ -44,11 +44,11 @@ public sealed class ObjectPlayerTests
         });
     }
 
-    private static async Task<G3MStudio.Core.Workspace.Workspace> OpenWorkspace(string file)
+    private static async Task<Core.Workspace.Workspace> OpenWorkspace(string file)
     {
         var dir = Path.Combine(Path.GetTempPath(), "g3m-player-" + Guid.NewGuid().ToString("N"));
-        var userData = new G3MStudio.Core.Workspace.UserData(Path.Combine(dir, "user"));
-        return await new G3MStudio.Core.Workspace.WorkspaceService(userData, G3MStudio.Core.Workspace.RecentFiles.Load(userData)).OpenAsync(file, null, TestContext.Current.CancellationToken);
+        var userData = new Core.Workspace.UserData(Path.Combine(dir, "user"));
+        return await new Core.Workspace.WorkspaceService(userData, G3MStudio.Core.Workspace.RecentFiles.Load(userData)).OpenAsync(file, null, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class ObjectPlayerTests
         sprite.Textures[1] = new G3MLib.DataFile.Models.GameMakerSprite.TextureEntry { Texture = trimmed };
         await player.PlayAsync();
         player.Step();
-        var shown = Assert.IsAssignableFrom<Avalonia.Media.Imaging.Bitmap>(Named<Image>(view, "ObjectPreviewImage").Source);
+        var shown = Assert.IsType<Avalonia.Media.Imaging.Bitmap>(Named<Image>(view, "ObjectPreviewImage").Source, exactMatch: false);
         Assert.Equal(new Avalonia.PixelSize(source.SourceWidth + 5, source.SourceHeight + 3), shown.PixelSize);
     });
 
@@ -115,7 +115,7 @@ public sealed class ObjectPlayerTests
         player.Bind(sprite, image);
         player.ShowFirst();
         await player.FirstShown;
-        var shown = Assert.IsAssignableFrom<Avalonia.Media.Imaging.Bitmap>(image.Source);
+        var shown = Assert.IsType<Avalonia.Media.Imaging.Bitmap>(image.Source, exactMatch: false);
         Assert.Equal(new Avalonia.PixelSize(source.SourceWidth + 5, source.SourceHeight + 3), shown.PixelSize);
     });
 
@@ -193,8 +193,8 @@ public sealed class ObjectPlayerTests
     {
         var sprite = workspace.Data.GameObjects.First(o => o.Sprite is { } s && s.Textures.Count == 3).Sprite!.Name.Content!;
         var image = Named<Image>(view, "ObjectPreviewImage");
-        var red = G3MStudio.Core.Workspace.ImageOp.Format(new G3MStudio.Core.Workspace.Rgba(255, 0, 0, 255));
-        workspace.Edit(new G3MStudio.Core.Workspace.ImageEditCommand(sprite, 0, null, [new G3MStudio.Core.Workspace.ImageOp(G3MStudio.Core.Workspace.ImageOps.Fill, red, G3MStudio.Core.Workspace.ImageOp.Format([(0, 0)]), "0", "1")]));
+        var red = G3MStudio.Core.Workspace.ImageOp.Format(new Core.Workspace.Rgba(255, 0, 0, 255));
+        workspace.Edit(new Core.Workspace.ImageEditCommand(sprite, 0, null, [new Core.Workspace.ImageOp(G3MStudio.Core.Workspace.ImageOps.Fill, red, G3MStudio.Core.Workspace.ImageOp.Format([(0, 0)]), "0", "1")]));
         Dispatcher.UIThread.RunJobs();
         Assert.NotSame(image, Named<Image>(view, "ObjectPreviewImage"));
         await player.PlayAsync();

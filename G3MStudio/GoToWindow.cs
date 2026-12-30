@@ -151,7 +151,7 @@ public sealed class GoToWindow : Window
         {
             Children =
             {
-                new G3MStudio.Theme.MiddleEllipsisTextBlock { FullText = detail, Classes = { "muted" }, [DockPanel.DockProperty] = Avalonia.Controls.Dock.Right, MaxWidth = 200 },
+                new Theme.MiddleEllipsisTextBlock { FullText = detail, Classes = { "muted" }, [DockPanel.DockProperty] = Avalonia.Controls.Dock.Right, MaxWidth = 200 },
                 new TextBlock { Text = entry.Kind is GoToKind.Resource or GoToKind.Code ? Badge(entry.Type) : "", Width = 28, FontWeight = Avalonia.Media.FontWeight.Bold, Classes = { "muted" }, [DockPanel.DockProperty] = Avalonia.Controls.Dock.Left },
                 new TextBlock { Text = entry.Name, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
             },

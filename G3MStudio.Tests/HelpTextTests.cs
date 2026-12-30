@@ -122,7 +122,7 @@ public sealed class HelpTextTests
             var window = TabsWorkspaceTests.NewWindow(dir);
             try
             {
-                var view = new SoundPlayerView(AudioPlaybackTests.Sound(2), _ => true, () => new G3MStudio.Core.Settings.AudioOptions());
+                var view = new SoundPlayerView(AudioPlaybackTests.Sound(2), _ => true, () => new AudioOptions());
                 var host = new Window { Content = view, Width = 700, Height = 600 };
                 host.Show();
                 await LayoutAudit.Settle();

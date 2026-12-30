@@ -74,7 +74,7 @@ internal static class DialogFrame
         var grid = new Grid { Margin = new Thickness(pad), RowSpacing = pad };
         Grid.SetIsSharedSizeScope(grid, true); // the label columns of every Form in the content line up
         grid.RowDefinitions.Add(new RowDefinition(1, GridUnitType.Star));
-        Control body = content;
+        var body = content;
         if (scroll != DialogScroll.None)
         {
             body = new ScrollViewer

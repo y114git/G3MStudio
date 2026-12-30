@@ -283,7 +283,7 @@ public sealed class HoverCardTests
             using var obj = new G3MLib.DataFile.Models.GameMakerGameObject { Name = new G3MLib.DataFile.Models.GameMakerString("obj_a") };
             var layer = new G3MLib.DataFile.Models.GameMakerRoom.Layer { LayerName = new G3MLib.DataFile.Models.GameMakerString("l"), LayerType = G3MLib.DataFile.Models.GameMakerRoom.LayerType.Instances, Data = new G3MLib.DataFile.Models.GameMakerRoom.Layer.LayerInstancesData { Instances = [] } };
             layer.InstancesData.Instances.Add(new G3MLib.DataFile.Models.GameMakerRoom.GameObject { InstanceID = 100001, ObjectDefinition = obj });
-            var list = new G3MStudio.Editor.RoomElementList(new G3MLib.DataFile.Models.GameMakerRoom { Layers = [layer] });
+            var list = new Editor.RoomElementList(new G3MLib.DataFile.Models.GameMakerRoom { Layers = [layer] });
             var shown = new Window { Content = list, Width = 400, Height = 200 };
             shown.Show();
             list.Show(layer);
@@ -291,7 +291,7 @@ public sealed class HoverCardTests
             Assert.Equal("objects:obj_a", Assert.IsType<HoverTip>(ToolTip.GetTip(list.GetVisualDescendants().OfType<ListBoxItem>().Single())).Key);
             shown.Close();
 
-            var usages = new G3MStudio.Panels.UsagesPanel();
+            var usages = new Panels.UsagesPanel();
             var window = new Window { Content = usages, Width = 400, Height = 300 };
             window.Show();
             try

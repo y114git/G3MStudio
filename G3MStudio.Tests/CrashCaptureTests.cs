@@ -123,8 +123,8 @@ public sealed class CrashCaptureTests : IDisposable
         RaiseUi(Boom("ui " + marker));
         RaiseUi(new ResourceLockedException("locked " + marker));
         var sent = await Sent(marker);
-        Assert.Single(sent);
-        Assert.Contains("ui.dispatcher", sent[0], StringComparison.Ordinal);
+        var item = Assert.Single(sent);
+        Assert.Contains("ui.dispatcher", item, StringComparison.Ordinal);
     }
 
     [Fact]

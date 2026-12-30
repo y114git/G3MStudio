@@ -18,7 +18,7 @@ public sealed class ImageToTilesWindow : Window
     private readonly IReadOnlyList<GameMakerBackground> _sets;
     private readonly Func<Task<string?>> _pick;
     private readonly Func<IDisposable>? _read;
-    private readonly Theme.MiddleEllipsisTextBlock _path = new() { Name = "TilesPath", VerticalAlignment = VerticalAlignment.Center };
+    private readonly MiddleEllipsisTextBlock _path = new() { Name = "TilesPath", VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox _set = new() { Name = "TilesSet", MinWidth = 220 };
     private readonly TextBox _name = new() { Name = "TilesName", MinWidth = 220 };
     private readonly TextBlock _summary = new() { Name = "TilesSummary", TextWrapping = Avalonia.Media.TextWrapping.Wrap };

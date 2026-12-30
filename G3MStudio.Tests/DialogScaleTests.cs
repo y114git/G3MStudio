@@ -97,7 +97,7 @@ public sealed class DialogScaleTests
                 }
 
                 var host = dialog.GetVisualDescendants().OfType<LayoutTransformControl>().First();
-                var transform = Assert.IsAssignableFrom<Avalonia.Media.Transform>(host.Child!.RenderTransform);
+                var transform = Assert.IsType<Avalonia.Media.Transform>(host.Child!.RenderTransform, exactMatch: false);
                 Assert.Equal(0.95, transform.Value.M11, 2);
                 dialog.Close();
             }

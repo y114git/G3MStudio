@@ -214,15 +214,15 @@ public sealed class CodeIntelUiTests
         {
             tab.Editor.Text = "instance_create_depth(0, 0, 0, obj_0);\n";
             string? asked = null;
-            G3MStudio.Explorer.HoverCards.Describe = key => new G3MStudio.Core.Workspace.ResourceHoverInfo(key, "objects", "obj_0", null, 0);
+            G3MStudio.Explorer.HoverCards.Describe = key => new ResourceHoverInfo(key, "objects", "obj_0", null, 0);
             G3MStudio.Explorer.HoverCards.Picture = (key, _) =>
             {
                 asked = key;
                 return Task.FromResult<Avalonia.Media.IImage?>(new Avalonia.Media.Imaging.WriteableBitmap(new Avalonia.PixelSize(4, 4), new Avalonia.Vector(96, 96), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Premul));
             };
-            await Settle(() => tab.Doc.Tokens.Count > 0 && ((G3MStudio.Editor.IOverlayHost)tab).FreshDoc is not null);
+            await Settle(() => tab.Doc.Tokens.Count > 0 && ((IOverlayHost)tab).FreshDoc is not null);
             tab.ShowHoverAt(tab.Text.IndexOf("obj_0", StringComparison.Ordinal) + 1);
-            var tip = Assert.IsType<G3MStudio.Explorer.HoverTip>(ToolTip.GetTip(tab.Editor));
+            var tip = Assert.IsType<Explorer.HoverTip>(ToolTip.GetTip(tab.Editor));
             Assert.Contains("obj_0", tip.Text, StringComparison.Ordinal);
             Assert.DoesNotContain("obj_0", tip.More, StringComparison.Ordinal); // the card header says the name, so the text under it does not
             await Settle(() => asked is not null);
@@ -236,7 +236,7 @@ public sealed class CodeIntelUiTests
         await WithTab(async (tab, _, window) =>
         {
             tab.Editor.Text = "instance_create_depth(0, 0, 0, obj_0);\n";
-            await Settle(() => tab.Doc.Tokens.Count > 0 && ((G3MStudio.Editor.IOverlayHost)tab).FreshDoc is not null);
+            await Settle(() => tab.Doc.Tokens.Count > 0 && ((IOverlayHost)tab).FreshDoc is not null);
             var view = tab.Editor.TextArea.TextView;
             var at = Avalonia.VisualExtensions.TranslatePoint(view, new Avalonia.Point(40, 6), window)!.Value;
             window.MouseMove(at);
@@ -333,8 +333,8 @@ public sealed class CodeIntelUiTests
                 Assert.True(tab.Apply());
                 tab.Editor.CaretOffset = tab.Text.IndexOf("total", StringComparison.Ordinal) + 1;
                 Assert.True(window.Registry.Execute("edit.findUsages"));
-                await Settle(() => window.GetVisualDescendants().OfType<G3MStudio.Panels.UsagesPanel>().Any());
-                var panel = window.GetVisualDescendants().OfType<G3MStudio.Panels.UsagesPanel>().Single();
+                await Settle(() => window.GetVisualDescendants().OfType<Panels.UsagesPanel>().Any());
+                var panel = window.GetVisualDescendants().OfType<Panels.UsagesPanel>().Single();
                 await Settle(() => panel.Hits.Count > 0);
                 Assert.Contains(panel.Hits, h => h.OwnerType == "code" && h.OwnerName == "gml_Script_probe" && h.Where.StartsWith("1:", StringComparison.Ordinal));
             }
@@ -366,8 +366,8 @@ public sealed class CodeIntelUiTests
                 Assert.False(tab.Apply());
                 tab.Editor.CaretOffset = tab.Text.IndexOf("total", StringComparison.Ordinal) + 1;
                 window.FindUsages();
-                await Settle(() => window.GetVisualDescendants().OfType<G3MStudio.Panels.UsagesPanel>().Any());
-                var panel = window.GetVisualDescendants().OfType<G3MStudio.Panels.UsagesPanel>().Single();
+                await Settle(() => window.GetVisualDescendants().OfType<Panels.UsagesPanel>().Any());
+                var panel = window.GetVisualDescendants().OfType<Panels.UsagesPanel>().Single();
                 await Settle(() => panel.Hits.Count > 0);
                 Assert.Contains(panel.Hits, h => h.OwnerType == "code" && h.OwnerName == "gml_Script_probe");
                 Assert.Contains(window.Notifications.Active, n => n.Level == G3MStudio.Core.Notifications.NotificationLevel.Warning && n.Text.Contains("saved state", StringComparison.Ordinal));
@@ -399,8 +399,8 @@ public sealed class CodeIntelUiTests
                 tab.Editor.CaretOffset = 2;
                 Assert.True(tab.Apply());
                 window.FindUsagesOfResource();
-                await Settle(() => window.GetVisualDescendants().OfType<G3MStudio.Panels.UsagesPanel>().Any());
-                Assert.Equal("gml_Script_probe", window.GetVisualDescendants().OfType<G3MStudio.Panels.UsagesPanel>().Single().Subject);
+                await Settle(() => window.GetVisualDescendants().OfType<Panels.UsagesPanel>().Any());
+                Assert.Equal("gml_Script_probe", window.GetVisualDescendants().OfType<Panels.UsagesPanel>().Single().Subject);
             }
             finally
             {
@@ -429,8 +429,8 @@ public sealed class CodeIntelUiTests
                 Assert.True(tab.Apply());
                 var item = window.ResourceMenuFor("objects:obj_0").OfType<MenuItem>().Single(i => i.Header as string == G3MStudio.Localization.Loc.Current["cmd.edit.findUsages"]);
                 item.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
-                await Settle(() => window.GetVisualDescendants().OfType<G3MStudio.Panels.UsagesPanel>().Any());
-                Assert.Equal("obj_0", window.GetVisualDescendants().OfType<G3MStudio.Panels.UsagesPanel>().Single().Subject);
+                await Settle(() => window.GetVisualDescendants().OfType<Panels.UsagesPanel>().Any());
+                Assert.Equal("obj_0", window.GetVisualDescendants().OfType<Panels.UsagesPanel>().Single().Subject);
             }
             finally
             {

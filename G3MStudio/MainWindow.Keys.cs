@@ -13,7 +13,7 @@ public sealed partial class MainWindow
     private Window? _keyWindow;
 
     /// <summary>The focus of the window the current key came from, so a command acts where the user is.</summary>
-    private Avalonia.Input.IFocusManager? KeyFocus => (_keyWindow ?? this).FocusManager;
+    private IFocusManager? KeyFocus => (_keyWindow ?? this).FocusManager;
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         }
 
         // With the focus inside the image editor its own keys come first (undo, redo, apply, copy and the rest act on the picture, not on the data file).
-        if (e.Source is Avalonia.Visual inside && inside.FindAncestorOfType<G3MStudio.Editor.ImageEditorView>(true) is { } image && image.HandleKey(e))
+        if (e.Source is Avalonia.Visual inside && inside.FindAncestorOfType<Editor.ImageEditorView>(true) is { } image && image.HandleKey(e))
         {
             e.Handled = true;
             return;
@@ -41,10 +41,10 @@ public sealed partial class MainWindow
             // Typed changes in a code, shader or text file editor are saved first; with none the key saves the data file.
             var from = e.Source as Avalonia.Visual;
             // In an image editor the key does one thing: a picture waiting for Apply (this tab's was taken by the view above, another tab's here) is applied, and only with none the file is saved.
-            if (command.Id == "file.save" && from?.FindAncestorOfType<G3MStudio.Editor.ImageEditorView>() is not null && _pictureSessions.Values.Any(p => p.Session.Dirty)) ApplyDirtyPicturesAsync().Forget();
-            else if (command.Id == "file.save" && from?.FindAncestorOfType<G3MStudio.Editor.CodeEditorTab>() is { HasPending: true } code) code.Apply();
-            else if (command.Id == "file.save" && from?.FindAncestorOfType<G3MStudio.Editor.ShaderSourceView>()?.SaveAll() == true) { }
-            else if (command.Id == "file.save" && from?.FindAncestorOfType<G3MStudio.Editor.TextFileView>() is { HasPending: true } text) text.Apply();
+            if (command.Id == "file.save" && from?.FindAncestorOfType<Editor.ImageEditorView>() is not null && _pictureSessions.Values.Any(p => p.Session.Dirty)) ApplyDirtyPicturesAsync().Forget();
+            else if (command.Id == "file.save" && from?.FindAncestorOfType<Editor.CodeEditorTab>() is { HasPending: true } code) code.Apply();
+            else if (command.Id == "file.save" && from?.FindAncestorOfType<Editor.ShaderSourceView>()?.SaveAll() == true) { }
+            else if (command.Id == "file.save" && from?.FindAncestorOfType<Editor.TextFileView>() is { HasPending: true } text) text.Apply();
             else Registry.Execute(command.Id);
             e.Handled = true;
         }

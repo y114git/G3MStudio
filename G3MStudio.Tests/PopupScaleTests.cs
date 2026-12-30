@@ -92,7 +92,7 @@ public sealed class PopupScaleTests
                 var combo = new ComboBox { ItemsSource = Items, SelectedIndex = 0 };
                 var button = new Button { Content = "x" };
                 ToolTip.SetTip(button, "A tip");
-                var bar = new G3MStudio.Theme.OverflowBar();
+                var bar = new Theme.OverflowBar();
                 var panel = new StackPanel { Children = { combo, button, bar.More } };
                 var host = new Window { Content = panel };
                 host.Show();

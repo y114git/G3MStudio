@@ -62,7 +62,7 @@ public static class ToolMenu
     private static void ShowHome(MenuFlyout flyout, MenuItem libraryDock, StudioDock dock, Func<IDockable?> tool)
     {
         var moving = tool();
-        IDockable? top = moving;
+        var top = moving;
         while (top?.Owner is { } up) top = up;
         var floating = top is IRootDock && !ReferenceEquals(top, dock.Layout);
         libraryDock.IsVisible = !floating;

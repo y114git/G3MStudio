@@ -66,7 +66,7 @@ internal sealed class RoomEditProbe(Workspace workspace, GameMakerRoom room, Roo
         var many = all.Where((_, i) => i % Math.Max(1, all.Count / 50) == 0).Take(50).ToList();
         var view = preview.View;
         var inv = System.Globalization.CultureInfo.InvariantCulture;
-        int dx = 0;
+        var dx = 0;
 
         Time("move one instance", () => workspace.Edit(new RoomInstanceCommand(_name, RoomInstanceCommand.Move, one.InstanceID, one.X + 3, one.Y + 2)));
         Time("move 50 instances", () => workspace.Edit(new GroupCommand([.. many.Select(i => new RoomInstanceCommand(_name, RoomInstanceCommand.Move, i.InstanceID, i.X + 2, i.Y + 1))])));
