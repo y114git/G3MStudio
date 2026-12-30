@@ -481,6 +481,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         var close = await CloseGuard.ConfirmAsync(workspace, async prompt =>
         {
             var choice = await AskClose(prompt);
+            if (choice == CloseChoice.Discard && workspace is not null && !await DiscardArchiveAsync(workspace)) return CloseChoice.Cancel;
             discarded = choice == CloseChoice.Discard;
             return choice;
         }, SaveForCloseAsync, Workspaces.Settings.Current.AskOnClose);

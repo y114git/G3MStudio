@@ -32,6 +32,7 @@ public sealed partial class Workspace
     /// without it such a save is refused.
     /// </summary>
     public Func<Task<bool>>? ConfirmOverwriteChanged { get; set; }
+    public Func<string, Task<bool>>? ConfirmReplaceFile { get; set; }
 
     /// <summary>Another program replaced the file since it was opened or last saved.</summary>
     internal bool ChangedOnDisk => _stamp is { } known && FileStamp.Of(Path) is { } now && now != known;
@@ -153,6 +154,8 @@ public sealed partial class Workspace
     {
         // Asked before anything is frozen, so edits go on while the user decides.
         if (await RefuseIfChangedOnDiskAsync(pipeline, interactive) is { } refused) return refused;
+        if (Archive is { } archive && !await Task.Run(archive.CanWrite, cancellationToken))
+            return new SaveResult(false, SaveFailure.WriteBack, Localization.Localizer.Current.Format("app.archiveReadOnly", ("name", System.IO.Path.GetFileName(archive.Outer))));
         using var linked = BeginSave(cancellationToken);
         Freeze();
         try
@@ -247,6 +250,18 @@ public sealed partial class Workspace
                 sidecars = external.PlanCopy(target, runCopy, out var refused, out renamed, out var problem);
                 if (refused) return new SaveResult(false, SaveFailure.GroupAudioPending, "Replaced audio is waiting for a save. Save As into another folder, or save first.");
                 if (problem is not null) return new SaveResult(false, SaveFailure.ValidationFailed, problem);
+            }
+
+            if (!runCopy && Archive is { } archive)
+            {
+                var files = await Task.Run(() => archive.CopyChanges(target), linked.Token);
+                foreach (var side in files)
+                {
+                    if (File.Exists(side.Target) && (ConfirmReplaceFile is null || !await ConfirmReplaceFile(side.Target)))
+                        return new SaveResult(false, SaveFailure.ChangedOnDisk);
+                    Directory.CreateDirectory(System.IO.Path.GetDirectoryName(side.Target) ?? throw new InvalidDataException());
+                }
+                sidecars = [.. sidecars, .. files.Where(file => !sidecars.Any(side => PathRules.Same(side.Target, file.Target)))];
             }
 
             return await pipeline.SaveAsync(Data, target, progress, sidecars, async () =>

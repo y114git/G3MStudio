@@ -406,7 +406,7 @@ public sealed partial class MainWindow
     public async Task RevertAsync()
     {
         if (Workspaces.Current is not { } workspace) return;
-        if (!workspace.History.IsDirty)
+        if (!workspace.History.IsDirty && (workspace.Archive is not { } archive || !await Task.Run(archive.Pending)))
         {
             Notify(NotificationLevel.Info, Loc.Current["transfer.nothingToRevert"]);
             return;
@@ -414,13 +414,14 @@ public sealed partial class MainWindow
 
         if (!await Confirm(Prompts.RevertToSaved, Loc.Current["transfer.revertTitle"], Loc.Current.Format("transfer.confirmRevert", ("name", Path.GetFileName(workspace.Path)), ("count", workspace.History.UnsavedCount)))) return;
         var path = workspace.Path;
+        if (!StillCurrent(workspace) || !await DiscardArchiveAsync(workspace) || !StillCurrent(workspace)) return;
         if (!workspace.DiscardJournal()) return; // the file stays open with its edits; the workspace reports why
 
         // An archive entry goes back to what its archive holds.
         var (saved, entry) = (workspace.Archive?.Outer ?? path, workspace.Archive?.Source ?? path);
         Workspaces.Close();
         await PickedCopies.DiscardAsync(saved);
-        await OpenAsync(entry);
+        if (Workspaces.Current is null) await OpenAsync(entry);
     }
 
     /// <summary>Runs a batch with the progress overlay and its Cancel button, then reports one summary and lists what did not go well.</summary>

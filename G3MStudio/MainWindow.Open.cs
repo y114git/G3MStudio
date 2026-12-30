@@ -101,7 +101,7 @@ public sealed partial class MainWindow
         HangMonitor.Note("open data file");
         var display = ArchivePaths.Mask(path);
         // Opening another file closes the current one: unsaved edits get the same question as on close.
-        if (askAboutUnsaved && Workspaces.Current is { IsDirty: true } current && !PathRules.Same(current.Path, display) && (File.Exists(display) || ArchivePaths.OuterArchive(display, output: true) is { } original && File.Exists(original)) && !await ConfirmCloseAsync()) return;
+        if (askAboutUnsaved && Workspaces.Current is { } current && (current.IsDirty || current.Archive is not null) && !PathRules.Same(current.Path, display) && (File.Exists(display) || ArchivePaths.OuterArchive(display, output: true) is { } original && File.Exists(original)) && !await ConfirmCloseAsync()) return;
         var previous = _opening;
         var source = _opening = new CancellationTokenSource(); // takes over first, so a request that comes in meanwhile cancels this one
         if (previous is not null) await previous.CancelAsync();

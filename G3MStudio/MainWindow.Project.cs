@@ -56,6 +56,7 @@ public partial class MainWindow
     private void ShowProject(Workspace workspace)
     {
         workspace.ConfirmOverwriteChanged = () => ConfirmOverwriteAsync(workspace);
+        workspace.ConfirmReplaceFile = file => Confirm(Loc.Current["prompt.save"], Loc.Current.Format("project.utmt.replaceAsk", ("path", file)));
         workspace.DataWriteFailed += e => Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Warning, Loc.Current.Format("project.dataWriteFailed", ("reason", e.Message))));
         workspace.QueuedEditFailed += (_, e) => Notify(NotificationLevel.Error, Loc.Current.Format("project.queueFailed", ("reason", e.Message)));
         BindGit();

@@ -100,6 +100,8 @@ public sealed partial class MainWindow
     private async Task<bool> OpenRememberedEntryAsync(string path, long size, string? md5)
     {
         LostChoice? answer = null;
+        var before = Workspaces.Current;
+        Action? restore = null;
         await OpenAsync(path, askAboutUnsaved: true, held: null, confirm: async local =>
         {
             if (await LostFile.CheckAsync(local, size, md5) != LostReason.Changed) return true;
@@ -119,10 +121,15 @@ public sealed partial class MainWindow
                 keep = answer.KeepLayout;
             }
 
-            if (keep == false) Workspaces.UserData.ForgetLayout(local);
+            if (keep == false)
+            {
+                restore = Workspaces.UserData.SnapshotFileData(local);
+                Workspaces.UserData.ForgetLayout(local);
+            }
             return true;
         });
 
+        if (ReferenceEquals(before, Workspaces.Current) || Workspaces.Current is null) restore?.Invoke();
         switch (answer?.Kind)
         {
             case LostChoiceKind.Retry:
@@ -133,7 +140,7 @@ public sealed partial class MainWindow
             case LostChoiceKind.Browse:
                 return await PickPatchFile(Loc.Current["lostFile.pickTitle"], false) is { } chosen && await OpenReplacementAsync(path, chosen, answer.KeepLayout, size, md5);
             default:
-                return Workspaces.Current?.Archive is { } archive && PathRules.Same(archive.Source, path);
+                return !ReferenceEquals(before, Workspaces.Current) && Workspaces.Current?.Archive is { } archive && PathRules.Same(archive.Source, path);
         }
     }
 

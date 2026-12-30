@@ -16,19 +16,19 @@ public sealed class ClosePromptWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         CanResize = false;
         var dontAsk = new CheckBox { Name = "DontAskAgain", Content = Loc.Current["prompts.dontAskClose"] };
-        var message = Loc.Current.Format(!prompt.Journaled ? "prompt.unjournaled" : prompt.ProjectMode ? "prompt.project" : "prompt.direct", ("name", prompt.Name), ("count", prompt.Changes));
+        var message = Loc.Current.Format(prompt.ArchiveRecovery ? "app.pickPending" : !prompt.Journaled ? "prompt.unjournaled" : prompt.ProjectMode ? "prompt.project" : "prompt.direct", ("name", prompt.Name), ("count", prompt.Changes));
         Button Choice(string key, CloseChoice choice, string name) => DialogFrame.Action(this, Loc.Current[key], name, () =>
         {
             DontAskAgain = choice == CloseChoice.DoItLater && dontAsk.IsChecked == true;
             Close(choice);
         }, choice == CloseChoice.Save ? DialogRole.Primary : choice == CloseChoice.Cancel ? DialogRole.Cancel : DialogRole.Normal);
 
-        dontAsk.IsVisible = prompt.Journaled;
+        dontAsk.IsVisible = prompt.Journaled && !prompt.ArchiveRecovery;
         DialogFrame.Show(this, new StackPanel { Spacing = 16, Children = { new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap }, dontAsk } },
             [
                 Choice(prompt.ProjectMode ? "prompt.sync" : "prompt.save", CloseChoice.Save, "Save"),
-                .. !prompt.Journaled || !prompt.ProjectMode ? [Choice("prompt.dontSave", CloseChoice.Discard, "Discard")] : Array.Empty<Button>(),
-                .. prompt.Journaled ? [Choice("prompt.later", CloseChoice.DoItLater, "Later")] : Array.Empty<Button>(),
+                .. !prompt.Journaled || !prompt.ProjectMode ? [Choice(prompt.ArchiveRecovery ? "common.discard" : "prompt.dontSave", CloseChoice.Discard, "Discard")] : Array.Empty<Button>(),
+                .. prompt.Journaled ? [Choice(prompt.ArchiveRecovery ? "common.keepEditing" : "prompt.later", CloseChoice.DoItLater, "Later")] : Array.Empty<Button>(),
                 Choice("common.cancel", CloseChoice.Cancel, "Cancel"),
             ],
             scroll: DialogScroll.Vertical);

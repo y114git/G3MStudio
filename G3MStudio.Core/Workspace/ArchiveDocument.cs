@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using G3MLib.Packages;
+using G3MStudio.Core.ModPack;
 using G3MStudio.Core.Localization;
 
 namespace G3MStudio.Core.Workspace;
@@ -9,14 +10,13 @@ public sealed partial class ArchiveDocument : IDisposable
     private readonly string _folder;
     private readonly Func<Task<string?>> _signingKey;
     // Every file of the folder as it came out of the archive or last went into it: what differs, or is new, is written back.
-    private Dictionary<string, FileStamp?> _known = new(StringComparer.Ordinal);
     private bool _released;
     private DateTime _stamp;
 
-    private ArchiveDocument(string folder, string source, string outer, string local, DateTime stamp, Func<Task<string?>> signingKey)
+    private ArchiveDocument(string folder, Snapshot snapshot, string local, Func<Task<string?>> signingKey, ArchiveDocument? owner = null)
     {
-        (_folder, _stamp, _signingKey) = (folder, stamp, signingKey);
-        (Source, Outer, Local) = (Path.GetFullPath(source), outer, local);
+        (_folder, _snapshot, _stamp, _signingKey, Owner) = (folder, snapshot, snapshot.Stamp, signingKey, owner ?? this);
+        (Source, Outer, Local) = (snapshot.Source, snapshot.Outer, local);
     }
 
     public string Outer { get; }
@@ -24,10 +24,10 @@ public sealed partial class ArchiveDocument : IDisposable
     public string Local { get; }
 
     /// <summary>Null while the archive is as read or last written. Otherwise another program changed it, and the action accepts writing the entry into what it holds now.</summary>
-    internal Action? OutsideChange()
+    public Action? OutsideChange()
     {
         var found = File.GetLastWriteTimeUtc(Outer);
-        return found == _stamp || !File.Exists(Outer) ? null : () => _stamp = found;
+        return found == Owner._stamp || !File.Exists(Outer) ? null : () => Owner._stamp = found;
     }
 
     /// <summary>False for another format than ZIP and APK, or a password protected archive: nothing can be written into it.</summary>
@@ -36,10 +36,10 @@ public sealed partial class ArchiveDocument : IDisposable
         using var output = new ArchivePaths();
         try
         {
-            output.Output(Source);
-            return true;
+            var target = output.Output(Source);
+            return Matches(output, target);
         }
-        catch (InvalidDataException)
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             return false;
         }
@@ -57,6 +57,9 @@ public sealed partial class ArchiveDocument : IDisposable
         var failure = "app.pickWriteBackFailed";
         try
         {
+            using var held = Hold();
+            var previous = Owner._snapshot;
+            var hashes = new Dictionary<string, string>(previous.Files);
             var key = ArchivePaths.IsApkPath(Source) ? await _signingKey() ?? throw new OperationCanceledException() : null;
             await Task.Run(async () =>
             {
@@ -69,26 +72,52 @@ public sealed partial class ArchiveDocument : IDisposable
                     throw;
                 }
 
-                if (File.GetLastWriteTimeUtc(Outer) != _stamp) throw new IOException();
-                var written = Directory.GetFiles(_folder, "*", SearchOption.AllDirectories)
-                    .Where(f => f == Local || !Leftover(f) && (!_known.TryGetValue(f, out var was) || was != FileStamp.Of(f))).ToList();
-                foreach (var file in written)
+                if (!Matches(output, target)) throw new IOException();
+                var files = Files(Root).ToHashSet(StringComparer.Ordinal);
+                if (previous.Files.Keys.Any(name => !files.Contains(name))) throw new IOException();
+                foreach (var name in files)
                 {
-                    var entry = file == Local ? target : Path.Join(Path.GetDirectoryName(target), Path.GetRelativePath(_folder, file));
+                    var file = Path.Join(Root, name);
+                    if (file != Local && !Modified(name)) continue;
+                    var entry = file == Local ? target : Path.Join(Path.GetDirectoryName(target), name);
                     Directory.CreateDirectory(Path.GetDirectoryName(entry) ?? throw new InvalidDataException());
                     File.Copy(file, entry, true);
+                    hashes[name] = ModPackBuilder.HashFile(entry);
                 }
 
                 await output.CommitAsync();
-                _stamp = File.GetLastWriteTimeUtc(Outer);
-                foreach (var file in written) _known[file] = FileStamp.Of(file);
+                Owner._stamp = File.GetLastWriteTimeUtc(Outer);
             });
-            return writeBack is null || await writeBack(Outer) is not { } error ? null : Localizer.Current.Format(error, ("name", Path.GetFileName(Outer)));
+            if (writeBack is not null && await writeBack(Outer) is { } error)
+                return Localizer.Current.Format(error, ("name", Path.GetFileName(Outer)));
+            Remember(previous with { Stamp = Owner._stamp, Files = hashes });
+            return null;
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException or CryptographicException)
         {
             return Localizer.Current.Format(failure, ("name", Path.GetFileName(Outer)));
         }
+    }
+
+    private bool Matches(ArchivePaths output, string target) =>
+        File.GetLastWriteTimeUtc(Outer) == Owner._stamp && output.ExistingOutputs().Any(path => Path.GetFullPath(path) == Path.GetFullPath(target));
+
+    private bool Modified(string name) => Owner._snapshot.Files.TryGetValue(name, out var hash)
+        ? ModPackBuilder.HashFile(Path.Join(Root, name)) != hash : !Leftover(name);
+
+    internal List<SidecarWrite> CopyChanges(string target)
+    {
+        var folder = Path.GetDirectoryName(Path.GetFullPath(target));
+        List<SidecarWrite> writes = [];
+        foreach (var name in Files(Root))
+        {
+            var source = Path.Join(Root, name);
+            if (source == Local || !Modified(name)) continue;
+            var path = Path.Join(folder, name);
+            if (PathRules.Same(path, target)) throw new IOException();
+            writes.Add(new(path, temp => File.Copy(source, temp)));
+        }
+        return writes;
     }
 
     // Backups and half written files Studio puts beside a data file are not the user's.

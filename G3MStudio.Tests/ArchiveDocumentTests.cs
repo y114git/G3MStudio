@@ -271,6 +271,178 @@ public sealed class ArchiveDocumentTests
     });
 
     [Fact]
+    public async Task ClosingDuringDeliveryKeepsTheBytesWrittenAfterStaging()
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var zip = dir.File("game.zip");
+        var local = Path.Join(Directory.CreateDirectory(dir.File("copy")).FullName, "data.win");
+        var json = Path.ChangeExtension(local, "json");
+        await File.WriteAllTextAsync(local, "original", token);
+        await File.WriteAllTextAsync(json, "aa", token);
+        await ZipFile.CreateFromDirectoryAsync(dir.File("copy"), zip, token);
+        var home = new UserData(dir.File("home"));
+        ArchiveDocument Open() => ArchiveDocument.Keep(home, Path.Join(zip, "data.win"), zip, local, File.GetLastWriteTimeUtc(zip), () => Task.FromResult<string?>(null));
+        using var document = Open();
+        var changed = Path.ChangeExtension(document.Local, "json");
+        var stamp = File.GetLastWriteTimeUtc(changed);
+        await File.WriteAllTextAsync(changed, "bb", token);
+        File.SetLastWriteTimeUtc(changed, stamp);
+        Assert.True(document.Pending());
+        using (var second = Open()) Assert.Equal("bb", await File.ReadAllTextAsync(changed, token));
+        Assert.Null(await document.PushAsync(async _ =>
+        {
+            document.Dispose();
+            Assert.True(File.Exists(changed));
+            await File.WriteAllTextAsync(changed, "cc", token);
+            return null;
+        }));
+        Assert.True(File.Exists(changed));
+        using var recovered = Open();
+        Assert.True(recovered.Recover);
+        Assert.Equal("cc", await File.ReadAllTextAsync(changed, token));
+        await using var saved = await ZipFile.OpenReadAsync(zip, token);
+        using var reader = new StreamReader(await saved.GetEntry("data.json")!.OpenAsync(token));
+        Assert.Equal("bb", await reader.ReadToEndAsync(token));
+    }
+
+    [Fact]
+    public Task ReplacingAnArchiveCannotRedirectTheOnlyEntry() => HeadlessApp.Run(async () =>
+    {
+        using var dir = new TempDir();
+        var zip = dir.File("game.zip");
+        var token = TestContext.Current.CancellationToken;
+        var data = TestData.WriteSample(dir, objects: 1);
+        async Task Pack(string folder)
+        {
+            File.Delete(zip);
+            await using var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, token);
+            await archive.CreateEntryFromFileAsync(data, folder + "/data.win", token);
+        }
+        await Pack("a");
+        var window = TabsWorkspaceTests.NewWindow(dir);
+        try
+        {
+            await window.OpenAsync(zip);
+            var workspace = window.Workspaces.Current!;
+            Assert.Equal(Path.Join(zip, "a", "data.win"), workspace.Archive!.Source);
+            await Pack("b");
+            workspace.ConfirmOverwriteChanged = () => Task.FromResult(true);
+            var before = await File.ReadAllBytesAsync(zip, token);
+            Assert.False((await workspace.SaveAsync(new SavePipeline(window.Workspaces.UserData), cancellationToken: token)).Saved);
+            Assert.Equal(before, await File.ReadAllBytesAsync(zip, token));
+        }
+        finally
+        {
+            window.Workspaces.Close();
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task AnExportSurvivesCloseAndCancelledRecoveryUntilDiscard() => HeadlessApp.Run(async () =>
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var zip = dir.File("game.zip");
+        await using (var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, token))
+            await archive.CreateEntryFromFileAsync(TestData.WriteSample(dir), "data.win", token);
+        var window = TabsWorkspaceTests.NewWindow(dir);
+        try
+        {
+            await window.OpenAsync(zip);
+            var export = window.Workspaces.Current!.Path + ".offsetmap.txt";
+            await File.WriteAllTextAsync(export, "map", token);
+            window.AskClose = _ => Task.FromResult(CloseChoice.Cancel);
+            Assert.False(await window.ConfirmCloseAsync());
+            window.Workspaces.Close();
+            await window.OpenAsync(zip);
+            Assert.Null(window.Workspaces.Current);
+            Assert.True(File.Exists(export));
+            window.AskClose = _ => Task.FromResult(CloseChoice.Discard);
+            await window.OpenAsync(zip);
+            Assert.NotNull(window.Workspaces.Current);
+            Assert.False(File.Exists(export));
+        }
+        finally
+        {
+            window.Workspaces.Close();
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task SaveAsFromATarAsksBeforeReplacingAnIncludedFile() => HeadlessApp.Run(async () =>
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var tar = dir.File("game.tar");
+        var file = dir.File("lang.json");
+        await File.WriteAllTextAsync(file, "original", token);
+        await using (var writer = new System.Formats.Tar.TarWriter(File.Create(tar)))
+        {
+            await writer.WriteEntryAsync(TestData.WriteSample(dir), "data.win", token);
+            await writer.WriteEntryAsync(file, "lang.json", token);
+        }
+        var window = TabsWorkspaceTests.NewWindow(dir);
+        try
+        {
+            await window.OpenAsync(tar);
+            var workspace = window.Workspaces.Current!;
+            var edit = Path.Join(Path.GetDirectoryName(workspace.Path), "lang.json");
+            await File.WriteAllTextAsync(edit, "edited", token);
+            var pipeline = new SavePipeline(window.Workspaces.UserData);
+            workspace.ConfirmReplaceFile = _ => Task.FromResult(false);
+            Assert.False((await workspace.SaveCopyAsync(pipeline, dir.File("copy.win"), cancellationToken: token)).Saved);
+            Assert.Equal("original", await File.ReadAllTextAsync(file, token));
+            workspace.ConfirmReplaceFile = path => Task.FromResult(path == file);
+            Assert.True((await workspace.SaveCopyAsync(pipeline, dir.File("copy.win"), cancellationToken: token)).Saved);
+            Assert.Equal("edited", await File.ReadAllTextAsync(file, token));
+            window.AskClose = _ => Task.FromResult(CloseChoice.Discard);
+            Assert.True(await window.ConfirmCloseAsync());
+            Assert.Equal("original", await File.ReadAllTextAsync(edit, token));
+        }
+        finally
+        {
+            window.Workspaces.Close();
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task AFailedReadWithFreshLayoutKeepsTheOldLayout() => HeadlessApp.Run(async () =>
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var zip = dir.File("game.zip");
+        await using (var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, token))
+            await archive.CreateEntryFromFileAsync(TestData.WriteSample(dir), "data.win", token);
+        var window = TabsWorkspaceTests.NewWindow(dir);
+        try
+        {
+            await window.OpenAsync(zip);
+            var identity = window.Workspaces.Current!.Identity;
+            var source = window.Workspaces.Current.Archive!.Source;
+            window.Workspaces.Close();
+            var layout = window.Workspaces.UserData.Combine("view", UserData.KeyFor(identity.Path) + ".json");
+            UserData.WriteAllTextAtomic(layout, "{}");
+            await using (var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Update, token))
+            {
+                archive.GetEntry("data.win")!.Delete();
+                archive.CreateEntry("data.win");
+            }
+            window.LostFileAsker = _ => Task.FromResult(new LostChoice(LostChoiceKind.Open, source, false));
+            Assert.False(await window.OpenRememberedAsync(source, identity.Size, identity.Md5));
+            Assert.Equal("{}", await File.ReadAllTextAsync(layout, token));
+        }
+        finally
+        {
+            window.Workspaces.Close();
+            window.Close();
+        }
+    });
+
+    [Fact]
     public async Task AWrongKeyPasswordIsAFailedWriteNotACrash()
     {
         using var dir = new TempDir();

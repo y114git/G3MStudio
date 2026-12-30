@@ -87,9 +87,16 @@ public sealed partial class MainWindow
         try
         {
             var stamp = new FileInfo(outer).LastWriteTimeUtc;
-            var local = await files.ReadAsync(this, paths => paths.Input(path), token);
+            string? single = null;
+            var local = await files.ReadAsync(this, paths => paths.Input(path, filter: path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ? null : name =>
+            {
+                if (!ArchivePaths.IsDataFileName(name)) return false;
+                single = name;
+                return true;
+            }), token);
             var clean = ArchivePaths.Mask(path).Replace("(***)", "", StringComparison.Ordinal);
-            var source = files.Choice is { } chosen ? Path.Join(clean, chosen) : clean;
+            var choice = files.Choice ?? single;
+            var source = Path.GetFullPath(choice is { } chosen ? Path.Join(clean, chosen) : clean);
             // The entry that is open already is refused before its extracted file is touched.
             if (open is not null && PathRules.Same(Path.GetFullPath(source), open))
             {
@@ -97,10 +104,54 @@ public sealed partial class MainWindow
                 throw new OperationCanceledException();
             }
 
-            var game = ArchivePaths.IsApkPath(source) ? await ArchiveGameAsync(files, files.Choice is { } inner ? Path.Join(path, inner) : path, token) : null;
-            return await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, source, outer, local, stamp, () => ArchiveKeyAsync(game)), token);
+            var game = ArchivePaths.IsApkPath(source) ? await ArchiveGameAsync(files, choice is { } inner ? Path.Join(path, inner) : path, token) : null;
+            var document = await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, source, outer, local, stamp, () => ArchiveKeyAsync(game)), token);
+            if (!document.Recover) return document;
+            try
+            {
+                var action = await AskClose(new ClosePrompt(Path.GetFileName(outer), 1, false, ArchiveRecovery: true));
+                token.ThrowIfCancellationRequested();
+                if (action == CloseChoice.Discard) await Task.Run(() => document.Restore(local), token);
+                else if (action == CloseChoice.Save)
+                {
+                    if (document.OutsideChange() is { } accept)
+                    {
+                        if (await new DiskChangedWindow(Path.GetFileName(outer)).AskAsync(this) != DiskChangedChoice.Overwrite) throw new OperationCanceledException();
+                        accept();
+                    }
+                    if (await document.PushAsync(PickedCopies.WriteBackAsync) is { } error) Notify(NotificationLevel.Error, error);
+                }
+                else if (action != CloseChoice.DoItLater) throw new OperationCanceledException();
+                return document;
+            }
+            catch
+            {
+                document.Dispose();
+                throw;
+            }
         }
         finally { files.Dispose(); }
+    }
+
+    private async Task<bool> DiscardArchiveAsync(Workspace workspace)
+    {
+        if (workspace.Archive is not { } archive) return true;
+        using var held = archive.Hold();
+        try
+        {
+            if (!await Task.Run(held.Pending)) return true;
+            using var inputs = new ArchiveInputs();
+            var original = await inputs.ReadAsync(this, files => files.Input(held.Source));
+            if (!StillCurrent(workspace)) return false;
+            await Task.Run(() => held.Restore(original));
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Notify(NotificationLevel.Error, e.Message);
+            return false;
+        }
     }
 
     private async Task<Workspace?> OpenOtherAsync(string path)
