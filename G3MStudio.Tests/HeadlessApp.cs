@@ -76,13 +76,14 @@ public static class HeadlessApp
     /// <summary>The longest a headless test body may run (the slowest takes about 4 minutes). A body stuck on an await that never completes fails with a TimeoutException instead of freezing the whole run, as it did once on macOS arm64.</summary>
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(12);
 
-    private static async Task Guarded(Func<Task> body)
+    private static async Task Guarded(Func<Task> body, bool retry = false)
     {
-        var finished = false;
+        var (started, finished) = (false, false);
         try
         {
             await Session.Value.Dispatch(async () =>
             {
+                started = true;
                 FreshUserData();
                 G3MStudio.Settings.SettingsPage.BuildAllUpFront = true;
                 // Every test also guards against a frozen window: a UI thread that does not answer for 30 s fails the test, with the stack of what it was doing.
@@ -106,6 +107,11 @@ public static class HeadlessApp
         }
         catch (InvalidProgramException e) when (finished && e.Message.Contains("dispatcher loop", StringComparison.Ordinal))
         {
+        }
+        catch (InvalidOperationException) when (!started && !retry)
+        {
+            // Work a finished test left on another thread asked for the UI thread while the session was being reset, and became its owner: set it up again.
+            await Guarded(body, retry: true);
         }
         finally
         {
