@@ -431,7 +431,8 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
             SetStatus(() => Loc.Current["app.ready"]);
             UpdateAnalysis(workspace);
             ShowProject(workspace);
-            if (workspace.RecoveredEdits > 0) Notify(NotificationLevel.Info, Loc.Current.Format("app.recovered", ("count", workspace.RecoveredEdits)));
+            // Changes that an archive has not got yet have a notice of their own, which says what to do.
+            if (workspace.RecoveredEdits > 0 && workspace.Archive?.Recovered != true) Notify(NotificationLevel.Info, Loc.Current.Format("app.recovered", ("count", workspace.RecoveredEdits)));
             if (workspace.RecoveryProblem is { } problem) Notify(NotificationLevel.Warning, Loc.Current.Format(workspace.RecoveryCopyKept ? "app.recoveryPartial" : "app.recoveryPartialNoCopy", ("reason", problem)));
         }
         else
