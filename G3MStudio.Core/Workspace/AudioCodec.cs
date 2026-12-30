@@ -18,7 +18,7 @@ public sealed record PcmAudio(float[] Samples, int Channels, int SampleRate)
 /// </summary>
 public static class AudioCodec
 {
-    private const int MaxSamples = 64 * 1024 * 1024; // 256 MB of floats: a sound of about 25 minutes of stereo at 44.1 kHz
+    private const int MaxSamples = 64 * 1024 * 1024; // 256 MB of floats: a sound of about 12 minutes 40 seconds of stereo at 44.1 kHz
 
     public static PcmAudio Decode(byte[] bytes) => SoundAudio.Format(bytes) switch
     {

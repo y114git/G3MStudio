@@ -119,7 +119,7 @@ public sealed class ExternalAudio : IDisposable
         }
     }
 
-    // The data file names its group files only from GameMaker 2024 on; older games load audiogroupN.dat.
+    // The data file names its group files only from GameMaker 2024.14 on; older games load audiogroupN.dat.
     private static string? StoredGroupPath(GameMakerData data, int group) => data.AudioGroups is { } groups && group < groups.Count && groups[group]?.Path?.Content is { Length: > 0 } path ? path : null;
 
     private string? StoredGroupPath(int group) => StoredGroupPath(_workspace.Data, group);
