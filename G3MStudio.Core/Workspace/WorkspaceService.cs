@@ -105,7 +105,7 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         Current = workspace;
         // The file is open whatever the data folder allows: a failed write is reported after the window has the workspace.
         var writeFailure = RememberOpened(workspace);
-        workspace.IdentityChanged += RememberIdentity;
+        workspace.IdentityChanged += identity => RememberIdentity(workspace, identity);
         CurrentChanged?.Invoke(workspace);
         if ((writeFailure ?? workspace.JournalOpenFailure) is { } failure) workspace.ReportDataWriteFailure(failure);
         return workspace;

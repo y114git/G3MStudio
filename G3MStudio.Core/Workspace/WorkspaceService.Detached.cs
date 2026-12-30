@@ -86,13 +86,14 @@ public sealed partial class WorkspaceService
         }
     }
 
-    private void RememberIdentity(DataFileIdentity identity)
+    private void RememberIdentity(Workspace workspace, DataFileIdentity identity)
     {
         try
         {
-            if (Current?.Archive is { } archive) identity = identity with { Path = archive.Source };
+            if (workspace.Archive is { } archive) identity = identity with { Path = archive.Source };
             Recent.Refresh(identity);
-            Settings.Update(x => x with { LastSession = identity });
+            // A save that ends after another file was opened does not make its own the last one again.
+            if (workspace == Current) Settings.Update(x => x with { LastSession = identity });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
