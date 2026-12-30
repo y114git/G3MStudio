@@ -48,6 +48,7 @@
 - Patched data keeps its file extension, and mod builds suggest a file name. Built packages and saved files appear in Android's file pickers.
 - On Android, the file-access prompt remembers **Don't ask again**, and Studio keeps its panel layout when you turn the device.
 - The hang report is no longer sent when the whole computer was asleep or stalled.
+- Changing the density, sizes or colors no longer stops the window for seconds.
 - The bottom panel of a short window folds instead of covering the editor.
 - A panel made small and then large again no longer keeps scroll bars with nothing to scroll.
 - Side panels at their smallest width no longer slide sideways.
