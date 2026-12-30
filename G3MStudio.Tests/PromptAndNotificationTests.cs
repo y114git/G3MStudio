@@ -152,6 +152,7 @@ public sealed class PromptAndNotificationTests
                 var recent = file.Items.OfType<MenuItem>().Single(m => m.Name == "OpenRecent");
                 var entries = recent.Items.OfType<MenuItem>().Where(m => m.Tag is string).ToList();
                 Assert.Equal([Path.GetFullPath(b), Path.GetFullPath(a)], entries.Select(m => (string)m.Tag!));
+                Assert.All(entries, m => Assert.EndsWith($"({Path.Join(Path.GetFileName(Path.GetDirectoryName((string)m.Tag!)), Path.GetFileName((string)m.Tag!))})", (string)m.Header!, StringComparison.Ordinal)); // one game name for both
 
                 entries[1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
                 for (var i = 0; i < 100 && window.Workspaces.Current?.Path != Path.GetFullPath(a); i++) { Dispatcher.UIThread.RunJobs(); await Task.Delay(10); }

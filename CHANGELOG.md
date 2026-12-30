@@ -24,6 +24,7 @@
 - The creation order of the first room lists every instance.
 - A long xdelta run stops at once when it is cancelled.
 - Every border follows the border width setting.
+- **Open Recent** shows the folder and file of data files that share a game name.
 
 ### Fixed
 
