@@ -161,7 +161,7 @@ public sealed class ResourcePicker : DockPanel
     /// <summary>Opens the picker under <paramref name="anchor"/>. <paramref name="chosen"/> gets the Explorer key of the entry picked.</summary>
     public static ResourcePicker Show(Control anchor, Workspace workspace, string type, string? current, Action<string> chosen)
     {
-        var picker = new ResourcePicker(workspace, type, current) { Width = 340, Height = 380 };
+        var picker = new ResourcePicker(workspace, type, current) { Width = 340, Height = Math.Min(380, (TopLevel.GetTopLevel(anchor)?.ClientSize.Height ?? 380) - 48) }; // a phone on its side is lower than that
         var flyout = new Flyout { Content = picker, Placement = PlacementMode.BottomEdgeAlignedLeft };
         picker.Chosen += key =>
         {

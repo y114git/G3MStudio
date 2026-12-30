@@ -29,7 +29,7 @@ public sealed partial class MainWindow
         "Usages" => _usages,
         "Reference" => _reference,
         "Output" => _output,
-        "EmptyEditors" => new TextBlock { Text = Loc.Current["editor.empty"], Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Hint, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextAlignment = TextAlignment.Center },
+        "EmptyEditors" => new TextBlock { Text = Loc.Current["editor.empty"], Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Hint, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Margin = new Avalonia.Thickness(12), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextAlignment = TextAlignment.Center },
         _ => null,
     };
 
