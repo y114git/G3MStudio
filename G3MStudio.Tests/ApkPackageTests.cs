@@ -552,4 +552,22 @@ public sealed class ApkPackageTests
 
         Assert.Equal(["com.game", "com.game"], games);
     }
+
+
+    [Fact]
+    public async Task TwoPackagesOfOneNameGetAFolderEach()
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        await using (var zip = await ZipFile.OpenAsync(dir.File("game.apk"), ZipArchiveMode.Create, token)) Add(zip, "assets/game.droid", "data", CompressionLevel.NoCompression);
+        var split = dir.File("game.xapk");
+        await using (var zip = await ZipFile.OpenAsync(split, ZipArchiveMode.Create, token)) await zip.CreateEntryFromFileAsync(dir.File("game.apk"), "base.apk", token);
+        var first = ApkPackage.Unpack(dir.File("game.apk"), cancellationToken: token);
+
+        var second = ApkPackage.Unpack(split, cancellationToken: token);
+
+        Assert.NotEqual(first, second);
+        Assert.Equal(second, ApkPackage.Unpack(split, cancellationToken: token));
+        Assert.Equal(second, ApkPackage.FolderOf(ApkPackage.DataFile(second)!));
+    }
 }

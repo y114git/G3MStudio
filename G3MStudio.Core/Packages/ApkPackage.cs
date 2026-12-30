@@ -38,6 +38,11 @@ public static partial class ApkPackage
 
     public static string FolderFor(string apk) => Path.Join(Path.GetDirectoryName(Path.GetFullPath(apk)), Path.GetFileNameWithoutExtension(apk) + "_apk");
 
+    // game.apk and game.xapk side by side want the same folder: the second one gets its full name in it.
+    private static string OwnFolderFor(string apk) => Path.GetFullPath(apk) + "_apk";
+
+    private static StringComparison PathCase => OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
     public static string OutputFor(string apk) => Path.Join(Path.GetDirectoryName(Path.GetFullPath(apk)), Path.GetFileNameWithoutExtension(apk) + "-modded" + Path.GetExtension(apk));
 
     /// <summary>The unpacked folder a file lies in, or null when it is not inside one.</summary>
@@ -76,7 +81,8 @@ public static partial class ApkPackage
     public static string Unpack(string apk, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
         apk = Path.GetFullPath(apk);
-        var folder = FolderFor(apk);
+        var folder = OwnFolderFor(apk);
+        if (Read(folder) is null && (Read(FolderFor(apk)) is not { } plain || plain.Apk.Equals(apk, PathCase))) folder = FolderFor(apk);
         if (Read(folder) is { } earlier)
         {
             CheckContents(earlier, folder);
@@ -308,7 +314,7 @@ public static partial class ApkPackage
         {
             if (JsonSerializer.Deserialize<Manifest>(File.ReadAllText(marker)) is not { Apk: { } name, Entries: not null } manifest) return null;
             var apk = Path.Join(Path.GetDirectoryName(folder), Path.GetFileName(name));
-            return IsApk(apk) && FolderFor(apk).Equals(folder, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ? manifest with { Apk = apk } : null;
+            return IsApk(apk) && (FolderFor(apk).Equals(folder, PathCase) || OwnFolderFor(apk).Equals(folder, PathCase)) ? manifest with { Apk = apk } : null;
         }
         catch (JsonException)
         {
