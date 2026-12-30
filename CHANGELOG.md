@@ -4,15 +4,16 @@
 
 ### Added
 
-- **G3MStudio for Android** (beta): an app for 64-bit phones and tablets with Android 8 or newer, with the same editors, projects, Git panel, plugins, patches and scripts as on a computer. It works by touch, in portrait and landscape: one finger pans, two zoom, a long press opens the menu, and in portrait one panel shows at a time. **Help > Check for Updates** downloads the new version and asks Android to install it. Running the game, xdelta patches that use FGK compression and programs for a computer do not work there.
+- **G3MStudio for Android** (beta) runs on 64-bit phones and tablets with Android 8 or newer. It has touch controls, portrait and landscape layouts, projects, Git over HTTPS, plugins, patches and scripts. Open local or cloud files through Android's picker. **Help > Check for Updates** downloads and checks the APK, then opens the Android installer.
 - UndertaleModTool projects: open a UTMT project and keep working on it, side by side with people who use UndertaleModTool, create a new one, or convert it to a G3MStudio project. A G3MStudio project can be converted to a UTMT project too. **Settings** has a choice for what happens when one is opened, which assets are written and when to warn about edits a UTMT project cannot store.
 - Android games: open an `.apk`, edit its data and save it as a signed package. **Settings** has your own signing key (`.p12`, `.jks`, `.pem` and others), a button that makes a new one, and a package name suffix, so the mod installs beside the original game. Split packages (`.xapk`, `.apks`, `.apkm`) open and save too, with every part signed by the same key, and on a phone Studio offers to install the result. A warning says when the signature differs from the original app's, and the version number, version name, app name and package name can be changed.
 - Data files inside archives open directly: `.zip`, `.7z`, `.rar`, `.tar` and others, with a password when they need one. Saving writes back into a `.zip` without a password or an `.apk`; other archives ask for **Save As**. Open the same entry again to recover changes that never reached the archive.
+- Android keeps code drafts and sends pending changes back to the files picked in other apps when Studio leaves the screen.
 - The status bar shows memory and CPU use as your system's own monitor counts them (**Settings** can hide it).
 - Fonts export as a TrueType file or as a BMFont with its sheet.
 - **Expand All**: when nothing in the Explorer is left to fold, the Collapse All button unfolds every type, folder and collection.
 - Right-clicking a resource name in a string or a number in code offers to go to that resource.
-- Touch screens and pens: the canvases take touch gestures, a long press opens menus, hints speak of tapping, and pen pressure changes the brush size (**Settings** can turn it off).
+- Touch screens and pens: the canvases take touch gestures, a long press opens menus, hints speak of tapping, and pen pressure changes the brush size (**Settings** can turn it off). Two fingers pan or zoom the canvas. In the image editor, tap with two fingers to undo or three to redo.
 
 ### Changed
 
@@ -23,7 +24,6 @@
 - The creation order of the first room lists every instance.
 - A long xdelta run stops at once when it is cancelled.
 - Every border follows the border width setting.
-- Updated Avalonia, NLayer and Sentry.
 
 ### Fixed
 
@@ -43,8 +43,10 @@
 - **Save As** with an open project says that it cannot move the file before it asks for a place.
 - Saving edited pictures or saving to a slow drive no longer stops the window.
 - Saving, closing and the search index no longer hold up or break an edit made at the same time.
-- A missing audio device or audio library shows a message instead of stopping Studio.
-- Patched data keeps its file extension, and mod builds suggest a file name.
+- A missing audio device or audio library shows a message instead of stopping Studio. On Android, you can open a sound in another app if Studio cannot play it.
+- Stopping a run no longer hangs when a program the game started keeps running.
+- Patched data keeps its file extension, and mod builds suggest a file name. Built packages and saved files appear in Android's file pickers.
+- On Android, the file-access prompt remembers **Don't ask again**, and Studio keeps its panel layout when you turn the device.
 - The hang report is no longer sent when the whole computer was asleep or stalled.
 - The bottom panel of a short window folds instead of covering the editor.
 - A panel made small and then large again no longer keeps scroll bars with nothing to scroll.

@@ -1,33 +1,221 @@
 Third-party notices for G3MStudio
 
-G3MStudio is licensed under the GNU General Public License v3 (see LICENSE). It uses the libraries below. Each keeps its own license and copyright.
+G3MStudio 1.3.0 is licensed under GPL-3.0-only (see LICENSE). The table lists the runtime packages used by the desktop and Android builds. Native assets are selected for the target platform.
 
-| Library | License | Copyright |
-| --- | --- | --- |
-| Avalonia, Avalonia.Desktop, Avalonia.Android, Avalonia.Themes.Fluent | MIT | Copyright 2013-2026 The AvaloniaUI Project |
-| Avalonia.AvaloniaEdit | MIT | Copyright 2017-2026 The AvaloniaUI Project |
-| Dock.Avalonia and its parts | MIT | Copyright (c) Wieslaw Soltes 2026 |
-| Sentry | MIT | Sentry Team and Contributors |
-| SkiaSharp, HarfBuzzSharp | MIT | Copyright (c) Microsoft Corporation |
-| NVorbis | MIT | Copyright (c) Andrew Ward 2021 |
-| NLayer | MIT | Copyright (c) Mark Heath 2026 and Andrew Ward |
-| OggVorbisEncoder | MIT | Copyright (c) Steve Lillis |
-| Magick.NET and ImageMagick | Apache-2.0 | Copyright 2013-2026 Dirk Lemstra (Magick.NET), ImageMagick Studio LLC (ImageMagick) |
-| Silk.NET.OpenAL and Silk.NET.Core (OpenAL bindings) | MIT | Copyright (c) .NET Foundation and Contributors |
-| Silk.NET.OpenAL.Soft.Native (OpenAL Soft) | LGPL-2.0-or-later | Copyright (c) OpenAL Soft authors; linked dynamically as a separate native library, not modified; replace it by putting your own build (soft_oal.dll, libopenal.so or libopenal.dylib) next to the program; source at https://github.com/kcat/openal-soft, see docs/design/audio.md |
-| QuestPatcher.Zip, QuestPatcher.Axml | Zlib | Copyright 2021 Laurie |
-| BouncyCastle.Cryptography | MIT | Copyright (c) Legion of the Bouncy Castle Inc. 2000-2026 |
-| LibGit2Sharp (Android) | MIT | Copyright (c) LibGit2Sharp contributors |
-| libgit2 (Android) | GPL-2.0-only with a linking exception | Copyright (C) the libgit2 contributors; the app holds the full text and the licenses of its parts in assets/libgit2-COPYING.txt |
-| G3MLib | GPL-3.0-only | Copyright (c) y114git |
-| Microsoft.CodeAnalysis (Roslyn C# scripting, through G3MLib) | MIT | Copyright (c) .NET Foundation and Contributors |
-| VCDiff (through G3MLib, Android) | Apache-2.0 | Copyright (c) Metric, chyyran and the Snowflake Authors |
-| SharpZipLib (through G3MLib) | MIT | Copyright (c) 2000-2018 SharpZipLib Contributors |
-| Newtonsoft.Json (through G3MLib) | MIT | Copyright (c) 2007 James Newton-King |
+| Library | Version | Builds | License | Copyright |
+| --- | --- | --- | --- | --- |
+| Avalonia | 12.2.2 | Desktop and Android | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.Android | 12.2.2 | Android | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.Angle.Windows.Natives | 2.1.27548.20260419 | Desktop | BSD-3-Clause | Copyright 2018 The ANGLE Project Authors |
+| Avalonia.AvaloniaEdit | 12.0.0 | Desktop and Android | MIT | Copyright 2017-2026 © The AvaloniaUI Project |
+| Avalonia.Controls.ColorPicker | 12.2.2 | Desktop and Android | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.Desktop | 12.2.2 | Desktop | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.FreeDesktop | 12.2.2 | Desktop | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.FreeDesktop.AtSpi | 12.2.2 | Desktop | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.HarfBuzz | 12.2.2 | Desktop and Android | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.Native | 12.2.2 | Desktop | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.Remote.Protocol | 12.2.2 | Desktop and Android | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.Skia | 12.2.2 | Desktop and Android | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.Themes.Fluent | 12.2.2 | Desktop and Android | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.Win32 | 12.2.2 | Desktop | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Avalonia.X11 | 12.2.2 | Desktop | MIT | Copyright 2013-2026 © The AvaloniaUI Project |
+| Azure.Core | 1.53.0 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Azure.Identity | 1.21.0 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| BouncyCastle.Cryptography | 2.7.0 | Desktop and Android | MIT | Copyright © Legion of the Bouncy Castle Inc. 2000-2026 |
+| Dock.Avalonia | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
+| Dock.Avalonia.Themes.Fluent | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
+| Dock.Controls.DeferredContentControl | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
+| Dock.Controls.ProportionalStackPanel | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
+| Dock.Controls.Recycling | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
+| Dock.Controls.Recycling.Model | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
+| Dock.MarkupExtension | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
+| Dock.Model | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
+| Dock.Model.Avalonia | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
+| Dock.Settings | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
+| G3MLib | 1.2.0 | Desktop and Android | GPL-3.0-only | Copyright © 2026 Y114 |
+| HarfBuzzSharp | 8.3.1.3 | Desktop and Android | MIT | © Microsoft Corporation. All rights reserved. |
+| HarfBuzzSharp.NativeAssets.Android | 8.3.1.3 | Android | MIT | © Microsoft Corporation. All rights reserved. |
+| HarfBuzzSharp.NativeAssets.Linux | 8.3.1.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| HarfBuzzSharp.NativeAssets.macOS | 8.3.1.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| HarfBuzzSharp.NativeAssets.Win32 | 8.3.1.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| K4os.Compression.LZ4 | 1.3.6 | Android | MIT | Copyright (c) Milosz Krajewski |
+| LibGit2Sharp | 0.32.0 | Android | MIT | Copyright (c) LibGit2Sharp contributors |
+| Magick.NET-Q8-AnyCPU | 14.17.2 | Desktop | Apache-2.0 | Copyright 2013-2026 Dirk Lemstra |
+| Magick.NET.Core | 14.17.2 | Desktop | Apache-2.0 | Copyright 2013-2026 Dirk Lemstra |
+| MicroCom.Runtime | 0.11.7 | Desktop and Android | MIT | Copyright 2021 © Nikita Tsukanov |
+| Microsoft.Bcl.AsyncInterfaces | 10.0.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.CodeAnalysis.Common | 5.13.0 | Desktop and Android | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.CodeAnalysis.CSharp | 5.13.0 | Desktop and Android | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.CodeAnalysis.CSharp.Scripting | 5.13.0 | Desktop and Android | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.CodeAnalysis.Scripting.Common | 5.13.0 | Desktop and Android | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Diagnostics.NETCore.Client | 0.2.661903 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Diagnostics.Runtime | 4.2.751201 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.DotNet.PlatformAbstractions | 3.1.6 | Desktop and Android | MIT | Copyright (c) .NET Foundation and Contributors |
+| Microsoft.Extensions.Configuration.Abstractions | 10.0.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Extensions.DependencyInjection.Abstractions | 10.0.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Extensions.DependencyModel | 9.0.9 | Desktop and Android | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Extensions.Diagnostics.Abstractions | 10.0.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Extensions.FileProviders.Abstractions | 10.0.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Extensions.Hosting.Abstractions | 10.0.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Extensions.Logging.Abstractions | 10.0.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Extensions.Options | 10.0.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Extensions.Primitives | 10.0.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Identity.Client | 4.83.1 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Identity.Client.Extensions.Msal | 4.83.1 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.IdentityModel.Abstractions | 8.14.0 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Microsoft.Security.AntiSSRF | 1.0.0 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| Newtonsoft.Json | 13.0.4 | Desktop and Android | MIT | Copyright © James Newton-King 2008 |
+| NLayer | 3.1.1 | Desktop and Android | MIT | © Mark Heath 2026 |
+| NVorbis | 0.10.5 | Desktop and Android | MIT | Copyright (c) Andrew Ward 2021 |
+| OggVorbisEncoder | 1.2.2 | Desktop and Android | MIT | Copyright (c) Steve Lillis |
+| QuestPatcher.Axml | 1.0.2 | Desktop and Android | Zlib | Copyright 2021 Laurie |
+| QuestPatcher.Zip | 1.1.2 | Android | Zlib | Copyright 2021 Laurie |
+| Sentry | 7.1.1 | Desktop and Android | MIT | Sentry Team and Contributors |
+| Sentry.Android.AssemblyReader | 7.1.1 | Android | MIT | Sentry Team and Contributors |
+| Sentry.Bindings.Android | 7.1.1 | Android | MIT | Sentry Team and Contributors |
+| SharpCompress | 0.50.12 | Desktop and Android | MIT | Copyright (c) 2025  Adam Hathcock |
+| SharpZipLib | 1.4.2 | Desktop and Android | MIT | Copyright © 2000-2022 SharpZipLib Contributors |
+| Silk.NET.Core | 2.23.0 | Desktop and Android | MIT | Copyright (c) .NET Foundation and Contributors |
+| Silk.NET.OpenAL | 2.23.0 | Desktop and Android | MIT | Copyright (c) .NET Foundation and Contributors |
+| Silk.NET.OpenAL.Soft.Native | 1.23.1 | Desktop | LGPL-2.0-or-later | OpenAL Soft authors |
+| SkiaSharp | 3.119.4 | Desktop and Android | MIT | © Microsoft Corporation. All rights reserved. |
+| SkiaSharp.NativeAssets.Android | 3.119.4 | Android | MIT | © Microsoft Corporation. All rights reserved. |
+| SkiaSharp.NativeAssets.Linux | 3.119.4 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| SkiaSharp.NativeAssets.macOS | 3.119.4 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| SkiaSharp.NativeAssets.Win32 | 3.119.4 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| System.ClientModel | 1.10.0 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| System.Memory.Data | 10.0.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
+| System.Security.Cryptography.ProtectedData | 4.5.0 | Desktop | MIT | Copyright (c) .NET Foundation and Contributors |
+| Tmds.DBus.Protocol | 0.94.1 | Desktop | MIT | Tom Deseyn |
+| VCDiff | 5.1.0 | Android | Apache-2.0 | Metric, chyyran and the Snowflake Authors |
+| Xamarin.AndroidX.Activity | 1.12.4.1 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Annotation | 1.9.1.7 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Annotation.Experimental | 1.5.1.3 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Annotation.Jvm | 1.9.1.7 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.AppCompat | 1.7.1.3 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.AppCompat.AppCompatResources | 1.7.1.3 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Arch.Core.Common | 2.2.0.20 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Arch.Core.Runtime | 2.2.0.20 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Collection | 1.5.0.5 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Collection.Jvm | 1.5.0.5 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Compose.Runtime.Annotation | 1.10.4.1 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Compose.Runtime.Annotation.Android | 1.10.4.1 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Concurrent.Futures | 1.3.0.3 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Core | 1.17.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Core.Core.Ktx | 1.17.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Core.ViewTree | 1.0.0.5 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.CursorAdapter | 1.0.0.36 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.CustomView | 1.2.0.3 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.DocumentFile | 1.1.0.3 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.DrawerLayout | 1.2.0.20 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Emoji2 | 1.6.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Emoji2.ViewsHelper | 1.6.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Fragment | 1.8.9.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Interpolator | 1.0.0.36 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Lifecycle.Common | 2.10.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Lifecycle.Common.Java8 | 2.9.2.1 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Lifecycle.Common.Jvm | 2.10.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Lifecycle.LiveData.Core | 2.10.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Lifecycle.Process | 2.10.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Lifecycle.Runtime | 2.10.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Lifecycle.Runtime.Android | 2.10.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Lifecycle.ViewModel | 2.10.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Lifecycle.ViewModel.Android | 2.10.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Lifecycle.ViewModelSavedState | 2.10.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Lifecycle.ViewModelSavedState.Android | 2.10.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Loader | 1.1.0.36 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.NavigationEvent | 1.0.2.1 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.NavigationEvent.Android | 1.0.2.1 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.ProfileInstaller.ProfileInstaller | 1.4.1.7 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.ResourceInspection.Annotation | 1.0.1.24 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.SavedState | 1.4.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.SavedState.SavedState.Android | 1.4.0.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Startup.StartupRuntime | 1.2.0.7 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Tracing.Tracing | 1.3.0.3 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Tracing.Tracing.Android | 1.3.0.3 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.VectorDrawable | 1.2.0.10 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.VectorDrawable.Animated | 1.2.0.10 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.VersionedParcelable | 1.2.1.5 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.ViewPager | 1.1.0.6 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Window | 1.5.1.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Window.WindowCore | 1.5.1.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.AndroidX.Window.WindowCore.Jvm | 1.5.1.2 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.Google.Guava.ListenableFuture | 1.0.0.31 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.Jetbrains.Annotations | 26.1.0.1 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.JSpecify | 1.0.0.6 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.Kotlin.StdLib | 2.3.10.1 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.Kotlin.StdLib.Jdk7 | 2.2.20 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.Kotlin.StdLib.Jdk8 | 2.2.20 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.KotlinX.Coroutines.Android | 1.10.2.3 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.KotlinX.Coroutines.Core | 1.10.2.3 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.KotlinX.Coroutines.Core.Jvm | 1.10.2.3 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.KotlinX.Serialization.Core | 1.10.0.1 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| Xamarin.KotlinX.Serialization.Core.Jvm | 1.10.0.1 | Android | MIT AND Apache-2.0 | © Microsoft Corporation. All rights reserved. |
+| libgit2 | 5853918c4c6a7b12f8becf4bd11ff4362ebb9020 | Android | GPL-2.0-only with a linking exception | libgit2 contributors. See assets/libgit2-COPYING.txt for the full license and notices for its bundled components. |
+| xdelta (DJW decoder in G3MLib) | 3.1.0 | Android | Apache-2.0 | Joshua P. MacDonald and contributors |
+
+Native libraries and runtime
+
+The SkiaSharp and HarfBuzzSharp native asset versions in the table are the package
+versions. The native libraries and their bundled components retain their notices:
+https://github.com/dotnet/SkiaSharp
+https://github.com/harfbuzz/harfbuzz/blob/main/COPYING
+
+Magick.NET includes ImageMagick under the ImageMagick License:
+https://imagemagick.org/license/
+
+OpenAL Soft is linked dynamically as a separate native library. You can replace it
+with a compatible build (soft_oal.dll, libopenal.so or libopenal.dylib). Source and
+the LGPL license are available at https://github.com/kcat/openal-soft/tree/1.23.1.
+
+G3MLib includes code from UndertaleModLib (GPL-3.0) and Underanalyzer (MPL-2.0).
+The source notices and license texts are in the G3MLib 1.2.0 package and repository:
+https://github.com/y114git/G3MLib
+
+Self-contained desktop builds include the .NET 10 runtime. Android builds include
+the .NET 10 Android runtime and bindings. Microsoft distributes these under MIT
+with separate notices for their bundled components:
+https://github.com/dotnet/runtime/blob/v10.0.0/THIRD-PARTY-NOTICES.TXT
+https://github.com/dotnet/android/blob/main/LICENSE
+
+ANGLE License
+
+// Copyright 2018 The ANGLE Project Authors.
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+//
+//     Redistributions of source code must retain the above copyright
+//     notice, this list of conditions and the following disclaimer.
+//
+//     Redistributions in binary form must reproduce the above
+//     copyright notice, this list of conditions and the following
+//     disclaimer in the documentation and/or other materials provided
+//     with the distribution.
+//
+//     Neither the name of TransGaming Inc., Google Inc., 3DLabs Inc.
+//     Ltd., nor the names of their contributors may be used to endorse
+//     or promote products derived from this software without specific
+//     prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+// FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+// COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+// INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+// BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+// LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+// CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+// LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+// ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+// POSSIBILITY OF SUCH DAMAGE.
 
 MIT License
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of the libraries listed above as MIT and their associated documentation files
+Permission is hereby granted, free of charge, to any person obtaining a copy of the libraries listed above with an MIT license and their associated documentation files
 (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute,
 sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
@@ -50,7 +238,7 @@ acknowledgment in the product documentation would be appreciated but is not requ
 2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
 3. This notice may not be removed or altered from any source distribution.
 
-Apache License 2.0 (Magick.NET, ImageMagick and VCDiff)
+Apache License 2.0
 
 Licensed under the Apache License, Version 2.0 (the "License"); you may not use these files except in compliance with the License. You may obtain a copy of
 the License at http://www.apache.org/licenses/LICENSE-2.0. Unless required by applicable law or agreed to in writing, software distributed under the License

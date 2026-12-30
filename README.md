@@ -70,14 +70,14 @@ G3MStudio changes game files. Work on a copy of your game and keep a backup of t
 
 ## Why G3MStudio
 
-- **One window for the whole file.** Explorer, tabs, Inspector, History, Git, Problems, Output and Usages dock where you want them, and layouts are saved. Every resource kind has its own editor.
-- **A real code editor.** GML highlighting, completion, hover cards, live code checks, Find Usages, Rename Symbol across the file, Go To, and Compare With Original.
-- **It is hard to lose work.** Every edit is journaled and can be undone, a crash is recovered on the next start, the data file gets backups before it is replaced, and projects have snapshots and a Git panel.
+- **One window for the whole file.** Explorer, tabs, Inspector, History, Git, Problems, Output and Usages dock where you want them, and layouts are saved. Dedicated editors cover sprites, rooms, sounds, code and other resources.
+- **GML editing.** GML highlighting, completion, hover cards, live code checks, Find Usages, Rename Symbol across the file, Go To, and Compare With Original.
+- **Recovery and history.** The journal records resource edits for undo and crash recovery. Data-file backups are configurable, and projects have snapshots and a Git panel.
 - **It works with other modders.** Compare data files, merge patches, build mod packs and `.g3mpatch` files, and work on UndertaleModTool projects together with people who use UndertaleModTool.
-- **It runs everywhere.** Windows, Linux and macOS, each on x64 and arm64, as one portable file with no installer, and Android phones and tablets as an app (beta). The interface comes in seven languages.
-- **It is built on G3MLib.** The same library as G3MTool reads, writes, decompiles and patches the data, with automated tests behind it (more than 3,400 in this repository).
-- **It updates itself on request.** Help > Check for Updates downloads the new zip, checks its SHA-256 digest, replaces the files and starts the new version. A failed update is rolled back.
-- **It respects your privacy.** Crash reports are anonymous, scrubbed of paths and names, and can be switched off.
+- **Desktop and Android.** Windows, Linux and macOS builds come as portable ZIPs for x64 and arm64. The Android app is in beta. The interface comes in seven languages.
+- **It is built on G3MLib.** The same library as G3MTool reads, writes, decompiles and patches the data, with automated tests in this repository.
+- **Updates.** Help > Check for Updates offers a desktop ZIP or an Android APK for your device.
+- **Crash reports.** Reports have personal details removed, and you can switch them off.
 
 ## A Closer Look
 
@@ -93,7 +93,7 @@ G3MStudio changes game files. Work on a copy of your game and keep a backup of t
 <p align="center">
   <img src="screenshots/find-in-code.png" alt="Find in code across the whole game" width="900">
   <br>
-  <em>Find in code across the whole game: 1,319 results in 359 entries, ready to replace with a preview.</em>
+  <em>Find in Code searches the whole game and previews replacements.</em>
 </p>
 
 <p align="center">
@@ -119,7 +119,7 @@ G3MStudio changes game files. Work on a copy of your game and keep a backup of t
 | World | Edit rooms (layers, instances, tiles, views), objects and events, sequences, timelines, paths, particle systems, shaders, extensions and animation curves. |
 | Audio | Replace, import and export sounds, edit them in an audio editor, record a sound, generate a sound effect, manage audio groups. |
 | Projects | Work in workspaces and projects, save with backups, take snapshots, review history, recover after a crash, use the Git panel, merge outside changes. |
-| Mods | Build `.g3mpatch` files and mod packs, compare data files, copy resources to another data file, open, edit and convert UndertaleModTool projects, edit the data of an `.apk` and build it signed. |
+| Mods | Build `.g3mpatch` files and mod packs, compare data files, copy resources to another data file, open, edit and convert UndertaleModTool projects, open data inside archives, and rebuild Android APKs and split packages with a signing key. |
 | Running | Run the game from the editor with run profiles, on Windows directly and on Linux and macOS through Proton or Wine. |
 | Everything else | Command palette and Go To, hex view and raw chunks, strings editor, included files, themes, shortcuts, plugins, seven languages. |
 
@@ -138,7 +138,7 @@ Download the zip for your system from the [Releases](https://github.com/y114git/
 | macOS, Intel | `macOS-x64` | `G3MStudio.app` |
 | macOS, Apple silicon | `macOS-arm64` | `G3MStudio.app` |
 
-There is no installer. Unpack the zip into a folder you can write to (not `C:\Program Files`, because the updater writes next to the program) and start the program. The program is not signed, so the first start needs one extra step:
+Unpack the desktop ZIP into a folder you can write to, then start the program. The updater needs write access to that folder.
 
 - **Windows:** SmartScreen may block it. Click **More info**, then **Run anyway**.
 - **macOS:** Open `G3MStudio.app` once and close the warning with **Done**. Then open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. If macOS still refuses, paste one line into Terminal and press Enter: `xattr -dr com.apple.quarantine ~/Downloads/G3MStudio.app` for the app in Downloads, or `xattr -dr com.apple.quarantine /Applications/G3MStudio.app` for the app in Applications. For another folder, type `xattr -dr com.apple.quarantine ` with the space at the end and drag `G3MStudio.app` onto the Terminal window.
@@ -146,19 +146,19 @@ There is no installer. Unpack the zip into a folder you can write to (not `C:\Pr
 
 ### Android (beta)
 
-64-bit phones and tablets with Android 8 or newer run G3MStudio as an app. Open `G3MStudio-Android-arm64-<version>.apk` on the device (`Android-x64` for an Intel or AMD processor) and allow installing from that source. The first start asks for access to all files, so Studio can open and save games and projects in their own folders. A game cannot be run from the editor there, and xdelta patches that use FGK compression are refused.
+64-bit phones and tablets with Android 8 or newer run G3MStudio as an app. Open `G3MStudio-Android-arm64-<version>.apk` on the device (`Android-x64` for an Intel or AMD processor) and allow installing from that source. Studio asks for all-files access so it can work directly in game and project folders. You can decline and open files through Android's picker. The Android Git panel uses HTTPS remotes. Running games from the editor and applying FGK-compressed xdelta patches are desktop features.
 
 See [Install](https://g3m.gitbook.io/g3m-wiki/g3mstudio/getting-started/install) and [First launch](https://g3m.gitbook.io/g3m-wiki/g3mstudio/getting-started/first-launch) in the wiki.
 
 ## Updating
 
-Choose **Help > Check for Updates...**. G3MStudio offers a newer stable release for your system, downloads the zip, checks it against the SHA-256 digest that GitHub publishes, and asks about unsaved edits before it restarts. A script then replaces the files and starts the new version; if anything fails, the old files are put back and the next start says so. On Android the browser downloads the new `.apk`, and opening it updates the app and keeps its settings.
+Choose **Help > Check for Updates...**. G3MStudio offers a newer stable release for your system, downloads the zip, checks it against the SHA-256 digest that GitHub publishes, and asks about unsaved edits before it restarts. On desktop, the updater replaces the program and starts it. If it cannot start the new version, it restores the previous one. On Android, Studio downloads the APK, checks its digest and opens the system installer.
 
 Stable releases only are offered by default. Turn on **Settings > Files > Also offer pre-releases when checking for updates** to include pre-releases. A version lower than the one you run is never offered. Your settings live in the data folder, not next to the program, so an update never touches them. See [Updating](https://g3m.gitbook.io/g3m-wiki/g3mstudio/getting-started/updating).
 
 ## Privacy
 
-Anonymous crash reports and usage statistics are on by default and can be switched off in the welcome window or in **Settings > Privacy**. A report holds no file contents, no user name and no IP address, and paths are shortened. Nothing is sent from a build without keys. See [Privacy and crash reports](https://g3m.gitbook.io/g3m-wiki/g3mstudio/settings/privacy) for the full list of what is sent.
+Anonymous crash reports and usage statistics are selected by default. You can switch them off in the welcome window or in **Settings > Privacy**. Sending starts after you finish setup. A report holds no file contents, no user name and no IP address, and paths are shortened. Nothing is sent from a build without keys. See [Privacy and crash reports](https://g3m.gitbook.io/g3m-wiki/g3mstudio/settings/privacy) for the full list of what is sent.
 
 ## The G3M Family
 
@@ -171,7 +171,7 @@ Anonymous crash reports and usage statistics are on by default and can be switch
 
 ## Build From Source
 
-You need the .NET 10 SDK.
+For a desktop build, install the .NET 10 SDK.
 
 ```bash
 dotnet build G3MStudio.slnx
@@ -179,7 +179,9 @@ dotnet run --project G3MStudio
 dotnet test G3MStudio.slnx
 ```
 
-Release zips come from the manual `Build and Release G3MStudio` workflow. It builds the six zips and the two Android packages, starts each zip as a smoke test, and can publish a release. The release tag is the version of the zips, for example `1.0.0`, which is what the updater looks for.
+For Android, install the .NET Android workload and Android SDK, build the native libgit2 library with `G3MStudio.Android/native/build-libgit2.sh`, then build `G3MStudio.Android/G3MStudio.Android.csproj` for `android-arm64` or `android-x64`.
+
+Release zips come from the manual `Build and Release G3MStudio` workflow. It builds the six zips and the two Android packages, starts each zip as a smoke test, and can publish a release. The release tag is the version of the zips, for example `1.3.0`, which is what the updater looks for.
 
 ## Credits and Thanks
 
