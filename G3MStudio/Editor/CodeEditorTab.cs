@@ -102,9 +102,12 @@ public sealed partial class CodeEditorTab : DockPanel
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _revert.Click += (_, _) => Revert();
         // The editor asks for the keyboard only as it gains focus: a tap after the keyboard was hidden takes the focus again.
+        // Not the tap that gives the focus: the keyboard is on its way then, and losing the focus would send it back.
+        var focused = false;
+        Editor.TextArea.AddHandler(InputElement.PointerPressedEvent, (_, _) => focused = Editor.TextArea.IsFocused, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Editor.TextArea.AddHandler(InputElement.TappedEvent, (_, e) =>
         {
-            if (e.Pointer.Type != PointerType.Touch || !Editor.TextArea.IsFocused || TopLevel.GetTopLevel(this) is not { InputPane.State: Avalonia.Controls.Platform.InputPaneState.Closed, FocusManager: { } focus }) return;
+            if (e.Pointer.Type != PointerType.Touch || !focused || TopLevel.GetTopLevel(this) is not { InputPane.State: Avalonia.Controls.Platform.InputPaneState.Closed, FocusManager: { } focus }) return;
             focus.Focus(null);
             Editor.TextArea.Focus();
         }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
