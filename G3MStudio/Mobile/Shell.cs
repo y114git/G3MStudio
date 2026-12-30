@@ -146,6 +146,8 @@ public sealed class Shell : Panel
     private void FollowSafeArea()
     {
         if (Root is not { } root) return;
+        // Behind the page too: it shows beside the on-screen keyboard when the page slides up.
+        var background = root.Bind(TemplatedControl.BackgroundProperty, root.GetResourceObservable("Bg.Window"));
         root.BackRequested += OnBack;
         root.InputPane?.StateChanged += OnKeyboard;
         root.AddHandler(GotFocusEvent, OnFocus, RoutingStrategies.Bubble, true);
@@ -153,6 +155,7 @@ public sealed class Shell : Panel
         void Detach(object? sender, VisualTreeAttachmentEventArgs e)
         {
             DetachedFromVisualTree -= Detach;
+            background.Dispose();
             root.BackRequested -= OnBack;
             root.InputPane?.StateChanged -= OnKeyboard;
             root.RemoveHandler(GotFocusEvent, OnFocus);
