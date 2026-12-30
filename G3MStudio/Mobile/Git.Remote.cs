@@ -37,7 +37,7 @@ internal static partial class Git
     private static GitResult FetchAllPrune(string folder)
     {
         using var repo = new Repository(folder);
-        foreach (var remote in repo.Network.Remotes)
+        foreach (var remote in repo.Network.Remotes.Where(r => !GitRemotes.IsSsh(r.Url))) // there is no SSH here, and the other remotes still fetch
         {
             var refspecs = remote.FetchRefSpecs.Select(r => r.Specification);
             var options = new FetchOptions
