@@ -89,6 +89,9 @@
   <Style Selector="Button TextBlock, ToggleButton TextBlock, CheckBox TextBlock, RadioButton TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
   <Style Selector="ToggleButton.dim:not(:disabled) PathIcon"><Setter Property="Opacity" Value="0.8" /></Style>
   <Style Selector="Button TextBlock, ToggleButton TextBlock"><Setter Property="TextAlignment" Value="Center" /></Style>
+  <!-- What a button opens belongs to the button too: only its own caption is centered, and those of the buttons inside. -->
+  <Style Selector=":is(Button) FlyoutPresenter TextBlock, :is(Button) ToolTip TextBlock"><Setter Property="TextAlignment" Value="Start" /></Style>
+  <Style Selector="FlyoutPresenter Button TextBlock, FlyoutPresenter ToggleButton TextBlock"><Setter Property="TextAlignment" Value="Center" /></Style>
   <!-- A chosen entry longer than its box ends in an ellipsis; the open list shows it whole. -->
   <Style Selector="ComboBox /template/ ContentControl#ContentPresenter TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis" /></Style>
   <Style Selector="ComboBox">

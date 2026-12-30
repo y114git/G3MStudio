@@ -191,6 +191,21 @@ public sealed class ShellUxTests
     });
 
     [Fact]
+    public Task TextInAFlyoutStartsAtTheLeftAndItsButtonsStayCentered() => HeadlessApp.Run(() =>
+    {
+        var text = new TextBlock { Text = "two\nlines" };
+        var caption = new TextBlock { Text = "Go" };
+        var own = new TextBlock { Text = "Open" };
+        var opener = new Button { Content = own, Flyout = new Flyout { Content = new StackPanel { Children = { text, new Button { Content = caption } } } } };
+        var window = new Window { Content = opener };
+        window.Show();
+        opener.Flyout.ShowAt(opener);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((Avalonia.Media.TextAlignment.Center, Avalonia.Media.TextAlignment.Start, Avalonia.Media.TextAlignment.Center), (own.TextAlignment, text.TextAlignment, caption.TextAlignment));
+        window.Close();
+    });
+
+    [Fact]
     public Task EveryNotificationIsACardWhoseTextKeepsClearOfItsDismissButton() => HeadlessApp.Run(() =>
     {
         Loc.Current.SetLanguage("en");
