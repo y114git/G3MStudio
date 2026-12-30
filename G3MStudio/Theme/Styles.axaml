@@ -3,14 +3,14 @@
         xmlns:docking="using:G3MStudio.Docking"
         xmlns:dockc="using:Dock.Avalonia.Controls"
         xmlns:search="using:AvaloniaEdit.Search">
-  <Style Selector="Window, dockc|HostWindow, ContentControl.studioWindow">
+  <Style Selector="Window, dockc|HostWindow, :is(ContentControl).studioWindow">
     <Setter Property="Background" Value="{DynamicResource Bg.Window}" />
     <Setter Property="Foreground" Value="{DynamicResource Text}" />
     <Setter Property="FontFamily" Value="{DynamicResource Font.Body}" />
     <Setter Property="FontWeight" Value="{DynamicResource Font.Weight}" />
     <Setter Property="FontSize" Value="{DynamicResource FontSize.Body}" />
   </Style>
-  <Style Selector="Panel.studioShell">
+  <Style Selector=":is(Panel).studioShell">
     <Setter Property="Background" Value="{DynamicResource Bg.Window}" />
     <Setter Property="TextElement.Foreground" Value="{DynamicResource Text}" />
     <Setter Property="TextElement.FontFamily" Value="{DynamicResource Font.Body}" />

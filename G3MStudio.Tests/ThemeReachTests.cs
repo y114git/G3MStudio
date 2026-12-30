@@ -71,4 +71,29 @@ public sealed class ThemeReachTests
             }
         });
     }
+
+
+    // The phone's window and shell derive from ContentControl and Panel, so a selector of the exact type would not reach them.
+    private sealed class PhoneWindow : ContentControl;
+
+    private sealed class PhoneShell : Panel;
+
+    [Fact]
+    public Task TheWindowColorReachesTypesDerivedFromContentControlAndPanel() => HeadlessApp.Run(() =>
+    {
+        var content = new PhoneWindow { Classes = { "studioWindow" } };
+        var shell = new PhoneShell { Classes = { "studioShell" } };
+        var window = new Window { Content = new StackPanel { Children = { content, shell } } };
+        window.Show();
+        try
+        {
+            Assert.True(window.TryFindResource("Bg.Window", window.ActualThemeVariant, out var expected));
+            Assert.Equal(expected?.ToString(), content.Background?.ToString());
+            Assert.Equal(expected?.ToString(), shell.Background?.ToString());
+        }
+        finally
+        {
+            window.Close();
+        }
+    });
 }
