@@ -101,6 +101,7 @@ public sealed partial class MainWindow
             var output = await Task.Run(() => ApkPackage.BuildAsync(folder, key, settings.Suffix, edits, cancellationToken), cancellationToken);
             var name = Path.GetFileName(output);
 #if MOBILE
+            Mobile.Device.Index(output);
             // The package beside a cloud pick is in the private cache. Send the finished file straight to the chosen provider.
             if (PickedCopies.InCache(output))
             {

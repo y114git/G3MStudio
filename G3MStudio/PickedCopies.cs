@@ -127,7 +127,13 @@ internal static partial class PickedCopies
         await Gate.WaitAsync();
         try
         {
-            if (Read(path, out var lost) is not { } info) return lost ? "app.pickLinkLost" : null;
+            if (Read(path, out var lost) is not { } info)
+            {
+#if MOBILE
+                if (!lost) Mobile.Device.Index(path); // a file moved into place is not in the system's file pickers until it is reported
+#endif
+                return lost ? "app.pickLinkLost" : null;
+            }
             if (await HandleAsync(info) is not { } original) return "app.pickLinkLost";
             var content = await HashAsync(path);
             info = await BookmarkAsync(info, original);

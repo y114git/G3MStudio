@@ -17,7 +17,7 @@ public static class Device
     /// <summary>Asks the system for that access (Android shows its own settings page).</summary>
     public static Action RequestFileAccess { get; set; } = () => { };
 
-    /// <summary>Tells the system a file was written by its path, so its file pickers show the real size.</summary>
+    /// <summary>Tells the system a file was written by its path, so its file pickers show it with the real size.</summary>
     public static Action<string> Index { get; set; } = _ => { };
 
     /// <summary>Lets the screen turn as the setting says.</summary>
