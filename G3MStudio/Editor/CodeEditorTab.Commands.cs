@@ -232,7 +232,7 @@ public sealed partial class CodeEditorTab
         return new Rect(top.X, top.Y, 1, Math.Max(view.DefaultLineHeight, 12));
     }
 
-    private readonly Popup _signaturePopup = new() { IsLightDismissEnabled = false, Placement = PlacementMode.Bottom };
+    private readonly Popup _signaturePopup = new() { IsLightDismissEnabled = false, Placement = PlacementMode.BottomEdgeAlignedLeft };
     private readonly TextBlock _signatureText = new() { Name = "SignatureText" };
     private readonly TextBlock _signatureDoc = new() { Name = "SignatureDoc", Opacity = 0.75, MaxWidth = 420, TextWrapping = TextWrapping.Wrap };
 
@@ -404,7 +404,7 @@ public sealed partial class CodeEditorTab
         _outlineButton.Content = Loc.Current["code.outlineButton"];
         _outlineButton.Click += (_, _) => ShowOutline();
         Crumbs = new StackPanel { Name = "Breadcrumb", Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8, 0, 8, 4), Children = { _crumbText } };
-        _signaturePopup.Child = new Border { Child = new StackPanel { Spacing = 2, Children = { _signatureText, _signatureDoc } }, Padding = new Thickness(6, 2), Background = (IBrush?)Application.Current?.FindResource("Bg.Raised") };
+        _signaturePopup.Child = new Border { Child = new StackPanel { Spacing = 2, Children = { _signatureText, _signatureDoc } }, Padding = new Thickness(6, 2), Background = (IBrush?)Application.Current?.FindResource("Bg.Raised"), BorderBrush = (IBrush?)Application.Current?.FindResource("Text.Accent") }.BindSize(Border.BorderThicknessProperty, "Border.Width");
         _signaturePopup.PlacementTarget = Editor.TextArea;
         Children.Add(_signaturePopup);
     }
