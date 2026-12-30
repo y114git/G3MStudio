@@ -41,7 +41,7 @@ public sealed partial class MainWindow
                 {
                     if (question.Entries is { } entries)
                     {
-                        var index = await ProjectDialogs.AskChoiceAsync(window, Loc.Current["app.archiveFiles"], Loc.Current["mods.pickData"], entries)
+                        var index = await ProjectDialogs.AskChoiceAsync(window, Loc.Current["app.archiveFiles"], Loc.Current["common.dataFileType"], entries)
                             ?? throw new OperationCanceledException();
                         Choice = entries[index];
                     }
