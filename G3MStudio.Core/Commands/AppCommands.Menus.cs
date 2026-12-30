@@ -80,7 +80,7 @@ public static partial class AppCommands
     [field: ThreadStatic] internal static bool PretendMobile { get; set; }
 
     /// <summary>The commands that only warn on <see cref="Mobile"/>: each starts another program.</summary>
-    public static readonly string[] DesktopOnly = ["run.game", "run.restart", "run.withRuntime", "run.stop", "run.migrateOptions", "help.openDataFolder", "help.openLogsFolder"];
+    public static readonly string[] DesktopOnly = ["run.game", "room.play", "run.restart", "run.withRuntime", "run.stop", "run.migrateOptions", "help.openDataFolder", "help.openLogsFolder"];
 
     /// <summary>The first command of each group of the Code menu: a separator comes before it.</summary>
     private static readonly HashSet<string> CodeGroupStarts = ["code.parameterHints", "code.toggleComment", "code.toggleBookmark", "code.outline", "code.goToLine", "code.deleteLine"];
