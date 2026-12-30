@@ -52,7 +52,9 @@ public sealed class SavePipelineTests
     {
         using var dir = new TempDir();
         using var data = TestData.Create(2);
-        SaveFromADeadLoop(Pipeline(dir), data, dir.File("one.win"));
+        using var writing = new ManualResetEventSlim();
+        SaveFromADeadLoop(Pipeline(dir, hook: (step, _) => { if (step == SaveStep.Writing) writing.Set(); }), data, dir.File("one.win"));
+        Assert.True(writing.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
 
         var second = await Pipeline(dir).SaveAsync(data, dir.File("two.win"), cancellationToken: TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         Assert.True(second.Saved);
