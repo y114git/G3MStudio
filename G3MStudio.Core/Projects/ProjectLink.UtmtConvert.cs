@@ -27,7 +27,7 @@ public sealed partial class ProjectLink
                 throw;
             }
 
-            var next = await service.OpenAsync(_workspace.Path, cancellationToken: CancellationToken.None);
+            var next = await service.ReloadAsync(_workspace);
             next.TakeQueued(_workspace);
             return next;
         }

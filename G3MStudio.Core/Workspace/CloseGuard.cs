@@ -5,7 +5,7 @@ namespace G3MStudio.Core.Workspace;
 public enum CloseChoice { Save, DoItLater, Cancel, Discard }
 
 /// <summary>What the close prompt is about. Save means Sync changes when <see cref="ProjectMode"/> is set. Journaled is false when the edits are not in the journal, so only Save, Discard and Cancel are offered.</summary>
-public sealed record ClosePrompt(string Name, int Changes, bool ProjectMode, bool Journaled = true, bool ArchiveRecovery = false);
+public sealed record ClosePrompt(string Name, int Changes, bool ProjectMode, bool Journaled = true);
 
 /// <summary>Before the window closes or the app restarts, unsaved changes get Save, Don't save, Do it later or Cancel.</summary>
 public static class CloseGuard

@@ -44,6 +44,9 @@ public sealed partial class IncludedFiles(string dataFile, UserData? home = null
 
     public string Root { get; private init; } = Path.GetDirectoryName(Path.GetFullPath(dataFile)) ?? throw new ArgumentException("The data file has no folder.", nameof(dataFile));
 
+    /// <summary>Set for the data file of an archive: its files cannot be removed from there, and the names Studio creates itself are refused.</summary>
+    public ArchiveDocument? Archive { get; init; }
+
     public IncludedFiles? PackageFiles()
     {
         if (Path.GetFileName(Root) != "assets" || Path.GetDirectoryName(Root) is not { } folder ||

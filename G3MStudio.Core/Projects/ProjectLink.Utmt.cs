@@ -291,9 +291,10 @@ public sealed partial class ProjectLink
         IsBusy = true;
         try
         {
-            await service.Projects.BuildUtmtAsync(Record, _workspace.Path, scriptHash, cancellationToken);
+            await service.Projects.BuildUtmtAsync(Record, _workspace.Path, scriptHash, _workspace.Archive, cancellationToken);
+            if (service.Current != _workspace) throw new OperationCanceledException();
             if (discard && !_workspace.DiscardJournal()) throw new IOException(Localizer.Current["utmtText.pending"]);
-            var next = await service.OpenAsync(_workspace.Path, cancellationToken: CancellationToken.None);
+            var next = await service.ReloadAsync(_workspace);
             next.TakeQueued(_workspace);
             return next;
         }

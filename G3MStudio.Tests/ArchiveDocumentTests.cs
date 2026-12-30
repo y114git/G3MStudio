@@ -82,7 +82,7 @@ public sealed class ArchiveDocumentTests
     });
 
     [Fact]
-    public Task UnsavedEditsOfAnArchiveEntryComeBackUnlessTheArchiveChanged() => HeadlessApp.Run(async () =>
+    public Task AnotherWindowsJournalKeepsTheEntryClosed() => HeadlessApp.Run(async () =>
     {
         using var dir = new TempDir();
         var zip = dir.File("locked.zip");
@@ -104,7 +104,7 @@ public sealed class ArchiveDocumentTests
             // Another window has the journal: the entry does not open there and its file is left alone.
             var identity = service.Current.Identity;
             service.Close();
-            Assert.False(File.Exists(local));
+            Assert.True(File.Exists(local)); // its journal still holds the edit
             using (Journal.Open(service.UserData, identity with { Md5 = "" }).Journal)
             {
                 await window.OpenAsync($"{zip}({word})/data.win");
@@ -119,38 +119,39 @@ public sealed class ArchiveDocumentTests
     });
 
     [Fact]
-    public Task TheJournalOfAnArchiveEntryReplaysOnTheSameArchiveOnly() => HeadlessApp.Run(async () =>
+    public Task UndeliveredEditsComeBackWhateverBecameOfTheArchive() => HeadlessApp.Run(async () =>
     {
         using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
         var zip = dir.File("game.zip");
-        await using (var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, TestContext.Current.CancellationToken))
-            await archive.CreateEntryFromFileAsync(TestData.WriteSample(dir, objects: 1), "data.win", TestContext.Current.CancellationToken);
+        await using (var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, token))
+            await archive.CreateEntryFromFileAsync(TestData.WriteSample(dir, objects: 1), "data.win", token);
         var window = TabsWorkspaceTests.NewWindow(dir);
         try
         {
             var service = window.Workspaces;
             await window.OpenAsync(zip);
-            var local = service.Current!.Path;
+            var (local, recent) = (service.Current!.Path, service.Current.Archive!.Source);
             service.Current.History.Execute(new RenameResourceCommand("objects", "obj_0", "obj_one"));
-
-            // A save that cannot reach the archive keeps the edits, and so does the end of the app.
-            File.Move(zip, zip + ".away");
-            Assert.False((await service.Current.SaveAsync(new SavePipeline(service.UserData), cancellationToken: TestContext.Current.CancellationToken)).Saved);
             service.Close();
-            File.Move(zip + ".away", zip);
+
+            // The archive is gone: the entry still opens from the recent list, and Save As writes it.
+            File.Move(zip, zip + ".away");
+            Assert.True(await window.OpenRememberedAsync(recent, 0, null));
+            Assert.Equal(1, service.Current!.RecoveredEdits);
+            Assert.False((await service.Current.SaveAsync(new SavePipeline(service.UserData), cancellationToken: token)).Saved);
+            Assert.True((await service.Current.SaveCopyAsync(new SavePipeline(service.UserData), dir.File("copy.win"), cancellationToken: token)).Saved);
+            service.Close();
+
+            // Another archive under the same name: the folder opens as it is, and a save asks first.
+            await using (var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, token))
+                await archive.CreateEntryFromFileAsync(TestData.WriteSample(dir, objects: 2), "data.win", token);
             await window.OpenAsync(zip);
             Assert.Equal(local, service.Current!.Path);
-            Assert.Equal(1, service.Current.RecoveredEdits);
-
-            service.Close();
-            await using (var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Update, TestContext.Current.CancellationToken))
-            {
-                archive.GetEntry("data.win")!.Delete();
-                await archive.CreateEntryFromFileAsync(TestData.WriteSample(dir, objects: 2), "data.win", TestContext.Current.CancellationToken);
-            }
-
-            await window.OpenAsync(zip);
-            Assert.Equal(0, service.Current!.RecoveredEdits);
+            Assert.Single(service.Current.Data.GameObjects);
+            Assert.Equal("obj_one", service.Current.Data.GameObjects[0].Name.Content);
+            var refused = await service.Current.SaveUnattendedAsync(new SavePipeline(service.UserData), token);
+            Assert.Equal(SaveFailure.ChangedOnDisk, refused.Failure);
         }
         finally
         {
@@ -270,40 +271,186 @@ public sealed class ArchiveDocumentTests
         }
     });
 
-    [Fact]
-    public async Task ClosingDuringDeliveryKeepsTheBytesWrittenAfterStaging()
+    // A ZIP with a data file and a text file beside it, opened the way the window does it: a kept folder first, else a fresh extraction.
+    private sealed class Packed : IDisposable
     {
-        using var dir = new TempDir();
-        var token = TestContext.Current.CancellationToken;
-        var zip = dir.File("game.zip");
-        var local = Path.Join(Directory.CreateDirectory(dir.File("copy")).FullName, "data.win");
-        var json = Path.ChangeExtension(local, "json");
-        await File.WriteAllTextAsync(local, "original", token);
-        await File.WriteAllTextAsync(json, "aa", token);
-        await ZipFile.CreateFromDirectoryAsync(dir.File("copy"), zip, token);
-        var home = new UserData(dir.File("home"));
-        ArchiveDocument Open() => ArchiveDocument.Keep(home, Path.Join(zip, "data.win"), zip, local, File.GetLastWriteTimeUtc(zip), () => Task.FromResult<string?>(null));
-        using var document = Open();
-        var changed = Path.ChangeExtension(document.Local, "json");
-        var stamp = File.GetLastWriteTimeUtc(changed);
-        await File.WriteAllTextAsync(changed, "bb", token);
-        File.SetLastWriteTimeUtc(changed, stamp);
-        Assert.True(document.Pending());
-        using (var second = Open()) Assert.Equal("bb", await File.ReadAllTextAsync(changed, token));
-        Assert.Null(await document.PushAsync(async _ =>
+        private readonly TempDir _dir = new();
+
+        public Packed()
         {
+            var data = _dir.File("in");
+            Directory.CreateDirectory(data);
+            File.WriteAllText(Path.Join(data, "data.win"), "original");
+            File.WriteAllText(Path.Join(data, "lang.json"), "{}");
+            ZipFile.CreateFromDirectory(data, Zip);
+            UserData = new UserData(_dir.File("home"));
+        }
+
+        public string Zip => _dir.File("game.zip");
+        public UserData UserData { get; }
+        public Func<string, Task<string?>>? WriteBack { get; set; }
+        private ArchiveEntry Entry => new(Path.Join(Zip, "data.win"), Zip, () => Task.FromResult<string?>(null), WriteBack: path => WriteBack?.Invoke(path) ?? Task.FromResult<string?>(null));
+        public string Folder => UserData.Combine("archives", UserData.KeyFor(Path.Join(Zip, "data.win")));
+
+        public ArchiveDocument Open()
+        {
+            if (ArchiveDocument.Keep(UserData, Entry) is { } kept) return kept;
+            var stamp = ArchiveDocument.StampOfFile(Zip);
+            using var files = new G3MLib.Packages.ArchivePaths();
+            return ArchiveDocument.Keep(UserData, Entry, files.Input(Entry.Source), stamp)!;
+        }
+
+        public string Text(string entry)
+        {
+            using var archive = ZipFile.OpenRead(Zip);
+            using var reader = new StreamReader(archive.GetEntry(entry)!.Open());
+            return reader.ReadToEnd();
+        }
+
+        public void Dispose() => _dir.Dispose();
+    }
+
+    [Theory]
+    [InlineData("gone")]
+    [InlineData("changed")]
+    [InlineData("writeBack")]
+    [InlineData("record")]
+    public async Task ADeliveryThatFailsAtAnyStepKeepsTheFolderUntilOneArrives(string step)
+    {
+        using var packed = new Packed();
+        var record = Path.Join(packed.Folder, "archive.json");
+        using (var document = packed.Open())
+        {
+            await File.WriteAllTextAsync(document.Local, "edited", TestContext.Current.CancellationToken);
+            var (before, zip) = (await File.ReadAllTextAsync(record, TestContext.Current.CancellationToken), await File.ReadAllBytesAsync(packed.Zip, TestContext.Current.CancellationToken));
+            switch (step)
+            {
+                case "gone": File.Delete(packed.Zip); break;
+                case "changed": File.SetLastWriteTimeUtc(packed.Zip, DateTime.UtcNow.AddMinutes(-5)); break;
+                case "writeBack": packed.WriteBack = _ => Task.FromResult<string?>("app.pickWriteBackFailed"); break;
+                default:
+                    packed.WriteBack = _ => { File.Delete(record); Directory.CreateDirectory(record); return Task.FromResult<string?>(null); };
+                    break;
+            }
+
+            Assert.NotNull(await document.PushAsync(null));
+            Assert.True(document.Unsent);
+            packed.WriteBack = null;
+            if (step == "gone") await File.WriteAllBytesAsync(packed.Zip, zip, TestContext.Current.CancellationToken);
+            if (step == "record")
+            {
+                Directory.Delete(record);
+                await File.WriteAllTextAsync(record, before, TestContext.Current.CancellationToken);
+            }
+        }
+
+        Assert.True(File.Exists(record));
+        using (var back = packed.Open())
+        {
+            Assert.True(back.Recovered);
+            Assert.Equal("edited", await File.ReadAllTextAsync(back.Local, TestContext.Current.CancellationToken));
+            back.OutsideChange()?.Invoke();
+            Assert.Null(await back.PushAsync(null));
+            Assert.False(back.Unsent);
+        }
+
+        Assert.Equal("edited", packed.Text("data.win"));
+        Assert.False(Directory.Exists(packed.Folder));
+    }
+
+    [Fact]
+    public async Task AfterTheAppEndsAHalfExtractionIsRedoneAndAChangeIsKept()
+    {
+        using var packed = new Packed();
+        var half = packed.Open();
+        await File.WriteAllTextAsync(half.Local, "half", TestContext.Current.CancellationToken);
+        File.Delete(Path.Join(packed.Folder, "archive.json")); // the record is written last
+        half.Abandon();
+        using var document = packed.Open();
+        Assert.False(document.Recovered);
+        Assert.Equal("original", await File.ReadAllTextAsync(document.Local, TestContext.Current.CancellationToken));
+
+        await File.WriteAllTextAsync(document.Local, "edited", TestContext.Current.CancellationToken);
+        document.Abandon();
+        using var back = packed.Open();
+        Assert.True(back.Recovered);
+        Assert.Equal("edited", await File.ReadAllTextAsync(back.Local, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ASecondOpenSharesTheFolderAndAnotherProcessIsRefused()
+    {
+        using var packed = new Packed();
+        using (var first = packed.Open())
+        {
+            await File.WriteAllTextAsync(first.Local, "typed", TestContext.Current.CancellationToken);
+            using var second = packed.Open();
+            Assert.False(second.Recovered);
+            Assert.Equal("typed", await File.ReadAllTextAsync(second.Local, TestContext.Current.CancellationToken));
+            Assert.Null(await second.PushAsync(null));
+            Assert.False(first.Unsent);
+        }
+
+        using var held = new FileStream(packed.Folder + ".lock", FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+        Assert.Throws<DataFileInUseException>(() => packed.Open().Dispose());
+    }
+
+    [Fact]
+    public async Task ADiscardDuringADeliveryDropsTheFolderAfterIt()
+    {
+        using var packed = new Packed();
+        var document = packed.Open();
+        await File.WriteAllTextAsync(document.Local, "dropped", TestContext.Current.CancellationToken);
+        packed.WriteBack = _ =>
+        {
+            document.Discarding = true;
             document.Dispose();
-            Assert.True(File.Exists(changed));
-            await File.WriteAllTextAsync(changed, "cc", token);
-            return null;
-        }));
-        Assert.True(File.Exists(changed));
-        using var recovered = Open();
-        Assert.True(recovered.Recover);
-        Assert.Equal("cc", await File.ReadAllTextAsync(changed, token));
-        await using var saved = await ZipFile.OpenReadAsync(zip, token);
-        using var reader = new StreamReader(await saved.GetEntry("data.json")!.OpenAsync(token));
-        Assert.Equal("bb", await reader.ReadToEndAsync(token));
+            Assert.True(File.Exists(document.Local));
+            return Task.FromResult<string?>("app.pickWriteBackFailed");
+        };
+
+        Assert.NotNull(await document.PushAsync(null));
+        Assert.False(Directory.Exists(packed.Folder));
+    }
+
+    [Fact]
+    public async Task WhatIsWrittenWhileADeliveryRunsStaysUndelivered()
+    {
+        using var packed = new Packed();
+        using (var document = packed.Open())
+        {
+            var text = Path.Join(Path.GetDirectoryName(document.Local), "lang.json");
+            await File.WriteAllTextAsync(text, "first", TestContext.Current.CancellationToken);
+            packed.WriteBack = async _ =>
+            {
+                await File.WriteAllTextAsync(text, "second one", TestContext.Current.CancellationToken);
+                return null;
+            };
+            Assert.Null(await document.PushAsync(null));
+            Assert.True(document.Unsent);
+        }
+
+        Assert.Equal("first", packed.Text("lang.json"));
+        Assert.True(Directory.Exists(packed.Folder));
+    }
+
+    [Fact]
+    public void FilesOfTheArchiveCannotBeRemovedNorOwnNamesAdded()
+    {
+        using var packed = new Packed();
+        using var source = new TempDir();
+        using var document = packed.Open();
+        var files = new IncludedFiles(document.Local) { Archive = document };
+        Assert.Throws<InvalidOperationException>(() => files.Delete("lang.json", null, true));
+        Assert.Throws<InvalidOperationException>(() => files.Rename("lang.json", "other.json", null, true));
+        var own = source.File("data.win.corrupt");
+        var note = source.File("note.txt");
+        var unique = source.File("x.g3mnew");
+        foreach (var file in (string[])[own, note, unique]) File.WriteAllText(file, "x");
+        var (added, _, failed) = files.Add([note, own, unique]);
+        Assert.Equal(["note.txt"], added);
+        Assert.Equal(["data.win.corrupt", "x.g3mnew"], failed);
+        files.Delete("note.txt", null, true); // added here and not in the archive yet
     }
 
     [Fact]
@@ -340,7 +487,7 @@ public sealed class ArchiveDocumentTests
     });
 
     [Fact]
-    public Task AnExportSurvivesCloseAndCancelledRecoveryUntilDiscard() => HeadlessApp.Run(async () =>
+    public Task TheWindowAsksForAnExportOnlyAndKeepsItUntilDiscard() => HeadlessApp.Run(async () =>
     {
         using var dir = new TempDir();
         var token = TestContext.Current.CancellationToken;
@@ -353,16 +500,25 @@ public sealed class ArchiveDocumentTests
             await window.OpenAsync(zip);
             var export = window.Workspaces.Current!.Path + ".offsetmap.txt";
             await File.WriteAllTextAsync(export, "map", token);
-            window.AskClose = _ => Task.FromResult(CloseChoice.Cancel);
-            Assert.False(await window.ConfirmCloseAsync());
+            var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            window.AskClose = _ =>
+            {
+                asked.TrySetResult();
+                return Task.FromResult(CloseChoice.Cancel);
+            };
+            window.Close();
+            await asked.Task.WaitAsync(TimeSpan.FromSeconds(30), token);
+            Assert.True(window.IsVisible);
             window.Workspaces.Close();
             await window.OpenAsync(zip);
-            Assert.Null(window.Workspaces.Current);
+            Assert.True(window.Workspaces.Current!.IsDirty);
             Assert.True(File.Exists(export));
             window.AskClose = _ => Task.FromResult(CloseChoice.Discard);
+            Assert.True(await window.ConfirmCloseAsync());
+            window.Workspaces.Close();
             await window.OpenAsync(zip);
-            Assert.NotNull(window.Workspaces.Current);
             Assert.False(File.Exists(export));
+            Assert.False(window.Workspaces.Current!.IsDirty);
         }
         finally
         {
@@ -372,17 +528,20 @@ public sealed class ArchiveDocumentTests
     });
 
     [Fact]
-    public Task SaveAsFromATarAsksBeforeReplacingAnIncludedFile() => HeadlessApp.Run(async () =>
+    public Task SaveAsFromATarAsksOnceForEveryFileItWouldReplace() => HeadlessApp.Run(async () =>
     {
         using var dir = new TempDir();
         var token = TestContext.Current.CancellationToken;
         var tar = dir.File("game.tar");
         var file = dir.File("lang.json");
+        var group = dir.File("audiogroup1.dat");
         await File.WriteAllTextAsync(file, "original", token);
+        await File.WriteAllTextAsync(group, "another game", token);
         await using (var writer = new System.Formats.Tar.TarWriter(File.Create(tar)))
         {
             await writer.WriteEntryAsync(TestData.WriteSample(dir), "data.win", token);
             await writer.WriteEntryAsync(file, "lang.json", token);
+            await writer.WriteEntryAsync(group, "audiogroup1.dat", token);
         }
         var window = TabsWorkspaceTests.NewWindow(dir);
         try
@@ -392,15 +551,20 @@ public sealed class ArchiveDocumentTests
             var edit = Path.Join(Path.GetDirectoryName(workspace.Path), "lang.json");
             await File.WriteAllTextAsync(edit, "edited", token);
             var pipeline = new SavePipeline(window.Workspaces.UserData);
-            workspace.ConfirmReplaceFile = _ => Task.FromResult(false);
-            Assert.False((await workspace.SaveCopyAsync(pipeline, dir.File("copy.win"), cancellationToken: token)).Saved);
+            IReadOnlyList<string> named = [];
+            var answer = false;
+            workspace.ConfirmReplaceFiles = files =>
+            {
+                named = files;
+                return Task.FromResult(answer);
+            };
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => workspace.SaveCopyAsync(pipeline, dir.File("copy.win"), cancellationToken: token));
+            Assert.Equal([group, file], named.Order(StringComparer.Ordinal));
+            Assert.False(File.Exists(dir.File("copy.win")));
             Assert.Equal("original", await File.ReadAllTextAsync(file, token));
-            workspace.ConfirmReplaceFile = path => Task.FromResult(path == file);
+            answer = true;
             Assert.True((await workspace.SaveCopyAsync(pipeline, dir.File("copy.win"), cancellationToken: token)).Saved);
             Assert.Equal("edited", await File.ReadAllTextAsync(file, token));
-            window.AskClose = _ => Task.FromResult(CloseChoice.Discard);
-            Assert.True(await window.ConfirmCloseAsync());
-            Assert.Equal("original", await File.ReadAllTextAsync(edit, token));
         }
         finally
         {
@@ -450,8 +614,8 @@ public sealed class ArchiveDocumentTests
         var extracted = Path.Join(Directory.CreateDirectory(dir.File("out")).FullName, "game.droid");
         await File.WriteAllTextAsync(apk, "x", TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(extracted, "x", TestContext.Current.CancellationToken);
-        using var document = ArchiveDocument.Keep(new UserData(dir.File("data")), Path.Join(apk, "assets", "game.droid"), apk, extracted,
-            File.GetLastWriteTimeUtc(apk), () => throw new System.Security.Cryptography.CryptographicException());
+        var entry = new ArchiveEntry(Path.Join(apk, "assets", "game.droid"), apk, () => throw new System.Security.Cryptography.CryptographicException());
+        using var document = ArchiveDocument.Keep(new UserData(dir.File("data")), entry, extracted, ArchiveDocument.StampOfFile(apk))!;
 
         Assert.NotNull(await document.PushAsync(null));
     }

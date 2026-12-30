@@ -90,7 +90,7 @@ public sealed class UtmtWindowTests
         {
             window.CloseProject();
             var projects = window.Workspaces.Projects;
-            var second = await projects.CreateUtmtAsync(f.Dir.File("second"), "Second", f.BaseFile, Output(f), true, Token);
+            var second = await projects.CreateUtmtAsync(f.Dir.File("second"), "Second", f.BaseFile, Output(f), true, cancellationToken: Token);
             await window.OpenAsync(Output(f));
             Assert.Equal(second.Id, window.Workspaces.Current!.Project!.Record.Id);
             var opening = window.OpenProjectAsync(f.Main);
@@ -110,7 +110,7 @@ public sealed class UtmtWindowTests
         {
             window.CloseProject();
             var projects = window.Workspaces.Projects;
-            var second = await projects.CreateUtmtAsync(f.Dir.File("second"), "Second", f.BaseFile, Output(f), true, Token);
+            var second = await projects.CreateUtmtAsync(f.Dir.File("second"), "Second", f.BaseFile, Output(f), true, cancellationToken: Token);
             File.Delete(Output(f));
             var main = await File.ReadAllTextAsync(f.Main, Token);
             await File.WriteAllTextAsync(f.Main, main.TrimEnd()[..^1] + ",\"PostImportScripts\":[\"gone.csx\"]}", Token);

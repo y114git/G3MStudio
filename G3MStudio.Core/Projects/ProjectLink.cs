@@ -373,14 +373,14 @@ public sealed partial class ProjectLink
                 File.Copy(old, newPath);
             }
         }, cancellationToken);
-        if (mode == RelocateMode.Move)
+        if (mode == RelocateMode.Move && _workspace.Archive is null)
         {
             if (new FileInfo(newPath).Length != new FileInfo(old).Length) throw new IOException("The copy has another size than the original; the original was kept.");
             File.Delete(old);
         }
 
         await _workspace.RelocateAsync(newPath, _userData);
-        Record = Record with { Synced = _workspace.Identity };
+        Record = Record with { Synced = _workspace.Identity, ArchiveSource = null };
         _registry.Put(Record);
         DataFileChanged = false;
         Changed?.Invoke();

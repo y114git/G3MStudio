@@ -37,7 +37,7 @@ public sealed partial class MainWindow
     /// <summary>Opens a data file Studio remembers (the last session or a recent entry), checking it first. False when the user ended up at Home.</summary>
     public async Task<bool> OpenRememberedAsync(string path, long size, string? md5)
     {
-        if (G3MLib.Packages.ArchivePaths.IsArchivePath(path)) return await OpenRememberedEntryAsync(path, size, md5);
+        if (G3MLib.Packages.ArchivePaths.IsArchivePath(path) || HasKept(path)) return await OpenRememberedEntryAsync(path, size, md5);
 
         var settings = Workspaces.Settings;
         string detail = "";
@@ -129,7 +129,8 @@ public sealed partial class MainWindow
             return true;
         });
 
-        if (ReferenceEquals(before, Workspaces.Current) || Workspaces.Current is null) restore?.Invoke();
+        // The layout stays dropped only when this very entry opened.
+        if (ReferenceEquals(before, Workspaces.Current) || Workspaces.Current?.Archive is not { } now || !PathRules.Same(now.Source, path)) restore?.Invoke();
         switch (answer?.Kind)
         {
             case LostChoiceKind.Retry:
@@ -196,7 +197,7 @@ public sealed partial class MainWindow
         var samePlace = PathRules.Same(lost, identity.Path);
         // The unsaved-changes question comes first, also when the picked file is the open one (a changed file is read anew and the journal of the old content cannot
         // bring the edits back): answering No must leave the layout of the file as it is. The picked file keeps whatever it has of its own.
-        if (Workspaces.Current is { IsDirty: true } && !await ConfirmCloseAsync()) return false;
+        if (Workspaces.Current is { } leaving && (leaving.IsDirty || leaving.Archive is not null) && !await ConfirmCloseAsync()) return false;
         // The layout, sizes and run profile move before the open, which reads them; an open that fails puts them back.
         var restoreData = Workspaces.UserData.SnapshotFileData(identity.Path);
         var profiles = settings.FileRunProfiles;

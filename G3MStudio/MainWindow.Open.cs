@@ -23,7 +23,10 @@ public sealed partial class MainWindow
             AllowMultiple = false,
             FileTypeFilter = [new FilePickerFileType(Loc.Current["common.dataFileType"]) { Patterns = ["*.win", "*.unx", "*.ios", "*.droid", "audiogroup*.dat"] }, new FilePickerFileType(Loc.Current["apk.fileType"]) { Patterns = ["*.apk", "*.xapk", "*.apks", "*.apkm"] }, new FilePickerFileType(Loc.Current["app.archiveFiles"]) { Patterns = [.. ArchivePaths.Extensions.Select(ext => "*" + ext)] }, FilePickerFileTypes.All],
         });
-        if (files is [{ } file, ..] && file.TryGetLocalPath() is { } path) await OpenAsync(path);
+        if (files is not [{ } file, ..] || file.TryGetLocalPath() is not { } path) return;
+        // Picking a plain file again comes back to the copy whose changes it has not got; an archive finds its working folder by itself.
+        if (!ArchivePaths.IsArchive(path) || ApkPackage.IsApk(path)) path = PickedCopies.PendingCopyOf(path) ?? path;
+        await OpenAsync(path);
     }
 
     private string? FrontTabKey() => Docking.ActiveTabId is { } id ? Docking.Tabs.Get(id)?.Key : null;
@@ -101,7 +104,14 @@ public sealed partial class MainWindow
         HangMonitor.Note("open data file");
         var display = ArchivePaths.Mask(path);
         // Opening another file closes the current one: unsaved edits get the same question as on close.
-        if (askAboutUnsaved && Workspaces.Current is { } current && (current.IsDirty || current.Archive is not null) && !PathRules.Same(current.Path, display) && (File.Exists(display) || ArchivePaths.OuterArchive(display, output: true) is { } original && File.Exists(original)) && !await ConfirmCloseAsync()) return;
+        if (askAboutUnsaved && Workspaces.Current is { } current && (current.IsDirty || current.Archive is not null) && !PathRules.Same(current.Path, display) && (File.Exists(display) || ArchivePaths.OuterArchive(display, output: true) is { } original && (File.Exists(original) || HasKept(display))) && !await ConfirmCloseAsync()) return;
+        // What the user dropped goes with its document before the same archive is read again.
+        if (Workspaces.Current is { Archive: { Discarding: true } dropped } leaving && ArchivePaths.OuterArchive(display, output: true) is { } again && PickedCopies.SameFile(dropped.Outer, again))
+        {
+            Workspaces.Close();
+            await leaving.Released;
+        }
+
         var previous = _opening;
         var source = _opening = new CancellationTokenSource(); // takes over first, so a request that comes in meanwhile cancels this one
         if (previous is not null) await previous.CancelAsync();
@@ -113,14 +123,15 @@ public sealed partial class MainWindow
         try
         {
             // A package opens through the folder it is unpacked into; Save builds it again from there.
-            if (ApkPackage.IsApk(path) && File.Exists(path))
+            if (held is null && ApkPackage.IsApk(path) && File.Exists(path))
             {
                 var unpacking = new Progress<double>(f => { _openingFraction = f; ShowProgress(); }); // made here so its reports come back to the UI thread
                 var apk = path;
                 path = await PickedCopies.UnpackAsync(apk, () => ApkPackage.DataFile(ApkPackage.Unpack(apk, unpacking, source.Token)), source.Token) ?? throw new FileNotFoundException(Loc.Current["apk.noData"]);
             }
             else archive = await ExtractArchiveAsync(path, source.Token, held: held);
-            if (archive is not null && confirm is not null && !await confirm(archive.Local)) throw new OperationCanceledException();
+            // A folder that comes back with changes differs from what was remembered on purpose.
+            if (archive is { Unsent: false } && confirm is not null && !await confirm(archive.Local)) throw new OperationCanceledException();
             await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(archive?.Local ?? path, archive, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token), Memory.Relieve);
             if (Workspaces.Current is { } opened)
             {
@@ -133,6 +144,7 @@ public sealed partial class MainWindow
                 ApplyDecompiler(Workspaces.Settings.Current.Decompiler);
                 RememberModBaseOnOpen(opened.Path);
                 await _offer;
+                if (opened.Archive is { Recovered: true } back) Notify(NotificationLevel.Warning, Loc.Current.Format("app.unsentBack", ("name", Path.GetFileName(back.Outer))));
                 foreach (var (key, count) in LoadChecks.Find(opened.Data)) Notify(NotificationLevel.Warning, Loc.Current.Format(key, ("count", count)));
             }
         }

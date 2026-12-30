@@ -37,7 +37,9 @@ internal static class Pick
         if (files.All(f => f.TryGetLocalPath() is not null)) return files;
         var window = _window?.TryGetTarget(out var target) == true ? target : null;
         var settings = window?.Workspaces.Settings.Current;
-        await PickedCopies.CleanAsync([window?.Workspaces.Current?.Path, window?.Workspaces.Current?.Archive?.Outer, settings?.ApkKeyPath, .. settings?.ApkGames.Values.Select(o => o.Path) ?? []]);
+        // Copies that unsent changes or a project still name are kept too.
+        IEnumerable<string?> kept = window is null ? [] : [.. ArchiveDocument.Undelivered(window.Workspaces.UserData), .. window.Workspaces.Projects.Registry.Projects.Select(p => p.ArchiveSource)];
+        await PickedCopies.CleanAsync([window?.Workspaces.Current?.Path, window?.Workspaces.Current?.Archive?.Outer, settings?.ApkKeyPath, .. settings?.ApkGames.Values.Select(o => o.Path) ?? [], .. kept]);
         var local = await Task.WhenAll(files.Select(f => PickedCopies.LocalAsync(storage, f, read)));
         if (local.Any(f => f.TryGetLocalPath() is not null && !files.Contains(f))) Tell(Core.Notifications.NotificationLevel.Info, Loc.Current["app.pickCopied"]);
         return local;

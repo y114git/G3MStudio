@@ -56,7 +56,7 @@ public partial class MainWindow
     private void ShowProject(Workspace workspace)
     {
         workspace.ConfirmOverwriteChanged = () => ConfirmOverwriteAsync(workspace);
-        workspace.ConfirmReplaceFile = file => Confirm(Loc.Current["prompt.save"], Loc.Current.Format("project.utmt.replaceAsk", ("path", file)));
+        workspace.ConfirmReplaceFiles = files => Confirm(Loc.Current["prompt.save"], Loc.Current.Format("save.replaceAsk", ("files", string.Join(Environment.NewLine, files))));
         workspace.DataWriteFailed += e => Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Warning, Loc.Current.Format("project.dataWriteFailed", ("reason", e.Message))));
         workspace.QueuedEditFailed += (_, e) => Notify(NotificationLevel.Error, Loc.Current.Format("project.queueFailed", ("reason", e.Message)));
         BindGit();
@@ -219,6 +219,7 @@ public partial class MainWindow
         }
 
         var old = workspace.Path;
+        var recent = workspace.Archive?.Source ?? old;
         await ProjectDialogs.AskMoveAsync(this, old, async (path, mode) =>
         {
             try
@@ -231,7 +232,7 @@ public partial class MainWindow
             }
 
             Workspaces.MoveRunProfile(old, workspace.Path);
-            Workspaces.Recent.Remove(old);
+            Workspaces.Recent.Remove(recent);
             Workspaces.Recent.Add(workspace.Path, workspace.Name, workspace.Version, DateTimeOffset.Now, workspace.Identity);
             _viewPath = workspace.Path;
             FlushView();
@@ -397,6 +398,7 @@ public partial class MainWindow
         }
 
         var path = workspace.Path;
+        using var held = workspace.Archive?.Hold();
         SaveResult? result = null;
         var nothingChanged = false;
         try
@@ -421,7 +423,7 @@ public partial class MainWindow
                     ShowProgress();
                 }
 
-                result = await link.BringInAsync(plan, choices, Pipeline, token);
+                if (StillCurrent(workspace)) result = await link.BringInAsync(plan, choices, Pipeline, token);
             });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException or GameMakerSerializationException)
@@ -434,6 +436,8 @@ public partial class MainWindow
         if (result is { Saved: false } failed)
         {
             Notify(NotificationLevel.Error, Loc.Current.Format("project.mergeNotSaved", ("reason", failed.Message ?? failed.Failure.ToString())));
+            // The data file is written already: show it, so that a later save does not put the old model over it.
+            if (failed.Failure == SaveFailure.WriteBack && StillCurrent(workspace)) await ReopenAsync(path, held);
             return;
         }
 
@@ -446,10 +450,8 @@ public partial class MainWindow
             return;
         }
 
-        if (result is null) return;
-        Notify(NotificationLevel.Info, Loc.Current.Format("project.merged", ("name", Path.GetFileName(path))));
-        using var held = HoldArchive(path);
-        await ReopenAsync(path, held);
+        if (result is null || !StillCurrent(workspace)) return;
+        if (await ReopenAsync(path, held)) Notify(NotificationLevel.Info, Loc.Current.Format("project.merged", ("name", Path.GetFileName(path))));
     }
 
     /// <summary>Shows the progress overlay with Cancel while <paramref name="run"/> works; a cancel is reported and ends quietly.</summary>

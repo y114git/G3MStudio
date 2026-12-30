@@ -41,6 +41,7 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         var full = Path.GetFullPath(path);
         if (!File.Exists(full)) throw new FileNotFoundException("Data file not found.", full);
 
+        var started = Current;
         var warnings = new List<string>();
         var stamp = FileStamp.Of(full);
         var read = GameMakerIO.ReadAsync(full, progress ?? NoProgress.Instance, cancellationToken, (warning, _) => { lock (warnings) warnings.Add(warning); });
@@ -49,6 +50,11 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         var data = await read;
 
         // Closed first: the same file reopened would find its own journal still held. Any other file must have a free journal before the current one closes.
+        if (Current != started || cancellationToken.IsCancellationRequested)
+        {
+            data.Dispose();
+            throw new OperationCanceledException(cancellationToken);
+        }
         var previous = Current;
         var reopen = previous is not null && PathComparer.Equals(previous.Path, full);
         // A background job of a closed file keeps its journal until the job ends, whichever window closed it.
@@ -66,6 +72,11 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
                 throw;
             }
         }
+        if (Current != previous)
+        {
+            data.Dispose();
+            throw new OperationCanceledException(cancellationToken);
+        }
         Close();
         if (released is not null)
         {
@@ -79,6 +90,11 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
                 }
             }
 
+            if (Current is not null)
+            {
+                data.Dispose();
+                throw new OperationCanceledException(cancellationToken);
+            }
             // A save of the closed file finished during the wait: what was read is the file before it, so read the saved one
             if (FileStamp.Of(full) != stamp)
             {
@@ -86,7 +102,7 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
                 return await OpenAsync(path, archive, progress, cancellationToken);
             }
         }
-        var workspace = new Workspace(full, await identity, data, warnings) { Archive = archive };
+        var workspace = new Workspace(full, await identity, data, warnings) { Archive = archive, Unsent = archive?.Unsent == true };
         workspace.RememberStamp(stamp);
         _ = workspace.ExternalAudio; // made now: an audio group edit replayed from the journal finds it through the model
         try
@@ -109,6 +125,22 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         CurrentChanged?.Invoke(workspace);
         if ((writeFailure ?? workspace.JournalOpenFailure) is { } failure) workspace.ReportDataWriteFailure(failure);
         return workspace;
+    }
+
+    internal async Task<Workspace> ReloadAsync(Workspace workspace)
+    {
+        if (Current != workspace) throw new OperationCanceledException();
+        var archive = workspace.Archive?.Hold();
+        try
+        {
+            var next = await OpenAsync(workspace.Path, archive, null, CancellationToken.None);
+            archive = null;
+            return next;
+        }
+        finally
+        {
+            archive?.Dispose();
+        }
     }
 
     public void Close()

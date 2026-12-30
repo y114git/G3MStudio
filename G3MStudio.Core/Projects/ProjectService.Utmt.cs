@@ -56,7 +56,7 @@ public sealed partial class ProjectService
             var identity = await DataFileIdentity.ComputeAsync(source, cancellationToken);
             var (old, main) = (link.Record, Path.Combine(folder, UtmtProjectImporter.MainFileName));
             // Writing: the folder has none of the changes yet, so the first write compares everything.
-            var record = new ProjectRecord(Guid.NewGuid().ToString("N"), old.Name, folder, identity, old.Synced, old.Settings with { Marked = false }, Writing: true, UtmtMain: UtmtProjectImporter.MainFileName);
+            var record = new ProjectRecord(Guid.NewGuid().ToString("N"), old.Name, folder, identity, old.Synced, old.Settings with { Marked = false }, Writing: true, UtmtMain: UtmtProjectImporter.MainFileName) { ArchiveSource = old.ArchiveSource };
             ValidateUtmt(record, old.Synced.Path);
             using var data = await GameMakerIO.ReadAsync(source, NoProgress.Instance, cancellationToken);
             var outside = await Task.Run(() =>
@@ -92,6 +92,7 @@ public sealed partial class ProjectService
     /// <summary>Works with a UTMT project where it is: builds <paramref name="output"/> from <paramref name="original"/> and the folder. An output that exists is replaced (with a backup) only with <paramref name="overwrite"/>.</summary>
     public async Task<ProjectRecord> KeepUtmtAsync(string project, string original, string output, string? scriptHash = null, bool overwrite = false, CancellationToken cancellationToken = default)
     {
+        using var archive = ArchiveDocument.Find(output);
         var info = UtmtProjectImporter.Inspect(project, allowEmpty: true);
         output = Path.GetFullPath(output);
         var existing = FindUtmt(info.MainFile);
@@ -106,18 +107,18 @@ public sealed partial class ProjectService
                 Registry.Put(reopen);
                 return reopen;
             }
-            return await BuildUtmtAsync(existing, output, scriptHash, cancellationToken);
+            return await BuildUtmtAsync(existing, output, scriptHash, archive, cancellationToken);
         }
 
         if (File.Exists(output) && !overwrite) throw UtmtFolder.Unsafe(output);
         var identity = await DataFileIdentity.ComputeAsync(original, cancellationToken);
-        var record = new ProjectRecord(Guid.NewGuid().ToString("N"), info.Name, info.Folder, identity, identity with { Path = output }, Settings.Current.Project, UtmtMain: Path.GetFileName(info.MainFile));
+        var record = new ProjectRecord(Guid.NewGuid().ToString("N"), info.Name, info.Folder, identity, identity with { Path = output }, Settings.Current.Project, UtmtMain: Path.GetFileName(info.MainFile)) { ArchiveSource = archive?.Source };
         ValidateUtmt(record, output);
         try
         {
             using (var data = await GameMakerIO.ReadAsync(original, NoProgress.Instance, cancellationToken))
                 await Task.Run(() => KeepOriginal(record.Id, original, data), cancellationToken);
-            return await BuildUtmtAsync(record, output, scriptHash, cancellationToken);
+            return await BuildUtmtAsync(record, output, scriptHash, archive, cancellationToken);
         }
         catch
         {
@@ -133,10 +134,16 @@ public sealed partial class ProjectService
     }
 
     // Off the caller's thread as a whole: reading the folder and comparing the built file take seconds in a big project.
-    internal Task<ProjectRecord> BuildUtmtAsync(ProjectRecord record, string output, string? scriptHash, CancellationToken cancellationToken) =>
-        Task.Run(() => BuildUtmtCoreAsync(record, output, scriptHash, cancellationToken), cancellationToken);
+    internal async Task<ProjectRecord> BuildUtmtAsync(ProjectRecord record, string output, string? scriptHash, ArchiveDocument? archive, CancellationToken cancellationToken)
+    {
+        // The working copy is the same after a picked archive is picked again, its path is not: the record follows it.
+        if (record.ArchiveSource is null != archive is null || archive is not null && !PathRules.Same(output, archive.Local)) throw UtmtFolder.Unsafe(output);
+        record = record with { ArchiveSource = archive?.Source };
+        using var held = archive is null ? null : await archive.PrepareAsync();
+        return await Task.Run(() => BuildUtmtCoreAsync(record, output, scriptHash, held, cancellationToken), cancellationToken);
+    }
 
-    private async Task<ProjectRecord> BuildUtmtCoreAsync(ProjectRecord record, string output, string? scriptHash, CancellationToken cancellationToken)
+    private async Task<ProjectRecord> BuildUtmtCoreAsync(ProjectRecord record, string output, string? scriptHash, ArchiveDocument? archive, CancellationToken cancellationToken)
     {
         ValidateUtmt(record, output);
         var scratch = Directory.CreateTempSubdirectory().FullName;
@@ -173,6 +180,7 @@ public sealed partial class ProjectService
                 var result = await new SavePipeline(_userData).SaveAsync(data, output, sidecars: sidecars, cancellationToken: cancellationToken);
                 saved = result.Saved;
                 if (!saved) throw new IOException(result.Message);
+                if (archive is not null) await archive.DeliverAsync();
             }
             finally
             {

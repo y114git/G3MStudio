@@ -38,7 +38,7 @@ public sealed partial class ProjectService
         var name = SafeName(workspace.Name);
         var folder = Path.Combine(root, $"{name}-{id}");
         Directory.CreateDirectory(folder);
-        var record = new ProjectRecord(id, name, folder, workspace.Identity, workspace.Identity, Settings.Current.Project, Delta: delta);
+        var record = new ProjectRecord(id, name, folder, workspace.Identity, workspace.Identity, Settings.Current.Project, Delta: delta) { ArchiveSource = workspace.Archive?.Source };
         Registry.Put(record);
         var link = new ProjectLink(workspace, record, Registry, _userData, false);
         try
@@ -125,9 +125,9 @@ public sealed partial class ProjectService
     /// given, else the newest rotating backup. A file that is in the way is kept as <c>.corrupt</c>. The project record then points at
     /// the new file, so opening it finds the project.
     /// </summary>
-    public async Task<string> RebuildAsync(ProjectRecord record, string? baseFile = null, string? scriptHash = null, CancellationToken cancellationToken = default)
+    public async Task<string> RebuildAsync(ProjectRecord record, string? baseFile = null, string? scriptHash = null, ArchiveDocument? archive = null, CancellationToken cancellationToken = default)
     {
-        if (record.UtmtMain is not null) return (await BuildUtmtAsync(record, record.Synced.Path, scriptHash, cancellationToken)).Synced.Path;
+        if (record.UtmtMain is not null) return (await BuildUtmtAsync(record, record.Synced.Path, scriptHash, archive, cancellationToken)).Synced.Path;
         var target = record.Synced.Path;
         // A delta project is built over the game's own file it keeps.
         var scratch = baseFile is null && record.Delta && DeltaProject.HasOriginal(_userData, record.Id) ? Directory.CreateTempSubdirectory("g3mstudio-original-").FullName : null;

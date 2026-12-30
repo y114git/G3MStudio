@@ -174,6 +174,8 @@ public sealed partial class Workspace
         userData.AdoptFileData(Path, identity.Path, overwrite: true);
         Locks.MoveTo(userData, identity.Path);
         Nicknames.MoveTo(userData, identity.Path);
+        Archive?.Dispose();
+        (Archive, Unsent) = (null, false);
         Path = identity.Path;
         Identity = identity;
         RememberStamp();

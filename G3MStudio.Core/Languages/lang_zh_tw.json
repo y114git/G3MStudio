@@ -26,7 +26,7 @@
     "inUse": "「{name}」正被另一個 G3MStudio 視窗使用。請先在那裡完成。",
     "dropNotLocal": "只能開啟本機上的檔案。請從資料夾拖入資料檔。",
     "desktopOnly": "「{command}」需要桌面版 G3MStudio：手機和平板電腦無法啟動其他程式。",
-    "pickCopied": "此檔案不在本裝置上，因此 G3MStudio 使用副本工作，並將變更寫回原檔案。旁邊的檔案（音訊群組、包含檔案）不會被複製。", "pickNotLocal": "此處只能使用本裝置上的檔案和資料夾。請將其複製到裝置儲存空間後重新選擇。", "pickWriteBackFailed": "無法將變更寫入 {name}。變更保留在 G3MStudio 的副本中：請重新儲存，或使用「另存新檔」寫入其他檔案。", "pickLinkLost": "與 {name} 的連結已中斷，因此變更未寫入。變更保留在 G3MStudio 的副本中：請使用「另存新檔」。", "pickExportFailed": "無法寫入 {name}。請重新匯出。", "pickPending": "{name} 中的部分變更尚未寫入所選檔案。儲存即可寫入。", "pickRestored": "寫入 {name} 時被中斷。檔案已恢復原狀，變更在 G3MStudio 的副本中：請開啟它並重新儲存。", "pickDamaged": "寫入 {name} 時被中斷，檔案可能不完整。G3MStudio 保留了你的變更和該檔案的備份：請開啟它並重新儲存。", "archiveReadOnly": "G3MStudio 無法寫入 {name}，因此你的變更不在其中。請用「另存新檔」寫出資料檔案。",
+    "pickCopied": "此檔案不在本裝置上，因此 G3MStudio 使用副本工作，並將變更寫回原檔案。旁邊的檔案（音訊群組、包含檔案）不會被複製。", "pickNotLocal": "此處只能使用本裝置上的檔案和資料夾。請將其複製到裝置儲存空間後重新選擇。", "pickWriteBackFailed": "無法將變更寫入 {name}。變更保留在 G3MStudio 的副本中：請重新儲存，或使用「另存新檔」寫入其他檔案。", "pickLinkLost": "與 {name} 的連結已中斷，因此變更未寫入。變更保留在 G3MStudio 的副本中：請使用「另存新檔」。", "pickExportFailed": "無法寫入 {name}。請重新匯出。", "pickRestored": "寫入 {name} 時被中斷。檔案已恢復原狀，變更在 G3MStudio 的副本中：請開啟它並重新儲存。", "pickDamaged": "寫入 {name} 時被中斷，檔案可能不完整。G3MStudio 保留了你的變更和該檔案的備份：請開啟它並重新儲存。", "unsentBack": "{name} 的未儲存變更已復原：它們尚未寫入。儲存即可寫入，不儲存就關閉會捨棄它們。", "archiveKeeps": "{file} 來自壓縮檔，而 G3MStudio 無法從壓縮檔中刪除檔案。", "archiveTaken": "{name} 中已有名為 {file} 的檔案，它沒有隨資料檔案一起開啟，因此不會被取代。請重新命名你的檔案。", "archiveName": "G3MStudio 無法在此使用名稱 {file}。請換一個名稱。", "archiveMissing": "工作副本中缺少 {file}。{name} 保留它原有的版本。", "archiveReadOnly": "G3MStudio 無法寫入 {name}，因此你的變更不在其中。請用「另存新檔」寫出資料檔案。",
     "recovered": "已復原 {count} 項未儲存的編輯",
     "recoveryPartial": "部分未儲存的編輯無法復原，已被略過: {reason}。已保留原始日誌的副本。",
     "recoveryPartialNoCopy": "部分未儲存的編輯無法復原，已被略過: {reason}。"
@@ -1208,6 +1208,9 @@
   },
   "save": {
     "diskFull": "磁碟已滿，無法儲存最後的變更。請釋出一些空間後再試一次。",
+    "replaceAsk": "以下檔案已存在，將被取代：\n{files}\n是否繼續？",
+    "changedMeanwhile": "寫入檔案時 {name} 發生了變更，因此未重新載入。",
+    "cloudSingle": "這裡只能收到資料檔案。以下檔案未一起儲存：{files}。請儲存到資料夾中以便一併帶上。",
     "done": "已儲存 {name}",
     "locked": "無法儲存「{name}」：檔案正被 {holder} 使用。你的編輯已保留。",
     "lockedUnknown": "無法儲存「{name}」：檔案正被其他程式使用。你的編輯已保留。",

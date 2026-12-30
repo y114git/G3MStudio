@@ -59,6 +59,25 @@ public sealed partial class MainWindow
 
     private Task<string?> ArchiveKeyAsync(string? game = null) => ApkKeyAsync(Workspaces.Settings.Current.SigningFor(game), CancellationToken.None);
 
+    private async Task<string?> ArchiveEntryKeyAsync(string source)
+    {
+        using var files = new ArchiveInputs();
+        return await ArchiveKeyAsync(ArchivePaths.IsApkPath(source) ? await ArchiveGameAsync(files, source, CancellationToken.None) : null);
+    }
+
+    private static string WithoutPasswords(string path) => Path.GetFullPath(ArchivePaths.Mask(path).Replace("(***)", "", StringComparison.Ordinal));
+
+    // A picked archive is known by the address of the picked file: every pick of it makes another cache copy.
+    private ArchiveEntry EntryOf(string path, string outer)
+    {
+        var (source, archive) = (WithoutPasswords(path), Path.GetFullPath(outer));
+        var document = PickedCopies.DocumentOf(archive);
+        return new ArchiveEntry(source, archive, () => ArchiveEntryKeyAsync(source), document, PickedCopies.WriteBackAsync, document is null ? ArchiveDocument.StampOfFile : PickedCopies.ContentOf);
+    }
+
+    // Changes of this entry that never reached its archive, which may be gone by now.
+    private bool HasKept(string path) => ArchivePaths.OuterArchive(path, output: true) is { } outer && ArchiveDocument.Exists(Workspaces.UserData, EntryOf(path, outer));
+
     // The package name of the apk an entry lies in, so saving signs with the key remembered for that game.
     private async Task<string?> ArchiveGameAsync(ArchiveInputs files, string entry, CancellationToken token)
     {
@@ -82,76 +101,39 @@ public sealed partial class MainWindow
     private async Task<ArchiveDocument?> ExtractArchiveAsync(string path, CancellationToken token, string? open = null, ArchiveDocument? held = null)
     {
         if (held is not null) return held.Hold(); // path is its extracted file already
-        if (ArchivePaths.OuterArchive(path) is not { } outer) return null;
-        var files = new ArchiveInputs(token);
-        try
-        {
-            var stamp = new FileInfo(outer).LastWriteTimeUtc;
-            string? single = null;
-            var local = await files.ReadAsync(this, paths => paths.Input(path, filter: path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ? null : name =>
-            {
-                if (!ArchivePaths.IsDataFileName(name)) return false;
-                single = name;
-                return true;
-            }), token);
-            var clean = ArchivePaths.Mask(path).Replace("(***)", "", StringComparison.Ordinal);
-            var choice = files.Choice ?? single;
-            var source = Path.GetFullPath(choice is { } chosen ? Path.Join(clean, chosen) : clean);
-            // The entry that is open already is refused before its extracted file is touched.
-            if (open is not null && PathRules.Same(Path.GetFullPath(source), open))
-            {
-                Notify(NotificationLevel.Warning, Loc.Current["copyTo.sameFile"]);
-                throw new OperationCanceledException();
-            }
+        if (ArchivePaths.OuterArchive(path, output: true) is not { } outer) return null;
 
-            var game = ArchivePaths.IsApkPath(source) ? await ArchiveGameAsync(files, choice is { } inner ? Path.Join(path, inner) : path, token) : null;
-            var document = await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, source, outer, local, stamp, () => ArchiveKeyAsync(game)), token);
-            if (!document.Recover) return document;
-            try
-            {
-                var action = await AskClose(new ClosePrompt(Path.GetFileName(outer), 1, false, ArchiveRecovery: true));
-                token.ThrowIfCancellationRequested();
-                if (action == CloseChoice.Discard) await Task.Run(() => document.Restore(local), token);
-                else if (action == CloseChoice.Save)
-                {
-                    if (document.OutsideChange() is { } accept)
-                    {
-                        if (await new DiskChangedWindow(Path.GetFileName(outer)).AskAsync(this) != DiskChangedChoice.Overwrite) throw new OperationCanceledException();
-                        accept();
-                    }
-                    if (await document.PushAsync(PickedCopies.WriteBackAsync) is { } error) Notify(NotificationLevel.Error, error);
-                }
-                else if (action != CloseChoice.DoItLater) throw new OperationCanceledException();
-                return document;
-            }
-            catch
-            {
-                document.Dispose();
-                throw;
-            }
+        // The entry that is open already is refused before its extracted file is touched.
+        void RefuseOpen(string source)
+        {
+            if (open is null || !PathRules.Same(source, open)) return;
+            Notify(NotificationLevel.Warning, Loc.Current["copyTo.sameFile"]);
+            throw new OperationCanceledException();
         }
-        finally { files.Dispose(); }
-    }
 
-    private async Task<bool> DiscardArchiveAsync(Workspace workspace)
-    {
-        if (workspace.Archive is not { } archive) return true;
-        using var held = archive.Hold();
-        try
+        ArchiveDocument? Warned(ArchiveDocument? document)
         {
-            if (!await Task.Run(held.Pending)) return true;
-            using var inputs = new ArchiveInputs();
-            var original = await inputs.ReadAsync(this, files => files.Input(held.Source));
-            if (!StillCurrent(workspace)) return false;
-            await Task.Run(() => held.Restore(original));
+            document?.Warn = text => Notify(NotificationLevel.Warning, text);
+            return document;
+        }
+
+        // A working folder that is open or undelivered is used as it lies, whatever became of the archive.
+        var named = EntryOf(path, outer);
+        RefuseOpen(named.Source);
+        if (await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, named), token) is { } kept) return Warned(kept);
+        if (!File.Exists(outer)) return null;
+        using var files = new ArchiveInputs(token);
+        var stamp = (named.StampOf ?? ArchiveDocument.StampOfFile)(named.Outer); // before the read: a change during it counts as a change
+        string? single = null;
+        var local = await files.ReadAsync(this, paths => paths.Input(path, filter: path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ? null : name =>
+        {
+            if (!ArchivePaths.IsDataFileName(name)) return false;
+            single = name;
             return true;
-        }
-        catch (OperationCanceledException) { return false; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            Notify(NotificationLevel.Error, e.Message);
-            return false;
-        }
+        }), token);
+        var entry = (files.Choice ?? single) is { } chosen ? EntryOf(Path.Join(named.Source, chosen), outer) : named;
+        RefuseOpen(entry.Source);
+        return Warned(await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, entry, local, stamp), token));
     }
 
     private async Task<Workspace?> OpenOtherAsync(string path)

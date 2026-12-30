@@ -38,6 +38,60 @@ public sealed class UtmtProjectTests
     }
 
     [Fact]
+    public async Task ReloadingAnArchivedProjectDeliversBeforeRecordingTheSync()
+    {
+        using var session = new Session();
+        var f = session.Fixture;
+        var zip = f.Dir.File("game.zip");
+        await using (var archive = await System.IO.Compression.ZipFile.OpenAsync(zip, System.IO.Compression.ZipArchiveMode.Create, Token))
+            await System.IO.Compression.ZipFileExtensions.CreateEntryFromFileAsync(archive, f.BaseFile, "data.win", Token);
+        using var paths = new G3MLib.Packages.ArchivePaths();
+        var source = Path.Join(zip, "data.win");
+        var refused = false;
+        var entry = new ArchiveEntry(source, zip, () => Task.FromResult<string?>(null), WriteBack: _ => Task.FromResult(refused ? "app.pickWriteBackFailed" : null));
+        using var held = ArchiveDocument.Keep(f.UserData, entry, paths.Input(source), ArchiveDocument.StampOfFile(zip))!;
+        var record = await session.Service.Projects.KeepUtmtAsync(f.Main, f.BaseFile, held.Local, overwrite: true, cancellationToken: Token);
+        Assert.Equal(source, record.ArchiveSource);
+        using var opened = held.Hold();
+        var workspace = await session.Service.OpenAsync(held.Local, opened, null, Token);
+        await File.WriteAllTextAsync(session.Code, "return 77;", Token);
+        var next = await workspace.Project!.ReloadUtmtAsync(session.Service, cancellationToken: Token);
+        Assert.Equal(source, next.Archive?.Source);
+        Assert.Equal(next.Identity.Md5, (await DataFileIdentity.ComputeAsync(paths.Input(source), Token)).Md5);
+        await File.WriteAllTextAsync(session.Code, "return 78;", Token);
+        refused = true;
+        await Assert.ThrowsAsync<IOException>(() => next.Project!.ReloadUtmtAsync(session.Service, cancellationToken: Token));
+        Assert.Equal(next.Identity, session.Service.Projects.Registry.Get(record.Id)!.Synced);
+        Assert.True(held.Pending());
+    }
+
+    [Fact]
+    public async Task AProjectOfAPickedArchiveIsBuiltAgainAfterTheNextPick()
+    {
+        using var session = new Session();
+        var f = session.Fixture;
+        using var paths = new G3MLib.Packages.ArchivePaths();
+        var sources = new List<string>();
+        foreach (var pick in (string[])["first", "second"])
+        {
+            var zip = Path.Join(Directory.CreateDirectory(f.Dir.File(pick)).FullName, "game.zip");
+            await using (var archive = await System.IO.Compression.ZipFile.OpenAsync(zip, System.IO.Compression.ZipArchiveMode.Create, Token))
+                await System.IO.Compression.ZipFileExtensions.CreateEntryFromFileAsync(archive, f.BaseFile, "data.win", Token);
+            sources.Add(Path.Join(zip, "data.win"));
+        }
+
+        ArchiveDocument Pick(string source) => ArchiveDocument.Keep(f.UserData, new ArchiveEntry(source, Path.GetDirectoryName(source)!, () => Task.FromResult<string?>(null), "content://game"),
+            paths.Input(source), ArchiveDocument.StampOfFile(Path.GetDirectoryName(source)!))!;
+
+        ProjectRecord record;
+        using (var held = Pick(sources[0]))
+            record = await session.Service.Projects.KeepUtmtAsync(f.Main, f.BaseFile, held.Local, overwrite: true, cancellationToken: Token);
+        using var again = Pick(sources[1]);
+        await session.Service.Projects.RebuildAsync(record, archive: again, cancellationToken: Token);
+        Assert.Equal(sources[1], session.Service.Projects.Registry.Get(record.Id)!.ArchiveSource);
+    }
+
+    [Fact]
     public async Task CodeKeepsTypedTextAndReplaysOnce()
     {
         using var session = new Session();

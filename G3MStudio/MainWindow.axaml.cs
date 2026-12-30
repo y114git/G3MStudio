@@ -481,10 +481,11 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         var close = await CloseGuard.ConfirmAsync(workspace, async prompt =>
         {
             var choice = await AskClose(prompt);
-            if (choice == CloseChoice.Discard && workspace is not null && !await DiscardArchiveAsync(workspace)) return CloseChoice.Cancel;
             discarded = choice == CloseChoice.Discard;
             return choice;
         }, SaveForCloseAsync, Workspaces.Settings.Current.AskOnClose);
+        // Set by every question, so a discard that did not lead to a close is forgotten by the next one.
+        if (workspace?.Archive is { } archive) archive.Discarding = close && discarded;
         if (close && discarded && workspace is not null) await PickedCopies.DiscardAsync(workspace.Archive?.Outer ?? workspace.Path);
         return close;
     }

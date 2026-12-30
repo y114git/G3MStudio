@@ -119,7 +119,7 @@ public sealed partial class MainWindow
         {
             using var source = new Core.Workspace.HexSource(workspace.Path);
             var target = workspace.Path + ".offsetmap.txt";
-            File.WriteAllText(target, source.OffsetMap());
+            G3MStudio.Core.Workspace.UserData.WriteAllTextAtomic(target, source.OffsetMap());
             Notify(Core.Notifications.NotificationLevel.Info, G3MStudio.Localization.Loc.Current.Format("hex.offsetMapDone", ("file", Path.GetFileName(target))));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

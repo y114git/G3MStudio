@@ -56,14 +56,16 @@ public sealed partial class MainWindow
     private async Task NewUtmtAsync(Workspace workspace, string? root, bool remember)
     {
         var (projects, path, name) = (Workspaces.Projects, workspace.Path, workspace.Name);
-        if (!await ArchiveWritableAsync(workspace)) return;
+        if (!StillCurrent(workspace)) return;
         using var held = HoldArchive(path);
         if (!LetGo(path)) return;
         ProjectRecord? record = null;
         try
         {
             if (remember && root is not null) projects.Registry.RememberRoot(Path.GetFullPath(root));
+            await workspace.Released;
             await ModBaseTask;
+            if (Workspaces.Current is not null) return;
             await WithProgressAsync(name, async (_, token) => record = await projects.CreateUtmtAsync(projects.FreeFolder(name, root), name, path, path, true, token));
         }
         catch (Exception e) when (IsProjectFailure(e))
@@ -71,7 +73,7 @@ public sealed partial class MainWindow
             Notify(NotificationLevel.Error, Loc.Current.Format("project.createFailed", ("reason", e.Message)));
         }
 
-        await ReopenAsync(path, held);
+        if (Workspaces.Current is not null || !await ReopenAsync(path, held)) return;
         if (record is not null) Notify(NotificationLevel.Info, Loc.Current.Format("project.created", ("name", name)));
     }
 
@@ -81,6 +83,7 @@ public sealed partial class MainWindow
         var output = Path.GetFullPath(request.Destination);
         if (File.Exists(output) && !await Confirm(Loc.Current["project.utmt.title"], Loc.Current.Format("project.utmt.replaceAsk", ("path", output)))) return;
         var open = Workspaces.Current?.Path;
+        using var held = HoldArchive(output);
         if (!LetGo(output)) return;
         ProjectRecord? record = null;
         try
@@ -90,7 +93,9 @@ public sealed partial class MainWindow
         }
         finally
         {
-            if (record is not null || open is not null && Workspaces.Current is null) await OpenAsync(output);
+            // The built file opens; after a failure only an output that was open comes back.
+            if (record is not null ? Workspaces.Current is null || Workspaces.Current.Path == open : open is not null && PathRules.Same(open, output) && Workspaces.Current is null)
+                await ReopenAsync(output, held);
         }
     }
 
@@ -98,6 +103,12 @@ public sealed partial class MainWindow
     private async Task OpenKnownUtmtAsync(ProjectRecord record)
     {
         var data = record.Synced.Path;
+        if (record.ArchiveSource is { } source && Workspaces.Current?.Archive?.Source != source)
+        {
+            Workspaces.Projects.Registry.TakeOver(record with { Archived = false });
+            await OpenAsync(source);
+            return;
+        }
         if (!File.Exists(data))
         {
             await RebuildUtmtAsync(record);
@@ -138,19 +149,35 @@ public sealed partial class MainWindow
     private async Task RebuildUtmtAsync(ProjectRecord record)
     {
         var path = record.Synced.Path;
-        var wasOpen = Workspaces.Current is { } open && PathRules.Same(open.Path, path);
+        var before = Workspaces.Current;
+        var wasOpen = before is not null && PathRules.Same(before.Path, path);
         var done = false;
-        using var held = HoldArchive(path);
+        using var open = HoldArchive(path);
+        ArchiveDocument? taken;
+        try
+        {
+            // An open one is only held again, whatever source it is given.
+            taken = open is null && record.ArchiveSource is null ? null : await ExtractArchiveAsync(record.ArchiveSource ?? path, CancellationToken.None, held: open);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            if (e is not OperationCanceledException) Notify(NotificationLevel.Error, Loc.Current.Format("project.rebuildFailed", ("reason", e.Message)));
+            return;
+        }
+
+        using var held = taken;
         try
         {
             var (go, hash) = await AllowScriptsAsync(record.ProjectFile);
-            if (!go || wasOpen && Workspaces.Current is { } target && !await ArchiveWritableAsync(target)) return;
+            if (!go || Workspaces.Current != before) return;
             if (!LetGo(path)) return;
+            if (wasOpen && before is not null) await before.Released;
 
             await ModBaseTask;
+            if (Workspaces.Current != (wasOpen ? null : before)) return;
             await WithProgressAsync(record.Name, async (_, token) =>
             {
-                await Workspaces.Projects.RebuildAsync(record, scriptHash: hash, cancellationToken: token);
+                await Workspaces.Projects.RebuildAsync(record, scriptHash: hash, archive: held, cancellationToken: token);
                 done = true;
             });
         }
@@ -159,7 +186,7 @@ public sealed partial class MainWindow
             Notify(NotificationLevel.Error, Loc.Current.Format("project.rebuildFailed", ("reason", e.Message)));
         }
 
-        if (done || wasOpen && Workspaces.Current is null && File.Exists(path)) await ReopenAsync(path, held);
+        if ((done || wasOpen && File.Exists(path)) && Workspaces.Current == (wasOpen ? null : before)) await ReopenAsync(path, held);
     }
 
     /// <summary>The folder changed outside: loaded at once when the settings say so and nothing can be lost, otherwise a notice offers it.</summary>
@@ -258,8 +285,9 @@ public sealed partial class MainWindow
             return;
         }
 
-        await WithLockedEditorsAsync(name, token => link.ReloadUtmtAsync(Workspaces, scripts, discard, token));
-        if (Workspaces.Current == workspace) return; // cancelled
+        Workspace? next = null;
+        await WithLockedEditorsAsync(name, async token => next = await link.ReloadUtmtAsync(Workspaces, scripts, discard, token));
+        if (next is null || Workspaces.Current != next) return; // cancelled
         ApplyDecompiler(Workspaces.Settings.Current.Decompiler);
         Notify(NotificationLevel.Info, Loc.Current.Format("project.merged", ("name", name)));
     }

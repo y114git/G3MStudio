@@ -15,6 +15,9 @@ public sealed record ProjectSettings(Trigger AutoSave = Trigger.AfterDelay, int 
 /// </summary>
 public sealed record ProjectRecord(string Id, string Name, string Folder, DataFileIdentity Original, DataFileIdentity Synced, ProjectSettings Settings, bool Archived = false, bool Writing = false, bool Delta = false, string? UtmtMain = null)
 {
+    // The archive entry the data file came from, if it came from one.
+    public string? ArchiveSource { get; init; }
+
     [System.Text.Json.Serialization.JsonIgnore]
     public ProjectKind Kind => UtmtMain is not null ? ProjectKind.Utmt : Delta ? ProjectKind.Delta : ProjectKind.Full;
 

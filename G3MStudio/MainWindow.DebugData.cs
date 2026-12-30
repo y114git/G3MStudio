@@ -26,8 +26,17 @@ public sealed partial class MainWindow
             {
                 GameMakerDebugData debug;
                 using (workspace.Lock.Read()) debug = DebugDataGenerator.Generate(workspace.Data, modes[at]);
-                using var stream = File.Create(target);
-                GameMakerDebugIO.Write(stream, debug);
+                // Written beside the target, so a full disk leaves the old file, which may belong to an archive.
+                var temp = $"{target}.{Guid.NewGuid():N}.g3mtmp";
+                try
+                {
+                    using (var stream = File.Create(temp)) GameMakerDebugIO.Write(stream, debug);
+                    File.Move(temp, target, true);
+                }
+                finally
+                {
+                    File.Delete(temp);
+                }
             });
             Notify(NotificationLevel.Info, Loc.Current.Format("debug.done", ("file", Path.GetFileName(target))));
         }

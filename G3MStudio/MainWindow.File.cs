@@ -15,7 +15,13 @@ public sealed partial class MainWindow
         var path = workspace.Archive?.Outer ?? workspace.Path; // the picked file of an archive entry is the archive
         PickedCopies.Trim(path);
         if (!PickedCopies.IsCopy(path)) return;
-        if (PickedCopies.Pending(path)) Notify(NotificationLevel.Warning, Loc.Current.Format("app.pickPending", ("name", Path.GetFileName(path))));
+        // A plain picked file whose write did not arrive stays changed until one does; a working folder of an archive knows that itself.
+        if (workspace.Archive is null && PickedCopies.Pending(path))
+        {
+            workspace.Unsent = true;
+            UpdateTexts();
+            Notify(NotificationLevel.Warning, Loc.Current.Format("app.unsentBack", ("name", Path.GetFileName(path))));
+        }
         PickedCopies.KeepAsync(path).Forget();
     }
 
@@ -71,16 +77,38 @@ public sealed partial class MainWindow
 
         if (!ApplyCodeEditors()) return false;
         if (Workspaces.Settings.Current.CheckBeforeSave && !await CheckBeforeSaveAsync(workspace)) return false;
+        var archive = workspace.Archive;
+        var (version, files) = (workspace.History.Version, archive is null ? null : await Task.Run(archive.State));
+        // A cloud document holds one file: the others of an archive stay in the working folder.
+        var behind = archive is not null && PickedCopies.IsCopy(target) ? await Task.Run(archive.Companions) : [];
         var saved = await SaveOrSyncAsync(workspace, async () => await workspace.SaveCopyAsync(Pipeline, target), Path.GetFileName(target));
-        if (!saved || !move) return saved;
+        if (saved && behind.Count > 0) Notify(NotificationLevel.Warning, Loc.Current.Format("save.cloudSingle", ("files", string.Join(", ", behind))));
+        // Onto the open file itself this was a normal save: nothing moves.
+        if (!saved || !move || PathRules.Same(workspace.Path, Path.GetFullPath(target))) return saved;
+
+        // An edit that waited for the copy to end, or another document: the copy is not what is open.
+        var now = archive is null ? null : await Task.Run(archive.State); // awaited first: the other two are read with nothing in between
+        if (!ReferenceEquals(Workspaces.Current, workspace) || workspace.History.Version != version || now != files)
+        {
+            Notify(NotificationLevel.Warning, Loc.Current.Format("save.changedMeanwhile", ("name", workspace.Name)));
+            return false;
+        }
+
         var old = workspace.Path;
+        // The saved copy holds everything, so the working folder of the archive goes with the old workspace.
+        if (archive is not null && behind.Count == 0) archive.Discarding = true;
         // The saved copy holds the edits, so the old workspace has nothing left to ask about.
         await OpenAsync(target, askAboutUnsaved: false);
         // Only when the new file is open do the edits of the old one stop waiting for recovery: they live in the new file now.
-        if (Workspaces.Current is not { } current || !PathRules.Same(current.Path, Path.GetFullPath(target))) return false;
+        if (Workspaces.Current is not { } current || !PathRules.Same(current.Path, Path.GetFullPath(target)))
+        {
+            archive?.Discarding = false;
+            return false;
+        }
+
         // The same file again shares the journal of the workspace that just opened it.
         var oldJournal = Journal.FileFor(Workspaces.UserData, old);
-        if (oldJournal != Journal.FileFor(Workspaces.UserData, current.Path)) FileCleanup.TryDeleteFile(oldJournal); // another instance may hold it: the save itself succeeded
+        if (archive is null && oldJournal != Journal.FileFor(Workspaces.UserData, current.Path)) FileCleanup.TryDeleteFile(oldJournal); // another instance may hold it: the save itself succeeded
         return true;
     }
 }

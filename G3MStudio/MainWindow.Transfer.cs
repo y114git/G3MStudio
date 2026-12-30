@@ -406,20 +406,31 @@ public sealed partial class MainWindow
     public async Task RevertAsync()
     {
         if (Workspaces.Current is not { } workspace) return;
-        if (!workspace.History.IsDirty && (workspace.Archive is not { } archive || !await Task.Run(archive.Pending)))
+        var archive = workspace.Archive;
+        if (!workspace.IsDirty && (archive is null || !await Task.Run(archive.Pending)))
         {
             Notify(NotificationLevel.Info, Loc.Current["transfer.nothingToRevert"]);
             return;
         }
 
         if (!await Confirm(Prompts.RevertToSaved, Loc.Current["transfer.revertTitle"], Loc.Current.Format("transfer.confirmRevert", ("name", Path.GetFileName(workspace.Path)), ("count", workspace.History.UnsavedCount)))) return;
-        var path = workspace.Path;
-        if (!StillCurrent(workspace) || !await DiscardArchiveAsync(workspace) || !StillCurrent(workspace)) return;
-        if (!workspace.DiscardJournal()) return; // the file stays open with its edits; the workspace reports why
+        // An archive entry goes back to what its archive holds: read it first, so an archive or entry that is gone costs nothing.
+        var (saved, entry) = (archive?.Outer ?? workspace.Path, archive?.Source ?? workspace.Path);
+        if (archive is not null)
+        {
+            using var inputs = new ArchiveInputs();
+            if (await ArchiveInputAsync(inputs, entry) is not { } read) return;
+            if (!File.Exists(read))
+            {
+                Notify(NotificationLevel.Error, Loc.Current.Format("app.archiveReadOnly", ("name", Path.GetFileName(saved))));
+                return;
+            }
+        }
 
-        // An archive entry goes back to what its archive holds.
-        var (saved, entry) = (workspace.Archive?.Outer ?? path, workspace.Archive?.Source ?? path);
+        if (!StillCurrent(workspace) || !workspace.DiscardJournal()) return; // the file stays open with its edits; the workspace reports why
+        archive?.Discarding = true;
         Workspaces.Close();
+        await workspace.Released;
         await PickedCopies.DiscardAsync(saved);
         if (Workspaces.Current is null) await OpenAsync(entry);
     }

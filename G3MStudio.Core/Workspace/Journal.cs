@@ -102,6 +102,23 @@ public sealed class Journal : IDisposable
         }
     }
 
+    /// <summary>Whether the journal of a data file has edits that were not saved.</summary>
+    internal static bool HasRecords(UserData userData, string dataFile)
+    {
+        var file = FileFor(userData, dataFile);
+        if (!File.Exists(file)) return false;
+        using var reader = new StreamReader(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        reader.ReadLine(); // the header
+        return reader.ReadLine() is not null;
+    }
+
+    /// <summary>Removes everything kept about the unsaved edits of a data file.</summary>
+    internal static void Delete(UserData userData, string dataFile)
+    {
+        var folder = Path.GetDirectoryName(FileFor(userData, dataFile));
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+    }
+
     /// <summary>Writes <paramref name="records"/> aside as <c>.kept</c>, with the side files they name kept by later resets. False when it could not be written.</summary>
     public bool KeepCopy(IEnumerable<JournalRecord> records)
     {

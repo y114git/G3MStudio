@@ -32,7 +32,9 @@ public sealed partial class Workspace
     /// without it such a save is refused.
     /// </summary>
     public Func<Task<bool>>? ConfirmOverwriteChanged { get; set; }
-    public Func<string, Task<bool>>? ConfirmReplaceFile { get; set; }
+
+    /// <summary>Asked once before a copy of an archive's data file replaces files beside its target; without an answer it replaces none.</summary>
+    public Func<IReadOnlyList<string>, Task<bool>>? ConfirmReplaceFiles { get; set; }
 
     /// <summary>Another program replaced the file since it was opened or last saved.</summary>
     internal bool ChangedOnDisk => _stamp is { } known && FileStamp.Of(Path) is { } now && now != known;
@@ -46,7 +48,7 @@ public sealed partial class Workspace
         if (interactive && ConfirmOverwriteChanged is { } ask && await ask())
         {
             accept?.Invoke();
-            archived?.Invoke();
+            Archive?.OutsideChange()?.Invoke(); // asked again: a picked archive counts as what was just accepted
             return null;
         }
 
@@ -178,8 +180,7 @@ public sealed partial class Workspace
                 }
 
                 result = await pipeline.SaveAsync(Data, Path, progress, sidecars, cancellationToken: linked.Token);
-                if (result.Saved && Archive is not null) result = await Archive.WriteAsync(pipeline, result);
-                saved = result.Saved;
+                saved = result.Saved || result.Failure == SaveFailure.WriteBack; // the file is replaced; only its picked file has not got it
             }
             finally
             {
@@ -187,8 +188,7 @@ public sealed partial class Workspace
             }
 
             if (result.BackupFailure is { } backupFailure) ReportDataWriteFailure(backupFailure);
-            if (result.Failure == SaveFailure.WriteBack) RememberStamp(); // The cache copy changed, but the original still needs the edits.
-            if (!result.Saved) return result;
+            if (!saved) return result;
             if (sidecars.Count > 0) ExternalAudioWritten?.Invoke(written);
 
             // No cancellation from here: the file is already replaced, so the journal must follow.
@@ -196,7 +196,6 @@ public sealed partial class Workspace
             var (identity, identityError) = await ReadIdentityAsync(pipeline);
             // The file is new all the same: its size follows and the hash is unknown (empty) until it is read again, so the journal never pairs it with the old file.
             Identity = identity ?? Identity with { Size = FileStamp.Of(Path)?.Length ?? Identity.Size, Md5 = "" };
-            History.MarkSaved();
             JournalSuspended = false;
             // The file is saved whatever happens to the files in the data folder: a failure there is a warning, not a failed save.
             try
@@ -209,7 +208,24 @@ public sealed partial class Workspace
                 ReportDataWriteFailure(e);
             }
 
-            return identityError is null ? result : result with { Warning = identityError.Message };
+            if (identityError is not null) result = result with { Warning = identityError.Message };
+            // The journal already follows the new file; only then the archive, so a crash on the way loses no edit.
+            var delivered = result.Saved && Archive is null;
+            try
+            {
+                if (result.Saved && Archive is { } kept)
+                {
+                    result = await kept.WriteAsync(pipeline, result);
+                    delivered = result.Saved;
+                }
+            }
+            finally
+            {
+                Unsent = !delivered; // before the mark, so whoever it wakes sees a document that is still changed
+                History.MarkSaved();
+            }
+
+            return result;
         }
         finally
         {
@@ -255,13 +271,10 @@ public sealed partial class Workspace
             if (!runCopy && Archive is { } archive)
             {
                 var files = await Task.Run(() => archive.CopyChanges(target), linked.Token);
-                foreach (var side in files)
-                {
-                    if (File.Exists(side.Target) && (ConfirmReplaceFile is null || !await ConfirmReplaceFile(side.Target)))
-                        return new SaveResult(false, SaveFailure.ChangedOnDisk);
-                    Directory.CreateDirectory(System.IO.Path.GetDirectoryName(side.Target) ?? throw new InvalidDataException());
-                }
                 sidecars = [.. sidecars, .. files.Where(file => !sidecars.Any(side => PathRules.Same(side.Target, file.Target)))];
+                string[] replaced = [.. sidecars.Select(side => side.Target).Where(File.Exists)];
+                if (replaced.Length > 0 && (ConfirmReplaceFiles is null || !await ConfirmReplaceFiles(replaced))) throw new OperationCanceledException();
+                foreach (var side in sidecars) Directory.CreateDirectory(System.IO.Path.GetDirectoryName(side.Target) ?? ".");
             }
 
             return await pipeline.SaveAsync(Data, target, progress, sidecars, async () =>

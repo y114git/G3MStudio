@@ -41,7 +41,16 @@ public sealed partial class MainWindow
         var folder = Path.GetDirectoryName(Path.GetFullPath(file)) ?? ".";
         var name = Path.GetFileNameWithoutExtension(file);
         string? data = null;
-        if (projects.Registry.Projects.FirstOrDefault(p => PathRules.Same(p.Folder, folder)) is { } known && File.Exists(known.Synced.Path)) data = known.Synced.Path;
+        if (projects.Registry.Projects.FirstOrDefault(p => PathRules.Same(p.Folder, folder)) is { } known)
+        {
+            if (known.ArchiveSource is { } source)
+            {
+                projects.Registry.TakeOver(known with { Archived = false });
+                await OpenAsync(source);
+                return;
+            }
+            if (File.Exists(known.Synced.Path)) data = known.Synced.Path;
+        }
         // A known data file was saved by Studio and differs from the project's base on purpose; only a file the user picks must be the one the project was made from.
         var picked = data is null;
         data ??= await PickPatchFile(Loc.Current["project.open.pickData"], false, ".win");

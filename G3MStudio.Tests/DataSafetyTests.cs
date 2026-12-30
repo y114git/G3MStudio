@@ -314,6 +314,8 @@ public sealed class DataSafetyTests
         var failed = await workspace.SaveUnattendedAsync(pipeline, TestContext.Current.CancellationToken);
         Assert.Equal(SaveFailure.WriteBack, failed.Failure);
         Assert.True(workspace.IsDirty);
+        // The next start compares the file with this: a save that only missed its picked file must not look like another file there.
+        Assert.Equal(LostReason.None, await LostFile.CheckAsync(path, workspace.Identity.Size, workspace.Identity.Md5, TestContext.Current.CancellationToken));
         Assert.True((await workspace.SaveAsync(pipeline, cancellationToken: TestContext.Current.CancellationToken)).Saved);
         Assert.False(workspace.IsDirty);
         Assert.Equal(2, attempts);

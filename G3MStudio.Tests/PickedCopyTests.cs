@@ -28,14 +28,14 @@ public sealed class PickedCopyTests : IDisposable
     private sealed class ProcessEnd : Exception;
 
     // A document of another app. CutAfter stops a write after that many bytes, with Failure; Truncates tells whether opening to write cuts the old content.
-    private sealed class Document(byte[] content, string address = "content://docs/1")
+    private sealed class Document(byte[] content, string address = "content://docs/1", string name = "data.win")
     {
         public byte[] Content = [.. content];
         public int? CutAfter;
         public Exception Failure = new IOException("full");
         public bool Truncates = true;
 
-        public PickedCopies.Picked Picked => new(address, "data.win", () => Task.FromResult<Stream>(new MemoryStream(Content, false)), OpenWrite,
+        public PickedCopies.Picked Picked => new(address, name, () => Task.FromResult<Stream>(new MemoryStream(Content, false)), OpenWrite,
             () => Task.FromResult<string?>("bookmark"), () => Task.CompletedTask);
 
         private Task<Stream> OpenWrite()
@@ -85,6 +85,49 @@ public sealed class PickedCopyTests : IDisposable
         }
 
         return copy;
+    }
+
+    [Fact]
+    public async Task PickingAgainComesBackToTheCopyWithUnsentChanges()
+    {
+        var document = new Document(Old);
+        var first = await PickAsync(document, New);
+        var second = await PickAsync(document);
+
+        Assert.Equal(first, PickedCopies.PendingCopyOf(second));
+        await File.WriteAllTextAsync(Path.GetDirectoryName(second) + ".json", "{", TestContext.Current.CancellationToken);
+        Assert.Equal("app.pickLinkLost", await PickedCopies.WriteBackAsync(second)); // a record that cannot be read never counts as written
+    }
+
+    [Fact]
+    public async Task APickedArchiveKeepsUnsentChangesForTheNextPickOfIt()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var folder = Directory.CreateDirectory(_dir.File("in")).FullName;
+        await File.WriteAllTextAsync(Path.Join(folder, "data.win"), "original", token);
+        await System.IO.Compression.ZipFile.CreateFromDirectoryAsync(folder, _dir.File("game.zip"), token);
+        var document = new Document(await File.ReadAllBytesAsync(_dir.File("game.zip"), token), name: "game.zip");
+        var userData = new UserData(_dir.File("home"));
+        static ArchiveEntry Entry(string copy) => new(Path.Join(copy, "data.win"), copy, () => Task.FromResult<string?>(null), PickedCopies.DocumentOf(copy), PickedCopies.WriteBackAsync, PickedCopies.ContentOf);
+
+        var first = await PickedCopies.CopyAsync(document.Picked, read: true);
+        using (var files = new G3MLib.Packages.ArchivePaths())
+        using (var opened = ArchiveDocument.Keep(userData, Entry(first), files.Input(Entry(first).Source), PickedCopies.ContentOf(first))!)
+        {
+            await File.WriteAllTextAsync(opened.Local, "edited", token);
+            document.CutAfter = 10;
+            Assert.NotNull(await opened.PushAsync(null));
+        }
+
+        var second = await PickedCopies.CopyAsync(document.Picked, read: true);
+        using var back = ArchiveDocument.Keep(userData, Entry(second));
+        Assert.True(back!.Recovered);
+        Assert.Equal("edited", await File.ReadAllTextAsync(back.Local, token));
+        Assert.Equal([Path.Join(second, "data.win")], ArchiveDocument.Undelivered(userData));
+        Assert.Null(await back.PushAsync(null));
+        using var sent = new System.IO.Compression.ZipArchive(new MemoryStream(document.Content));
+        using var reader = new StreamReader(await sent.GetEntry("data.win")!.OpenAsync(token));
+        Assert.Equal("edited", await reader.ReadToEndAsync(token));
     }
 
     [Fact]

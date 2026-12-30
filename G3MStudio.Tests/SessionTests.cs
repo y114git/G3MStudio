@@ -420,6 +420,45 @@ public sealed class SessionTests
 
 
     [Fact]
+    public async Task AFailedRereadDoesNotReportASuccessfulPatch()
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var zip = dir.File("game.zip");
+        await using (var archive = await System.IO.Compression.ZipFile.OpenAsync(zip, System.IO.Compression.ZipArchiveMode.Create, token))
+            await System.IO.Compression.ZipFileExtensions.CreateEntryFromFileAsync(archive, TestData.WriteSample(dir), "data.win", token);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = Start(dir);
+            try
+            {
+                window.Workspaces.Settings.Update(s => s with { AllowUnsafeSilently = true });
+                await window.OpenAsync(zip);
+                var current = window.Workspaces.Current!;
+                var path = current.Path;
+                using var source = new HexSource(path);
+                Assert.True(source.Patch(0, "FAIL"u8.ToArray()));
+                using var busy = current.Hold();
+                var patch = window.ApplyHexPatchAsync(path, source);
+                var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                window.Workspaces.CurrentChanged += value => { if (value is null) closed.TrySetResult(); };
+                if (!current.IsClosed) await closed.Task.WaitAsync(TimeSpan.FromSeconds(15), token);
+                Assert.False(patch.IsCompleted);
+                busy?.Dispose();
+                Assert.False(await patch);
+                using var files = new G3MLib.Packages.ArchivePaths();
+                var written = await File.ReadAllBytesAsync(files.Input(zip), token);
+                Assert.True(written.AsSpan().StartsWith("FAIL"u8));
+            }
+            finally
+            {
+                window.Workspaces.Close();
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public async Task APatchPastTheSaveReachesTheArchiveAndKeepsTheEntryLinked()
     {
         using var dir = new TempDir();

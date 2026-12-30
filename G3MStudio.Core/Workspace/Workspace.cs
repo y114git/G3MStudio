@@ -27,7 +27,7 @@ internal sealed class NoProgress : IProgress<GameMakerProgress>
 /// <summary>One open data file: the G3MLib model is the live representation.</summary>
 public sealed partial class Workspace(string path, DataFileIdentity identity, GameMakerData data, IReadOnlyList<string> warnings) : IDisposable
 {
-    public ArchiveDocument? Archive { get; internal init; }
+    public ArchiveDocument? Archive { get; internal set; }
 
     public string Path { get; private set; } = path;
 
@@ -64,7 +64,10 @@ public sealed partial class Workspace(string path, DataFileIdentity identity, Ga
     /// <summary>The project of this data file when Project mode is on, else null.</summary>
     public ProjectLink? Project { get; internal set; }
 
-    public bool IsDirty => History.IsDirty;
+    public bool IsDirty => History.IsDirty || Unsent;
+
+    /// <summary>The file holds changes that did not reach where it came from: its archive or its picked file.</summary>
+    public bool Unsent { get; set; }
 
     private ExternalAudio? _externalAudio;
 
@@ -96,7 +99,7 @@ public sealed partial class Workspace(string path, DataFileIdentity identity, Ga
     private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Completes once the model and the journal are released, which a running job can delay past <see cref="Dispose"/>.</summary>
-    internal Task Released => _released.Task;
+    public Task Released => _released.Task;
 
     // A read that did not register as a job may still hold the lock or wait for it: the release follows it, and only a short one is waited for here.
     private void Release()

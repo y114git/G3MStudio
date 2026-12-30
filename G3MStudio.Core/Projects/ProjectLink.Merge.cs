@@ -287,6 +287,7 @@ public sealed partial class ProjectLink
 
     private async Task<SaveResult> ReplaceDataFileAsync(List<string> theirs, List<string> deleted, Dictionary<string, (string Type, string Name)> info, SavePipeline pipeline, CancellationToken cancellationToken, List<(string Type, string Name, string Path)>? refresh = null)
     {
+        using var archive = _workspace.Archive is { } source ? await source.PrepareAsync() : null;
         Directory.CreateDirectory(MergeDir);
         var built = Path.Combine(MergeDir, "built.win");
         await Exclusive(() =>
@@ -303,7 +304,9 @@ public sealed partial class ProjectLink
         try
         {
             using var merged = await GameMakerIO.ReadAsync(built, NoProgress.Instance, cancellationToken);
+            if (_workspace.IsClosed) throw new OperationCanceledException();
             var result = await pipeline.SaveAsync(merged, _workspace.Path, null, cancellationToken: cancellationToken);
+            if (result.Saved && archive is not null) result = await archive.WriteAsync(pipeline, result);
             if (!result.Saved) return result;
             await Task.Run(() => ProcessMemory.Reclaim(blocking: true), CancellationToken.None);
             _workspace.RememberStamp(); // the merge wrote the file itself, so it is not a change by another program

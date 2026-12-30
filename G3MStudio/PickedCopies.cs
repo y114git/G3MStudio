@@ -54,6 +54,17 @@ internal static partial class PickedCopies
     /// <summary>Whether something written into the folder of this copy has not reached the picked file.</summary>
     public static bool Pending(string path) => Read(path) is { } info && Changed(info);
 
+    /// <summary>The address of the picked file a copy stands for; null for other paths.</summary>
+    internal static string? DocumentOf(string path) => Read(path)?.Document;
+
+    /// <summary>The hash of the picked file of a copy as last read or written: it changes when another app changes that file. Empty when it cannot be told.</summary>
+    internal static string ContentOf(string path) => Read(path)?.Original ?? "";
+
+    /// <summary>An earlier copy of the same picked file whose changes have not reached it, so that picking the file again comes back to them.</summary>
+    internal static string? PendingCopyOf(string path) => Read(path) is { } info
+        ? All().FirstOrDefault(other => other.Document == info.Document && other.Copy != info.Copy && File.Exists(other.Copy) && Changed(other))?.Copy
+        : null;
+
     /// <summary>Whether two paths name one file: one path, or two copies of one picked file.</summary>
     internal static bool SameFile(string a, string b) => PathRules.Same(Path.GetFullPath(a), Path.GetFullPath(b)) || Read(a)?.Document is { } document && Read(b)?.Document == document;
 
@@ -94,7 +105,8 @@ internal static partial class PickedCopies
     }
 
     /// <summary>
-    /// Writes the copy into the picked file and reads it back. Null when it arrived, or when <paramref name="path"/> is no copy of a picked file;
+    /// Writes the copy into the picked file and reads it back. Null when it arrived, or when <paramref name="path"/> is no copy of a picked file (a copy
+    /// whose record cannot be read is one, and fails);
     /// otherwise the key of the message that says why not. The old content is kept until the new one is confirmed.
     /// </summary>
     internal static async Task<string?> WriteBackAsync(string path)
@@ -102,7 +114,7 @@ internal static partial class PickedCopies
         await Gate.WaitAsync();
         try
         {
-            if (Read(path) is not { } info) return null;
+            if (Read(path) is not { } info) return Path.GetDirectoryName(Path.GetFullPath(path)) is { } folder && Path.GetDirectoryName(folder) == Root && Load(folder + ".json") is null ? "app.pickLinkLost" : null;
             if (await HandleAsync(info) is not { } original) return "app.pickLinkLost";
             var content = await HashAsync(path);
             info = await BookmarkAsync(info, original);

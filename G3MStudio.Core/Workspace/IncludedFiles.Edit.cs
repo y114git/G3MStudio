@@ -1,4 +1,5 @@
 using G3MLib.DataFile;
+using G3MStudio.Core.Localization;
 
 namespace G3MStudio.Core.Workspace;
 
@@ -14,6 +15,7 @@ public sealed partial class IncludedFiles
             try
             {
                 var target = Resolve(relative);
+                CheckName(target);
                 if (File.Exists(target) || Directory.Exists(target))
                 {
                     skipped.Add(relative);
@@ -31,6 +33,16 @@ public sealed partial class IncludedFiles
         }
 
         return (added, skipped, failed);
+    }
+
+    private void CheckName(string target)
+    {
+        if (Archive?.Reserved(target) == true) throw new InvalidOperationException(Localizer.Current.Format("app.archiveName", ("file", Path.GetFileName(target))));
+    }
+
+    private void CheckRemovable(string source)
+    {
+        if (Archive?.Holds(source) == true) throw new InvalidOperationException(Localizer.Current.Format("app.archiveKeeps", ("file", Path.GetFileName(source))));
     }
 
     private static string ParentOf(string file) => Path.GetDirectoryName(file) ?? throw new InvalidOperationException($"'{file}' has no folder.");
@@ -72,6 +84,8 @@ public sealed partial class IncludedFiles
         var source = Resolve(relative);
         var target = Path.Combine(ParentOf(source), newName);
         Resolve(Relative(target));
+        CheckName(target);
+        CheckRemovable(source);
         // A case-only rename ("Mus.ogg" to "mus.ogg") finds the file itself on a case-insensitive disk.
         if ((File.Exists(target) || Directory.Exists(target)) && !string.Equals(source, target, NameCase)) throw new InvalidOperationException($"'{newName}' already exists.");
         if (!force) CheckUse(relative, data, true);
@@ -84,6 +98,7 @@ public sealed partial class IncludedFiles
     {
         var source = Resolve(relative);
         if (!File.Exists(source)) throw new FileNotFoundException($"'{relative}' does not exist.");
+        CheckRemovable(source);
         if (!force) CheckUse(relative, data, false);
         if (home is null)
         {

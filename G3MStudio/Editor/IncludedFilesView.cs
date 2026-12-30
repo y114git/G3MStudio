@@ -26,7 +26,7 @@ public sealed class IncludedFilesView : Grid
     private IncludedScan _scan = new([], false);
 
     public IncludedFilesView(Workspace workspace, UserData home, Func<RiskyRefusalException, string, Task<bool>> askRisky, Action<NotificationLevel, string> notify, Action<string>? editImage = null, Func<string, bool>? edit = null)
-        : this(workspace, new IncludedFiles(workspace.Path, home), askRisky, notify, editImage, edit)
+        : this(workspace, new IncludedFiles(workspace.Path, home) { Archive = workspace.Archive }, askRisky, notify, editImage, edit)
     {
     }
 
