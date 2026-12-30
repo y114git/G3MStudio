@@ -36,6 +36,6 @@ public static class Start
         if (Device.HasFileAccess() || !owner.Workspaces.Settings.Current.AskFileAccess) return;
         var (allow, never) = await ProjectDialogs.AskConfirmRememberAsync(owner, Loc.Current["mobile.storageTitle"], Loc.Current["mobile.storageMessage"], okKey: "mobile.storageAllow", cancelKey: "mobile.storageLater");
         if (allow) Device.RequestFileAccess();
-        else if (never) owner.Workspaces.Settings.Update(s => s with { AskFileAccess = false });
+        if (never) owner.Workspaces.Settings.Update(s => s with { AskFileAccess = false });
     }
 }
