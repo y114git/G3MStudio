@@ -125,7 +125,7 @@ public sealed partial class MainWindow
                 catch (Exception e) { Notify(NotificationLevel.Warning, $"{Loc.Current["apk.installFailed"]} {e.Message}"); } // out of memory too: the build did not fail
             }
 #endif
-            var message = settings.Suffix.Length > 0 ? "apk.builtAlongside" : settings.Path.Length > 0 ? "apk.builtOwnKey" : "apk.built";
+            var message = settings.Suffix.Length > 0 || settings.Edits.Package.Length > 0 ? "apk.builtAlongside" : settings.Path.Length > 0 ? "apk.builtOwnKey" : "apk.built";
             Notify(NotificationLevel.Info, Loc.Current.Format(message, ("name", name)));
             return true;
         }
