@@ -3348,7 +3348,7 @@
     "tempWarning": "The game runs from a temporary copy of your data file. Changes the game makes are not kept, and your data file is not changed.",
     "linkFailed": "Could not link {path} for the run.",
     "linkHint": "The folder next to the game folder has {names}, but the game folder does not. If the game has no music or text, add it in Settings > Run > Files and folders to link (for example ../mus).",
-    "roomWarning": "Starting at room {room}: the game opens there directly, so anything an earlier room sets up (globals, saved state, persistent objects) is missing and the game may fail or look wrong. A room that is not in the room order cannot be started this way.",
+    "roomWarning": "Starting at room {room}: the game opens there directly, so anything an earlier room sets up (globals, saved state, persistent objects) is missing and the game may fail or look wrong.",
     "stopped": "Game stopped.",
     "noRuntime": "No GameMaker runtime found. Add its folder in Settings.",
     "pickRuntime": "Run the game once with this runtime:",

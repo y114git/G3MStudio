@@ -1,4 +1,6 @@
 using Avalonia.Threading;
+using G3MLib.DataFile;
+using G3MLib.DataFile.Models;
 using G3MStudio.Core.Settings;
 using G3MStudio.Core.Notifications;
 using G3MStudio.Core.Workspace;
@@ -82,14 +84,22 @@ public sealed partial class MainWindow
         await RunGameAsync(name);
     }
 
-    /// <summary>Moves the named room to the front of the room order and returns the call that puts the order back. Done under the write lock, outside the undo history, for the length of the save only.</summary>
-    private static Action? MoveRoomFirst(Workspace workspace, string room)
+    /// <summary>Puts the named room at the front of the room order, also one that is not in it, and returns the call that puts the order back. Done under the write lock, outside the undo history, for the length of the save only.</summary>
+    internal static Action? MoveRoomFirst(Workspace workspace, string room)
     {
         using (workspace.Write())
         {
             var order = workspace.Data.GeneralInfo.RoomOrder;
             var at = order.ToList().FindIndex(r => r.Resource?.Name?.Content == room);
-            if (at <= 0) return null; // already first, or not in the room order (the game cannot start there)
+            if (at == 0) return null; // already first
+            var listed = at > 0;
+            if (!listed)
+            {
+                if (workspace.Data.Rooms.FirstOrDefault(r => r?.Name?.Content == room) is not { } missing) return null;
+                order.Add(new GameMakerResourceById<GameMakerRoom, GameMakerChunkROOM>(missing));
+                at = order.Count - 1;
+            }
+
             var reference = order[at];
             order.RemoveAt(at);
             order.Insert(0, reference);
@@ -98,7 +108,7 @@ public sealed partial class MainWindow
                 using (workspace.Write())
                 {
                     order.Remove(reference);
-                    order.Insert(Math.Min(at, order.Count), reference);
+                    if (listed) order.Insert(Math.Min(at, order.Count), reference);
                 }
             };
         }

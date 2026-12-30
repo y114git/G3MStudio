@@ -45,6 +45,29 @@ public sealed class RoomOrderTests
     }
 
     [Fact]
+    public async Task PlayingARoomPutsItFirstForTheRunAlsoFromOutsideTheOrder()
+    {
+        var data = await GameMakerIO.ReadAsync(Corpus.Files(Corpus.Folder).First(), cancellationToken: TestContext.Current.CancellationToken);
+        using var workspace = new Workspace("t.win", new DataFileIdentity("t.win", 0, ""), data, []); // owns the data
+        var order = workspace.Data.GeneralInfo.RoomOrder;
+        var listed = order[1].Resource.Name.Content!;
+        var unlisted = order[2].Resource.Name.Content!;
+        order.RemoveAt(2);
+        var before = Names(workspace.Data).ToList();
+
+        foreach (var room in new[] { listed, unlisted })
+        {
+            var restore = MainWindow.MoveRoomFirst(workspace, room);
+            Assert.Equal([room, .. before.Where(n => n != room)], Names(workspace.Data));
+            restore!();
+            Assert.Equal(before, Names(workspace.Data));
+        }
+
+        Assert.Null(MainWindow.MoveRoomFirst(workspace, before[0]));
+        Assert.Null(MainWindow.MoveRoomFirst(workspace, "no such room"));
+    }
+
+    [Fact]
     public async Task TheRoomOrderWindowMovesARoomUpAndUndoes()
     {
         var folder = Corpus.Folder;

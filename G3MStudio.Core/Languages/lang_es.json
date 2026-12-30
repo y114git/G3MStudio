@@ -3348,7 +3348,7 @@
     "tempWarning": "El juego se ejecuta desde una copia temporal del archivo de datos. Los cambios del juego no se guardan y el archivo de datos no cambia.",
     "linkFailed": "No se pudo enlazar {path} para la ejecución.",
     "linkHint": "Junto a la carpeta del juego hay {names}, pero la carpeta del juego no los tiene. Si el juego no tiene música o texto, añádelo en Configuración > Ejecutar > Archivos y carpetas a enlazar (por ejemplo ../mus).",
-    "roomWarning": "Inicio en la sala {room}: el juego se abre directamente en ella, así que falta todo lo que preparan las salas anteriores (globales, estado guardado, objetos persistentes) y el juego puede fallar o verse mal. Una sala que no está en el orden de salas no puede iniciarse así.",
+    "roomWarning": "Inicio en la sala {room}: el juego se abre directamente en ella, así que falta todo lo que preparan las salas anteriores (globales, estado guardado, objetos persistentes) y el juego puede fallar o verse mal.",
     "stopped": "Juego detenido.",
     "noRuntime": "No se encontró ningún runtime de GameMaker. Añade su carpeta en Configuración.",
     "pickRuntime": "Ejecutar el juego una vez con este runtime:",
