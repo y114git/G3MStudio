@@ -11,6 +11,14 @@ public sealed class PromptAndNotificationTests
     private static readonly DateTimeOffset T0 = new(2026, 10, 27, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public void RecentEntriesWithOneNameShowAsMuchOfThePathAsTheyNeed()
+    {
+        static string At(params string[] parts) => string.Join(Path.DirectorySeparatorChar, parts);
+        (string, string)[] all = [("Game", At("d", "one", "data.win")), ("Game", At("d", "a_apk", "assets", "game.droid")), ("Game", At("d", "b_apk", "assets", "game.droid")), ("Other", At("d", "other.win"))];
+        Assert.Equal([$"Game ({At("one", "data.win")})", $"Game ({At("a_apk", "assets", "game.droid")})", $"Game ({At("b_apk", "assets", "game.droid")})", "Other"], all.Select(e => MainWindow.RecentName(e, all)));
+    }
+
+    [Fact]
     public void NotificationsExpireExceptErrorsAndKeepAHistory()
     {
         var center = new NotificationCenter();

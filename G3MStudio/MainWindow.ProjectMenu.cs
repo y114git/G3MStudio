@@ -137,7 +137,7 @@ public sealed partial class MainWindow
         var records = Workspaces.Projects.Registry.Projects.Where(p => Directory.Exists(p.Folder)).Take(10).ToList();
         foreach (var record in records)
         {
-            var item = new MenuItem { Header = RecentName(record.Name, record.Folder, records.Count(r => r.Name == record.Name) > 1), Tag = record.Folder };
+            var item = new MenuItem { Header = RecentName((record.Name, record.Folder), records.Select(r => (r.Name, r.Folder))), Tag = record.Folder };
             ToolTip.SetTip(item, record.Folder);
             item.Click += (_, _) => OpenProjectAsync(record.ProjectFile).Forget();
             _recentProjectsMenu.Items.Add(item);

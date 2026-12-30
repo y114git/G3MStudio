@@ -129,8 +129,16 @@ public sealed partial class MainWindow
     }
     private readonly MenuItem _recentMenu = new() { Name = "OpenRecent" };
 
-    // Copies of one game share its name: the end of the path tells them apart.
-    private static string RecentName(string name, string path, bool shared) => shared ? $"{name} ({Path.Join(Path.GetFileName(Path.GetDirectoryName(path)), Path.GetFileName(path))})" : name;
+    // Copies of one game share its name: the end of the path tells them apart, with as many folders as that takes.
+    internal static string RecentName((string Name, string Path) entry, IEnumerable<(string Name, string Path)> all)
+    {
+        static string End(string path, int parts) => string.Join(Path.DirectorySeparatorChar, path.Split(Path.DirectorySeparatorChar).TakeLast(parts));
+        var twins = all.Where(e => e.Name == entry.Name && e.Path != entry.Path).Select(e => e.Path).ToList();
+        if (twins.Count == 0) return entry.Name;
+        var parts = 2;
+        while (End(entry.Path, parts) != entry.Path && twins.Exists(twin => string.Equals(End(twin, parts), End(entry.Path, parts), PathRules.Comparison))) parts++;
+        return $"{entry.Name} ({End(entry.Path, parts)})";
+    }
 
     private void RefreshRecentMenu()
     {
@@ -138,7 +146,7 @@ public sealed partial class MainWindow
         var entries = Workspaces.Recent.Entries.Take(10).ToList();
         foreach (var entry in entries)
         {
-            var item = new MenuItem { Header = RecentName(entry.Name, entry.Path, entries.Count(e => e.Name == entry.Name) > 1), Tag = entry.Path };
+            var item = new MenuItem { Header = RecentName((entry.Name, entry.Path), entries.Select(e => (e.Name, e.Path))), Tag = entry.Path };
             ToolTip.SetTip(item, entry.Path);
             item.Click += (_, _) => OpenRecentAsync(entry.Path).Forget();
             _recentMenu.Items.Add(item);
