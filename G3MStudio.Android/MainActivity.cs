@@ -30,6 +30,7 @@ public sealed class MainActivity : AvaloniaMainActivity
     {
         base.OnStart();
         Mobile.Device.Background = false;
+        SplitInstall.AskWaiting(this);
     }
 
     protected override void OnStop()

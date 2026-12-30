@@ -7,19 +7,40 @@ namespace G3MStudio;
 /// <summary>Installs the parts of a split package in one session of Android's package installer, which then asks the user.</summary>
 internal static class SplitInstall
 {
-    internal static Action? Failed;
+    internal static Action? Refused;
 
-    public static async Task<bool> StartAsync(Activity activity, IReadOnlyList<string> apks, Action failed)
+    // The confirmation that arrived while Studio was in the background, where Android does not let an app open a screen.
+    private static Intent? _waiting;
+
+    internal static void Ask(Context context, Intent confirm)
     {
-        Failed = failed;
+        if (Mobile.Device.Background)
+        {
+            _waiting = confirm;
+            return;
+        }
+
+        context.StartActivity(confirm);
+    }
+
+    internal static void AskWaiting(Activity activity)
+    {
+        if (Interlocked.Exchange(ref _waiting, null) is not { } confirm) return;
+        activity.StartActivity(confirm);
+    }
+
+    public static async Task<bool> StartAsync(Activity activity, IReadOnlyList<string> apks, Action refused)
+    {
+        Refused = refused;
         try
         {
             if (activity.PackageManager?.PackageInstaller is not { } installer) return false;
             using var parameters = new PackageInstaller.SessionParams(PackageInstallMode.FullInstall);
             var id = installer.CreateSession(parameters);
-            using var session = installer.OpenSession(id);
+            var committed = false;
             try
             {
+                using var session = installer.OpenSession(id);
                 await Task.Run(() =>
                 {
                     foreach (var apk in apks)
@@ -37,12 +58,12 @@ internal static class SplitInstall
                 using var pending = PendingIntent.GetBroadcast(activity, id, status, flags);
                 if (pending is null) return false;
                 session.Commit(pending.IntentSender);
+                committed = true;
                 return true;
             }
-            catch
+            finally
             {
-                session.Abandon();
-                throw;
+                if (!committed) installer.AbandonSession(id);
             }
         }
         catch (Exception e) when (e is IOException or Java.IO.IOException or Java.Lang.SecurityException or Java.Lang.IllegalStateException or Java.Lang.IllegalArgumentException)
@@ -62,12 +83,12 @@ internal sealed class SplitInstallReceiver : BroadcastReceiver
         if (state == PackageInstallStatus.PendingUserAction)
         {
 #pragma warning disable CA1422 // the typed overload exists from Android 13 on
-            using var ask = intent.GetParcelableExtra(Intent.ExtraIntent) as Intent;
+            var ask = intent.GetParcelableExtra(Intent.ExtraIntent) as Intent;
 #pragma warning restore CA1422
             ask?.AddFlags(ActivityFlags.NewTask);
-            if (ask is not null) context.StartActivity(ask);
+            if (ask is not null) SplitInstall.Ask(context, ask);
         }
         else if (state is not (PackageInstallStatus.Success or PackageInstallStatus.FailureAborted))
-            SplitInstall.Failed?.Invoke();
+            SplitInstall.Refused?.Invoke();
     }
 }

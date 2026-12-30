@@ -5164,7 +5164,7 @@
     "passwordLabel": "{name} 的密碼（沒有則留空）：",
     "differentKey": "簽章不同或無法驗證。簽章不同時，必須先解除安裝原應用程式，資料也會遺失。加入 .mod 等後綴即可保留兩個應用程式。",
     "install": "現在安裝修改後的應用程式嗎？",
-    "installFailed": "無法開啟安裝程式。", "obbSkipped": "套件包含擴充檔案 (.obb)，這些檔案不會安裝。如果遊戲需要，請自行複製。",
+    "installFailed": "無法開啟安裝程式。", "installRefused": "應用程式未安裝。如果已安裝版本的簽章不同，請先解除安裝，其資料會遭到刪除。", "obbSkipped": "套件包含擴充檔案 (.obb)，這些檔案不會安裝。如果遊戲需要，請自行複製。",
     "notBuilt": "資料檔案已儲存，但未建置套件。再次儲存即可建置。",
     "newPasswordLabel": "新金鑰 {name} 的密碼：",
     "files": "APK 檔案",

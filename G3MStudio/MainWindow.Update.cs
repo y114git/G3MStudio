@@ -18,7 +18,7 @@ public sealed partial class MainWindow
     /// <summary>Android's installer for a downloaded apk (the Android head sets it); false when there is none.</summary>
     public static Func<string, bool> PackageInstaller { get; set; } = _ => false;
 
-    /// <summary>Android's installer for the parts of a split package, installed together; the action runs when the installation fails.</summary>
+    /// <summary>Android's installer for the parts of a split package, installed together; the action runs when Android refuses the installation.</summary>
     public static Func<IReadOnlyList<string>, Action, Task<bool>> SplitInstaller { get; set; } = (_, _) => Task.FromResult(false);
 
     /// <summary>Replaces the network check (tests set it). Gets the running version.</summary>

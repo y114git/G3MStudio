@@ -67,7 +67,7 @@ public sealed partial class MainWindow
         {
             var (apks, obb) = await Task.Run(() => ApkPackage.ExtractParts(output, ApkFolder), cancellationToken);
             if (obb) Notify(NotificationLevel.Warning, Loc.Current["apk.obbSkipped"]);
-            started = await SplitInstaller(apks, () => Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Warning, Loc.Current["apk.installFailed"])));
+            started = await SplitInstaller(apks, () => Dispatcher.UIThread.Post(() => Notify(NotificationLevel.Warning, Loc.Current["apk.installRefused"])));
             foreach (var apk in apks) File.Delete(apk); // the session holds its own copy
         }
 
