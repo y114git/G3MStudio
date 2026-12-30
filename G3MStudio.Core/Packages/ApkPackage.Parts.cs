@@ -11,32 +11,41 @@ public static partial class ApkPackage
     /// The apks of a split package, extracted into <paramref name="folder"/> under new names for installing them together. The stand-alone builds of a
     /// bundletool package are not parts of it. <c>Obb</c>: the package also holds expansion files, which an install of apks leaves out.
     /// </summary>
+    /// <exception cref="InvalidDataException">The apks are no single set (several variants, several apps): a device would refuse them.</exception>
     public static (IReadOnlyList<string> Apks, bool Obb) ExtractParts(string package, string folder)
     {
         using var archive = ZipFile.OpenRead(package);
         var apks = new List<string>();
-        foreach (var entry in archive.Entries.Where(e => e.FullName.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) && !e.FullName.StartsWith("standalones/", StringComparison.Ordinal)))
+        var names = new List<(string? Package, string? Split)>();
+        foreach (var entry in archive.Entries.Where(e => IsPart(e.FullName)))
         {
             var target = Path.Join(folder, $"{Guid.NewGuid():N}.apk");
             entry.ExtractToFile(target);
             apks.Add(target);
+            using var apk = ZipFile.OpenRead(target);
+            using var manifest = apk.GetEntry(AndroidManifest)?.Open() ?? throw new InvalidDataException(Localizer.Current["apk.partsUnclear"]);
+            names.Add(ManifestNames(manifest));
         }
 
+        // One app, one base and every split once.
+        if (names.Count(n => n.Split is null) != 1 || names.Any(n => n.Package != names[0].Package) || names.DistinctBy(n => n.Split).Count() != names.Count)
+            throw new InvalidDataException(Localizer.Current["apk.partsUnclear"]);
         return (apks, archive.Entries.Any(e => e.FullName.EndsWith(".obb", StringComparison.OrdinalIgnoreCase)));
     }
+
+    private static bool IsPart(string entry) => entry.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) && !entry.StartsWith("standalones/", StringComparison.Ordinal);
 
     private static bool Split(string path) => Path.GetExtension(path).ToLowerInvariant() is ".xapk" or ".apks" or ".apkm";
 
     private static string ExtractGame(string package, string target, CancellationToken token)
     {
         using var archive = ZipFile.OpenRead(package);
-        foreach (var part in archive.Entries.Where(e => e.FullName.EndsWith(".apk", StringComparison.OrdinalIgnoreCase)))
+        foreach (var part in archive.Entries.Where(e => IsPart(e.FullName)))
         {
             token.ThrowIfCancellationRequested();
             part.ExtractToFile(target, overwrite: true);
             using var apk = ZipFile.OpenRead(target);
-            if (apk.Entries.Any(e => e.FullName.StartsWith("assets/", StringComparison.Ordinal) &&
-                (e.FullName.EndsWith(".droid", StringComparison.OrdinalIgnoreCase) || e.FullName == "assets/data.win"))) return part.FullName;
+            if (apk.Entries.Any(e => IsGameData(e.FullName))) return part.FullName;
         }
 
         throw new InvalidDataException(Localizer.Current["apk.noData"]);

@@ -55,15 +55,62 @@ public sealed class ApkPackageTests
     {
         using var dir = new TempDir();
         var package = dir.File("game.apks");
-        await using (var zip = await ZipFile.OpenAsync(package, ZipArchiveMode.Create, TestContext.Current.CancellationToken))
-            foreach (var name in new[] { "splits/base-master.apk", "splits/base-arm64.apk", "standalones/universal.apk", "toc.pb", "main.1.obb" })
-                zip.CreateEntry(name);
+        WritePackage(package, ("splits/base-master.apk", null), ("splits/base-arm64.apk", "config.arm64_v8a"), ("standalones/universal.apk", null));
+        await using (var zip = await ZipFile.OpenAsync(package, ZipArchiveMode.Update, TestContext.Current.CancellationToken)) zip.CreateEntry("main.1.obb");
 
         var (apks, obb) = ApkPackage.ExtractParts(package, Directory.CreateDirectory(dir.File("parts")).FullName);
 
         Assert.Equal(2, apks.Count);
         Assert.All(apks, apk => Assert.True(File.Exists(apk)));
         Assert.True(obb);
+    }
+
+    [Fact]
+    public void APackageWithSeveralVariantsIsNotInstalled()
+    {
+        using var dir = new TempDir();
+        WritePackage(dir.File("game.apks"), ("splits/base-master.apk", null), ("splits/base-master_2.apk", null));
+
+        Assert.Throws<InvalidDataException>(() => ApkPackage.ExtractParts(dir.File("game.apks"), Directory.CreateDirectory(dir.File("parts")).FullName));
+    }
+
+    [Fact]
+    public async Task TheEditedPartIsOneThatGetsInstalledAndHoldsTheDataFile()
+    {
+        using var dir = new TempDir();
+        var package = dir.File("game.apks");
+        await using (var zip = await ZipFile.OpenAsync(package, ZipArchiveMode.Create, TestContext.Current.CancellationToken))
+            foreach (var (name, entry) in new[] { ("standalones/universal.apk", "assets/game.droid"), ("splits/base-other.apk", "assets/deep/game.droid"), ("splits/base-master.apk", "assets/game.droid") })
+            {
+                var part = dir.File(Path.GetFileName(name));
+                await using (var apk = await ZipFile.OpenAsync(part, ZipArchiveMode.Create, TestContext.Current.CancellationToken))
+                    Add(apk, entry, name, CompressionLevel.NoCompression);
+                await zip.CreateEntryFromFileAsync(part, name, TestContext.Current.CancellationToken);
+            }
+
+        var folder = ApkPackage.Unpack(package, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal("splits/base-master.apk", await File.ReadAllTextAsync(ApkPackage.DataFile(folder)!, TestContext.Current.CancellationToken));
+    }
+
+    // A split package whose parts carry a manifest of com.game with the given split names.
+    private static void WritePackage(string package, params (string Name, string? Split)[] parts)
+    {
+        using var zip = ZipFile.Open(package, ZipArchiveMode.Create);
+        foreach (var (name, split) in parts)
+        {
+            var manifest = new QuestPatcher.Axml.AxmlElement("manifest");
+            manifest.Attributes.Add(new QuestPatcher.Axml.AxmlAttribute("package", null, null, "com.game"));
+            if (split is not null) manifest.Attributes.Add(new QuestPatcher.Axml.AxmlAttribute("split", null, null, split));
+            using var xml = new MemoryStream();
+            QuestPatcher.Axml.AxmlSaver.SaveDocument(xml, manifest);
+            using var part = new MemoryStream();
+            using (var apk = new ZipArchive(part, ZipArchiveMode.Create, leaveOpen: true))
+            using (var stream = apk.CreateEntry("AndroidManifest.xml").Open())
+                stream.Write(xml.ToArray());
+            using var target = zip.CreateEntry(name).Open();
+            target.Write(part.ToArray());
+        }
     }
 
     [Fact]

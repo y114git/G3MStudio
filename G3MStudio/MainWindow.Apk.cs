@@ -109,7 +109,13 @@ public sealed partial class MainWindow
                 PickedCopies.Settle(output);
                 name = destination.Name;
             }
-            if (await ProjectDialogs.AskConfirmAsync(this, Loc.Current["apk.fileType"], Loc.Current["apk.install"])) await InstallAsync(output, cancellationToken);
+            if (await ProjectDialogs.AskConfirmAsync(this, Loc.Current["apk.fileType"], Loc.Current["apk.install"]))
+            {
+                // The package is built whatever becomes of its installation.
+                try { await InstallAsync(output, cancellationToken); }
+                catch (InvalidDataException e) { Notify(NotificationLevel.Warning, e.Message); }
+                catch (Exception e) when (e is not OutOfMemoryException) { Notify(NotificationLevel.Warning, $"{Loc.Current["apk.installFailed"]} {e.Message}"); }
+            }
 #endif
             var message = settings.Suffix.Length > 0 ? "apk.builtAlongside" : settings.Path.Length > 0 ? "apk.builtOwnKey" : "apk.built";
             Notify(NotificationLevel.Info, Loc.Current.Format(message, ("name", name)));

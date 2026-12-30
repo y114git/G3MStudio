@@ -5164,7 +5164,7 @@
     "passwordLabel": "{name} 的密码（没有则留空）：",
     "differentKey": "签名不同或无法验证。签名不同时，必须先卸载原应用，数据也会丢失。添加 .mod 等后缀即可保留两个应用。",
     "install": "现在安装修改后的应用吗？",
-    "installFailed": "无法打开安装程序。", "installRefused": "应用未安装。如果已安装版本的签名不同，请先卸载它，其数据会被删除。", "obbSkipped": "安装包包含扩展文件 (.obb)，它们不会被安装。如果游戏需要，请自行复制。",
+    "installFailed": "无法打开安装程序。", "partsUnclear": "无法从此安装包判断本设备需要哪些部分，因此未安装。", "installRefused": "应用未安装。如果已安装版本的签名不同，请先卸载它，其数据会被删除。", "obbSkipped": "安装包包含扩展文件 (.obb)，它们不会被安装。如果游戏需要，请自行复制。",
     "notBuilt": "数据文件已保存，但未构建安装包。再次保存即可构建。",
     "newPasswordLabel": "新密钥 {name} 的密码：",
     "files": "APK 文件",

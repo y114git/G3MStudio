@@ -41,6 +41,21 @@ public static partial class ApkPackage
         return null;
     }
 
+    // The entries DataFile looks for.
+    private static bool IsGameData(string entry) => entry.StartsWith("assets/", StringComparison.Ordinal) && entry.LastIndexOf('/') == "assets".Length
+        && (entry.EndsWith(".droid", StringComparison.OrdinalIgnoreCase) || entry == "assets/data.win");
+
+    /// <summary>The package name an AndroidManifest.xml declares, and the name of its split when it is one.</summary>
+    public static (string? Package, string? Split) ManifestNames(Stream manifest)
+    {
+        using var buffer = new MemoryStream(); // the reader seeks
+        manifest.CopyTo(buffer);
+        buffer.Position = 0;
+        var root = AxmlLoader.LoadDocument(buffer);
+        string? Value(string name) => root.Attributes.FirstOrDefault(a => a.Name == name && a.Namespace is null)?.Value as string;
+        return (Value("package"), Value("split"));
+    }
+
     /// <summary>The GameMaker data file of an unpacked folder: assets/game.droid in an Android build.</summary>
     public static string? DataFile(string folder)
     {
