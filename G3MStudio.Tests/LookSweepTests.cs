@@ -192,6 +192,8 @@ public sealed class LookSweepTests
             await Settle(window);
             problems.AddRange(FindOverlapsAndScrollbarCollisions(window, $"{name} settings-appearance"));
             MaybeShoot(window, $"after-{name}-settings.png");
+            double Left(Func<Control, bool> which) => window.OpenSettings!.GetVisualDescendants().OfType<Control>().First(which).TranslatePoint(default, window)!.Value.X;
+            if (!mobile && Math.Abs(Left(c => c.Name == "SettingsSearch") - Left(c => c is TextBlock && c.Classes.Contains("accent"))) > 0.5) problems.Add($"{name} settings: the search and the settings start at different places");
             var nav = window.GetVisualDescendants().OfType<ListBox>().First(l => l.Name == "SettingsNav");
             nav.SelectedIndex = 1;
             await Settle(window);

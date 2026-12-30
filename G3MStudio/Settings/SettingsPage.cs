@@ -258,9 +258,9 @@ public sealed partial class SettingsPage : UserControl
         _building = true;
         var s = _store.Current;
         var (search, clear) = SearchBox();
-        var page = new StackPanel { MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(24, 0, 24, 24), Spacing = Mods.ModsUi.Space(3) };
+        var page = new StackPanel { Margin = new Thickness(24, 0, 24, 24), Spacing = Mods.ModsUi.Space(3) };
         // Title, close button and search stay above the scrolled settings.
-        var pinned = new StackPanel { MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(24, 0, 24, 12), Spacing = Mods.ModsUi.Space(3), Children = { Header(), search } };
+        var pinned = new StackPanel { Margin = new Thickness(24, 0, 24, 12), Spacing = Mods.ModsUi.Space(3), Children = { Header(), search } };
         var builders = Builders(s);
         var built = new bool[builders.Length];
         var holders = builders.Select(b => (List<Control>)[.. b.Headings.Select(h => (Control)Heading(h))]).ToArray();
