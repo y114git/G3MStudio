@@ -39,7 +39,7 @@ public sealed partial class SettingsPage
             preset.SelectedIndex = at < 0 ? MemoryPresets.Length : at;
             _building = false;
         };
-        var usage = new CheckBox { Name = "ShowUsage", Content = Loc.Current["settings.showUsage"], IsChecked = s.ShowUsage };
+        var usage = new CheckBox { Name = "ShowUsage", Content = Loc.Current["settings.showUsage"], Tag = Loc.Current["settings.showUsage"], IsChecked = s.ShowUsage };
         usage.IsCheckedChanged += (_, _) => { if (!_building) _store.Update(x => x with { ShowUsage = usage.IsChecked == true }); };
         return
         [
