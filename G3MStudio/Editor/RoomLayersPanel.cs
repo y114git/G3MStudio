@@ -94,8 +94,16 @@ public sealed class RoomLayersPanel : DockPanel
         Children.Add(properties);
         Children.Add(_layerGrid);
         var nameBar = new DockPanel { Margin = new Avalonia.Thickness(0, 6, 0, 0) };
-        rename.Margin = new Avalonia.Thickness(4, 0, 0, 0);
-        SetDock(rename, Avalonia.Controls.Dock.Right);
+        // Beside the box while both fit, else under it: a narrow panel with a long word would lay one over the other.
+        void Place()
+        {
+            var beside = nameBar.Bounds.Width >= _name.MinWidth + 4 + rename.DesiredSize.Width - rename.Margin.Left;
+            SetDock(rename, beside ? Avalonia.Controls.Dock.Right : Avalonia.Controls.Dock.Bottom);
+            rename.Margin = beside ? new Avalonia.Thickness(4, 0, 0, 0) : new Avalonia.Thickness(0, 4, 0, 0);
+        }
+
+        Place();
+        nameBar.SizeChanged += (_, _) => Place();
         nameBar.Children.Add(rename);
         nameBar.Children.Add(_name);
         SetDock(tools, Avalonia.Controls.Dock.Top);

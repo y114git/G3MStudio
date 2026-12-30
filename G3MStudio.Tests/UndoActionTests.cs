@@ -94,6 +94,38 @@ public sealed class UndoActionTests
         });
     }
 
+    [Theory]
+    [InlineData(122, false)]
+    [InlineData(500, true)]
+    public async Task TheLayerNameBoxAndItsButtonNeverOverlap(double width, bool beside)
+    {
+        await HeadlessApp.Run(() =>
+        {
+            Loc.Current.SetLanguage("ru"); // a long word on the button
+            var workspace = ThumbnailTests.Generate();
+            var panel = new RoomLayersPanel(workspace.Data.Rooms[0], workspace) { Width = width };
+            var window = new Window { Content = panel, Width = 600, Height = 700 };
+            window.Show();
+            try
+            {
+                Dispatcher.UIThread.RunJobs();
+                var name = panel.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "LayerName");
+                var row = (DockPanel)name.Parent!;
+                var rename = row.Children.OfType<Button>().Single();
+                Assert.False(name.Bounds.Intersects(rename.Bounds));
+                Assert.All(row.Children, c => Assert.True(c.Bounds.Left >= 0 && c.Bounds.Right <= row.Bounds.Width + 1));
+                Assert.Equal(beside, rename.Bounds.Left >= name.Bounds.Right);
+            }
+            finally
+            {
+                window.Close();
+                Loc.Current.SetLanguage("en");
+            }
+
+            return Task.CompletedTask;
+        });
+    }
+
     [Fact]
     public async Task RoomLayerButtonsAddDuplicateRenameMoveAndDeleteEachWithOneUndoStep()
     {
