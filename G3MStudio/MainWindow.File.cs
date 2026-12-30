@@ -69,7 +69,7 @@ public sealed partial class MainWindow
     public async Task<bool> SaveToAsync(string target, bool move)
     {
         if (Workspaces.Current is not { } workspace) return false;
-        if (move && workspace.Project is not null)
+        if (move && workspace.Project is not null && workspace.Archive is null)
         {
             Notify(NotificationLevel.Info, Loc.Current["save.moveWithProject"]);
             return false;
@@ -89,19 +89,21 @@ public sealed partial class MainWindow
         // Onto the open file itself this was a normal save: nothing moves.
         if (!saved || !move || PathRules.Same(workspace.Path, Path.GetFullPath(target))) return saved;
 
-        // An edit that waited for the copy to end, or another document: the copy is not what is open.
-        var now = archive is null ? null : await Task.Run(archive.State); // awaited first: the other two are read with nothing in between
-        if (!ReferenceEquals(Workspaces.Current, workspace) || workspace.History.Version != version || now != files)
+        // An edit can arrive while reading the copy or waiting for its journal. Check at the actual handoff.
+        var old = workspace.Path;
+        bool Switch()
         {
-            Notify(NotificationLevel.Warning, Loc.Current.Format("save.changedMeanwhile", ("name", workspace.Name)));
-            return false;
+            if (Workspaces.Current != workspace || !ApplyCodeEditors() || workspace.History.Version != version || archive?.State() != files)
+            {
+                Notify(NotificationLevel.Warning, Loc.Current.Format("save.changedMeanwhile", ("name", workspace.Name)));
+                return false;
+            }
+
+            if (archive is not null && behind.Count == 0) archive.Discarding = true;
+            return true;
         }
 
-        var old = workspace.Path;
-        // The saved copy holds everything, so the working folder of the archive goes with the old workspace.
-        if (archive is not null && behind.Count == 0) archive.Discarding = true;
-        // The saved copy holds the edits, so the old workspace has nothing left to ask about.
-        await OpenAsync(target, askAboutUnsaved: false);
+        await OpenAsync(target, false, null, null, (Switch, workspace.Project is null));
         // Only when the new file is open do the edits of the old one stop waiting for recovery: they live in the new file now.
         if (Workspaces.Current is not { } current || !PathRules.Same(current.Path, Path.GetFullPath(target)))
         {

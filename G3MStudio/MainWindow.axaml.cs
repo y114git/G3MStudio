@@ -475,7 +475,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
     /// <summary>One question at a time: a second Close, Exit or Ctrl+Q while the prompt is open joins it instead of stacking another prompt.</summary>
     public Task<bool> ConfirmCloseAsync() => _closeQuestion is { IsCompleted: false } asking ? asking : _closeQuestion = ApplyCodeEditors() ? AskAboutUnsavedAsync() : Task.FromResult(false);
 
-    private async Task<bool> AskAboutUnsavedAsync()
+    private async Task<bool> AskAboutUnsavedAsync(Action<Workspace>? defer = null)
     {
         var workspace = Workspaces.Current;
         var discarded = false;
@@ -484,7 +484,12 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
             var choice = await AskClose(prompt);
             discarded = choice == CloseChoice.Discard;
             return choice;
-        }, SaveForCloseAsync, Workspaces.Settings.Current.AskOnClose);
+        }, SaveForCloseAsync, Workspaces.Settings.Current.AskOnClose, deferDiscard: defer is not null);
+        if (defer is not null)
+        {
+            if (close && discarded && workspace is not null) defer(workspace);
+            return close;
+        }
         // Set by every question, so a discard that did not lead to a close is forgotten by the next one.
         if (workspace?.Archive is { } archive) archive.Discarding = close && discarded;
         if (close && discarded && workspace is not null) await PickedCopies.DiscardAsync(workspace.Archive?.Outer ?? workspace.Path);

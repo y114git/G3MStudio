@@ -414,25 +414,38 @@ public sealed partial class MainWindow
         }
 
         if (!await Confirm(Prompts.RevertToSaved, Loc.Current["transfer.revertTitle"], Loc.Current.Format("transfer.confirmRevert", ("name", Path.GetFileName(workspace.Path)), ("count", workspace.History.UnsavedCount)))) return;
-        // An archive entry goes back to what its archive holds: read it first, so an archive or entry that is gone costs nothing.
-        var (saved, entry) = (archive?.Outer ?? workspace.Path, archive?.Source ?? workspace.Path);
-        if (archive is not null)
+        // Validate the saved version before giving up the journal. An archive is extracted again only after its last hold goes.
+        var saved = archive?.Outer ?? workspace.Path;
+        var entry = archive?.Source ?? workspace.Path;
+        try
         {
-            using var inputs = new ArchiveInputs();
-            if (await ArchiveInputAsync(inputs, entry) is not { } read) return;
-            if (!File.Exists(read))
+            await Workspaces.RewriteAsync(workspace, async () =>
             {
-                Notify(NotificationLevel.Error, Loc.Current.Format("app.archiveReadOnly", ("name", Path.GetFileName(saved))));
-                return;
-            }
+                if (await PickedCopies.CheckAsync(saved) is { } error) throw new IOException(Loc.Current.Format(error, ("name", Path.GetFileName(saved))));
+                using var inputs = new ArchiveInputs();
+                var read = await ArchiveInputAsync(inputs, entry) ?? throw new OperationCanceledException();
+                if (!File.Exists(read)) throw new IOException(Loc.Current.Format("app.archiveReadOnly", ("name", Path.GetFileName(saved))));
+                using var data = await G3MLib.DataFile.GameMakerIO.ReadAsync(read);
+            }, reopen: async () =>
+            {
+                if (!workspace.DiscardJournal()) throw new OperationCanceledException();
+                archive?.Discarding = true;
+                Workspaces.Close();
+                await workspace.Released;
+                await PickedCopies.DiscardAsync(saved);
+                if (Workspaces.Current is not null) throw new OperationCanceledException();
+                await OpenAsync(entry);
+                return Workspaces.Current is { } opened && PathRules.Same(opened.Archive?.Source ?? opened.Path, entry) ? opened : throw new OperationCanceledException();
+            });
         }
-
-        if (!StillCurrent(workspace) || !workspace.DiscardJournal()) return; // the file stays open with its edits; the workspace reports why
-        archive?.Discarding = true;
-        Workspaces.Close();
-        await workspace.Released;
-        await PickedCopies.DiscardAsync(saved);
-        if (Workspaces.Current is null) await OpenAsync(entry);
+        catch (OperationCanceledException)
+        {
+            // A cancelled pick keeps the current document.
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Notify(NotificationLevel.Error, Loc.Current.Format("app.openFailed", ("name", Path.GetFileName(saved)), ("reason", e.Message)));
+        }
     }
 
     /// <summary>Runs a batch with the progress overlay and its Cancel button, then reports one summary and lists what did not go well.</summary>

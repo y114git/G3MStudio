@@ -15,7 +15,7 @@ public static class CloseGuard
     /// Do it later leaves the edits in the journal. Discard empties the journal too, and stays open when that fails. Cancel changes nothing. Edits that are not journaled (after a script, patch or import, or a failed journal write)
     /// are never promised to it: the prompt then offers Save, Discard and Cancel, and is asked even when <paramref name="ask"/> is off.
     /// </summary>
-    public static async Task<bool> ConfirmAsync(Workspace? workspace, Func<ClosePrompt, Task<CloseChoice>> askUser, Func<Workspace, Task<bool>> save, bool ask = true)
+    public static async Task<bool> ConfirmAsync(Workspace? workspace, Func<ClosePrompt, Task<CloseChoice>> askUser, Func<Workspace, Task<bool>> save, bool ask = true, bool deferDiscard = false)
     {
         if (workspace is null) return true;
         if (workspace.Rewriting) return false;
@@ -39,7 +39,7 @@ public static class CloseGuard
         {
             CloseChoice.Save => await save(workspace),
             CloseChoice.DoItLater => journaled,
-            CloseChoice.Discard => workspace.DiscardJournal() || !journaled, // a lost journal may still hold the edits before it stopped
+            CloseChoice.Discard => deferDiscard || workspace.DiscardJournal() || !journaled, // a lost journal may still hold the edits before it stopped
             _ => false,
         };
     }

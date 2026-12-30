@@ -82,32 +82,19 @@ public sealed class Journal : IDisposable
     /// </summary>
     public bool Unreplayable { get; private set; }
 
-    /// <summary>
-    /// Checks that no other running G3MStudio holds the journal of a data file, without changing it. A scanner or an indexer can hold a file
-    /// for a moment after it was closed, so a held journal is asked again, for under a second in total, before it counts as another window.
-    /// </summary>
-    /// <exception cref="DataFileInUseException">Another window holds it.</exception>
-    internal static async Task EnsureFreeAsync(UserData userData, string dataFile, CancellationToken cancellationToken)
+    // A scanner can hold a recently closed journal briefly. Retry the open itself and keep its handle.
+    internal static async Task<(Journal Journal, IReadOnlyList<JournalRecord> Recovered)> OpenAsync(UserData userData, DataFileIdentity identity, CancellationToken cancellationToken)
     {
-        var file = FileFor(userData, dataFile);
-        if (!File.Exists(file)) return;
-        foreach (var wait in (int[])[25, 50, 100, 200, 400, 0])
+        for (var wait = 25; ; wait *= 2)
         {
             try
             {
-                using var probe = new FileStream(file, FileMode.Open, FileAccess.Write, OperatingSystem.IsWindows() ? FileShare.Read : FileShare.None);
-                return;
+                return await Task.Run(() => Open(userData, identity), cancellationToken);
             }
-            catch (IOException e) when (IsHeld(e))
+            catch (DataFileInUseException) when (wait <= 400)
             {
-                if (wait == 0) throw new DataFileInUseException(dataFile, e);
+                await Task.Delay(wait, cancellationToken);
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                return; // a problem of the data folder: opening the journal reports it
-            }
-
-            await Task.Delay(wait, cancellationToken);
         }
     }
 

@@ -299,12 +299,13 @@ public sealed class DataSafetyTests
         var userData = new UserData(dir.File("user"));
         var (first, _) = Journal.Open(userData, Identity);
 
-        var asked = Journal.EnsureFreeAsync(userData, Identity.Path, TestContext.Current.CancellationToken);
+        var asked = Journal.OpenAsync(userData, Identity, TestContext.Current.CancellationToken);
         await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.False(asked.IsCompleted);
         first.Dispose();
 
-        await asked;
+        using var acquired = (await asked).Journal;
+        Assert.Throws<DataFileInUseException>(() => Journal.Open(userData, Identity));
     }
 
     [Fact]

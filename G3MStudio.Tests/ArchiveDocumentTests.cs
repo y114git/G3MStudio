@@ -590,6 +590,80 @@ public sealed class ArchiveDocumentTests
     });
 
     [Fact]
+    public Task DiscardWaitsUntilTheNextFileCanOpen() => HeadlessApp.Run(async () =>
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var zip = dir.File("game.zip");
+        await using (var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, token))
+            await archive.CreateEntryFromFileAsync(TestData.WriteSample(dir, objects: 1), "data.win", token);
+        var window = TabsWorkspaceTests.NewWindow(dir);
+        var service = window.Workspaces;
+        try
+        {
+            await window.OpenAsync(zip);
+            var current = service.Current!;
+            current.Edit(new RenameResourceCommand("objects", "obj_0", "obj_a"));
+            window.AskClose = _ => Task.FromResult(CloseChoice.Discard);
+            var damaged = dir.File("broken.win");
+            await File.WriteAllTextAsync(damaged, "broken", token);
+            await window.OpenAsync(damaged);
+            Assert.Same(current, service.Current);
+            Assert.False(current.JournalSuspended);
+            Assert.False(current.Archive!.Discarding);
+            current.Edit(new RenameResourceCommand("objects", "obj_a", "obj_b"));
+            service.Close();
+            await window.OpenAsync(zip);
+            Assert.Equal("obj_b", service.Current!.Data.GameObjects[0].Name.Content);
+        }
+        finally
+        {
+            service.Close();
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public Task AnUnsentExportDoesNotOverwriteTheProjectAndSaveAsCanLeaveIt() => HeadlessApp.Run(async () =>
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var zip = dir.File("game.zip");
+        var original = TestData.WriteSample(dir, objects: 1);
+        await using (var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, token))
+            await archive.CreateEntryFromFileAsync(original, "data.win", token);
+        var window = TabsWorkspaceTests.NewWindow(dir);
+        var service = window.Workspaces;
+        try
+        {
+            await window.OpenAsync(zip);
+            var first = service.Current!;
+            var link = await service.Projects.EnableAsync(first, dir.File("projects"), cancellationToken: token);
+            await File.WriteAllTextAsync(first.Path + ".offsetmap.txt", "map", token);
+            service.Close();
+            await window.OpenAsync(zip);
+            var back = service.Current!;
+            Assert.False(back.Project!.HasPendingWrite);
+            Assert.Equal(1, back.Project.NotSynced);
+            back.Edit(new RenameResourceCommand("objects", "obj_0", "obj_new"));
+            File.Delete(zip);
+            Assert.True(await window.SaveToAsync(dir.File("loose.win"), move: true));
+            Assert.Null(service.Current!.Project);
+            Assert.Equal("obj_new", service.Current.Data.GameObjects[0].Name.Content);
+            Assert.Equal(link.Record.ArchiveSource, service.Projects.Registry.Get(link.Record.Id)!.ArchiveSource);
+            service.Close();
+            await window.OpenAsync(original);
+            Assert.Equal(link.Record.Id, service.Current!.Project!.Record.Id);
+            Assert.Null(service.Current.Project.Record.ArchiveSource);
+        }
+        finally
+        {
+            service.Close();
+            window.Close();
+        }
+    });
+
+    [Fact]
     public Task SaveAsFromATarAsksOnceForEveryFileItWouldReplace() => HeadlessApp.Run(async () =>
     {
         using var dir = new TempDir();

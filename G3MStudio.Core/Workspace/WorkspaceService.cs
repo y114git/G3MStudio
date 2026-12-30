@@ -36,7 +36,7 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
     public Task<Workspace> OpenAsync(string path, IProgress<GameMakerProgress>? progress = null, CancellationToken cancellationToken = default) =>
         OpenAsync(path, null, progress, cancellationToken);
 
-    public async Task<Workspace> OpenAsync(string path, ArchiveDocument? archive, IProgress<GameMakerProgress>? progress, CancellationToken cancellationToken)
+    public async Task<Workspace> OpenAsync(string path, ArchiveDocument? archive, IProgress<GameMakerProgress>? progress, CancellationToken cancellationToken, Func<bool>? beforeClose = null, bool attachProject = true)
     {
         var full = Path.GetFullPath(path);
         if (!File.Exists(full)) throw new FileNotFoundException("Data file not found.", full);
@@ -49,78 +49,48 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         await WhenRead(read, identity, full);
         var data = await read;
 
-        // Closed first: the same file reopened would find its own journal still held. Any other file must have a free journal before the current one closes.
-        if (Current != started || cancellationToken.IsCancellationRequested)
-        {
-            data.Dispose();
-            throw new OperationCanceledException(cancellationToken);
-        }
-        var previous = Current;
-        var reopen = previous is not null && PathComparer.Equals(previous.Path, full);
-        // A background job of a closed file keeps its journal until the job ends, whichever window closed it.
-        var released = reopen ? previous?.Released : Releasing.GetValueOrDefault(full);
-        if (!reopen)
-        {
-            try
-            {
-                if (released is not null) await released.WaitAsync(cancellationToken);
-                await Journal.EnsureFreeAsync(UserData, full, cancellationToken);
-            }
-            catch
-            {
-                data.Dispose();
-                throw;
-            }
-        }
-        if (Current != previous)
-        {
-            data.Dispose();
-            throw new OperationCanceledException(cancellationToken);
-        }
-        Close();
-        if (released is not null)
-        {
-            if (reopen)
-            {
-                try
-                {
-                    await released.WaitAsync(cancellationToken);
-                    await Journal.EnsureFreeAsync(UserData, full, cancellationToken);
-                }
-                catch
-                {
-                    data.Dispose();
-                    throw;
-                }
-            }
-
-            if (Current is not null)
-            {
-                data.Dispose();
-                throw new OperationCanceledException(cancellationToken);
-            }
-            // A save of the closed file finished during the wait: what was read is the file before it, so read the saved one
-            if (FileStamp.Of(full) != stamp)
-            {
-                data.Dispose();
-                return await OpenAsync(path, archive, progress, cancellationToken);
-            }
-        }
+        var reopen = started is not null && PathComparer.Equals(started.Path, full);
         var workspace = new Workspace(full, await identity, data, warnings) { Archive = archive, Unsent = archive?.Unsent == true };
         workspace.RememberStamp(stamp);
-        _ = workspace.ExternalAudio; // made now: an audio group edit replayed from the journal finds it through the model
         try
         {
-            workspace.StartJournal(UserData); // holds the journal, so no other Studio is saving this file: a temp file of a killed save can go
+            if (!reopen && Releasing.TryGetValue(full, out var released)) await released.WaitAsync(cancellationToken);
+            _ = workspace.ExternalAudio;
+            if (!reopen) await workspace.StartJournalAsync(UserData, cancellationToken);
+            // The destination has been read and locked. Only a same-file reload still needs our own journal.
+            if (Current != started || cancellationToken.IsCancellationRequested || beforeClose?.Invoke() == false)
+                throw new OperationCanceledException(cancellationToken);
+            Close();
+            if (reopen && started is not null)
+            {
+                // Once closed, finish the handoff even if Cancel was pressed in the meantime.
+                void CheckClosed()
+                {
+                    if (Current is not null) throw new OperationCanceledException();
+                }
+                await started.Released;
+                CheckClosed();
+                if (FileStamp.Of(full) != stamp)
+                {
+                    workspace.Archive = null;
+                    workspace.Dispose();
+                    return await OpenAsync(path, archive, progress, CancellationToken.None, attachProject: attachProject);
+                }
+
+                await workspace.StartJournalAsync(UserData, CancellationToken.None);
+                CheckClosed();
+            }
+
             if (File.Exists(full + SavePipeline.NextSuffix)) File.Delete(full + SavePipeline.NextSuffix);
-            workspace.LoadLocks(UserData); // after the journal, which replays edits that were allowed when they were made
-            Projects.Attach(workspace);
+            workspace.LoadLocks(UserData);
+            if (attachProject) Projects.Attach(workspace);
         }
         catch
         {
-            workspace.Dispose();
+            if (!workspace.IsClosed) workspace.Dispose();
             throw;
         }
+
         if (Current is not null) CurrentChanging?.Invoke();
         Current = workspace;
         // The file is open whatever the data folder allows: a failed write is reported after the window has the workspace.
@@ -133,7 +103,7 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
 
     // A replacement can succeed locally and then fail on its way to the provider. In either case
     // the next edit must start from the new bytes and the journal that belongs to them.
-    public async Task<Workspace> RewriteAsync(Workspace workspace, Func<Task> write, bool discard = false)
+    public async Task<Workspace> RewriteAsync(Workspace workspace, Func<Task> write, bool discard = false, Func<Task<Workspace>>? reopen = null)
     {
         if (Current != workspace || workspace.Rewriting || workspace.History.Frozen) throw new OperationCanceledException();
         var stamp = FileStamp.Of(workspace.Path);
@@ -143,12 +113,13 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         try
         {
             await write();
+            if (Current == workspace && reopen is not null) next = await reopen();
         }
         finally
         {
             try
             {
-                if (Current == workspace && FileStamp.Of(workspace.Path) != stamp)
+                if (reopen is null && Current == workspace && FileStamp.Of(workspace.Path) != stamp)
                 {
                     next = await ReloadAsync(workspace, discard);
                 }

@@ -40,10 +40,10 @@ public sealed partial class ProjectService(UserData userData, SettingsStore? set
         AttachFailure = null;
         if (Registry.Find(workspace.Identity) is not { } record || !File.Exists(record.ProjectFile)) return null;
         var changed = record.Synced.Md5.Length > 0 && !string.Equals(record.Synced.Md5, workspace.Identity.Md5, StringComparison.OrdinalIgnoreCase);
-        if (!Workspace.PathRules.Same(record.Synced.Path, workspace.Identity.Path) && !changed)
+        if (record.ArchiveSource != workspace.Archive?.Source || !changed && !Workspace.PathRules.Same(record.Synced.Path, workspace.Identity.Path))
         {
             // The same game file opened from another path (a copy): the project follows it.
-            record = record with { Synced = workspace.Identity };
+            record = record with { Synced = changed ? record.Synced : workspace.Identity, ArchiveSource = workspace.Archive?.Source };
             Registry.Put(record);
         }
 

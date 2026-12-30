@@ -74,6 +74,43 @@ public sealed class FileCommandsTests
     }
 
     [Fact]
+    public async Task AnEditWhileOpeningTheSavedCopyKeepsTheOriginalOpen()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir, objects: 1);
+        var target = dir.File("moved.win");
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                await window.OpenAsync(path);
+                var workspace = window.Workspaces.Current!;
+                var journal = Journal.FileFor(window.Workspaces.UserData, target);
+                Directory.CreateDirectory(Path.GetDirectoryName(journal)!);
+                var held = new FileStream(journal, FileMode.Create, FileAccess.Write, FileShare.None);
+                var saving = window.SaveToAsync(target, move: true);
+                try
+                {
+                    await Settle(() => File.Exists(target) && !workspace.History.Frozen);
+                    workspace.Edit(new RenameResourceCommand("objects", "obj_0", "obj_late"));
+                }
+                finally
+                {
+                    await held.DisposeAsync();
+                }
+                Assert.False(await saving);
+                Assert.Same(workspace, window.Workspaces.Current);
+                Assert.True(workspace.IsDirty);
+                window.Workspaces.Close();
+                await window.OpenAsync(path);
+                Assert.Equal("obj_late", window.Workspaces.Current!.Data.GameObjects[0].Name.Content);
+            }
+            finally { window.Workspaces.Close(); window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task SaveAsOntoTheOpenFileKeepsTheEditsAndDoesNotFailOnTheJournal()
     {
         using var dir = new TempDir();

@@ -97,22 +97,43 @@ public sealed partial class MainWindow
 
     public Task OpenAsync(string path, bool askAboutUnsaved = true) => OpenAsync(path, askAboutUnsaved, null, null);
 
+    private bool DiscardOnSwitch(Workspace? discard, int? version)
+    {
+        if (discard is null) return true;
+        if (Workspaces.Current != discard || discard.History.Version != version || !discard.DiscardJournal()) return false;
+        discard.Archive?.Discarding = true;
+        return true;
+    }
+
+    private async Task<bool> DropBeforeExtractingAsync(Workspace leaving, string path)
+    {
+        var version = leaving.History.Version;
+        using var inputs = new ArchiveInputs();
+        if (await ArchiveInputAsync(inputs, path) is not { } read || !File.Exists(read)) return false;
+        if (!DiscardOnSwitch(leaving, version)) return false;
+        Workspaces.Close();
+        await leaving.Released;
+        await PickedCopies.DiscardAsync(leaving.Archive?.Outer ?? leaving.Path);
+        return true;
+    }
+
     // confirm sees the extracted file of an archive entry before it opens, and false calls the open off.
     // held is the archive whose extracted file is at path already: it is opened as it lies there.
-    private async Task OpenAsync(string path, bool askAboutUnsaved, Func<string, Task<bool>>? confirm, ArchiveDocument? held)
+    private async Task OpenAsync(string path, bool askAboutUnsaved, Func<string, Task<bool>>? confirm, ArchiveDocument? held, (Func<bool> Check, bool Attach)? move = null, Workspace? discard = null)
     {
         if (Workspaces.Current?.Rewriting == true) return;
         HangMonitor.Note("open data file");
         var display = ArchivePaths.Mask(path);
         // Opening another file closes the current one: unsaved edits get the same question as on close.
-        if (askAboutUnsaved && Workspaces.Current is { } current && (current.IsDirty || current.Archive is not null) && !PathRules.Same(current.Path, display) && (File.Exists(display) || ArchivePaths.OuterArchive(display, output: true) is { } original && (File.Exists(original) || HasKept(display))) && !await ConfirmCloseAsync()) return;
-        // What the user dropped goes with its document before the same archive is read again.
-        if (Workspaces.Current is { Archive: { Discarding: true } dropped } leaving && ArchivePaths.OuterArchive(display, output: true) is { } again && PickedCopies.SameFile(dropped.Outer, again))
+        if (askAboutUnsaved && Workspaces.Current is { } current && (current.IsDirty || current.Archive is not null) && !PathRules.Same(current.Path, display) && (File.Exists(display) || ArchivePaths.OuterArchive(display, output: true) is { } original && (File.Exists(original) || HasKept(display))) && (!ApplyCodeEditors() || !await AskAboutUnsavedAsync(file => discard = file))) return;
+        var version = discard?.History.Version;
+        if (discard is { Archive: { } dropped } && ArchivePaths.OuterArchive(display, output: true) is { } again && PickedCopies.SameFile(dropped.Outer, again))
         {
-            Workspaces.Close();
-            await leaving.Released;
+            if (!await DropBeforeExtractingAsync(discard, path)) return;
+            discard = null;
         }
 
+        bool Switch() => move?.Check() ?? DiscardOnSwitch(discard, version);
         var previous = _opening;
         var source = _opening = new CancellationTokenSource(); // takes over first, so a request that comes in meanwhile cancels this one
         if (previous is not null) await previous.CancelAsync();
@@ -133,7 +154,8 @@ public sealed partial class MainWindow
             else archive = await ExtractArchiveAsync(path, source.Token, held: held);
             // A folder that comes back with changes differs from what was remembered on purpose.
             if (archive is { Unsent: false } && confirm is not null && !await confirm(archive.Local)) throw new OperationCanceledException();
-            await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(archive?.Local ?? path, archive, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token), Memory.Relieve);
+            await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(archive?.Local ?? path, archive, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token, Switch, move?.Attach ?? true), Memory.Relieve);
+            if (discard is not null) await PickedCopies.DiscardAsync(discard.Archive?.Outer ?? discard.Path);
             if (Workspaces.Current is { } opened)
             {
                 outcome = "ok";

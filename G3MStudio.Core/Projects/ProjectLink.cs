@@ -30,7 +30,8 @@ public sealed partial class ProjectLink
         DataFileChanged = dataFileChanged;
         // A crash may have left the project behind the model (recovered edits) or half written.
         // One attached to a file with unsaved edits, such as a project closed and opened again, has not seen them either.
-        _full = workspace.RecoveredEdits > 0 || record.Writing || workspace.IsDirty && File.Exists(record.ProjectFile);
+        _full = workspace.RecoveredEdits > 0 || record.Writing || workspace.History.IsDirty && File.Exists(record.ProjectFile);
+        if (workspace.Unsent) _lastChange = DateTimeOffset.Now;
         if (IsUtmt) LoadUtmt();
         workspace.History.Recorded += OnRecorded;
         workspace.BulkApplied += OnBulkApplied;
@@ -66,7 +67,7 @@ public sealed partial class ProjectLink
     public bool IsBusy { get; private set; }
 
     /// <summary>Edits that are not in the data file yet.</summary>
-    public int NotSynced => _workspace.History.UnsavedCount;
+    public int NotSynced => Math.Max(_workspace.Unsent ? 1 : 0, _workspace.History.UnsavedCount);
 
     /// <summary>Changes that are not in the project folder yet.</summary>
     public bool HasPendingWrite => _full || _touched.Count > 0 || HasMarkedWrite;
@@ -222,7 +223,7 @@ public sealed partial class ProjectLink
             if (result.Failure == SaveFailure.ChangedOnDisk && !interactive) DataFileChanged = true;
             if (!result.Saved) return result;
             _outOfMemory = false;
-            Record = Record with { Synced = _workspace.Identity };
+            Record = Record with { Synced = _workspace.Identity, ArchiveSource = _workspace.Archive?.Source };
             _registry.Put(Record);
             DataFileChanged = false;
             // Edits that waited for the project write, and audio the save has just put into its group file.

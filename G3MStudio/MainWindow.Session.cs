@@ -197,7 +197,8 @@ public sealed partial class MainWindow
         var samePlace = PathRules.Same(lost, identity.Path);
         // The unsaved-changes question comes first, also when the picked file is the open one (a changed file is read anew and the journal of the old content cannot
         // bring the edits back): answering No must leave the layout of the file as it is. The picked file keeps whatever it has of its own.
-        if (Workspaces.Current is { } leaving && (leaving.IsDirty || leaving.Archive is not null) && !await ConfirmCloseAsync()) return false;
+        Workspace? discard = null;
+        if (Workspaces.Current is { } leaving && (leaving.IsDirty || leaving.Archive is not null) && (!ApplyCodeEditors() || !await AskAboutUnsavedAsync(file => discard = file))) return false;
         // The layout, sizes and run profile move before the open, which reads them; an open that fails puts them back.
         var restoreData = Workspaces.UserData.SnapshotFileData(identity.Path);
         var profiles = settings.FileRunProfiles;
@@ -222,7 +223,7 @@ public sealed partial class MainWindow
         }
 
         var before = Workspaces.Current;
-        await OpenAsync(picked, askAboutUnsaved: false);
+        await OpenAsync(picked, false, null, null, discard: discard);
         var opened = Workspaces.Current is { } now && !ReferenceEquals(now, before) && PathRules.Same(now.Path, identity.Path);
         if (!opened)
         {

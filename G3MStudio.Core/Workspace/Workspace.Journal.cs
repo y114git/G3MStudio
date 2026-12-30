@@ -18,13 +18,13 @@ public sealed partial class Workspace
     public bool RecoveryCopyKept { get; private set; }
 
     /// <summary>Opens the journal and replays what an earlier session left in it, then journals every later edit.</summary>
-    internal void StartJournal(UserData userData, bool replay = true)
+    internal async Task StartJournalAsync(UserData userData, CancellationToken cancellationToken, bool replay = true)
     {
         Journal journal;
         IReadOnlyList<JournalRecord> records;
         try
         {
-            (journal, records) = Journal.Open(userData, Identity);
+            (journal, records) = await Journal.OpenAsync(userData, Identity, cancellationToken);
         }
         catch (Exception e) when (e is (IOException and not DataFileInUseException) or UnauthorizedAccessException)
         {

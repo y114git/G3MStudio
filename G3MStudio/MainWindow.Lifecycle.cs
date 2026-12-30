@@ -27,7 +27,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         Close();
     }
 
-    private async Task<bool> SaveForCloseAsync(Workspace workspace) => await SaveAsync();
+    private async Task<bool> SaveForCloseAsync(Workspace workspace) => Workspaces.Current == workspace && await SaveAsync(sync: true);
 
     public void Notify(NotificationLevel level, string text) => Notifications.Post(level, Workspaces.Current?.Nicknames.Decorate(text) ?? text);
 
