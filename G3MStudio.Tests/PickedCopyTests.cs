@@ -327,6 +327,23 @@ public sealed class PickedCopyTests : IDisposable
     }
 
     [Fact]
+    public async Task AUtmtBuildDeliversToItsPickedDataFile()
+    {
+        using var fixture = new UtmtImportTests.Fixture();
+        var document = new Document(await File.ReadAllBytesAsync(fixture.BaseFile, TestContext.Current.CancellationToken));
+        var copy = await PickAsync(document);
+        var projects = new Core.Projects.ProjectService(fixture.UserData)
+        {
+            Pipeline = () => new SavePipeline(fixture.UserData) { CheckDestination = PickedCopies.CheckAsync, WriteBack = PickedCopies.WriteBackAsync },
+        };
+        await projects.KeepUtmtAsync(fixture.Main, fixture.BaseFile, copy, overwrite: true, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(await File.ReadAllBytesAsync(copy, TestContext.Current.CancellationToken), document.Content);
+        Assert.False(PickedCopies.Pending(copy));
+        document.Content = Old;
+        Assert.Equal("save.changedRefused", await PickedCopies.CheckAsync(copy));
+    }
+
+    [Fact]
     public Task AHexPatchOfAPickedFileReachesIt() => HeadlessApp.Run(async () =>
     {
         var document = new Document(await File.ReadAllBytesAsync(TestData.WriteSample(_dir, objects: 1)));

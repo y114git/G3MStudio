@@ -18,7 +18,7 @@ public partial class MainWindow
     private CancellationTokenSource? _exporting;
     private DispatcherTimer? _projectTimer;
 
-    private SavePipeline Pipeline => new(Workspaces.UserData, Workspaces.Settings.Current.BackupCount) { WriteBack = PickedCopies.WriteBackAsync, OriginalChanged = PickedCopies.ChangedAsync };
+    private SavePipeline Pipeline => new(Workspaces.UserData, Workspaces.Settings.Current.BackupCount) { WriteBack = PickedCopies.WriteBackAsync, OriginalChanged = PickedCopies.ChangedAsync, CheckDestination = PickedCopies.CheckAsync };
 
     private IReadOnlyDictionary<string, string>? GitEnvironment() =>
         Core.Commands.AppCommands.Mobile ? Workspaces.Settings.Current.GitEnvironment() : null;
@@ -398,7 +398,7 @@ public partial class MainWindow
         }
 
         var path = workspace.Path;
-        using var held = workspace.Archive?.Hold();
+        Workspace? reopened = null;
         SaveResult? result = null;
         var nothingChanged = false;
         try
@@ -407,7 +407,7 @@ public partial class MainWindow
             {
                 if (choice == ExternalChange.Overwrite)
                 {
-                    result = await link.BringInFolderAsync(Pipeline, token);
+                    reopened = await Workspaces.RewriteAsync(workspace, async () => result = await link.BringInFolderAsync(Pipeline, token));
                     nothingChanged = result is null;
                     return;
                 }
@@ -423,7 +423,7 @@ public partial class MainWindow
                     ShowProgress();
                 }
 
-                if (StillCurrent(workspace)) result = await link.BringInAsync(plan, choices, Pipeline, token);
+                if (StillCurrent(workspace)) reopened = await Workspaces.RewriteAsync(workspace, async () => result = await link.BringInAsync(plan, choices, Pipeline, token));
             });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ProjectException or GameMakerSerializationException)
@@ -436,8 +436,6 @@ public partial class MainWindow
         if (result is { Saved: false } failed)
         {
             Notify(NotificationLevel.Error, Loc.Current.Format("project.mergeNotSaved", ("reason", failed.Message ?? failed.Failure.ToString())));
-            // The data file is written already: show it, so that a later save does not put the old model over it.
-            if (failed.Failure == SaveFailure.WriteBack && StillCurrent(workspace)) await ReopenAsync(path, held);
             return;
         }
 
@@ -450,8 +448,9 @@ public partial class MainWindow
             return;
         }
 
-        if (result is null || !StillCurrent(workspace)) return;
-        if (await ReopenAsync(path, held)) Notify(NotificationLevel.Info, Loc.Current.Format("project.merged", ("name", Path.GetFileName(path))));
+        if (result is null || reopened is null || !StillCurrent(reopened)) return;
+        ApplyDecompiler(Workspaces.Settings.Current.Decompiler);
+        Notify(NotificationLevel.Info, Loc.Current.Format("project.merged", ("name", Path.GetFileName(path))));
     }
 
     /// <summary>Shows the progress overlay with Cancel while <paramref name="run"/> works; a cancel is reported and ends quietly.</summary>

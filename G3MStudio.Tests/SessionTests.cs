@@ -438,17 +438,12 @@ public sealed class SessionTests
                 var path = current.Path;
                 using var source = new HexSource(path);
                 Assert.True(source.Patch(0, "FAIL"u8.ToArray()));
-                using var busy = current.Hold();
-                var patch = window.ApplyHexPatchAsync(path, source);
-                var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                window.Workspaces.CurrentChanged += value => { if (value is null) closed.TrySetResult(); };
-                if (!current.IsClosed) await closed.Task.WaitAsync(TimeSpan.FromSeconds(15), token);
-                Assert.False(patch.IsCompleted);
-                busy?.Dispose();
-                Assert.False(await patch);
+                Assert.False(await window.ApplyHexPatchAsync(path, source));
+                Assert.Same(current, window.Workspaces.Current);
+                Assert.True((await File.ReadAllBytesAsync(path, token)).AsSpan().StartsWith("FORM"u8));
                 using var files = new G3MLib.Packages.ArchivePaths();
                 var written = await File.ReadAllBytesAsync(files.Input(zip), token);
-                Assert.True(written.AsSpan().StartsWith("FAIL"u8));
+                Assert.True(written.AsSpan().StartsWith("FORM"u8));
             }
             finally
             {

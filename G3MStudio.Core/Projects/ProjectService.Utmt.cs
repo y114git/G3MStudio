@@ -133,17 +133,20 @@ public sealed partial class ProjectService
         if (output.StartsWith(UtmtFolder.Prefix(record.Folder), PathRules.Comparison)) throw UtmtFolder.Unsafe(output);
     }
 
+    public Func<SavePipeline>? Pipeline { get; set; }
+
     // Off the caller's thread as a whole: reading the folder and comparing the built file take seconds in a big project.
     internal async Task<ProjectRecord> BuildUtmtAsync(ProjectRecord record, string output, string? scriptHash, ArchiveDocument? archive, CancellationToken cancellationToken)
     {
         // The working copy is the same after a picked archive is picked again, its path is not: the record follows it.
         if (record.ArchiveSource is null != archive is null || archive is not null && !PathRules.Same(output, archive.Local)) throw UtmtFolder.Unsafe(output);
         record = record with { ArchiveSource = archive?.Source };
-        using var held = archive is null ? null : await archive.PrepareAsync();
-        return await Task.Run(() => BuildUtmtCoreAsync(record, output, scriptHash, held, cancellationToken), cancellationToken);
+        var pipeline = Pipeline?.Invoke() ?? new SavePipeline(_userData);
+        using var held = await pipeline.PrepareAsync(output, archive);
+        return await Task.Run(() => BuildUtmtCoreAsync(record, output, scriptHash, pipeline, held, cancellationToken), cancellationToken);
     }
 
-    private async Task<ProjectRecord> BuildUtmtCoreAsync(ProjectRecord record, string output, string? scriptHash, ArchiveDocument? archive, CancellationToken cancellationToken)
+    private async Task<ProjectRecord> BuildUtmtCoreAsync(ProjectRecord record, string output, string? scriptHash, SavePipeline pipeline, ArchiveDocument? replacement, CancellationToken cancellationToken)
     {
         ValidateUtmt(record, output);
         var scratch = Directory.CreateTempSubdirectory().FullName;
@@ -177,10 +180,13 @@ public sealed partial class ProjectService
             var saved = false;
             try
             {
-                var result = await new SavePipeline(_userData).SaveAsync(data, output, sidecars: sidecars, cancellationToken: cancellationToken);
-                saved = result.Saved;
-                if (!saved) throw new IOException(result.Message);
-                if (archive is not null) await archive.DeliverAsync();
+                var result = await pipeline.ReplaceDataAsync(output, replacement, async () =>
+                {
+                    var local = await pipeline.SaveLocalAsync(data, output, sidecars: sidecars, cancellationToken: cancellationToken);
+                    saved = local.Saved;
+                    return local;
+                });
+                if (!result.Saved) throw new IOException(result.Message);
             }
             finally
             {

@@ -98,6 +98,22 @@ public sealed class ProjectFolderReplaceTests
     }
 
     [Fact]
+    public async Task AnEditMadeDuringAMergeFollowsTheReopenedFile()
+    {
+        using var dir = new TempDir();
+        var (session, workspace, link, _) = await Start(dir, objects: 1);
+        Replace(OtherFolder(dir, link, 3), OurFolder(link));
+        var next = await session.Service.RewriteAsync(workspace, async () =>
+        {
+            await link.BringInFolderAsync(session.Pipeline, TestContext.Current.CancellationToken);
+            workspace.Edit(new RenameResourceCommand("objects", "obj_0", "obj_after"));
+        });
+        Assert.Equal(3, Frames(next));
+        Assert.NotNull(next.Data.GameObjects.ByName("obj_after"));
+        Assert.Equal(1, (await session.Service.ReloadAsync(next)).RecoveredEdits);
+    }
+
+    [Fact]
     public async Task ResolveWithNothingChangedSaysSoTwiceAndAfterAResolve()
     {
         using var dir = new TempDir();

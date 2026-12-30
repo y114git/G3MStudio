@@ -287,22 +287,14 @@ public sealed partial class ProjectLink
     {
         if (!IsUtmt || service.Current != _workspace || IsBusy || _syncing || !discard && (HasPendingWrite || _workspace.IsDirty || DataFileChanged || _unsupported.Count > 0 || Tracked.Unmarked.Length > 0))
             throw new InvalidOperationException(Localizer.Current["utmtText.pending"]);
-        _workspace.Freeze();
         IsBusy = true;
         try
         {
-            await service.Projects.BuildUtmtAsync(Record, _workspace.Path, scriptHash, _workspace.Archive, cancellationToken);
-            if (service.Current != _workspace) throw new OperationCanceledException();
-            if (discard && !_workspace.DiscardJournal()) throw new IOException(Localizer.Current["utmtText.pending"]);
-            var next = await service.ReloadAsync(_workspace);
-            next.TakeQueued(_workspace);
-            return next;
+            return await service.RewriteAsync(_workspace, () => service.Projects.BuildUtmtAsync(Record, _workspace.Path, scriptHash, _workspace.Archive, cancellationToken), discard);
         }
-        catch
+        finally
         {
             IsBusy = false;
-            if (service.Current == _workspace) _workspace.TakeQueued(_workspace);
-            throw;
         }
     }
 }

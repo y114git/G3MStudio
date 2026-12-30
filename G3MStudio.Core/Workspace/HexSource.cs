@@ -86,7 +86,7 @@ public sealed class HexSource : IDisposable
     /// Writes the patched bytes into a copy of the file, which then replaces it (the original is copied to <c>.bak</c> first, replacing an older backup), and forgets the undo steps (the file is the new baseline). Refuses with an
     /// <see cref="IOException"/> when the file has another length or write time than when it was opened: the patches belong to bytes that are gone.
     /// </summary>
-    public void Commit(string path)
+    public void Commit(string path, bool validate = false)
     {
         var info = new FileInfo(path);
         if (!info.Exists || info.Length != Length || info.LastWriteTimeUtc != _writtenAt) throw new IOException("The file changed after the hex view opened it. Close the view and open it again.");
@@ -104,6 +104,7 @@ public sealed class HexSource : IDisposable
                 }
             }
 
+            if (validate) SavePipeline.ValidatePatch(temp);
             File.Copy(path, path + ".bak", true);
             // Windows will not replace a file this view still has open; the view reads the new bytes through a new handle.
             _stream.Dispose();

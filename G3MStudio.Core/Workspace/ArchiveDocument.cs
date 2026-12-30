@@ -348,6 +348,7 @@ public sealed partial class ArchiveDocument : IDisposable
         try
         {
             if (!await Task.Run(held.CanWrite)) throw new IOException(Message("app.archiveReadOnly"));
+            if (OutsideChange() is not null) throw new IOException(Message("save.changedRefused"));
             if (ArchivePaths.IsApkPath(Source)) held._key = await _folder.Entry.SigningKey() ?? throw new OperationCanceledException();
             held._before = await Task.Run(() => Files(_folder.Root, _folder.Record.Data));
             return held;
@@ -360,11 +361,6 @@ public sealed partial class ArchiveDocument : IDisposable
     }
 
     private string Message(string key, string file = "") => Localizer.Current.Format(key, ("name", Path.GetFileName(Outer)), ("file", file));
-
-    internal async Task DeliverAsync()
-    {
-        if (await PushAsync(null) is { } error) throw new IOException(error);
-    }
 
     internal async Task<SaveResult> WriteAsync(SavePipeline pipeline, SaveResult result) =>
         await PushAsync(pipeline.WriteBack) is { } message ? result with { Saved = false, Failure = SaveFailure.WriteBack, Message = message } : result;

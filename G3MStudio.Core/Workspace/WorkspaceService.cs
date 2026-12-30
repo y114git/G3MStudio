@@ -131,9 +131,42 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         return workspace;
     }
 
-    internal async Task<Workspace> ReloadAsync(Workspace workspace)
+    // A replacement can succeed locally and then fail on its way to the provider. In either case
+    // the next edit must start from the new bytes and the journal that belongs to them.
+    public async Task<Workspace> RewriteAsync(Workspace workspace, Func<Task> write, bool discard = false)
+    {
+        if (Current != workspace || workspace.Rewriting || workspace.History.Frozen) throw new OperationCanceledException();
+        var stamp = FileStamp.Of(workspace.Path);
+        workspace.Rewriting = true;
+        workspace.Freeze();
+        var next = workspace;
+        try
+        {
+            await write();
+        }
+        finally
+        {
+            try
+            {
+                if (Current == workspace && FileStamp.Of(workspace.Path) != stamp)
+                {
+                    next = await ReloadAsync(workspace, discard);
+                }
+            }
+            finally
+            {
+                workspace.Rewriting = false;
+                if (Current == next) next.TakeQueued(workspace);
+            }
+        }
+
+        return Current == next ? next : throw new OperationCanceledException();
+    }
+
+    internal async Task<Workspace> ReloadAsync(Workspace workspace, bool discard = false)
     {
         if (Current != workspace) throw new OperationCanceledException();
+        if (discard && !workspace.DiscardJournal()) throw new IOException(Localization.Localizer.Current["utmtText.pending"]);
         var archive = workspace.Archive?.Hold();
         try
         {

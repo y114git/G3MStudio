@@ -47,6 +47,53 @@ public sealed partial class SavePipeline(UserData userData, int backupCount = 3)
     /// <summary>Asked before a save: an action when another program changed what <see cref="WriteBack"/> would write over, which running accepts.</summary>
     public Func<string, Task<Action?>>? OriginalChanged { get; init; }
 
+    public Func<string, Task<string?>>? CheckDestination { get; init; }
+
+    internal async Task<ArchiveDocument?> PrepareAsync(string path, ArchiveDocument? archive)
+    {
+        if (CheckDestination is { } check && await check(archive?.Outer ?? path) is { } error)
+            throw new IOException(Localization.Localizer.Current.Format(error, ("name", Path.GetFileName(archive?.Outer ?? path))));
+        return archive is null ? null : await archive.PrepareAsync();
+    }
+
+    internal async Task<SaveResult> ReplaceDataAsync(string path, ArchiveDocument? archive, Func<Task<SaveResult>> write)
+    {
+        if (archive?.OutsideChange() is not null) throw new IOException(Localization.Localizer.Current.Format("save.changedRefused", ("name", Path.GetFileName(archive.Outer))));
+        var result = await write();
+        if (!result.Saved) return result;
+        return archive is null ? await SendAsync(path, result) : await archive.WriteAsync(this, result);
+    }
+
+    internal async Task<SaveResult> SendAsync(string target, SaveResult result) =>
+        result.Saved && WriteBack is not null && await WriteBack(target) is { } failure
+            ? result with { Saved = false, Failure = SaveFailure.WriteBack, Message = Localization.Localizer.Current.Format(failure, ("name", Path.GetFileName(target))) }
+            : result;
+
+    public async Task WriteRawAsync(Workspace workspace, Action write)
+    {
+        using var replacement = await PrepareAsync(workspace.Path, workspace.Archive);
+        if (workspace.IsClosed) throw new OperationCanceledException();
+        var result = await ReplaceDataAsync(workspace.Path, replacement, async () =>
+        {
+            await Task.Run(write);
+            return new SaveResult(true);
+        });
+        if (!result.Saved) throw new IOException(result.Message);
+    }
+
+    internal static void ValidatePatch(string path)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            using var data = GameMakerIO.Read(stream);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            throw new IOException(e.Message, e);
+        }
+    }
+
     /// <summary>Test hook, called before each step with the temp file path.</summary>
     internal Action<SaveStep, string>? Hook { get; init; }
 

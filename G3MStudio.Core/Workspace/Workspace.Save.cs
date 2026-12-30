@@ -179,8 +179,8 @@ public sealed partial class Workspace
                     external.BeginWrite();
                 }
 
-                result = await pipeline.SaveAsync(Data, Path, progress, sidecars, cancellationToken: linked.Token);
-                saved = result.Saved || result.Failure == SaveFailure.WriteBack; // the file is replaced; only its picked file has not got it
+                result = await pipeline.SaveLocalAsync(Data, Path, progress, sidecars, cancellationToken: linked.Token);
+                saved = result.Saved;
             }
             finally
             {
@@ -210,14 +210,11 @@ public sealed partial class Workspace
 
             if (identityError is not null) result = result with { Warning = identityError.Message };
             // The journal already follows the new file; only then the archive, so a crash on the way loses no edit.
-            var delivered = result.Saved && Archive is null;
+            var delivered = false;
             try
             {
-                if (result.Saved && Archive is { } kept)
-                {
-                    result = await kept.WriteAsync(pipeline, result);
-                    delivered = result.Saved;
-                }
+                result = Archive is { } kept ? await kept.WriteAsync(pipeline, result) : await pipeline.SendAsync(Path, result);
+                delivered = result.Saved && Archive?.Unsent != true;
             }
             finally
             {

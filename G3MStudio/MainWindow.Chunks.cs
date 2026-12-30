@@ -72,7 +72,7 @@ public partial class MainWindow
         {
             var data = await File.ReadAllBytesAsync(input);
             if (!StillCurrent(workspace)) return; // the dialogs and the read let the user switch the open file
-            if (!await WriteRawAsync(workspace, () => ChunkPatch.Replace(workspace.Path, name, data))) return;
+            if (!await WriteRawAsync(workspace, () => ChunkPatch.Replace(workspace.Path, name, data, validate: true))) return;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -104,7 +104,7 @@ public partial class MainWindow
         if (!StillCurrent(workspace)) return false;
         try
         {
-            return await WriteRawAsync(workspace, () => source.Commit(workspace.Path));
+            return await WriteRawAsync(workspace, () => source.Commit(workspace.Path, validate: true));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -116,32 +116,11 @@ public partial class MainWindow
     // A write that goes past the save pipeline sends the open file on itself. Cancelled before the write, nothing is delivered or signed.
     private async Task<bool> WriteRawAsync(Workspace workspace, Action write)
     {
-        var (path, version) = (workspace.Path, workspace.History.Version);
         try
         {
-            using var held = workspace.Archive is { } archive ? await archive.PrepareAsync() : null;
-            if (!StillCurrent(workspace)) return false;
-            await Task.Run(write);
-            var failure = held is not null ? await held.PushAsync(null)
-                : await PickedCopies.WriteBackAsync(path) is { } key ? Loc.Current.Format(key, ("name", Path.GetFileName(path))) : null;
-            if (failure is not null) Notify(NotificationLevel.Error, failure);
-
-            // The file holds the write whatever happened: only the document it was made for is loaded again, and only as it was.
-            if (!StillCurrent(workspace)) return failure is null;
-            if (workspace.History.Version != version)
-            {
-                Notify(NotificationLevel.Warning, Loc.Current.Format("save.changedMeanwhile", ("name", Path.GetFileName(path))));
-                return failure is null;
-            }
-
-            Workspaces.Close();
-            await workspace.Released;
-            if (Workspaces.Current is not null) return failure is null;
-            // The journal of the old bytes is set aside by the open itself.
-            if (await ReopenAsync(path, held)) return failure is null;
-            // The raw write already happened: say where the file from before it is when the reopen did not succeed.
-            Notify(NotificationLevel.Warning, Loc.Current.Format("chunks.reloadFailed", ("file", Path.GetFileName(held?.Outer ?? path + ".bak"))));
-            return false;
+            await Workspaces.RewriteAsync(workspace, () => Pipeline.WriteRawAsync(workspace, write), discard: true);
+            ApplyDecompiler(Workspaces.Settings.Current.Decompiler);
+            return true;
         }
         catch (OperationCanceledException) { return false; }
     }

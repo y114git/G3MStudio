@@ -24,7 +24,7 @@ public static class ChunkPatch
     }
 
     /// <summary>The chunk with a new length is written to a temporary file next to the original, which then replaces it; the length in the FORM header follows. The original is copied to <c>.bak</c> first, replacing an older backup.</summary>
-    public static void Replace(string path, string name, byte[] data)
+    public static void Replace(string path, string name, byte[] data, bool validate = false)
     {
         long offset, length, total;
         using (var source = new HexSource(path))
@@ -47,6 +47,7 @@ public static class ChunkPatch
                 output.Write(BitConverter.GetBytes((uint)(output.Length - 8)));
             }
 
+            if (validate) SavePipeline.ValidatePatch(temp);
             File.Copy(path, path + ".bak", true);
             File.Move(temp, path, true);
         }

@@ -154,6 +154,22 @@ internal static partial class PickedCopies
         }
     }
 
+    // A raw replacement has no overwrite dialog. Refuse before changing the local file.
+    internal static async Task<string?> CheckAsync(string path)
+    {
+        if (!InCache(path)) return null;
+        if (Read(path) is not { } info) return Path.GetDirectoryName(Path.GetDirectoryName(path)) == Root ? "app.pickLinkLost" : null;
+        try
+        {
+            if (await HandleAsync(info) is not { } file) return "app.pickLinkLost";
+            return info.Original is null || await HashAsync(file) == info.Original ? null : "save.changedRefused";
+        }
+        catch (Exception e) when (Refused(e))
+        {
+            return "app.pickWriteBackFailed";
+        }
+    }
+
     /// <summary>Null while the picked file is as last read or written. Otherwise another app changed it, and the action accepts overwriting what it holds now.</summary>
     internal static async Task<Action?> ChangedAsync(string path)
     {

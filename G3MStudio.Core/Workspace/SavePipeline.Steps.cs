@@ -262,6 +262,9 @@ public sealed partial class SavePipeline
 
     /// <summary>Writes the data file and, in the same save, the <paramref name="sidecars"/> (audio group files): all are replaced, or all stay as they were.</summary>
     public async Task<SaveResult> SaveAsync(GameMakerData data, string target, IProgress<GameMakerProgress>? progress = null, IReadOnlyList<SidecarWrite>? sidecars = null, Func<Task<Action?>>? changeModel = null, CancellationToken cancellationToken = default)
+        => await SendAsync(target, await SaveLocalAsync(data, target, progress, sidecars, changeModel, cancellationToken));
+
+    internal async Task<SaveResult> SaveLocalAsync(GameMakerData data, string target, IProgress<GameMakerProgress>? progress = null, IReadOnlyList<SidecarWrite>? sidecars = null, Func<Task<Action?>>? changeModel = null, CancellationToken cancellationToken = default)
     {
         await OneSave.WaitAsync(cancellationToken);
         try
@@ -270,11 +273,7 @@ public sealed partial class SavePipeline
             var undo = changeModel is null ? null : await changeModel();
             try
             {
-                var result = await SaveCoreAsync(data, target, progress, sidecars ?? [], cancellationToken);
-                // A background save can finish after the app has flushed pending file changes.
-                if (result.Saved && WriteBack is not null && await WriteBack(target) is { } failure)
-                    return new SaveResult(false, SaveFailure.WriteBack, Localizer.Current.Format(failure, ("name", Path.GetFileName(target))), BackupFailure: result.BackupFailure);
-                return result;
+                return await SaveCoreAsync(data, target, progress, sidecars ?? [], cancellationToken);
             }
             finally
             {

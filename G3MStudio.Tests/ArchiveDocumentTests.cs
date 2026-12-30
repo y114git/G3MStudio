@@ -378,6 +378,16 @@ public sealed class ArchiveDocumentTests
     }
 
     [Fact]
+    public async Task AChangedArchiveStopsARawWriteBeforeReplacement()
+    {
+        using var packed = new Packed();
+        using var document = packed.Open();
+        File.SetLastWriteTimeUtc(packed.Zip, DateTime.UtcNow.AddMinutes(-2));
+        await Assert.ThrowsAsync<IOException>(document.PrepareAsync);
+        Assert.False(document.Pending());
+    }
+
+    [Fact]
     public async Task ASecondOpenSharesTheFolderAndAnotherProcessIsRefused()
     {
         using var packed = new Packed();

@@ -92,7 +92,7 @@ public sealed partial class MainWindow
         // Teardown of the dock after the last save must not overwrite it.
         Closing += (_, e) =>
         {
-            if (!_closeConfirmed && Workspaces.Current is { } open && (open.IsDirty || open.Archive is not null))
+            if (!_closeConfirmed && Workspaces.Current is { } open && (open.Rewriting || open.IsDirty || open.Archive is not null))
             {
                 e.Cancel = true;
                 ExitAsync().Forget();

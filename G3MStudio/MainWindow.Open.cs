@@ -101,6 +101,7 @@ public sealed partial class MainWindow
     // held is the archive whose extracted file is at path already: it is opened as it lies there.
     private async Task OpenAsync(string path, bool askAboutUnsaved, Func<string, Task<bool>>? confirm, ArchiveDocument? held)
     {
+        if (Workspaces.Current?.Rewriting == true) return;
         HangMonitor.Note("open data file");
         var display = ArchivePaths.Mask(path);
         // Opening another file closes the current one: unsaved edits get the same question as on close.
@@ -238,6 +239,7 @@ public sealed partial class MainWindow
     private async Task<bool> SaveAsync(bool? sync = null)
     {
         if (Workspaces.Current is not { } workspace) return true;
+        if (workspace.Rewriting) return false;
         // Save commits the text typed in code editors first (design/shell.md 14.2 item 1); one that does not compile stops it.
         if (!ApplyCodeEditors()) return false;
         // Writing and checking a large file takes seconds: the progress overlay with its Cancel button shows unless an export already owns it.

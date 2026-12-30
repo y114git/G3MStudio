@@ -18,6 +18,7 @@ public static class CloseGuard
     public static async Task<bool> ConfirmAsync(Workspace? workspace, Func<ClosePrompt, Task<CloseChoice>> askUser, Func<Workspace, Task<bool>> save, bool ask = true)
     {
         if (workspace is null) return true;
+        if (workspace.Rewriting) return false;
         if (workspace.Project is { } project)
         {
             // Project changes are saved on close without asking; if that fails the journal still holds them.

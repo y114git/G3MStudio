@@ -64,6 +64,8 @@ public sealed partial class Workspace(string path, DataFileIdentity identity, Ga
     /// <summary>The project of this data file when Project mode is on, else null.</summary>
     public ProjectLink? Project { get; internal set; }
 
+    public bool Rewriting { get; internal set; }
+
     public bool IsDirty => History.IsDirty || Unsent;
 
     /// <summary>The file holds changes that did not reach where it came from: its archive or its picked file.</summary>

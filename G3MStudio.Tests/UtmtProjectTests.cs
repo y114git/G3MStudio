@@ -63,6 +63,13 @@ public sealed class UtmtProjectTests
         await Assert.ThrowsAsync<IOException>(() => next.Project!.ReloadUtmtAsync(session.Service, cancellationToken: Token));
         Assert.Equal(next.Identity, session.Service.Projects.Registry.Get(record.Id)!.Synced);
         Assert.True(held.Pending());
+        var recovered = session.Service.Current!;
+        Assert.NotSame(next, recovered);
+        Assert.True(recovered.IsDirty);
+        recovered.Edit(new EditCodeCommand(Entry, "return 79;"));
+        var again = await session.Service.ReloadAsync(recovered);
+        Assert.Equal(1, again.RecoveredEdits);
+        Assert.Equal("return 79;", again.Project!.GetCodeSource(Entry));
     }
 
     [Fact]
