@@ -111,6 +111,25 @@ public sealed class FileCommandsTests
     }
 
     [Fact]
+    public async Task SaveAsWithAProjectSaysSoBeforeItAsksForAFile()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir, objects: 2);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = TabsWorkspaceTests.NewWindow(dir);
+            try
+            {
+                await window.OpenAsync(path);
+                await window.Workspaces.Projects.EnableAsync(window.Workspaces.Current!, dir.File("projects"), cancellationToken: TestContext.Current.CancellationToken);
+                window.SaveAs(); // no storage here: only a check before the picker can answer
+                Assert.Contains(window.Notifications.History, n => n.Text == G3MStudio.Localization.Loc.Current["save.moveWithProject"]);
+            }
+            finally { window.Workspaces.Close(); window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task SaveAsOntoTheOpenFileKeepsTheEditsAndDoesNotFailOnTheJournal()
     {
         using var dir = new TempDir();

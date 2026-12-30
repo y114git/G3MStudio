@@ -49,9 +49,17 @@ public sealed partial class MainWindow
         return choice == DiskChangedChoice.Overwrite;
     }
 
+    private bool MovesWithProject(Workspace workspace, bool move)
+    {
+        if (!move || workspace.Project is null || workspace.Archive is not null) return false;
+        Notify(NotificationLevel.Info, Loc.Current["save.moveWithProject"]);
+        return true;
+    }
+
     private async Task PickAndSaveAsync(bool move)
     {
-        if (Workspaces.Current is not { } workspace || !StorageProvider.CanSave) return;
+        // Before the picker: a phone creates the file as soon as it is picked.
+        if (Workspaces.Current is not { } workspace || MovesWithProject(workspace, move) || !StorageProvider.CanSave) return;
         var picked = await Pick.SaveAsync(StorageProvider, new FilePickerSaveOptions
         {
             SuggestedFileName = Path.GetFileName(workspace.Path),
@@ -68,13 +76,7 @@ public sealed partial class MainWindow
     /// </summary>
     public async Task<bool> SaveToAsync(string target, bool move)
     {
-        if (Workspaces.Current is not { } workspace) return false;
-        if (move && workspace.Project is not null && workspace.Archive is null)
-        {
-            Notify(NotificationLevel.Info, Loc.Current["save.moveWithProject"]);
-            return false;
-        }
-
+        if (Workspaces.Current is not { } workspace || MovesWithProject(workspace, move)) return false;
         if (!ApplyCodeEditors()) return false;
         if (Workspaces.Settings.Current.CheckBeforeSave && !await CheckBeforeSaveAsync(workspace)) return false;
         var archive = workspace.Archive;
