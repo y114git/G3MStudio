@@ -55,7 +55,7 @@ public sealed partial class IncludedFiles(string dataFile, UserData? home = null
     }
 
     [GeneratedRegex(@"^audiogroup\d+\.dat$", RegexOptions.IgnoreCase)]
-    private static partial Regex AudioGroupName();
+    internal static partial Regex AudioGroupName();
 
     // File names are case-sensitive on Linux only.
     private static readonly StringComparison NameCase = PathRules.Comparison;
@@ -64,14 +64,14 @@ public sealed partial class IncludedFiles(string dataFile, UserData? home = null
 
     /// <summary>A file Studio puts beside the data file for a while: the copy of a test run, or a write that has not replaced its target yet.</summary>
     public static bool IsTemporary(string path) =>
-        Path.GetFileName(path).StartsWith("g3mstudio_run", StringComparison.OrdinalIgnoreCase) || path.EndsWith(TempSuffix, StringComparison.OrdinalIgnoreCase) || path.EndsWith(SavePipeline.NextSuffix, StringComparison.OrdinalIgnoreCase);
+        Path.GetFileName(path).Equals("g3mstudio_run.tmp", StringComparison.OrdinalIgnoreCase) || Path.GetFileName(path).StartsWith(ExternalAudio.RunPrefix, StringComparison.OrdinalIgnoreCase) || path.EndsWith(TempSuffix, StringComparison.OrdinalIgnoreCase) || path.EndsWith(SavePipeline.NextSuffix, StringComparison.OrdinalIgnoreCase);
 
     // The data file, its backups ("data.win.bak") and the files Studio writes beside it are not loose game files; "data.winter.txt" is.
     private bool Hidden(string full)
     {
         var name = Path.GetFileName(full);
         var data = Path.GetFileName(dataFile);
-        return name.Equals(ApkPackage.MarkerName, NameCase) || name.Equals(data, NameCase) || name.StartsWith(data + ".", NameCase) || name.EndsWith(TempSuffix, NameCase) || AudioGroupName().IsMatch(name) || name.Equals("g3mstudio_run.tmp", StringComparison.OrdinalIgnoreCase);
+        return name.Equals(ApkPackage.MarkerName, NameCase) || name.Equals(data, NameCase) || name.StartsWith(data + ".", NameCase) || IsTemporary(name) || AudioGroupName().IsMatch(name);
     }
 
     public IncludedScan Scan(int limit = MaxFiles)

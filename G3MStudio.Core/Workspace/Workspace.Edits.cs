@@ -57,22 +57,19 @@ public sealed partial class Workspace
     }
 
     /// <summary>Ends a freeze of <paramref name="from"/> and runs the edits that waited in it here: in the same workspace, or in the one that replaced it.</summary>
-    internal void TakeQueued(Workspace from)
+    internal bool TakeQueued(Workspace from)
     {
-        if (from == this)
-        {
-            if (Thaw()) ApplyQueued();
-            return;
-        }
+        if (from == this) return !Thaw() || ApplyQueued();
 
         _queued.AddRange(from._queued.Select(c => EditCommand.Create(c.Kind, c.Args.ToDictionary())));
         from._queued.Clear();
         from.Thaw(); // jobs waiting for it go on, and end because it is closed
-        ApplyQueued();
+        return ApplyQueued();
     }
 
-    private void ApplyQueued()
+    private bool ApplyQueued()
     {
+        var applied = true;
         var queued = _queued.ToList();
         _queued.Clear();
         foreach (var command in queued)
@@ -87,9 +84,11 @@ public sealed partial class Workspace
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
+                applied = false;
                 QueuedEditFailed?.Invoke(command, e);
             }
         }
+        return applied;
     }
 
     /// <summary>The write lock of the model. An index build in <see cref="PrepareReferences"/> makes way for it, so an edit does not wait for the build to end.</summary>

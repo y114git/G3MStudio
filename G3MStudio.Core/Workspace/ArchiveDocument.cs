@@ -1,7 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using G3MLib.Packages;
 using G3MStudio.Core.Localization;
 
@@ -20,7 +19,7 @@ public sealed record ArchiveEntry(string Source, string Outer, Func<Task<string?
 /// Its record says what the archive held when the files were taken from it or last written into it. A folder that differs from the record, or whose
 /// journal has edits, is undelivered and stays until a write into the archive worked or the user discarded it. Each instance is one hold on the folder.
 /// </summary>
-public sealed partial class ArchiveDocument : IDisposable
+public sealed class ArchiveDocument : IDisposable
 {
     private sealed record Record(string Source, string Data, string Stamp, Dictionary<string, FileStamp> Files);
 
@@ -107,7 +106,28 @@ public sealed partial class ArchiveDocument : IDisposable
     /// <paramref name="stamp"/> read before they were extracted. Null when nothing is extracted and there is nothing to come back to.
     /// </summary>
     /// <exception cref="DataFileInUseException">Another window has this entry open.</exception>
-    public static ArchiveDocument? Keep(UserData userData, ArchiveEntry entry, string? extracted = null, string stamp = "")
+    public static ArchiveDocument? Keep(UserData userData, ArchiveEntry entry, string? extracted = null, string stamp = "") =>
+        Keep(userData, entry, extracted, stamp, null);
+
+    public static async Task<ArchiveDocument> ExtractAsync(UserData userData, ArchiveEntry entry, string stamp, Func<Task<string>> extract)
+    {
+        if (await Task.Run(() => Keep(userData, entry)) is { } kept) return kept;
+        var held = await Task.Run(() => Lock(HomeOf(userData, entry), entry.Source));
+        try
+        {
+            var local = await extract();
+            if (stamp != (entry.StampOf ?? StampOfFile)(entry.Outer)) throw new IOException(Localizer.Current.Format("save.changedRefused", ("name", Path.GetFileName(entry.Outer))));
+            var document = await Task.Run(() => Keep(userData, entry, local, stamp, held)) ?? throw new InvalidDataException();
+            held = null; // the folder owns the lock now
+            return document;
+        }
+        finally
+        {
+            if (held is not null) await held.DisposeAsync();
+        }
+    }
+
+    private static ArchiveDocument? Keep(UserData userData, ArchiveEntry entry, string? extracted, string stamp, FileStream? held)
     {
         entry = entry with { Source = Path.GetFullPath(entry.Source) };
         var home = HomeOf(userData, entry);
@@ -117,10 +137,9 @@ public sealed partial class ArchiveDocument : IDisposable
                 return live.Discarding ? throw new DataFileInUseException(entry.Source, new IOException()) : new ArchiveDocument(live);
             if (extracted is null && !Directory.Exists(home)) return null;
             if (extracted is not null) Sweep(userData, home);
-            FileStream? held = null;
             try
             {
-                held = Lock(home, entry.Source);
+                held ??= Lock(home, entry.Source);
                 var record = Read(home);
                 var recovered = record is not null
                     ? Directory.Exists(Path.Join(home, "files")) && Pending(userData, home, record)
@@ -198,24 +217,19 @@ public sealed partial class ArchiveDocument : IDisposable
     private static bool IsOwnName(string name, string data)
     {
         var file = Path.GetFileName(name);
-        return IncludedFiles.IsTemporary(file) || UniqueTemporary().IsMatch(file) || PathRules.Same(name, data + ".bak") || PathRules.Same(name, data + ".corrupt");
+        return IncludedFiles.IsTemporary(file) || UserData.TempName().IsMatch(file) || PathRules.Same(name, data + ".bak") || PathRules.Same(name, data + ".corrupt");
     }
 
-    [GeneratedRegex(@"\.[0-9a-f]{32}\.tmp$")]
-    private static partial Regex UniqueTemporary();
-
-    [GeneratedRegex(@"^audiogroup\d+\.dat$", RegexOptions.IgnoreCase)]
-    private static partial Regex AudioGroupName();
-
     // A file that cannot be read gets the default stamp, which equals no recorded one.
-    private static Dictionary<string, FileStamp> Files(string root, string data) => Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
+    private static Dictionary<string, FileStamp> Files(string root, string data, Record? record = null) => Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
         .Select(file => (Name: Path.GetRelativePath(root, file), Stamp: FileStamp.Of(file) ?? default))
-        .Where(file => !IsOwnName(file.Name, data))
+        .Where(file => !IsOwnName(file.Name, data) && (record is null || record.Files.Count == 0 || record.Files.ContainsKey(file.Name) ||
+            PathRules.Same(file.Name, Path.ChangeExtension(data, ".yydebug")) || PathRules.Same(file.Name, data + ".offsetmap.txt")))
         .ToDictionary(file => file.Name, file => file.Stamp);
 
     // A recorded file that is missing was not removed by Studio, which cannot remove one from an archive: the archive keeps it.
     private static bool Differs(string home, Record record) =>
-        Files(Path.Join(home, "files"), record.Data).Any(file => !record.Files.TryGetValue(file.Key, out var known) || known != file.Value);
+        Files(Path.Join(home, "files"), record.Data, record).Any(file => !record.Files.TryGetValue(file.Key, out var known) || known != file.Value);
 
     private static bool Pending(UserData userData, string home, Record record)
     {
@@ -284,10 +298,25 @@ public sealed partial class ArchiveDocument : IDisposable
     }
 
     /// <summary>The files of the folder as they are now: another value means that one of them changed.</summary>
-    public string State() => string.Join('|', Files(_folder.Root, _folder.Record.Data).OrderBy(file => file.Key, StringComparer.Ordinal).Select(file => $"{file.Key}*{file.Value.Length}*{file.Value.WriteUtc.Ticks}"));
+    public string State() => string.Join('|', Files(_folder.Root, _folder.Record.Data, _folder.Record).OrderBy(file => file.Key, StringComparer.Ordinal).Select(file => $"{file.Key}*{file.Value.Length}*{file.Value.WriteUtc.Ticks}"));
 
     /// <summary>Whether this file came from the archive or went into it: Studio cannot remove it from there.</summary>
-    public bool Holds(string path) => _folder.Record.Files.Keys.Any(name => PathRules.Same(name, Path.GetRelativePath(_folder.Root, path)));
+    public bool Holds(string path) => _folder.Record.Files.Any(file => file.Value != default && PathRules.Same(file.Key, Path.GetRelativePath(_folder.Root, path)));
+
+    // Register a Studio addition before writing it. A game may create unrelated files in the same folder.
+    internal void Include(string path)
+    {
+        var name = Path.GetRelativePath(_folder.Root, path);
+        lock (_folder)
+        {
+            var record = _folder.Record;
+            if (record.Files.ContainsKey(name)) return;
+            if (Reserved(path)) throw new IOException(Message("app.archiveName", name));
+            var next = record with { Files = new Dictionary<string, FileStamp>(record.Files) { [name] = default } };
+            Write(_folder.Home, next);
+            _folder.Record = next;
+        }
+    }
 
     /// <summary>Whether Studio creates files of this name itself, so a file of the user must not have it.</summary>
     public bool Reserved(string path) => IsOwnName(Path.GetRelativePath(_folder.Root, path), _folder.Record.Data);
@@ -350,7 +379,7 @@ public sealed partial class ArchiveDocument : IDisposable
             if (!await Task.Run(held.CanWrite)) throw new IOException(Message("app.archiveReadOnly"));
             if (OutsideChange() is not null) throw new IOException(Message("save.changedRefused"));
             if (ArchivePaths.IsApkPath(Source)) held._key = await _folder.Entry.SigningKey() ?? throw new OperationCanceledException();
-            held._before = await Task.Run(() => Files(_folder.Root, _folder.Record.Data));
+            held._before = await Task.Run(() => Files(_folder.Root, _folder.Record.Data, _folder.Record));
             return held;
         }
         catch
@@ -403,7 +432,7 @@ public sealed partial class ArchiveDocument : IDisposable
 
                 if (StampNow() != record.Stamp) throw new IOException();
                 var folder = Path.GetDirectoryName(target) ?? throw new InvalidDataException();
-                foreach (var (name, now) in Files(_folder.Root, record.Data))
+                foreach (var (name, now) in Files(_folder.Root, record.Data, record))
                 {
                     var file = Path.Join(_folder.Root, name);
                     var data = name == record.Data;
@@ -411,7 +440,7 @@ public sealed partial class ArchiveDocument : IDisposable
                     if ((_before ?? (data ? null : record.Files)) is { } known && known.TryGetValue(name, out var then) && then == now) continue;
                     var entry = data ? target : Path.Join(folder, name);
                     // Data files and archives beside the data file are not extracted: a file added under such a name must not replace one.
-                    if (!record.Files.ContainsKey(name) && !data && (ArchivePaths.IsDataFileName(name) || ArchivePaths.IsArchive(name)) && Has(output, entry))
+                    if (record.Files.GetValueOrDefault(name) == default && !data && (ArchivePaths.IsDataFileName(name) || ArchivePaths.IsArchive(name)) && Has(output, entry))
                     {
                         (failure, named) = ("app.archiveTaken", name);
                         throw new IOException();
@@ -426,11 +455,19 @@ public sealed partial class ArchiveDocument : IDisposable
             });
             writeBack ??= _folder.Entry.WriteBack;
             if (writeBack is not null && await writeBack(Outer) is { } error) return Failed(error);
-            var next = record with { Stamp = StampNow(), Files = staged };
-            Write(_folder.Home, next);
-            _folder.Record = next;
-            _folder.Unsent = Pending();
-            var missing = next.Files.Keys.Where(name => !IsOwnName(name, next.Data) && !File.Exists(Path.Join(_folder.Root, name))).ToArray();
+            var stamp = StampNow();
+            var missing = await Task.Run(() =>
+            {
+                lock (_folder)
+                {
+                    foreach (var name in _folder.Record.Files.Keys) staged.TryAdd(name, default);
+                    var next = record with { Stamp = stamp, Files = staged };
+                    Write(_folder.Home, next);
+                    _folder.Record = next;
+                }
+                _folder.Unsent = Pending();
+                return staged.Where(file => file.Value != default && !File.Exists(Path.Join(_folder.Root, file.Key))).Select(file => file.Key).ToArray();
+            });
             if (missing.Length > 0) Warn?.Invoke(Message("app.archiveMissing", string.Join(", ", missing)));
             return null;
         }
@@ -451,14 +488,15 @@ public sealed partial class ArchiveDocument : IDisposable
     }
 
     /// <summary>What goes with a copy of the data file saved at <paramref name="target"/>: the audio groups and the files the archive does not have yet.</summary>
-    internal List<SidecarWrite> CopyChanges(string target)
+    internal List<SidecarWrite> CopyChanges(string target, ExternalAudio audio)
     {
         var folder = Path.GetDirectoryName(Path.GetFullPath(target)) ?? ".";
         var record = _folder.Record;
+        var groups = audio.GroupFiles();
         List<SidecarWrite> writes = [];
-        foreach (var (name, now) in Files(_folder.Root, record.Data))
+        foreach (var (name, now) in Files(_folder.Root, record.Data, record))
         {
-            if (name == record.Data || !AudioGroupName().IsMatch(Path.GetFileName(name)) && record.Files.TryGetValue(name, out var then) && then == now) continue;
+            if (name == record.Data || !groups.Contains(name) && !IncludedFiles.AudioGroupName().IsMatch(Path.GetFileName(name)) && record.Files.TryGetValue(name, out var then) && then == now) continue;
             var path = Path.Join(folder, name);
             if (PathRules.Same(path, target)) throw new IOException(Message("app.archiveName", name));
             var source = Path.Join(_folder.Root, name);
@@ -469,7 +507,8 @@ public sealed partial class ArchiveDocument : IDisposable
     }
 
     /// <summary>The names of the files of <see cref="CopyChanges"/>.</summary>
-    public IReadOnlyList<string> Companions() => [.. CopyChanges(Path.Join(Path.GetTempPath(), "copy", _folder.Record.Data)).Select(write => Path.GetFileName(write.Target))];
+    public IReadOnlyList<string> Companions(ExternalAudio audio) =>
+        [.. CopyChanges(Path.Join(_folder.Root, _folder.Record.Data), audio).Select(write => Path.GetRelativePath(_folder.Root, write.Target))];
 
     public void Dispose()
     {

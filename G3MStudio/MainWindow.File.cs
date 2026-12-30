@@ -80,7 +80,7 @@ public sealed partial class MainWindow
         var archive = workspace.Archive;
         var (version, files) = (workspace.History.Version, archive is null ? null : await Task.Run(archive.State));
         // A cloud document holds one file: the others of an archive stay in the working folder.
-        var behind = archive is not null && PickedCopies.IsCopy(target) ? await Task.Run(archive.Companions) : [];
+        var behind = archive is not null && PickedCopies.IsCopy(target) ? await Task.Run(() => archive.Companions(workspace.ExternalAudio)) : [];
         var saved = await SaveOrSyncAsync(workspace, async () => await workspace.SaveCopyAsync(Pipeline, target), Path.GetFileName(target));
 #if MOBILE
         if (saved) Mobile.Device.Index(target); // the picker made the new file empty and would go on showing 0 B

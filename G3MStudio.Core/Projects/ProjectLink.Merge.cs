@@ -318,8 +318,13 @@ public sealed partial class ProjectLink
                 // A delta project keeps the game's own file as its base and the original's resources the merged file lacks as its deletions.
                 var only = Group((refresh ?? []).Select(r => r.Path), info);
                 G3MProjectService.Update(merged, Folder, IsDelta ? null : identity.Path, Options(only, IsDelta ? DeltaProject.Deleted(_userData, Record.Id, merged) : Group([], info)));
-                RecordSync("merge");
+                if (!_workspace.Rewriting) RecordSync("merge");
             }, CancellationToken.None);
+            if (_workspace.Rewriting)
+            {
+                Rebuilt = Record with { Synced = identity };
+                return result;
+            }
             Record = Record with { Synced = identity };
             _registry.Put(Record);
             DataFileChanged = false;

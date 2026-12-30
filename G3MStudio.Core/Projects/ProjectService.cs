@@ -35,7 +35,7 @@ public sealed partial class ProjectService(UserData userData, SettingsStore? set
     /// Opens the project of an opened data file, matched by path, then by size and MD5. Null when there is none or
     /// its folder is gone (Enable project exports it again). The data file is compared with the last synced state.
     /// </summary>
-    public ProjectLink? Attach(Workspace.Workspace workspace)
+    public ProjectLink? Attach(Workspace.Workspace workspace, ProjectRecord? rebuilt = null)
     {
         AttachFailure = null;
         if (Registry.Find(workspace.Identity) is not { } record || !File.Exists(record.ProjectFile)) return null;
@@ -49,7 +49,8 @@ public sealed partial class ProjectService(UserData userData, SettingsStore? set
 
         try
         {
-            return workspace.Project = new ProjectLink(workspace, record, Registry, _userData, changed);
+            var ownWrite = rebuilt?.Id == record.Id && rebuilt.Synced == workspace.Identity;
+            return workspace.Project = new ProjectLink(workspace, record, Registry, _userData, changed && !ownWrite);
         }
         catch (Exception e) when (record.UtmtMain is not null && (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or System.Text.Json.JsonException))
         {

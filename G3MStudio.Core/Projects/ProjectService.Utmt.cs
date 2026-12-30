@@ -136,14 +136,16 @@ public sealed partial class ProjectService
     public Func<SavePipeline>? Pipeline { get; set; }
 
     // Off the caller's thread as a whole: reading the folder and comparing the built file take seconds in a big project.
-    internal async Task<ProjectRecord> BuildUtmtAsync(ProjectRecord record, string output, string? scriptHash, ArchiveDocument? archive, CancellationToken cancellationToken)
+    internal async Task<ProjectRecord> BuildUtmtAsync(ProjectRecord record, string output, string? scriptHash, ArchiveDocument? archive, CancellationToken cancellationToken, bool reload = false)
     {
         // The working copy is the same after a picked archive is picked again, its path is not: the record follows it.
         if (record.ArchiveSource is null != archive is null || archive is not null && !PathRules.Same(output, archive.Local)) throw UtmtFolder.Unsafe(output);
         record = record with { ArchiveSource = archive?.Source };
         var pipeline = Pipeline?.Invoke() ?? new SavePipeline(_userData);
         using var held = await pipeline.PrepareAsync(output, archive);
-        return await Task.Run(() => BuildUtmtCoreAsync(record, output, scriptHash, pipeline, held, cancellationToken), cancellationToken);
+        var next = await Task.Run(() => BuildUtmtCoreAsync(record, output, scriptHash, pipeline, held, cancellationToken), cancellationToken);
+        if (!reload) Registry.TakeOver(next);
+        return next;
     }
 
     private async Task<ProjectRecord> BuildUtmtCoreAsync(ProjectRecord record, string output, string? scriptHash, SavePipeline pipeline, ArchiveDocument? replacement, CancellationToken cancellationToken)
@@ -172,6 +174,7 @@ public sealed partial class ProjectService
                 ValidateUtmt(record, target);
                 if (PathRules.Same(target, output) || PathRules.Same(target, record.Original.Path) || target.EndsWith(SavePipeline.NextSuffix, PathRules.Comparison)) throw UtmtFolder.Unsafe(target);
                 Directory.CreateDirectory(UtmtFolder.Parent(target));
+                replacement?.Include(target);
                 sidecars.Add(new(target, temp => File.Copy(file, temp)));
             }
             // Listed before the data file is replaced, so a failure after that leaves a project that can be opened again.
@@ -199,7 +202,6 @@ public sealed partial class ProjectService
             foreach (var code in data.Code)
                 if (code?.Name?.Content is { } name && context.TryGetCodeSource(code, out var text)) sources.TryAdd(name, text);
             ProjectLink.StartUtmt(_userData, next, files, baseline, built, sources);
-            Registry.TakeOver(next);
             return next;
         }
         finally

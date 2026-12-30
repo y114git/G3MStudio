@@ -128,6 +128,15 @@ public sealed class ExternalAudio : IDisposable
 
     private string GroupFileName(int group) => GroupFileName(_workspace.Data, group);
 
+    internal HashSet<string> GroupFiles()
+    {
+        var folder = Path.GetDirectoryName(_workspace.Path) ?? ".";
+        var names = new HashSet<string>(PathRules.Comparer);
+        for (var group = 1; group < _workspace.Data.AudioGroups.Count; group++)
+            if (Beside(folder, GroupFileName(group)) is { } file) names.Add(Path.GetRelativePath(folder, file));
+        return names;
+    }
+
     /// <summary>The audio held for the entry of a sound until the next save, or null when none is held.</summary>
     internal byte[]? Held(GameMakerSound sound)
     {

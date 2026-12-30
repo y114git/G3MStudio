@@ -290,7 +290,7 @@ public sealed partial class ProjectLink
         IsBusy = true;
         try
         {
-            return await service.RewriteAsync(_workspace, () => service.Projects.BuildUtmtAsync(Record, _workspace.Path, scriptHash, _workspace.Archive, cancellationToken), discard);
+            return await service.RewriteAsync(_workspace, async () => Rebuilt = await service.Projects.BuildUtmtAsync(Record, _workspace.Path, scriptHash, _workspace.Archive, cancellationToken, reload: true), discard);
         }
         finally
         {

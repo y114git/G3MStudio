@@ -83,7 +83,7 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
 
             if (File.Exists(full + SavePipeline.NextSuffix)) File.Delete(full + SavePipeline.NextSuffix);
             workspace.LoadLocks(UserData);
-            if (attachProject) Projects.Attach(workspace);
+            if (attachProject) Projects.Attach(workspace, reopen && started?.Rewriting == true ? started.Project?.Rebuilt : null);
         }
         catch
         {
@@ -110,6 +110,7 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
         workspace.Rewriting = true;
         workspace.Freeze();
         var next = workspace;
+        var applied = false;
         try
         {
             await write();
@@ -127,11 +128,17 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
             finally
             {
                 workspace.Rewriting = false;
-                if (Current == next) next.TakeQueued(workspace);
+                if (Current == next) applied = next.TakeQueued(workspace);
             }
         }
 
-        return Current == next ? next : throw new OperationCanceledException();
+        if (Current != next) throw new OperationCanceledException();
+        if (workspace != next && workspace.Project?.Rebuilt is { } built)
+        {
+            if (next.Project is not { } project) throw new IOException(Localization.Localizer.Current["utmtText.pending"]);
+            await project.FinishRewriteAsync(built, applied);
+        }
+        return next;
     }
 
     internal async Task<Workspace> ReloadAsync(Workspace workspace, bool discard = false)

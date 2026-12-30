@@ -46,6 +46,8 @@ public abstract class IncludedBytesCommand(string dataFile, string relative, byt
         if (!Accepts(target) || !File.Exists(target)) throw new InvalidOperationException($"'{relative}' is not a file of this kind that exists.");
         var bytes = Encode(given, target); // first: nothing is touched when the content cannot be encoded
         _before ??= File.ReadAllBytes(target);
+        using var archive = ArchiveDocument.Find(dataFile);
+        archive?.Include(target);
         Write(target, bytes);
     }
 

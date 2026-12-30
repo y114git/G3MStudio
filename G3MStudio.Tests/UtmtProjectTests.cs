@@ -591,6 +591,20 @@ public sealed class UtmtProjectTests
     }
 
     [Fact]
+    public async Task ARejectedEditDuringReloadLeavesThePreviousSyncInPlace()
+    {
+        using var session = new Session();
+        var workspace = await session.Open();
+        var previous = workspace.Project!.Record;
+        await File.WriteAllTextAsync(session.Code, "return 77;", Token);
+        var reload = workspace.Project.ReloadUtmtAsync(session.Service, cancellationToken: Token);
+        Assert.False(workspace.Edit(new RenameResourceCommand("objects", "missing", "renamed")));
+        await Assert.ThrowsAsync<IOException>(() => reload);
+        Assert.NotSame(workspace, session.Service.Current);
+        Assert.Equal(previous.Synced, session.Service.Projects.Registry.Get(previous.Id)!.Synced);
+    }
+
+    [Fact]
     public async Task AnEditMadeDuringAReloadIsKept()
     {
         using var session = new Session();

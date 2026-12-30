@@ -267,9 +267,9 @@ public sealed partial class Workspace
 
             if (!runCopy && Archive is { } archive)
             {
-                var files = await Task.Run(() => archive.CopyChanges(target), linked.Token);
+                var files = await Task.Run(() => archive.CopyChanges(target, ExternalAudio), linked.Token);
                 sidecars = [.. sidecars, .. files.Where(file => !sidecars.Any(side => PathRules.Same(side.Target, file.Target)))];
-                string[] replaced = [.. sidecars.Select(side => side.Target).Where(File.Exists)];
+                string[] replaced = [.. sidecars.Select(side => side.Target).Prepend(target).Where(File.Exists)];
                 if (replaced.Length > 0 && (ConfirmReplaceFiles is null || !await ConfirmReplaceFiles(replaced))) throw new OperationCanceledException();
                 foreach (var side in sidecars) Directory.CreateDirectory(System.IO.Path.GetDirectoryName(side.Target) ?? ".");
             }

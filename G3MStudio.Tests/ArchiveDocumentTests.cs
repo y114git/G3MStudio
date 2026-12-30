@@ -1,4 +1,6 @@
 using System.IO.Compression;
+using G3MLib.DataFile;
+using G3MLib.DataFile.Models;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Localization;
 
@@ -256,6 +258,11 @@ public sealed class ArchiveDocumentTests
             await File.WriteAllTextAsync(Path.Join(folder, "lang", "en.json"), "{\"a\":1}", token);
             await File.WriteAllTextAsync(Path.Join(folder, "data.yydebug"), "debug", token);
             await File.WriteAllTextAsync(Path.Join(folder, "data.win.bak"), "backup", token);
+            await File.WriteAllTextAsync(Path.Join(folder, "game.log"), "run", token);
+            var runtime = dir.File("g3mstudio_runtime.json");
+            await File.WriteAllTextAsync(runtime, "settings", token);
+            var included = new IncludedFiles(workspace.Path) { Archive = workspace.Archive };
+            Assert.Single(included.Add([runtime]).Added);
             workspace.History.Execute(new RenameResourceCommand("objects", "obj_0", "obj_one"));
             Assert.True((await workspace.SaveAsync(new SavePipeline(window.Workspaces.UserData), cancellationToken: token)).Saved);
 
@@ -263,6 +270,8 @@ public sealed class ArchiveDocumentTests
             Assert.Equal(7, saved.GetEntry("bin/lang/en.json")!.Length);
             Assert.NotNull(saved.GetEntry("bin/data.yydebug"));
             Assert.Null(saved.GetEntry("bin/data.win.bak"));
+            Assert.Null(saved.GetEntry("bin/game.log"));
+            Assert.NotNull(saved.GetEntry("bin/g3mstudio_runtime.json"));
         }
         finally
         {
@@ -289,7 +298,7 @@ public sealed class ArchiveDocumentTests
         public string Zip => _dir.File("game.zip");
         public UserData UserData { get; }
         public Func<string, Task<string?>>? WriteBack { get; set; }
-        private ArchiveEntry Entry => new(Path.Join(Zip, "data.win"), Zip, () => Task.FromResult<string?>(null), WriteBack: path => WriteBack?.Invoke(path) ?? Task.FromResult<string?>(null));
+        public ArchiveEntry Entry => new(Path.Join(Zip, "data.win"), Zip, () => Task.FromResult<string?>(null), WriteBack: path => WriteBack?.Invoke(path) ?? Task.FromResult<string?>(null));
         public string Folder => ArchiveDocument.HomeOf(UserData, Entry);
 
         public ArchiveDocument Open()
@@ -437,6 +446,38 @@ public sealed class ArchiveDocumentTests
         using var packed = new Packed();
         string Home(string name) => ArchiveDocument.HomeOf(packed.UserData, new ArchiveEntry(Path.Join(packed.Zip, name, "data.win"), packed.Zip, () => Task.FromResult<string?>(null)));
         Assert.NotEqual(Home("A"), Home("a"));
+    }
+
+    [Fact]
+    public async Task AnotherProcessCannotStartExtractingUntilTheLastHoldEnds()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var packed = new Packed();
+        var path = packed.Folder + ".lock";
+        async Task<int> OpenInAnotherProcess()
+        {
+            var start = new System.Diagnostics.ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
+            start.Environment["ARCHIVE_LOCK"] = path;
+            start.ArgumentList.Add("-NoProfile");
+            start.ArgumentList.Add("-Command");
+            start.ArgumentList.Add("try { [IO.File]::Open($env:ARCHIVE_LOCK, 'Open', 'Write', 'None').Dispose() } catch [IO.IOException] { exit 1 }");
+            using var process = System.Diagnostics.Process.Start(start) ?? throw new InvalidOperationException();
+            await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+            return process.ExitCode;
+        }
+
+        using var inputs = new G3MLib.Packages.ArchivePaths();
+        using (var document = await ArchiveDocument.ExtractAsync(packed.UserData, packed.Entry, ArchiveDocument.StampOfFile(packed.Zip), async () =>
+        {
+            Assert.Equal(1, await OpenInAnotherProcess());
+            return inputs.Input(packed.Entry.Source);
+        }))
+        {
+            Assert.Equal(1, await OpenInAnotherProcess());
+            using var shared = await ArchiveDocument.ExtractAsync(packed.UserData, packed.Entry, "", () => throw new InvalidOperationException());
+            Assert.Equal(document.Local, shared.Local);
+        }
+        Assert.Equal(0, await OpenInAnotherProcess());
     }
 
     [Fact]
@@ -664,6 +705,35 @@ public sealed class ArchiveDocumentTests
     });
 
     [Fact]
+    public async Task AStoredAudioGroupPathGoesWithAnUneditedCopy()
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var zip = dir.File("game.zip");
+        using var data = TestData.Create(1);
+        using var main = new GameMakerAudioGroup { Name = data.Strings.MakeString("default"), Path = data.Strings.MakeString("") };
+        using var music = new GameMakerAudioGroup { Name = data.Strings.MakeString("music"), Path = data.Strings.MakeString("audio/music.dat") };
+        data.AudioGroups.Add(main);
+        data.AudioGroups.Add(music);
+        await using (var files = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, token))
+        {
+            await files.CreateEntryFromFileAsync(TestData.Write(dir.File("source.win"), data), "data.win", token);
+            await using var group = await files.CreateEntry("audio/music.dat").OpenAsync(token);
+            await group.WriteAsync("music"u8.ToArray(), token);
+        }
+
+        var home = new UserData(dir.File("home"));
+        var service = new WorkspaceService(home, RecentFiles.Load(home));
+        var entry = new ArchiveEntry(Path.Join(zip, "data.win"), zip, () => Task.FromResult<string?>(null));
+        using var inputs = new G3MLib.Packages.ArchivePaths();
+        using var archive = ArchiveDocument.Keep(home, entry, inputs.Input(entry.Source), ArchiveDocument.StampOfFile(zip))!;
+        using var workspace = await service.OpenAsync(archive.Local, archive, null, token);
+        Assert.Contains(Path.Join("audio", "music.dat"), archive.Companions(workspace.ExternalAudio));
+        Assert.True((await workspace.SaveCopyAsync(new SavePipeline(home), dir.File("copy.win"), cancellationToken: token)).Saved);
+        Assert.Equal("music", await File.ReadAllTextAsync(dir.File("audio/music.dat"), token));
+    }
+
+    [Fact]
     public Task SaveAsFromATarAsksOnceForEveryFileItWouldReplace() => HeadlessApp.Run(async () =>
     {
         using var dir = new TempDir();
@@ -697,9 +767,11 @@ public sealed class ArchiveDocumentTests
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => workspace.SaveCopyAsync(pipeline, dir.File("copy.win"), cancellationToken: token));
             Assert.Equal([group, file], named.Order(StringComparer.Ordinal));
             Assert.False(File.Exists(dir.File("copy.win")));
+            await File.WriteAllTextAsync(dir.File("copy.win"), "another game", token);
             Assert.Equal("original", await File.ReadAllTextAsync(file, token));
             answer = true;
             Assert.True((await workspace.SaveCopyAsync(pipeline, dir.File("copy.win"), cancellationToken: token)).Saved);
+            Assert.Contains(dir.File("copy.win"), named);
             Assert.Equal("edited", await File.ReadAllTextAsync(file, token));
         }
         finally

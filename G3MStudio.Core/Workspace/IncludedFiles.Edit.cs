@@ -23,6 +23,7 @@ public sealed partial class IncludedFiles
                 }
 
                 Directory.CreateDirectory(ParentOf(target));
+                Archive?.Include(target);
                 File.Copy(source, target);
                 added.Add(relative);
             }
@@ -58,6 +59,7 @@ public sealed partial class IncludedFiles
             using (var input = File.OpenRead(source))
             using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
                 input.CopyTo(output);
+            Archive?.Include(target);
             File.Move(temp, target, true);
         }
         catch
@@ -89,6 +91,7 @@ public sealed partial class IncludedFiles
         // A case-only rename ("Mus.ogg" to "mus.ogg") finds the file itself on a case-insensitive disk.
         if ((File.Exists(target) || Directory.Exists(target)) && !string.Equals(source, target, NameCase)) throw new InvalidOperationException($"'{newName}' already exists.");
         if (!force) CheckUse(relative, data, true);
+        Archive?.Include(target);
         File.Move(source, target);
         return Relative(target);
     }

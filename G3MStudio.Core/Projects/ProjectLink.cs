@@ -52,6 +52,29 @@ public sealed partial class ProjectLink
 
     public ProjectRecord Record { get; private set; }
 
+    // A build of an open file is not a sync until the replacement holds the queued edits too.
+    internal ProjectRecord? Rebuilt { get; private set; }
+
+    internal async Task FinishRewriteAsync(ProjectRecord record, bool applied)
+    {
+        if (record.Id != Record.Id) throw new OperationCanceledException();
+        if (!applied || record.Synced != _workspace.Identity)
+        {
+            DataFileChanged = true;
+            Changed?.Invoke();
+            throw new IOException(G3MStudio.Core.Localization.Localizer.Current["utmtText.pending"]);
+        }
+        if (IsUtmt) _registry.TakeOver(record);
+        else
+        {
+            await Task.Run(() => RecordSync("merge"));
+            _registry.Put(record);
+        }
+        Record = record;
+        DataFileChanged = false;
+        Changed?.Invoke();
+    }
+
     public string Folder => Record.Folder;
 
     public string ProjectFile => Record.ProjectFile;

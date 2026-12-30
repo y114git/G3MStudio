@@ -31,7 +31,7 @@ public sealed partial class UserData
     }
 
     [GeneratedRegex(@"\.[0-9a-f]{32}\.tmp$")]
-    private static partial Regex TempName();
+    internal static partial Regex TempName();
 
     /// <summary>Deletes temp files that a crashed <see cref="WriteAllTextAtomic"/> left behind and that are older than <paramref name="age"/>.</summary>
     public void SweepStaleTemp(TimeSpan age)

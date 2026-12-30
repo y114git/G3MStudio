@@ -98,6 +98,8 @@ public sealed partial class MainWindow
     [GeneratedRegex(@"^(.*\.apk(\([^)]*\))?)([\\/]|$)", RegexOptions.IgnoreCase)]
     private static partial Regex ApkPrefix();
 
+    private static readonly SemaphoreSlim Extracting = new(1, 1);
+
     private async Task<ArchiveDocument?> ExtractArchiveAsync(string path, CancellationToken token, string? open = null, ArchiveDocument? held = null)
     {
         if (held is not null) return held.Hold(); // path is its extracted file already
@@ -117,23 +119,43 @@ public sealed partial class MainWindow
             return document;
         }
 
-        // A working folder that is open or undelivered is used as it lies, whatever became of the archive.
-        var named = EntryOf(path, outer);
-        RefuseOpen(named.Source);
-        if (await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, named), token) is { } kept) return Warned(kept);
-        if (!File.Exists(outer)) return null;
-        using var files = new ArchiveInputs(token);
-        var stamp = (named.StampOf ?? ArchiveDocument.StampOfFile)(named.Outer); // before the read: a change during it counts as a change
-        string? single = null;
-        var local = await files.ReadAsync(this, paths => paths.Input(path, filter: path.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ? null : name =>
+        await Extracting.WaitAsync(token);
+        try
         {
-            if (!ArchivePaths.IsDataFileName(name)) return false;
-            single = name;
-            return true;
-        }), token);
-        var entry = (files.Choice ?? single) is { } chosen ? EntryOf(Path.Join(named.Source, chosen), outer) : named;
-        RefuseOpen(entry.Source);
-        return Warned(await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, entry, local, stamp), token));
+            return await ExtractAsync();
+        }
+        finally
+        {
+            Extracting.Release();
+        }
+
+        async Task<ArchiveDocument?> ExtractAsync()
+        {
+            var entry = EntryOf(path, outer);
+            RefuseOpen(entry.Source);
+            using var files = new ArchiveInputs(token);
+            var stamp = (entry.StampOf ?? ArchiveDocument.StampOfFile)(entry.Outer);
+            if (File.Exists(outer) && ArchivePaths.IsArchive(entry.Source) && !entry.Source.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
+            {
+                var chosen = await files.ReadAsync(this, paths =>
+                {
+                    var names = paths.ListEntries(path, dataFilesOnly: true);
+                    return names.Count switch
+                    {
+                        0 => throw new InvalidDataException(Loc.Current["common.dataFileType"]),
+                        1 => names[0],
+                        _ => paths.Choose!(names),
+                    };
+                }, token);
+                path = Path.Join(path, chosen);
+                entry = EntryOf(path, outer);
+                RefuseOpen(entry.Source);
+            }
+
+            if (!File.Exists(outer)) return Warned(await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, entry), token));
+            return Warned(await ArchiveDocument.ExtractAsync(Workspaces.UserData, entry, stamp,
+                () => files.ReadAsync(this, paths => paths.Input(path), token)));
+        }
     }
 
     private async Task<Workspace?> OpenOtherAsync(string path)
