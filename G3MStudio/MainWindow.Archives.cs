@@ -79,8 +79,9 @@ public sealed partial class MainWindow
     [GeneratedRegex(@"^(.*\.apk(\([^)]*\))?)([\\/]|$)", RegexOptions.IgnoreCase)]
     private static partial Regex ApkPrefix();
 
-    private async Task<ArchiveDocument?> ExtractArchiveAsync(string path, CancellationToken token, string? open = null)
+    private async Task<ArchiveDocument?> ExtractArchiveAsync(string path, CancellationToken token, string? open = null, ArchiveDocument? held = null)
     {
+        if (held is not null) return held.Hold(); // path is its extracted file already
         if (ArchivePaths.OuterArchive(path) is not { } outer) return null;
         var files = new ArchiveInputs(token);
         try

@@ -166,6 +166,7 @@ public partial class MainWindow
         Workspaces.Current is { Archive: { } archive } open && PathRules.Same(open.Path, path) ? archive.Hold() : null;
 
     // Opens a data file again after a write that went past the save. An archive entry keeps its link to the archive, which gets what was written.
+    // held stays the caller's: the open takes a hold of its own.
     private async Task ReopenAsync(string path, ArchiveDocument? held)
     {
         if (held is null)
@@ -175,8 +176,8 @@ public partial class MainWindow
         }
 
         await OpenAsync(path, askAboutUnsaved: false, null, held);
-        if (Workspaces.Current is not { } reopened || reopened.Archive != held) return; // the archive still has the file from before
-        if (await held.PushAsync(PickedCopies.WriteBackAsync) is not { } failure) return;
+        if (Workspaces.Current is not { Archive: { } linked } reopened || linked.Source != held.Source) return; // the archive still has the file from before
+        if (await linked.PushAsync(PickedCopies.WriteBackAsync) is not { } failure) return;
         Notify(NotificationLevel.Error, failure);
         await reopened.ApplyBulkAsync(() => { }); // not in the archive yet: closing has to ask about it
     }
@@ -186,7 +187,7 @@ public partial class MainWindow
         try
         {
             var path = workspace.Path;
-            var held = HoldArchive(path);
+            using var held = HoldArchive(path);
             Workspaces.Close();
             // Set aside, not deleted: the recorded edits belong to the old bytes but may still be wanted.
             var journal = Journal.FileFor(Workspaces.UserData, path);

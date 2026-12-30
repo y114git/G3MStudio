@@ -109,7 +109,7 @@ public sealed partial class MainWindow
         ShowProgress();
         using var span = Telemetry.Measure("file.open", "file");
         var outcome = "failed";
-        var archive = held;
+        ArchiveDocument? archive = null;
         try
         {
             // A package opens through the folder it is unpacked into; Save builds it again from there.
@@ -119,7 +119,7 @@ public sealed partial class MainWindow
                 var apk = path;
                 path = await PickedCopies.UnpackAsync(apk, () => ApkPackage.DataFile(ApkPackage.Unpack(apk, unpacking, source.Token)), source.Token) ?? throw new FileNotFoundException(Loc.Current["apk.noData"]);
             }
-            else archive ??= await ExtractArchiveAsync(path, source.Token);
+            else archive = await ExtractArchiveAsync(path, source.Token, held: held);
             if (archive is not null && confirm is not null && !await confirm(archive.Local)) throw new OperationCanceledException();
             await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(archive?.Local ?? path, archive, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token), Memory.Relieve);
             if (Workspaces.Current is { } opened)

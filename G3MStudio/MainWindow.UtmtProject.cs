@@ -57,13 +57,8 @@ public sealed partial class MainWindow
     {
         var (projects, path, name) = (Workspaces.Projects, workspace.Path, workspace.Name);
         if (!await ArchiveWritableAsync(workspace)) return;
-        var held = HoldArchive(path);
-        if (!LetGo(path))
-        {
-            held?.Dispose();
-            return;
-        }
-
+        using var held = HoldArchive(path);
+        if (!LetGo(path)) return;
         ProjectRecord? record = null;
         try
         {
@@ -145,17 +140,12 @@ public sealed partial class MainWindow
         var path = record.Synced.Path;
         var wasOpen = Workspaces.Current is { } open && PathRules.Same(open.Path, path);
         var done = false;
-        ArchiveDocument? held = null;
+        using var held = HoldArchive(path);
         try
         {
             var (go, hash) = await AllowScriptsAsync(record.ProjectFile);
             if (!go || wasOpen && Workspaces.Current is { } target && !await ArchiveWritableAsync(target)) return;
-            held = HoldArchive(path);
-            if (!LetGo(path))
-            {
-                held?.Dispose();
-                return;
-            }
+            if (!LetGo(path)) return;
 
             await ModBaseTask;
             await WithProgressAsync(record.Name, async (_, token) =>
@@ -170,7 +160,6 @@ public sealed partial class MainWindow
         }
 
         if (done || wasOpen && Workspaces.Current is null && File.Exists(path)) await ReopenAsync(path, held);
-        else held?.Dispose();
     }
 
     /// <summary>The folder changed outside: loaded at once when the settings say so and nothing can be lost, otherwise a notice offers it.</summary>
@@ -223,7 +212,8 @@ public sealed partial class MainWindow
                 }
 
                 await link.AdoptDataFileAsync();
-                await ReopenAsync(workspace.Path, HoldArchive(workspace.Path));
+                using var held = HoldArchive(workspace.Path);
+                await ReopenAsync(workspace.Path, held);
                 return;
             }
 
