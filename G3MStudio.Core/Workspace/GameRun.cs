@@ -215,9 +215,10 @@ public sealed class GameRun : IDisposable
             if (!OperatingSystem.IsWindows()) Signal("-KILL", tree);
             Stop();
             // a child that started while the tree was read can hold the output pipe for good
-            while (await Task.WhenAny(Exited, Task.Delay(TimeSpan.FromSeconds(2))) != Exited)
+            while (!Exited.IsCompleted)
             {
-                if (_process.HasExited) _leaveOutput.TrySetResult();
+                await ((Task)Exited).WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+                if (!Exited.IsCompleted && _process.HasExited) _leaveOutput.TrySetResult();
             }
         }
 
