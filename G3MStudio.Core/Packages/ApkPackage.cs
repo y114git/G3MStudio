@@ -25,7 +25,14 @@ public static partial class ApkPackage
     // Contents tells the package apart from another one saved later under its name.
     private sealed record Manifest(string Apk, Dictionary<string, Entry> Entries, string? Contents = null, string? Part = null);
 
-    public static string GameId(string folder) => Read(folder)?.Contents ?? folder;
+    /// <summary>What the settings of an unpacked game are kept under: its package name, which a new version keeps.</summary>
+    public static string GameId(string folder)
+    {
+        var manifest = Path.Combine(folder, AndroidManifest);
+        if (!File.Exists(manifest)) return folder;
+        using var stream = File.OpenRead(manifest);
+        return ManifestNames(stream).Package ?? folder;
+    }
 
     public static bool IsApk(string path) => Split(path) || path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase);
 

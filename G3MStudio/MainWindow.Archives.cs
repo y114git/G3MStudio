@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
 using G3MLib.Packages;
 using G3MStudio.Core.Notifications;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Localization;
+using ApkPackage = G3MStudio.Core.Packages.ApkPackage;
 
 namespace G3MStudio;
 
@@ -55,7 +57,27 @@ public sealed partial class MainWindow
         public void Dispose() => _files.Dispose();
     }
 
-    private Task<string?> ArchiveKeyAsync() => ApkKeyAsync(Workspaces.Settings.Current.SigningFor(null), CancellationToken.None);
+    private Task<string?> ArchiveKeyAsync(string? game = null) => ApkKeyAsync(Workspaces.Settings.Current.SigningFor(game), CancellationToken.None);
+
+    // The package name of the apk an entry lies in, so saving signs with the key remembered for that game.
+    private async Task<string?> ArchiveGameAsync(ArchiveInputs files, string entry, CancellationToken token)
+    {
+        var apk = ApkPrefix().Match(entry);
+        if (!apk.Success) return null;
+        try
+        {
+            var manifest = await files.ReadAsync(this, paths => paths.Input(apk.Groups[1].Value + "/AndroidManifest.xml"), token);
+            return await Task.Run(() =>
+            {
+                using var stream = File.OpenRead(manifest);
+                return ApkPackage.ManifestNames(stream).Package;
+            }, token);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException) { return null; } // no manifest: the default key
+    }
+
+    [GeneratedRegex(@"^(.*\.apk(\([^)]*\))?)([\\/]|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex ApkPrefix();
 
     private async Task<ArchiveDocument?> ExtractArchiveAsync(string path, CancellationToken token, string? open = null)
     {
@@ -74,7 +96,8 @@ public sealed partial class MainWindow
                 throw new OperationCanceledException();
             }
 
-            return await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, source, outer, local, stamp, ArchiveKeyAsync), token);
+            var game = ArchivePaths.IsApkPath(source) ? await ArchiveGameAsync(files, files.Choice is { } inner ? Path.Join(path, inner) : path, token) : null;
+            return await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, source, outer, local, stamp, () => ArchiveKeyAsync(game)), token);
         }
         finally { files.Dispose(); }
     }

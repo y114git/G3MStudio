@@ -532,4 +532,24 @@ public sealed class ApkPackageTests
         Assert.Equal("expansion", Read(built, "Android/obb/org.other/main.7.org.other.obb"));
         Assert.Equal("""{"package_name":"org.other","version_code":"7","version_name":"2.0","name":"Game","expansions":[{"file":"Android/obb/org.other/main.7.org.other.obb","install_path":"Android/obb/org.other/main.7.org.other.obb"}]}""", Read(built, "manifest.json"));
     }
+
+
+    [Fact]
+    public async Task ANewVersionOfAGameKeepsItsSettings()
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var games = new List<string>();
+        foreach (var version in new[] { "one", "two" })
+        {
+            var package = dir.File(version + ".xapk");
+            WritePackage(package, ("com.game.apk", null));
+            var part = dir.File(version + ".apk");
+            await using (var zip = await ZipFile.OpenReadAsync(package, token)) await zip.GetEntry("com.game.apk")!.ExtractToFileAsync(part, token);
+            await using (var apk = await ZipFile.OpenAsync(part, ZipArchiveMode.Update, token)) Add(apk, "assets/game.droid", version, CompressionLevel.NoCompression);
+            games.Add(ApkPackage.GameId(ApkPackage.Unpack(part, cancellationToken: token)));
+        }
+
+        Assert.Equal(["com.game", "com.game"], games);
+    }
 }
