@@ -113,16 +113,20 @@ public sealed class ApkPackageTests
     {
         using var dir = new TempDir();
         WritePackage(dir.File("game.apks"), ("base.apk", null, "com.game", 7), ("config.apk", "config.arm64_v8a", "com.game", null));
-        WritePackage(dir.File("alone.apks"), ("standalones/universal.apk", null));
+        WritePackage(dir.File("none.apks"), ("base.apk", null, "com.game", null), ("config.apk", "config.arm64_v8a", "com.game", null));
+        WritePackage(dir.File("alone.apks"), ("standalones/universal.apk", null, "com.game", null));
         var parts = Directory.CreateDirectory(dir.File("parts")).FullName;
 
         Assert.True(ApkPackage.ExtractParts(dir.File("game.apks"), parts).Unsure);
-        Assert.Single(ApkPackage.ExtractParts(dir.File("alone.apks"), parts).Apks);
+        Assert.True(ApkPackage.ExtractParts(dir.File("none.apks"), parts).Unsure);
+        var (apks, _, unsure) = ApkPackage.ExtractParts(dir.File("alone.apks"), parts);
+        Assert.Single(apks);
+        Assert.False(unsure);
     }
 
     // A split package whose parts carry a manifest of com.game with the given split names.
     private static void WritePackage(string package, params (string Name, string? Split)[] parts) =>
-        WritePackage(package, [.. parts.Select(part => (part.Name, part.Split, (string?)"com.game", (int?)null))]);
+        WritePackage(package, [.. parts.Select(part => (part.Name, part.Split, (string?)"com.game", (int?)7))]);
 
     private static void WritePackage(string package, params (string Name, string? Split, string? Package, int? Code)[] parts)
     {

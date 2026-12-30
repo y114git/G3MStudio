@@ -41,7 +41,7 @@ public static partial class ApkPackage
                 throw new InvalidDataException(Localizer.Current["apk.partsUnclear"]);
             complete = true;
             return (apks, archive.Entries.Any(e => e.FullName.EndsWith(".obb", StringComparison.OrdinalIgnoreCase)),
-                names.Any(n => n.Code is null) && names.Any(n => n.Code is not null));
+                names.Count > 1 && names.Any(n => n.Code is null));
         }
         finally
         {
