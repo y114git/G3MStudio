@@ -149,7 +149,7 @@ public sealed partial class MainWindow
         {
             Notify(NotificationLevel.Error, Loc.Current.Format("app.openFailed", ("name", Path.GetFileName(display)), ("reason", e.Message)));
             // Only a file that cannot be read as data is a candidate for a rebuild; a lock or a failing disk may be gone on the next try.
-            if (File.Exists(path) && e is (G3MLib.DataFile.GameMakerSerializationException or InvalidDataException or EndOfStreamException)) OfferRebuildAsync(path).Forget();
+            if (ArchivePaths.OuterArchive(path) is null && File.Exists(path) && e is (G3MLib.DataFile.GameMakerSerializationException or InvalidDataException or EndOfStreamException)) OfferRebuildAsync(path).Forget();
         }
         finally
         {
