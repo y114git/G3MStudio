@@ -484,7 +484,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
             discarded = choice == CloseChoice.Discard;
             return choice;
         }, SaveForCloseAsync, Workspaces.Settings.Current.AskOnClose);
-        if (close && discarded && workspace is not null) await PickedCopies.DiscardAsync(workspace.Path);
+        if (close && discarded && workspace is not null) await PickedCopies.DiscardAsync(workspace.Archive?.Outer ?? workspace.Path);
         return close;
     }
 

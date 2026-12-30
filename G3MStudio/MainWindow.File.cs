@@ -12,10 +12,11 @@ public sealed partial class MainWindow
     private void FollowPicked(Workspace? workspace)
     {
         if (workspace is null) return;
-        PickedCopies.Trim(workspace.Path);
-        if (!PickedCopies.IsCopy(workspace.Path)) return;
-        if (PickedCopies.Pending(workspace.Path)) Notify(NotificationLevel.Warning, Loc.Current.Format("app.pickPending", ("name", Path.GetFileName(workspace.Path))));
-        PickedCopies.KeepAsync(workspace.Path).Forget();
+        var path = workspace.Archive?.Outer ?? workspace.Path; // the picked file of an archive entry is the archive
+        PickedCopies.Trim(path);
+        if (!PickedCopies.IsCopy(path)) return;
+        if (PickedCopies.Pending(path)) Notify(NotificationLevel.Warning, Loc.Current.Format("app.pickPending", ("name", Path.GetFileName(path))));
+        PickedCopies.KeepAsync(path).Forget();
     }
 
 #if MOBILE
