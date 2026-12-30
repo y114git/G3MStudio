@@ -417,4 +417,42 @@ public sealed class SessionTests
             }
         });
     }
+
+
+    [Fact]
+    public async Task APatchPastTheSaveReachesTheArchiveAndKeepsTheEntryLinked()
+    {
+        using var dir = new TempDir();
+        var token = TestContext.Current.CancellationToken;
+        var zip = dir.File("game.zip");
+        await using (var archive = await System.IO.Compression.ZipFile.OpenAsync(zip, System.IO.Compression.ZipArchiveMode.Create, token))
+            await System.IO.Compression.ZipFileExtensions.CreateEntryFromFileAsync(archive, TestData.WriteSample(dir, "packed.win"), "data.win", token);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = Start(dir);
+            try
+            {
+                window.Workspaces.Settings.Update(s => s with { AllowUnsafeSilently = true });
+                await window.OpenAsync(Path.Join(zip, "data.win"));
+                var local = window.Workspaces.Current!.Path;
+                var at = (await File.ReadAllBytesAsync(local, token)).AsSpan().IndexOf("obj_0"u8);
+                using (var source = new HexSource(local))
+                {
+                    Assert.True(source.Patch(at, "X"u8.ToArray()));
+                    Assert.True(await window.ApplyHexPatchAsync(local, source));
+                }
+
+                Assert.NotNull(window.Workspaces.Current?.Archive);
+                Assert.False(window.Workspaces.Current!.IsDirty);
+                await using var saved = await System.IO.Compression.ZipFile.OpenReadAsync(zip, token);
+                using var entry = new MemoryStream();
+                await using (var content = await saved.GetEntry("data.win")!.OpenAsync(token)) await content.CopyToAsync(entry, token);
+                Assert.True(entry.ToArray().AsSpan().IndexOf("Xbj_0"u8) == at);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
 }

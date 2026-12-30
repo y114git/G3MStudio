@@ -447,7 +447,7 @@ public partial class MainWindow
 
         if (result is null) return;
         Notify(NotificationLevel.Info, Loc.Current.Format("project.merged", ("name", Path.GetFileName(path))));
-        await OpenAsync(path);
+        await ReopenAsync(path, HoldArchive(path));
     }
 
     /// <summary>Shows the progress overlay with Cancel while <paramref name="run"/> works; a cancel is reported and ends quietly.</summary>

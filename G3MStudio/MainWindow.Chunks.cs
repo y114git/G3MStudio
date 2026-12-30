@@ -148,8 +148,37 @@ public partial class MainWindow
     // The file on disk changes under the open data, so unsaved edits are lost: the owner is asked, or the risky-action setting decides.
     private async Task<bool> RawWriteOkAsync(Workspace workspace, string titleKey, string bodyKey, string name)
     {
+        if (!await ArchiveWritableAsync(workspace)) return false;
         if (!await UnsavedOkAsync(workspace, "chunks.unsavedReload")) return false;
         return await AskRiskyAsync(new RiskyRefusalException(titleKey, bodyKey, Loc.Current["chunks.reason"]), name);
+    }
+
+    // A write into an archive entry has to reach the archive, so one that cannot take it is refused before anything changes.
+    private async Task<bool> ArchiveWritableAsync(Workspace workspace)
+    {
+        if (workspace.Archive is not { } archive || await Task.Run(archive.CanWrite)) return true;
+        Notify(NotificationLevel.Warning, Loc.Current.Format("app.archiveReadOnly", ("name", Path.GetFileName(archive.Outer))));
+        return false;
+    }
+
+    // Taken before the open file is closed, or the extracted files go with it.
+    private ArchiveDocument? HoldArchive(string path) =>
+        Workspaces.Current is { Archive: { } archive } open && PathRules.Same(open.Path, path) ? archive.Hold() : null;
+
+    // Opens a data file again after a write that went past the save. An archive entry keeps its link to the archive, which gets what was written.
+    private async Task ReopenAsync(string path, ArchiveDocument? held)
+    {
+        if (held is null)
+        {
+            await OpenAsync(path);
+            return;
+        }
+
+        await OpenAsync(path, askAboutUnsaved: false, null, held);
+        if (Workspaces.Current is not { } reopened || reopened.Archive != held) return; // the archive still has the file from before
+        if (await held.PushAsync(PickedCopies.WriteBackAsync) is not { } failure) return;
+        Notify(NotificationLevel.Error, failure);
+        await reopened.ApplyBulkAsync(() => { }); // not in the archive yet: closing has to ask about it
     }
 
     private async Task ReloadFromDiskAsync(Workspace workspace)
@@ -157,11 +186,12 @@ public partial class MainWindow
         try
         {
             var path = workspace.Path;
+            var held = HoldArchive(path);
             Workspaces.Close();
             // Set aside, not deleted: the recorded edits belong to the old bytes but may still be wanted.
             var journal = Journal.FileFor(Workspaces.UserData, path);
             if (File.Exists(journal)) File.Move(journal, journal + ".stale", true);
-            await OpenAsync(path);
+            await ReopenAsync(path, held);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -171,7 +201,7 @@ public partial class MainWindow
         // The raw write already happened: say where the file from before it is when the reopen did not succeed.
         if (Workspaces.Current is not { } reopened || !string.Equals(Path.GetFullPath(reopened.Path), Path.GetFullPath(workspace.Path), PathComparison))
         {
-            Notify(NotificationLevel.Warning, Loc.Current.Format("chunks.reloadFailed", ("file", Path.GetFileName(workspace.Path) + ".bak")));
+            Notify(NotificationLevel.Warning, Loc.Current.Format("chunks.reloadFailed", ("file", Path.GetFileName(workspace.Archive?.Outer ?? workspace.Path + ".bak"))));
         }
     }
 }

@@ -92,10 +92,11 @@ public sealed partial class MainWindow
         else if (list.FirstOrDefault() is { } path) OpenAsync(path).Forget();
     }
 
-    public Task OpenAsync(string path, bool askAboutUnsaved = true) => OpenAsync(path, askAboutUnsaved, null);
+    public Task OpenAsync(string path, bool askAboutUnsaved = true) => OpenAsync(path, askAboutUnsaved, null, null);
 
     // confirm sees the extracted file of an archive entry before it opens, and false calls the open off.
-    private async Task OpenAsync(string path, bool askAboutUnsaved, Func<string, Task<bool>>? confirm)
+    // held is the archive whose extracted file is at path already: it is opened as it lies there.
+    private async Task OpenAsync(string path, bool askAboutUnsaved, Func<string, Task<bool>>? confirm, ArchiveDocument? held)
     {
         HangMonitor.Note("open data file");
         var display = ArchivePaths.Mask(path);
@@ -108,7 +109,7 @@ public sealed partial class MainWindow
         ShowProgress();
         using var span = Telemetry.Measure("file.open", "file");
         var outcome = "failed";
-        ArchiveDocument? archive = null;
+        var archive = held;
         try
         {
             // A package opens through the folder it is unpacked into; Save builds it again from there.
@@ -118,7 +119,7 @@ public sealed partial class MainWindow
                 var apk = path;
                 path = await PickedCopies.UnpackAsync(apk, () => ApkPackage.DataFile(ApkPackage.Unpack(apk, unpacking, source.Token)), source.Token) ?? throw new FileNotFoundException(Loc.Current["apk.noData"]);
             }
-            else archive = await ExtractArchiveAsync(path, source.Token);
+            else archive ??= await ExtractArchiveAsync(path, source.Token);
             if (archive is not null && confirm is not null && !await confirm(archive.Local)) throw new OperationCanceledException();
             await MemoryLimit.RetryOnOutOfMemoryAsync(() => Workspaces.OpenAsync(archive?.Local ?? path, archive, new Progress<GameMakerProgress>(p => { _openingFraction = p.Fraction; ShowProgress(); }), source.Token), Memory.Relieve);
             if (Workspaces.Current is { } opened)

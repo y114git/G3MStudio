@@ -416,9 +416,11 @@ public sealed partial class MainWindow
         var path = workspace.Path;
         if (!workspace.DiscardJournal()) return; // the file stays open with its edits; the workspace reports why
 
+        // An archive entry goes back to what its archive holds.
+        var (saved, entry) = (workspace.Archive?.Outer ?? path, workspace.Archive?.Source ?? path);
         Workspaces.Close();
-        await PickedCopies.DiscardAsync(path);
-        await OpenAsync(path);
+        await PickedCopies.DiscardAsync(saved);
+        await OpenAsync(entry);
     }
 
     /// <summary>Runs a batch with the progress overlay and its Cancel button, then reports one summary and lists what did not go well.</summary>

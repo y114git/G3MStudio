@@ -100,7 +100,7 @@ public sealed partial class MainWindow
     private async Task<bool> OpenRememberedEntryAsync(string path, long size, string? md5)
     {
         LostChoice? answer = null;
-        await OpenAsync(path, askAboutUnsaved: true, async local =>
+        await OpenAsync(path, askAboutUnsaved: true, held: null, confirm: async local =>
         {
             if (await LostFile.CheckAsync(local, size, md5) != LostReason.Changed) return true;
             var policy = Workspaces.Settings.Current.HashMismatch;
