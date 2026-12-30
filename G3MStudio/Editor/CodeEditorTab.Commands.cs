@@ -186,7 +186,7 @@ public sealed partial class CodeEditorTab
         peekColors.Classifier = GmlNames.For(_workspace); // functions and assets get the colours they have in the file itself
         peek.Width = Math.Min(560, Core.Settings.UiSizing.ScreenFit);
         peek.Height = 220;
-        var popup = new Popup { PlacementTarget = Editor.TextArea, Placement = PlacementMode.BottomEdgeAlignedLeft, PlacementRect = CaretRect(), IsLightDismissEnabled = true, Child = new Border { Child = title is null ? peek : PeekWithHeader(title, peek), Background = (IBrush?)Application.Current?.FindResource("Bg.Surface"), BorderBrush = (IBrush?)Application.Current?.FindResource("Text.Accent") }.BindSize(Border.BorderThicknessProperty, "Border.Width") };
+        var popup = new Popup { PlacementTarget = Editor.TextArea.TextView, Placement = PlacementMode.BottomEdgeAlignedLeft, PlacementRect = CaretRect(), IsLightDismissEnabled = true, Child = new Border { Child = title is null ? peek : PeekWithHeader(title, peek), Background = (IBrush?)Application.Current?.FindResource("Bg.Surface"), BorderBrush = (IBrush?)Application.Current?.FindResource("Text.Accent") }.BindSize(Border.BorderThicknessProperty, "Border.Width") };
         _peek = popup;
         _peekEditor = peek;
         Children.Insert(0, popup); // the editor stays the last child, so it keeps filling the tab
@@ -405,7 +405,7 @@ public sealed partial class CodeEditorTab
         _outlineButton.Click += (_, _) => ShowOutline();
         Crumbs = new StackPanel { Name = "Breadcrumb", Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8, 0, 8, 4), Children = { _crumbText } };
         _signaturePopup.Child = new Border { Child = new StackPanel { Spacing = 2, Children = { _signatureText, _signatureDoc } }, Padding = new Thickness(6, 2), Background = (IBrush?)Application.Current?.FindResource("Bg.Raised"), BorderBrush = (IBrush?)Application.Current?.FindResource("Text.Accent") }.BindSize(Border.BorderThicknessProperty, "Border.Width");
-        _signaturePopup.PlacementTarget = Editor.TextArea;
+        _signaturePopup.PlacementTarget = Editor.TextArea.TextView; // CaretRect is measured without the line numbers
         Children.Add(_signaturePopup);
     }
 
