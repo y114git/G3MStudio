@@ -45,7 +45,7 @@ public static partial class ApkPackage
             return signers.Count == 1 && signed.GetCertificates().EnumerateMatches(signers.Single().SignerID)
                 .Any(c => c.GetEncoded().AsSpan().SequenceEqual(certificate.RawData));
         }
-        catch (Exception e) when (e is CmsException or IOException or InvalidDataException or ArgumentException or InvalidOperationException)
+        catch (Exception e) when (e is CmsException or IOException or InvalidDataException or ArgumentException or InvalidOperationException or OverflowException)
         {
             return false;
         }
