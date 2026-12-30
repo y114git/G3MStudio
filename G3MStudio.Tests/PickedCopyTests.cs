@@ -87,6 +87,18 @@ public sealed class PickedCopyTests : IDisposable
         return copy;
     }
 
+    [Theory]
+    [InlineData("game-modded.apks", "apks", null)]
+    [InlineData("signing", "p12", "p12")]
+    public void ASuggestedNameWithItsExtensionGetsNoSecondOne(string name, string extension, string? added)
+    {
+        var options = new Avalonia.Platform.Storage.FilePickerSaveOptions { SuggestedFileName = name, DefaultExtension = extension };
+
+        Pick.NameOnce(options);
+
+        Assert.Equal(added, options.DefaultExtension);
+    }
+
     [Fact]
     public async Task PickingAgainComesBackToTheCopyWithUnsentChanges()
     {

@@ -81,6 +81,7 @@ internal static class Pick
     public static async Task<IStorageFile?> SaveAsync(IStorageProvider storage, FilePickerSaveOptions options)
     {
         options.SuggestedStartLocation ??= await StartAsync(storage);
+        NameOnce(options);
         var file = await storage.SaveFilePickerAsync(options);
         if (file is not null) await FindPathsAsync([file]);
         if (file is not null) _last?.Remember(file.TryGetLocalPath());
@@ -89,6 +90,13 @@ internal static class Pick
 #endif
         if (file is not null) Check([file]);
         return file;
+    }
+
+    // Android's picker adds the default extension also to a suggested name that already ends with it ("game-modded.apks.apks").
+    internal static void NameOnce(FilePickerSaveOptions options)
+    {
+        if (options.DefaultExtension is { } extension && options.SuggestedFileName?.EndsWith("." + extension.TrimStart('.'), StringComparison.OrdinalIgnoreCase) == true)
+            options.DefaultExtension = null;
     }
 
     /// <summary>
