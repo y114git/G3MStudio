@@ -155,6 +155,8 @@
   </Style>
   <!-- A field taller than its line (touch sizes) keeps the text in the middle; a multi-line one starts at the top. -->
   <Style Selector="TextBox[AcceptsReturn=False]"><Setter Property="VerticalContentAlignment" Value="Center" /></Style>
+  <!-- An on-screen keyboard that is not told about the lines shows a Done key, which closes it. -->
+  <Style Selector="TextBox[AcceptsReturn=True]"><Setter Property="TextInputOptions.Multiline" Value="True" /></Style>
   <!-- One line never scrolls down, so it keeps no scroll bar gutter beside its text. -->
   <Style Selector="TextBox[AcceptsReturn=False][TextWrapping=NoWrap]"><Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden" /></Style>
   <Style Selector="TextBox"><Setter Property="MinHeight" Value="{DynamicResource Control.Height}" /><Setter Property="FontSize" Value="{DynamicResource FontSize.Editor}" /></Style>

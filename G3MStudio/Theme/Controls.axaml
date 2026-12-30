@@ -10,6 +10,9 @@
   </Style>
   <Style Selector="edit|TextArea">
     <Setter Property="SelectionBrush" Value="{DynamicResource Selection.Soft}" />
+    <Setter Property="TextInputOptions.Multiline" Value="True" />
+    <Setter Property="TextInputOptions.ShowSuggestions" Value="False" />
+    <Setter Property="TextInputOptions.AutoCapitalization" Value="False" />
   </Style>
   <!-- A rounder box; filled green when checked, with a thin dark tick (CheckMarkPathData in Glyphs.axaml, colours in FluentForwards). -->
   <Style Selector="CheckBox /template/ Border#NormalRectangle"><Setter Property="CornerRadius" Value="5" /></Style>

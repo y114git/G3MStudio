@@ -34,6 +34,17 @@ public sealed class ShellUxTests
     private static string Key(StudioDock dock) => dock.Tabs.Get(dock.ActiveTabId!)!.Key;
 
     [Fact]
+    public Task FieldsWithLinesTellTheKeyboardSo() => HeadlessApp.Run(() =>
+    {
+        var (line, lines, code) = (new TextBox(), new TextBox { AcceptsReturn = true }, new AvaloniaEdit.TextEditor());
+        var window = new Window { Content = new StackPanel { Children = { line, lines, code } } };
+        window.Show();
+        Assert.Equal([false, true, true], new Control[] { line, lines, code.TextArea }.Select(Avalonia.Input.TextInput.TextInputOptions.GetMultiline));
+        window.Close();
+        return Task.CompletedTask;
+    });
+
+    [Fact]
     public void HistoryGoesBackAndForwardAndSkipsGoneTabs()
     {
         var history = new ActivationHistory();
