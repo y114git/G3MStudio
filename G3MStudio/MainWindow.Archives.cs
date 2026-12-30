@@ -57,7 +57,7 @@ public sealed partial class MainWindow
 
     private Task<string?> ArchiveKeyAsync() => ApkKeyAsync(Workspaces.Settings.Current.SigningFor(null), CancellationToken.None);
 
-    private async Task<ArchiveDocument?> ExtractArchiveAsync(string path, CancellationToken token)
+    private async Task<ArchiveDocument?> ExtractArchiveAsync(string path, CancellationToken token, string? open = null)
     {
         if (ArchivePaths.OuterArchive(path) is not { } outer) return null;
         var files = new ArchiveInputs(token);
@@ -67,6 +67,13 @@ public sealed partial class MainWindow
             var local = await files.ReadAsync(this, paths => paths.Input(path), token);
             var clean = ArchivePaths.Mask(path).Replace("(***)", "", StringComparison.Ordinal);
             var source = files.Choice is { } chosen ? Path.Join(clean, chosen) : clean;
+            // The entry that is open already is refused before its extracted file is touched.
+            if (open is not null && PathRules.Same(Path.GetFullPath(source), open))
+            {
+                Notify(NotificationLevel.Warning, Loc.Current["copyTo.sameFile"]);
+                throw new OperationCanceledException();
+            }
+
             return await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, source, outer, local, stamp, ArchiveKeyAsync), token);
         }
         finally { files.Dispose(); }
@@ -77,12 +84,7 @@ public sealed partial class MainWindow
         ArchiveDocument? archive = null;
         try
         {
-            archive = await ExtractArchiveAsync(path, CancellationToken.None);
-            if (archive is not null && Workspaces.Current?.Archive is { } current && PathRules.Same(archive.Source, current.Source))
-            {
-                Notify(NotificationLevel.Warning, Loc.Current["copyTo.sameFile"]);
-                return null;
-            }
+            archive = await ExtractArchiveAsync(path, CancellationToken.None, Workspaces.Current?.Archive?.Source);
             var workspace = await Workspaces.OpenDetachedAsync(archive?.Local ?? path, archive, null, CancellationToken.None);
             archive = null;
             return workspace;

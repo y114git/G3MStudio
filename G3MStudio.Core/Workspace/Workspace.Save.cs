@@ -175,7 +175,7 @@ public sealed partial class Workspace
                 }
 
                 result = await pipeline.SaveAsync(Data, Path, progress, sidecars, cancellationToken: linked.Token);
-                if (result.Saved && Archive is not null) result = await Archive.WriteAsync(pipeline, sidecars, result);
+                if (result.Saved && Archive is not null) result = await Archive.WriteAsync(pipeline, result);
                 saved = result.Saved;
             }
             finally

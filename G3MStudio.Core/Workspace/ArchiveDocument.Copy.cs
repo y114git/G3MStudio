@@ -25,17 +25,37 @@ public sealed partial class ArchiveDocument
             }
 
             var from = Path.GetDirectoryName(extracted) ?? "";
+            var known = new Dictionary<string, FileStamp?>(StringComparer.Ordinal);
             foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
             {
                 var target = Path.Join(folder, Path.GetRelativePath(from, file));
                 Directory.CreateDirectory(Path.GetDirectoryName(target) ?? folder);
-                File.Copy(file, target, true);
+                // A file another document of this entry reads keeps its write time, so its save does not take this opening for an outside change.
+                if (!Holds(target, file)) File.Copy(file, target, true);
+                known[target] = FileStamp.Of(target);
             }
 
             Holders[folder] = Holders.GetValueOrDefault(folder) + 1;
+            return new ArchiveDocument(folder, source, outer, local, stamp, signingKey) { _known = known };
         }
+    }
 
-        return new ArchiveDocument(folder, source, outer, local, stamp, signingKey);
+    /// <summary>Keeps the folder while the file is closed for a step that writes its data file itself.</summary>
+    public ArchiveDocument Hold()
+    {
+        lock (Holders)
+        {
+            Holders[_folder]++;
+            return new ArchiveDocument(_folder, Source, Outer, Local, _stamp, _signingKey) { _known = _known };
+        }
+    }
+
+    private static bool Holds(string target, string content)
+    {
+        if (!File.Exists(target) || new FileInfo(target).Length != new FileInfo(content).Length) return false;
+        using var a = File.OpenRead(target);
+        using var b = File.OpenRead(content);
+        return System.Security.Cryptography.SHA256.HashData(a).AsSpan().SequenceEqual(System.Security.Cryptography.SHA256.HashData(b));
     }
 
     // Folders that crashes left behind: a data file can be hundreds of megabytes.

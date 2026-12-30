@@ -226,4 +226,61 @@ public sealed class ArchiveDocumentTests
             window.Close();
         }
     });
+
+
+    [Fact]
+    public Task SavingWritesBackEveryFileOfTheEntryThatChangedOrWasAdded() => HeadlessApp.Run(async () =>
+    {
+        using var dir = new TempDir();
+        var zip = dir.File("game.zip");
+        var token = TestContext.Current.CancellationToken;
+        await using (var archive = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, token))
+        {
+            await archive.CreateEntryFromFileAsync(TestData.WriteSample(dir, objects: 1), "bin/data.win", token);
+            await using var text = await archive.CreateEntry("bin/lang/en.json").OpenAsync(token);
+            await text.WriteAsync("{}"u8.ToArray(), token);
+        }
+
+        var window = TabsWorkspaceTests.NewWindow(dir);
+        try
+        {
+            await window.OpenAsync(zip);
+            var workspace = window.Workspaces.Current!;
+            var folder = Path.GetDirectoryName(workspace.Path)!;
+            var written = File.GetLastWriteTimeUtc(workspace.Path);
+            await window.OpenAsync(zip, askAboutUnsaved: false);
+            workspace = window.Workspaces.Current!;
+            Assert.Equal(written, File.GetLastWriteTimeUtc(workspace.Path));
+
+            await File.WriteAllTextAsync(Path.Join(folder, "lang", "en.json"), "{\"a\":1}", token);
+            await File.WriteAllTextAsync(Path.Join(folder, "data.yydebug"), "debug", token);
+            await File.WriteAllTextAsync(Path.Join(folder, "data.win.bak"), "backup", token);
+            workspace.History.Execute(new RenameResourceCommand("objects", "obj_0", "obj_one"));
+            Assert.True((await workspace.SaveAsync(new SavePipeline(window.Workspaces.UserData), cancellationToken: token)).Saved);
+
+            await using var saved = await ZipFile.OpenReadAsync(zip, token);
+            Assert.Equal(7, saved.GetEntry("bin/lang/en.json")!.Length);
+            Assert.NotNull(saved.GetEntry("bin/data.yydebug"));
+            Assert.Null(saved.GetEntry("bin/data.win.bak"));
+        }
+        finally
+        {
+            window.Workspaces.Close();
+            window.Close();
+        }
+    });
+
+    [Fact]
+    public async Task AWrongKeyPasswordIsAFailedWriteNotACrash()
+    {
+        using var dir = new TempDir();
+        var apk = dir.File("game.apk");
+        var extracted = Path.Join(Directory.CreateDirectory(dir.File("out")).FullName, "game.droid");
+        await File.WriteAllTextAsync(apk, "x", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(extracted, "x", TestContext.Current.CancellationToken);
+        using var document = ArchiveDocument.Keep(new UserData(dir.File("data")), Path.Join(apk, "assets", "game.droid"), apk, extracted,
+            File.GetLastWriteTimeUtc(apk), () => throw new System.Security.Cryptography.CryptographicException());
+
+        Assert.NotNull(await document.PushAsync(null));
+    }
 }
