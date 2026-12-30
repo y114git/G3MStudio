@@ -426,7 +426,22 @@ public sealed class ArchiveDocumentTests
         Assert.Equal("C", await File.ReadAllTextAsync(text, TestContext.Current.CancellationToken));
         second.History.Undo();
         Assert.Empty(await File.ReadAllTextAsync(text, TestContext.Current.CancellationToken));
+
+        // Without its record every file of the folder counts, also after another one is added.
+        await File.WriteAllTextAsync(text, "D", TestContext.Current.CancellationToken);
         service.Close();
+        await second.Released;
+        File.Delete(Path.Join(ArchiveDocument.HomeOf(home, entry), "archive.json"));
+        using var lost = ArchiveDocument.Keep(home, entry, inputs.Input(entry.Source), ArchiveDocument.StampOfFile(zip))!;
+        Assert.True(lost.Recovered);
+        var added = Path.Join(Path.GetDirectoryName(lost.Local), "new.txt");
+        lost.Include(added);
+        await File.WriteAllTextAsync(added, "N", TestContext.Current.CancellationToken);
+        lost.OutsideChange()?.Invoke();
+        Assert.Null(await lost.PushAsync(null));
+        await using var written = await ZipFile.OpenReadAsync(zip, TestContext.Current.CancellationToken);
+        Assert.Equal(1, written.GetEntry("lang.json")!.Length);
+        Assert.Equal(1, written.GetEntry("new.txt")!.Length);
     }
 
     [Fact]

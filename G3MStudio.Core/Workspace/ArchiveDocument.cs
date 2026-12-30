@@ -147,7 +147,7 @@ public sealed class ArchiveDocument : IDisposable
                 if (recovered)
                 {
                     var lost = record is null;
-                    record ??= new Record(entry.Source, Path.GetFileName(extracted ?? ""), "", []); // the archive is unknown: every file counts and a write asks first
+                    record ??= new Record(entry.Source, Path.GetFileName(extracted ?? ""), "", []); // the archive is unknown: a write asks first
                     var local = Path.Join(home, "files", record.Data);
                     if (!File.Exists(local))
                     {
@@ -155,6 +155,7 @@ public sealed class ArchiveDocument : IDisposable
                         File.Move(extracted, local);
                     }
 
+                    if (lost) record = record with { Files = Files(Path.Join(home, "files"), record.Data).ToDictionary(file => file.Key, _ => default(FileStamp)) }; // every file counts
                     // A picked archive has a new cache path: the record follows it, so the cleanup of picked copies keeps the right one.
                     if (lost || record.Source != entry.Source) Write(home, record = record with { Source = entry.Source });
                 }
@@ -223,7 +224,7 @@ public sealed class ArchiveDocument : IDisposable
     // A file that cannot be read gets the default stamp, which equals no recorded one.
     private static Dictionary<string, FileStamp> Files(string root, string data, Record? record = null) => Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories)
         .Select(file => (Name: Path.GetRelativePath(root, file), Stamp: FileStamp.Of(file) ?? default))
-        .Where(file => !IsOwnName(file.Name, data) && (record is null || record.Files.Count == 0 || record.Files.ContainsKey(file.Name) ||
+        .Where(file => !IsOwnName(file.Name, data) && (record is null || record.Files.ContainsKey(file.Name) ||
             PathRules.Same(file.Name, Path.ChangeExtension(data, ".yydebug")) || PathRules.Same(file.Name, data + ".offsetmap.txt")))
         .ToDictionary(file => file.Name, file => file.Stamp);
 
