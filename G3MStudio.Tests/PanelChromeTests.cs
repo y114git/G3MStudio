@@ -141,6 +141,31 @@ public sealed class PanelChromeTests
     }
 
     [Fact]
+    public async Task TheChosenTabStaysWholeWhenItsTitleGrows()
+    {
+        using var dir = new TempDir();
+        var path = TestData.WriteSample(dir, objects: 12);
+        await HeadlessApp.Run(async () =>
+        {
+            var window = await Shown(dir, path, "en", 100, 800, 450);
+            try
+            {
+                for (var n = 0; n < 11; n++) window.Docking.OpenTab("resource", "objects:obj_" + n, false);
+                await Settle(window);
+                var strip = window.DockHost.GetVisualDescendants().OfType<DocumentTabStrip>().First();
+                var view = strip.GetVisualDescendants().OfType<ScrollViewer>().First().Presenter!;
+                var chosen = strip.GetVisualDescendants().OfType<DocumentTabStripItem>().Single(t => t.IsSelected);
+                var before = chosen.Bounds.Width;
+                ((Dock.Model.Core.IDockable)chosen.DataContext!).Title += " with more text";
+                await Settle(window);
+                Assert.True(chosen.Bounds.Width > before, "the tab must grow");
+                Assert.True(chosen.TranslatePoint(new Point(chosen.Bounds.Width, 0), view)!.Value.X <= view.Bounds.Width + 0.5, "the chosen tab is cut");
+            }
+            finally { window.Close(); }
+        });
+    }
+
+    [Fact]
     public async Task TheWheelScrollsTheTabsAlsoWithThePointerBetweenTwoTabs()
     {
         using var dir = new TempDir();

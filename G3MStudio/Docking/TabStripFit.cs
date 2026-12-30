@@ -23,7 +23,6 @@ internal static class TabStripFit
     {
         if (Wired.TryGetValue(strip, out _) || strip.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is not { } scroll) return false;
         Wired.Add(strip, strip);
-        scroll.ScrollChanged += (_, _) => Mark(strip, scroll);
         if (strip is SelectingItemsControl selecting)
         {
             void Show() => Dispatcher.UIThread.Post(() =>
@@ -32,7 +31,14 @@ internal static class TabStripFit
             }, DispatcherPriority.Loaded);
             selecting.SelectionChanged += (_, _) => Show();
             scroll.SizeChanged += (_, _) => Show(); // a side panel opened, the window made smaller, a phone turned
+            scroll.ScrollChanged += (_, e) =>
+            {
+                // The chosen tab grew (the mark of unsaved changes). One that was already cut was scrolled away by hand and stays there.
+                if (e.ExtentDelta.X != 0 && selecting.SelectedItem is { } chosen && selecting.ContainerFromItem(chosen) is { } container && !container.Classes.Contains(CutClass)) Show();
+            };
         }
+
+        scroll.ScrollChanged += (_, _) => Mark(strip, scroll);
 
         return true;
     }
