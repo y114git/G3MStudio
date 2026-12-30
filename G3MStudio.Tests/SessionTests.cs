@@ -424,7 +424,7 @@ public sealed class SessionTests
                 done.Set();
                 await read;
                 await start;
-                Assert.Equal(LostReason.Changed, seen?.Reason);
+                Assert.True(seen?.Reason == LostReason.Changed, $"{seen?.Reason}: {string.Join(" | ", window.Notifications.History.Select(n => n.Text))}");
                 Assert.Null(window.Workspaces.Current);
             }
             finally
