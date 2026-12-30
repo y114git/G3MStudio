@@ -32,7 +32,8 @@ public sealed partial class StudioDock
     public const double MinFloatWidth = 320, MinFloatHeight = 220, MinBottomHeight = 140;
 
     // A panel is never squeezed below this size: a smaller space scrolls it. The reference needs room for its list beside the detail text.
-    private static MinSizeScroller PanelHost(string? id, Control panel) => id == "Reference" ? new MinSizeScroller(panel, 360, 220) : new MinSizeScroller(panel, UiSizing.MinPanelWidth(null), 160);
+    // The others take a little less than the narrowest dock, whose borders belong to its width: at that width nothing is out of view.
+    private static MinSizeScroller PanelHost(string? id, Control panel) => id == "Reference" ? new MinSizeScroller(panel, 360, 220) : new MinSizeScroller(panel, UiSizing.MinPanelWidth(null) - (Core.Commands.AppCommands.Mobile ? 28 : 8), 160);
 
     // The panel of the library rewrites CollapsedProportion on its own layout passes, so the share a dock had before its fold is kept here too.
     private readonly Dictionary<string, double> _openShare = [];

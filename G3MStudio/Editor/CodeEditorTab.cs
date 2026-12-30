@@ -139,6 +139,10 @@ public sealed partial class CodeEditorTab : DockPanel
             // Beside the buttons of a phone the message would get a sliver: it has its own line, two at most (Copy details holds the whole text).
             _message.MaxLines = 2;
             _message.Margin = new Thickness(0, 4, 0, 0);
+            // The buttons take the whole row while there is no typing mode beside them, however wide Copy details below is.
+            void Span() => Grid.SetColumnSpan(row, mode.IsVisible ? 1 : 2);
+            mode.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) Span(); };
+            Span();
             Grid.SetRow(_message, 1);
             Grid.SetRow(_copyDetails, 1);
             Grid.SetColumn(_copyDetails, 1);

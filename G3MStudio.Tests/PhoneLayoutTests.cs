@@ -198,6 +198,36 @@ public sealed class PhoneLayoutTests
     }, 640, 360);
 
     [Fact]
+    public Task AMessageUnderTheCodeButtonsTakesNoWidthFromThem() => OnAPhone(async window =>
+    {
+        window.Docking.OpenTab("code", ResourceTypes.KeyOf("code", window.Workspaces.Current!.Data.Code[0].Name.Content!), false);
+        await Settle(window);
+        var row = Named<ScrollViewer>(window, "ToolbarSlide");
+        var width = row.Bounds.Width;
+        var tab = window.GetVisualDescendants().OfType<G3MStudio.Editor.CodeEditorTab>().Single();
+        tab.Editor.Text = "vspeed( = 86;";
+        tab.Apply();
+        await Settle(window);
+        Assert.True(Named<Button>(window, "CopyDetails").IsEffectivelyVisible);
+        Assert.Equal(width, row.Bounds.Width, 1.0);
+    });
+
+    [Fact]
+    public Task SidePanelsAtTheirNarrowestDoNotSlideSideways() => OnAPhone(async window =>
+    {
+        foreach (var (side, dock) in (ReadOnlySpan<(string, string)>)[("left", "LeftDock"), ("right", "RightDock")])
+        {
+            if (window.Docking.IsFolded(side)) window.Docking.ToggleDock(side);
+            window.Docking.Find<Dock.Model.Core.IDock>(dock)!.Proportion = 0.05;
+        }
+
+        await Settle(window);
+        var hosts = window.GetVisualDescendants().OfType<G3MStudio.Docking.MinSizeScroller>().Where(h => h.IsEffectivelyVisible).ToList();
+        Assert.True(hosts.Count >= 2, $"{hosts.Count} panels");
+        Assert.All(hosts, h => Assert.True(((ScrollViewer)h.Child!).HorizontalScrollBarVisibility == Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, $"{h.Bounds}"));
+    });
+
+    [Fact]
     public Task TheSettingsSearchSharesTheRowOfTheButtonsWhileThePageIsLow() => OnAPhone(async window =>
     {
         window.ShowSettings();
