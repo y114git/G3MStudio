@@ -486,10 +486,10 @@ public sealed class ArchiveDocumentTests
         {
             Assert.Equal(1, await OpenInAnotherProcess());
             return inputs.Input(packed.Entry.Source);
-        }))
+        }, TestContext.Current.CancellationToken))
         {
             Assert.Equal(1, await OpenInAnotherProcess());
-            using var shared = await ArchiveDocument.ExtractAsync(packed.UserData, packed.Entry, "", () => throw new InvalidOperationException());
+            using var shared = await ArchiveDocument.ExtractAsync(packed.UserData, packed.Entry, "", () => throw new InvalidOperationException(), TestContext.Current.CancellationToken);
             Assert.Equal(document.Local, shared.Local);
         }
         Assert.Equal(0, await OpenInAnotherProcess());

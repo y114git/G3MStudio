@@ -399,7 +399,19 @@ public sealed class SessionTests
         {
             var first = Start(dir);
             await first.OpenAsync(Path.Join(zip, "data.win"));
-            Assert.NotNull(first.Workspaces.Current);
+            var closed = Assert.IsType<G3MStudio.Core.Workspace.Workspace>(first.Workspaces.Current);
+            using var reading = new ManualResetEventSlim();
+            using var done = new ManualResetEventSlim();
+            // A job of the closed file that ends only after the archive is asked for again.
+            var read = Task.Run(() =>
+            {
+                using (closed.Lock.Read())
+                {
+                    reading.Set();
+                    done.Wait(token);
+                }
+            }, token);
+            reading.Wait(token);
             first.Close();
             await Pack(5);
             var window = Start(dir);
@@ -407,7 +419,11 @@ public sealed class SessionTests
             {
                 LostRequest? seen = null;
                 window.LostFileAsker = request => { seen = request; return Task.FromResult(new LostChoice(LostChoiceKind.Home)); };
-                await window.StartSessionAsync();
+                var start = window.StartSessionAsync();
+                await Task.Delay(300, token);
+                done.Set();
+                await read;
+                await start;
                 Assert.Equal(LostReason.Changed, seen?.Reason);
                 Assert.Null(window.Workspaces.Current);
             }

@@ -154,7 +154,7 @@ public sealed partial class MainWindow
 
             if (!File.Exists(outer)) return Warned(await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, entry), token));
             return Warned(await ArchiveDocument.ExtractAsync(Workspaces.UserData, entry, stamp,
-                () => files.ReadAsync(this, paths => paths.Input(path), token)));
+                () => files.ReadAsync(this, paths => paths.Input(path), token), token));
         }
     }
 

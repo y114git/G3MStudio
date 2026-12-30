@@ -109,8 +109,10 @@ public sealed class ArchiveDocument : IDisposable
     public static ArchiveDocument? Keep(UserData userData, ArchiveEntry entry, string? extracted = null, string stamp = "") =>
         Keep(userData, entry, extracted, stamp, null);
 
-    public static async Task<ArchiveDocument> ExtractAsync(UserData userData, ArchiveEntry entry, string stamp, Func<Task<string>> extract)
+    public static async Task<ArchiveDocument> ExtractAsync(UserData userData, ArchiveEntry entry, string stamp, Func<Task<string>> extract, CancellationToken cancellationToken)
     {
+        // The hold of a file that was just closed would hand out its old copy, whatever the archive has now.
+        await WorkspaceService.ReleasedAsync(HomeOf(userData, entry), cancellationToken);
         if (await Task.Run(() => Keep(userData, entry)) is { } kept) return kept;
         var held = await Task.Run(() => Lock(HomeOf(userData, entry), entry.Source));
         try

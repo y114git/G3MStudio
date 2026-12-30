@@ -26,6 +26,10 @@ public sealed partial class WorkspaceService(UserData userData, RecentFiles rece
     // The closed files whose journal a background job still holds, for every window of this process.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task> Releasing = new(PathComparer);
 
+    /// <summary>Completes when the files under <paramref name="folder"/> that were closed are released.</summary>
+    internal static Task ReleasedAsync(string folder, CancellationToken cancellationToken) =>
+        Task.WhenAll(Releasing.Where(closed => closed.Key.StartsWith(folder + Path.DirectorySeparatorChar, PathRules.Comparison)).Select(closed => closed.Value)).WaitAsync(cancellationToken);
+
     public event Action<Workspace?>? CurrentChanged;
 
     /// <summary>Raised while the open file is still the current one, before it is closed or replaced: the last moment its state can be written.</summary>
