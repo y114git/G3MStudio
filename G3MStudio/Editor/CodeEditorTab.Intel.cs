@@ -146,12 +146,16 @@ public sealed partial class CodeEditorTab : IOverlayHost
     {
         if (e.Text is not { Length: 1 } typed || Editor.IsReadOnly) return;
         var offset = Editor.CaretOffset;
-        if (typed[0] is '(' or ',') UpdateSignatureHint();
         // The typed character is already in the text; judge by the text without it.
         var before = Editor.Text.Remove(offset - 1, 1);
-        if (GmlLineEdits.ClosingFor(before, offset - 1, typed[0]) is not { } closing) return;
-        Editor.Document.Insert(offset, closing);
-        Editor.CaretOffset = offset;
+        if (GmlLineEdits.ClosingFor(before, offset - 1, typed[0]) is { } closing)
+        {
+            Editor.Document.Insert(offset, closing);
+            Editor.CaretOffset = offset;
+        }
+
+        // Last: inserting the closing bracket moves the caret out of the call for a moment, which closes the hint.
+        if (typed[0] is '(' or ',') UpdateSignatureHint(force: true);
     }
 
     private int OffsetAt(Point point) => Editor.GetPositionFromPoint(point) is { } position ? Editor.Document.GetOffset(position.Location) : Editor.CaretOffset;

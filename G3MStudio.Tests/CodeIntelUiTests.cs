@@ -440,6 +440,22 @@ public sealed class CodeIntelUiTests
     }
 
     [Fact]
+    public async Task TypingAnOpeningBracketShowsTheParameterHint()
+    {
+        await WithTab((tab, _, _) =>
+        {
+            tab.Editor.Text = "draw_text";
+            tab.Editor.CaretOffset = tab.Text.Length;
+            tab.Editor.TextArea.PerformTextInput("(");
+            Assert.Equal("draw_text()", tab.Text);
+            Assert.Equal("x", tab.SignatureShown.Single(s => s.Active).Text);
+            tab.Editor.TextArea.PerformTextInput(")");
+            Assert.Empty(tab.SignatureShown);
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public async Task BuiltInNamesShowTheirDocumentationInTheHoverAndTheParameterHint()
     {
         await WithTab(async (tab, _, _) =>
