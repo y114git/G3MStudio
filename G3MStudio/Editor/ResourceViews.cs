@@ -95,6 +95,7 @@ public sealed class TextureItemView : DockPanel
         });
         SheetNav.Attach(_scroll);
         Children.Add(_scroll);
+        _image.FocusInPlace(false); // the first drag of a mark turns it on
         _image.PointerPressed += (_, e) =>
         {
             if (_drag is not null || _image.Source is null || !e.GetCurrentPoint(_image).Properties.IsLeftButtonPressed) return;
@@ -116,7 +117,7 @@ public sealed class TextureItemView : DockPanel
             e.Pointer.Capture(null);
         };
         _image.PointerCaptureLost += (_, _) => CancelMarkDrag();
-        _scroll.Focusable = true;
+        _scroll.FocusInPlace();
         _scroll.KeyDown += (_, e) => e.Handled = _drag is null && NudgeMark(e.Key, e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Shift));
         Ready = ShowAsync(item, textures);
         if (history is null) return;

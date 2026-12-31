@@ -39,7 +39,7 @@ public sealed class SpriteCanvas : Control
         (_sprite, _textures) = (sprite, textures);
         Name = "SpriteCanvas";
         Zoom = Math.Clamp(256 / (int)Math.Max(1, Math.Max(sprite.Width, sprite.Height)), 1, 16);
-        Focusable = true;
+        this.FocusInPlace();
         // The outer handles sit beyond the collision box handles (which reach 4 pixels past the border), so the two never share a pixel.
         _handles = new CanvasHandles(this, () => PictureRect, () => Zoom, () => (W, H)) { HandleSize = () => 4, Gap = 6 };
         _handles.DragChanged += spec => ResizeDragging?.Invoke(spec);

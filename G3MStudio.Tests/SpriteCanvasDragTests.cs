@@ -65,4 +65,41 @@ public sealed class SpriteCanvasDragTests
             window.Close();
         });
     }
+
+    [Fact]
+    public async Task PressingAHandleOfACanvasPartlyOutOfViewDoesNotScrollThePage()
+    {
+        using var data = TestData.Create(0);
+        TestData.AddPage(data);
+        SpriteTemplate.Create(data, "spr_edit");
+        var sprite = data.Sprites.First(x => x.Name.Content == "spr_edit");
+        await HeadlessApp.Run(() =>
+        {
+            using var textures = new TextureBitmaps();
+            var canvas = new SpriteCanvas(sprite, textures) { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+            ResizeSpec? dropped = null;
+            canvas.ResizeDropped += spec =>
+            {
+                dropped = spec;
+                return true;
+            };
+            var page = new ScrollViewer { Content = new StackPanel { Children = { new Border { Height = 150 }, canvas } } };
+            var window = new Window { Width = 800, Height = 250, Content = page };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(canvas.Height > 200); // taller than what is left of the page
+            var corner = canvas.TranslatePoint(new Point(SpriteCanvas.Pad + (sprite.Width * canvas.Zoom) + 12, SpriteCanvas.Pad - 12), window)!.Value;
+            window.MouseMove(corner);
+            window.MouseDown(corner, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(0, page.Offset.Y);
+            var to = corner + new Vector(2 * canvas.Zoom, -3 * canvas.Zoom);
+            window.MouseMove(to, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(to, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(((int)sprite.Width + 2, (int)sprite.Height + 3), (dropped?.Width, dropped?.Height));
+            window.Close();
+            return Task.CompletedTask;
+        });
+    }
 }

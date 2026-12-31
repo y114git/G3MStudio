@@ -31,7 +31,7 @@ public sealed class CurveGraph : Control
         (_curve, _workspace) = (curve, workspace);
         Name = "CurveGraph";
         Height = 280;
-        Focusable = workspace is not null;
+        this.FocusInPlace(workspace is not null);
         PointerCaptureLost += (_, _) =>
         {
             _grab = Grab.None;

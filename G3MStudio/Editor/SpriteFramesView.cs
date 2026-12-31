@@ -62,7 +62,7 @@ public sealed partial class SpriteFramesView : ScrollViewer
     {
         (_sprite, _textures, _workspace) = (sprite, textures, workspace);
         Name = "SpriteFrames";
-        Focusable = true;
+        this.FocusInPlace();
         HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
         VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
         VerticalAlignment = VerticalAlignment.Top; // as tall as its rows and strip, which is more than a fixed cap when a narrow tab wraps the toolbars into more lines
@@ -104,7 +104,7 @@ public sealed partial class SpriteFramesView : ScrollViewer
             foreach (var item in row.Children) item.VerticalAlignment = VerticalAlignment.Center;
         _dropMark.Bind(Shape.FillProperty, this.GetResourceObservable("Text.Accent"));
         var strip = new Grid { Children = { _strip, _dropMark } };
-        _strip.Focusable = true; // Escape reaches a frame drag
+        _strip.FocusInPlace(); // Escape reaches a frame drag
         KeyboardNavigation.SetIsTabStop(_strip, false);
         _strip.PointerPressed += OnStripPressed;
         _strip.PointerMoved += OnStripMoved;

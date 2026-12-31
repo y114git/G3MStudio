@@ -32,7 +32,7 @@ public sealed class WaveformView : Control
     {
         Name = "Waveform";
         Height = 64;
-        Focusable = true; // Escape needs the focus to cancel a selection
+        this.FocusInPlace(); // Escape needs the focus to cancel a selection
         Cursor = Pick;
         ClipToBounds = true; // a zoomed in view puts the region and the playhead far outside it
     }

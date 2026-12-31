@@ -189,7 +189,7 @@ public sealed class SequenceGraphView : DockPanel
         public GraphSurface(SequenceGraphView owner)
         {
             _owner = owner;
-            Focusable = owner._workspace is not null;
+            this.FocusInPlace(owner._workspace is not null);
             Height = 240;
             MinWidth = 300;
         }

@@ -29,7 +29,7 @@ public sealed class PathView : Control
         Name = "PathView";
         Classes.Add(SheetNav.PanClass);
         Height = 320;
-        Focusable = workspace is not null;
+        this.FocusInPlace(workspace is not null);
         if (workspace is null) return;
         void Refresh() => InvalidateVisual();
         AttachedToVisualTree += (_, _) => workspace.History.Changed += Refresh;

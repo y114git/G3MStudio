@@ -34,7 +34,7 @@ public sealed partial class SequenceTimelineView : Control
         Build();
         ClipToBounds = true;
         if (workspace is null) return;
-        Focusable = true;
+        this.FocusInPlace();
         PointerCaptureLost += (_, _) =>
         {
             _drag = null;

@@ -17,6 +17,15 @@ internal static class CanvasDrag
         e.PreventGestureRecognition();
     }
 
+    /// <summary>Lets the view take the focus. A press must not scroll a view taller than its scroll area into place: the picture would move away under the pointer and the drag would start with that distance.</summary>
+    public static void FocusInPlace(this Control view, bool focusable = true)
+    {
+        view.Focusable = focusable;
+        var byKeys = false;
+        view.GotFocus += (_, e) => byKeys = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
+        view.AddHandler(Control.RequestBringIntoViewEvent, (_, e) => e.Handled |= !byKeys && e.TargetObject == view);
+    }
+
     // With scrolls, a finger that moves scrolls the area around the view, which ends the drag. Escape takes the same path as losing the pointer to another window.
     public static void CaptureDrag(this Control canvas, PointerPressedEventArgs press, bool scrolls = false)
     {

@@ -172,7 +172,7 @@ public sealed class TexturePagePreview : Border
         if (items is null) return stack;
         (int X, int Y)? from = null;
         var before = Area;
-        stack.Focusable = true;
+        stack.FocusInPlace();
         GameMakerTexturePageItem? pressed = null;
         (int X, int Y) PixelAt(PointerEventArgs e)
         {
