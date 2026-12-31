@@ -53,6 +53,30 @@ public sealed class DeltaProjectTests
     }
 
     [Fact]
+    public async Task RestoringAnEmptyDeltaSnapshotRebuildsFromTheOriginal()
+    {
+        using var dir = new TempDir();
+        var ct = TestContext.Current.CancellationToken;
+        var session = new ProjectMergeTests.Session(dir);
+        var path = TestData.WriteSample(dir, objects: 3, withCode: true);
+        var workspace = await session.Open(path);
+        var originalCode = Code(workspace.Data);
+        var link = await session.Service.Projects.EnableDeltaAsync(workspace, null, dir.File("projects"), cancellationToken: ct);
+        var empty = await link.WithSnapshotsAsync(store => link.TakeSnapshot(store, store.List(), "Original"));
+
+        workspace.Edit(new EditCodeCommand("gml_Script_probe", "return 2;"));
+        Assert.True((await link.SyncAsync(session.Pipeline, cancellationToken: ct)).Saved);
+        var current = await link.WithSnapshotsAsync(store => link.ReadSnapshotState(store.List()));
+        var changes = SnapshotStore.Differences(empty, current);
+        Assert.Contains(changes, change => change.After?.Name == "gml_Script_probe");
+
+        Assert.True(await link.RestoreSnapshotAsync(empty, current, changes, "Before restore"));
+        Assert.True((await link.BringInFolderAsync(session.Pipeline, ct))?.Saved);
+        using var restored = await GameMakerIO.ReadAsync(path, cancellationToken: ct);
+        Assert.Equal(originalCode, Code(restored));
+    }
+
+    [Fact]
     public async Task ALostDataFileIsRebuiltFromTheKeptOriginalAndASharedProjectBuildsIntoAFreshGameFile()
     {
         using var dir = new TempDir();

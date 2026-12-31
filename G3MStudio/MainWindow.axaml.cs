@@ -260,6 +260,7 @@ public sealed partial class MainWindow : Window, IShell, IDisposable
         ProjectButton.IsVisible = current is not null;
         Registry?.SetContext(AppCommands.ProjectOn, current?.Project is not null);
         Registry?.SetContext(AppCommands.ProjectOff, current is not null && current.Project is null);
+        Registry?.SetContext(AppCommands.StudioProjectOn, current?.Project is { IsUtmt: false });
         Registry?.SetContext(AppCommands.UtmtOn, current?.Project is { IsUtmt: true });
         ProjectButton.Content = ProjectText();
         Avalonia.Automation.AutomationProperties.SetName(ProjectButton, (string)ProjectButton.Content);

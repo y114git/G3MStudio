@@ -40,7 +40,7 @@ public sealed partial class ProjectService
         Directory.CreateDirectory(folder);
         var record = new ProjectRecord(id, name, folder, workspace.Identity, workspace.Identity, Settings.Current.Project, Delta: delta) { ArchiveSource = workspace.Archive?.Source };
         Registry.Put(record);
-        var link = new ProjectLink(workspace, record, Registry, _userData, false);
+        var link = new ProjectLink(workspace, record, Registry, _userData, false, Settings);
         try
         {
             if (changes is { } c) await link.StartDeltaAsync(c.Original, progress, cancellationToken);

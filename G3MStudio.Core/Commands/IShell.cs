@@ -326,6 +326,9 @@ public interface IShell : IOrganizeShell
     /// <summary>Asks how to handle a data file that changed outside.</summary>
     void ResolveExternalChange();
 
+    /// <summary>Opens the window that compares and restores project snapshots.</summary>
+    void ShowProjectSnapshots();
+
     /// <summary>Lists the edits the open UTMT project does not have yet.</summary>
     void ShowPendingAssets();
 

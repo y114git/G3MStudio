@@ -170,6 +170,7 @@ internal sealed class FakeShell : IShell
     public void MoveDataFile() { }
 
     public void ResolveExternalChange() { }
+    public void ShowProjectSnapshots() { }
     public void ShowPendingAssets() { }
     public void DisableProject() { }
 
@@ -301,6 +302,7 @@ public sealed class CommandTests
         window.Registry.SetContext(AppCommands.CodeTab, true);
         window.Registry.SetContext(AppCommands.ImageTab, true);
         window.Registry.SetContext(AppCommands.ProjectOn, true);
+        window.Registry.SetContext(AppCommands.StudioProjectOn, true);
         window.Registry.SetContext(AppCommands.ProjectOff, true);
         window.Registry.SetContext(AppCommands.UtmtOn, true);
         return window;

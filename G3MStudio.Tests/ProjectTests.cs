@@ -264,8 +264,18 @@ public sealed class ProjectTests
         var changed = SnapshotStore.Compare(store.List()[0], await OpenProject(link));
         Assert.Contains("code/gml_Script_probe", changed);
         Assert.DoesNotContain("rooms/room0", changed);
-        store.Restore(store.List()[0], "code/gml_Script_probe", link.Folder);
+        var before = store.List()[0];
+        var current = await link.WithSnapshotsAsync(s => link.ReadSnapshotState(s.List()));
+        Assert.True(await link.RestoreSnapshotAsync(before, current, SnapshotStore.Differences(before, current), "Before restore"));
         Assert.Contains("return 2", Gml(link), StringComparison.Ordinal);
+        var undo = Assert.Single(store.List(), s => s.Named);
+        Assert.True(await link.FolderMayHaveChangedAsync(TestContext.Current.CancellationToken));
+        Assert.True(await link.FolderChangedAsync(TestContext.Current.CancellationToken));
+        Assert.True((await link.BringInFolderAsync(session.Pipeline, TestContext.Current.CancellationToken))?.Saved);
+        Assert.False(await link.FolderChangedAsync(TestContext.Current.CancellationToken));
+        current = await link.WithSnapshotsAsync(s => link.ReadSnapshotState(s.List()));
+        Assert.True(await link.RestoreSnapshotAsync(undo, current, SnapshotStore.Differences(undo, current), "Before restore"));
+        Assert.Contains("return 3", Gml(link), StringComparison.Ordinal);
     }
 
     [Fact]

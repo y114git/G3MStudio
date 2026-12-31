@@ -216,6 +216,31 @@ public sealed class DataSafetyTests
     }
 
     [Fact]
+    public void ARestoreThatHitsALockedResourceRollsBackEarlierMoves()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var dir = new TempDir();
+        var folder = dir.File("project");
+        var index = dir.File("project/probe.g3mproj");
+        Directory.CreateDirectory(folder);
+        const string json = "{\"resources\":[]}";
+        File.WriteAllText(index, json);
+        File.WriteAllText(dir.File("project/first"), "before");
+        File.WriteAllText(dir.File("project/second"), "locked");
+        var store = new SnapshotStore(dir.File("snaps"));
+        var first = new SnapshotUnit("first", "test", "one");
+        var second = new SnapshotUnit("second", "test", "two");
+        var current = new Snapshot("", DateTimeOffset.Now, "Before restore", [first, second], Named: true);
+        using (new FileStream(dir.File("project/second"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.ThrowsAny<IOException>(() => store.Restore(index, current, [new("first", null, first), new("second", null, second)], false));
+
+        Assert.Equal("before", File.ReadAllText(dir.File("project/first")));
+        Assert.Equal("locked", File.ReadAllText(dir.File("project/second")));
+        Assert.Equal(json, File.ReadAllText(index));
+        Assert.Empty(Directory.GetDirectories(folder, ".snapshot-*"));
+    }
+
+    [Fact]
     public void ACutShortManifestIsSkippedAndDoesNotBreakTheNextSnapshot()
     {
         using var dir = new TempDir();
@@ -242,9 +267,14 @@ public sealed class DataSafetyTests
             File.WriteAllText(Path.Combine(root, "snapshots", id + ".json"), System.Text.Json.JsonSerializer.Serialize(new Snapshot(id, DateTimeOffset.Now, "x", [new SnapshotUnit("o.yy", "objects", hash)])));
         }
 
-        store.Prune(2);
+        store.Prune(0);
+        Assert.Equal(3, store.List().Count);
+        store.Rename(store.List()[0], "Keep this");
+        store.Prune(1);
+        Assert.Equal(["1", "3"], store.List().Select(x => x.Id));
+        store.Delete(store.List()[0]);
 
-        Assert.Equal(["2", "3"], store.List().Select(x => x.Id));
+        Assert.Equal(["3"], store.List().Select(x => x.Id));
         Assert.False(Directory.Exists(Path.Combine(root, "objects", "aaa")));
         Assert.True(Directory.Exists(Path.Combine(root, "objects", "bbb")));
     }

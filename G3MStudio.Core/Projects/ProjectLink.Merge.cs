@@ -169,6 +169,8 @@ public sealed partial class ProjectLink
         var started = DateTime.UtcNow;
         // shortcut: a write of everything (_full) cannot spare single resources, so it still overwrites the pasted folder; upgrade when such edits show up in practice.
         var outside = await FoldersChangedOutsideAsync(cancellationToken);
+        if (await SnapshotRestorePendingAsync(cancellationToken))
+            return await ReplaceDataFileAsync([], [], [], pipeline, cancellationToken, outside, restoringSnapshot: true);
         if (outside.Count == 0 && NotSynced == 0 && !HasPendingWrite && !await HasNewFoldersAsync(cancellationToken))
         {
             // Nothing changed in the folder or the data file: the quick check starts from here next time.
@@ -215,6 +217,7 @@ public sealed partial class ProjectLink
     {
         if (IsUtmt) return await Task.Run(UtmtChanged, cancellationToken);
         var started = DateTime.UtcNow;
+        if (await SnapshotRestorePendingAsync(cancellationToken)) return true;
         if ((await FoldersChangedOutsideAsync(cancellationToken)).Count > 0 || await HasNewFoldersAsync(cancellationToken)) return true;
         await Exclusive(() =>
         {
@@ -223,6 +226,9 @@ public sealed partial class ProjectLink
         }, cancellationToken);
         return false;
     }
+
+    private Task<bool> SnapshotRestorePendingAsync(CancellationToken cancellationToken) =>
+        Task.Run(() => SnapshotStore.ReadIndex(ProjectFile)["snapshotRestorePending"]?.GetValue<bool>() == true, cancellationToken);
 
     // What this computer last wrote or checked; the base copy for a project from before that record existed.
     private string? Known => File.Exists(KnownFile) ? KnownFile : File.Exists(BaseFile) ? BaseFile : null;
@@ -285,7 +291,7 @@ public sealed partial class ProjectLink
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
-    private async Task<SaveResult> ReplaceDataFileAsync(List<string> theirs, List<string> deleted, Dictionary<string, (string Type, string Name)> info, SavePipeline pipeline, CancellationToken cancellationToken, List<(string Type, string Name, string Path)>? refresh = null)
+    private async Task<SaveResult> ReplaceDataFileAsync(List<string> theirs, List<string> deleted, Dictionary<string, (string Type, string Name)> info, SavePipeline pipeline, CancellationToken cancellationToken, List<(string Type, string Name, string Path)>? refresh = null, bool restoringSnapshot = false)
     {
         using var replacement = await pipeline.PrepareAsync(_workspace.Path, _workspace.Archive);
         Directory.CreateDirectory(MergeDir);
@@ -296,7 +302,16 @@ public sealed partial class ProjectLink
             // Without theirs and deletions it would only record the hashes of folders copied in from outside, and Build would then skip them as unchanged.
             // A delta project that dropped a resource went back to the game's version of it, so nothing is removed beyond the deletions it records.
             if (theirs.Count > 0 || deleted.Count > 0) G3MProjectService.Update(_workspace.Data, Folder, null, Options(Group(theirs, info), IsDelta ? null : Group(deleted, info)));
-            G3MProjectService.Build(ProjectFile, _workspace.Path, built);
+            var original = Path.Combine(MergeDir, "snapshot-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var baseData = restoringSnapshot && IsDelta ? DeltaProject.ExtractOriginal(_userData, Record.Id, original) : _workspace.Path;
+                G3MProjectService.Build(ProjectFile, baseData, built);
+            }
+            finally
+            {
+                if (Directory.Exists(original)) CopyPackage.TryDelete(original);
+            }
             ProcessMemory.Reclaim(blocking: true);
             return 0;
         }, cancellationToken);

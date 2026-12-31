@@ -11,7 +11,13 @@ namespace G3MStudio;
 /// <summary>The Project menu for people who know UTMT: Open Project, New Project, Close Project, recent projects, and a tip on every item that is off.</summary>
 public sealed partial class MainWindow
 {
-    private static readonly string[] ProjectTipIds = ["project.new", "project.enable", "project.close", "project.sync", "project.options", "project.convert", "project.resolve", "project.pending", "project.moveDataFile", "project.disable"];
+    private static readonly string[] ProjectTipIds = ["project.new", "project.enable", "project.close", "project.sync", "project.options", "project.convert", "project.resolve", "project.snapshots", "project.pending", "project.moveDataFile", "project.disable"];
+
+    public void ShowProjectSnapshots()
+    {
+        if (Workspaces.Current is not { Project: { IsUtmt: false } link } workspace) return;
+        ShowTool(PerFile + "snapshots", () => new SnapshotsWindow(link, () => StillCurrent(workspace) && ApplyCodeEditors(), ScheduleFolderCheck));
+    }
 
     private readonly MenuItem _recentProjectsMenu = new() { Name = "RecentProjects" };
 
@@ -162,6 +168,7 @@ public sealed partial class MainWindow
             }
 
             var why = !Registry.HasContext(AppCommands.WorkspaceOpen) ? "project.why.noFile" : command.When == AppCommands.ProjectOff ? "project.why.hasProject" : Registry.HasContext(AppCommands.ProjectOn) ? "project.why.notUtmt" : "project.why.noProject";
+            if (id == "project.snapshots" && Registry.HasContext(AppCommands.ProjectOn)) why = "snapshots.studioOnly";
             ToolTip.SetTip(item, Loc.Current[why]);
             ToolTip.SetShowOnDisabled(item, true);
         }

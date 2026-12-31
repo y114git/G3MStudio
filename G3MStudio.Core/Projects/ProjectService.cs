@@ -50,7 +50,7 @@ public sealed partial class ProjectService(UserData userData, SettingsStore? set
         try
         {
             var ownWrite = rebuilt?.Id == record.Id && rebuilt.Synced == workspace.Identity;
-            return workspace.Project = new ProjectLink(workspace, record, Registry, _userData, changed && !ownWrite);
+            return workspace.Project = new ProjectLink(workspace, record, Registry, _userData, changed && !ownWrite, Settings);
         }
         catch (Exception e) when (record.UtmtMain is not null && (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException or System.Text.Json.JsonException))
         {

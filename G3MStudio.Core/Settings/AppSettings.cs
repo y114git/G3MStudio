@@ -16,6 +16,12 @@ public sealed record AppSettings
 
     public ProjectSettings Project { get; init; } = new();
 
+    /// <summary>Take a project snapshot after each sync and merge.</summary>
+    public bool AutomaticSnapshots { get; init; } = true;
+
+    /// <summary>How many unnamed snapshots a project keeps; 0 keeps all.</summary>
+    public int SnapshotRetention { get; init; } = 500;
+
     /// <summary>The kind of a new or converted project (<c>project.kind</c>): ask each time, a full project, or only the changes.</summary>
     public ProjectKind NewProjectKind { get; init; } = ProjectKind.Ask;
 
@@ -508,6 +514,7 @@ public sealed record AppSettings
             Mods = (Mods ?? new()).Clamped(),
             OpenUtmt = Enum.IsDefined(OpenUtmt) ? OpenUtmt : ProjectKind.Ask,
             NewProjectKind = Enum.IsDefined(NewProjectKind) ? NewProjectKind : ProjectKind.Ask,
+            SnapshotRetention = Math.Max(0, SnapshotRetention),
             Project = project with { AutoSaveSeconds = Math.Clamp(project.AutoSaveSeconds, 1, 3600), AutoSyncSeconds = Math.Clamp(project.AutoSyncSeconds, 1, 3600) },
         };
     }

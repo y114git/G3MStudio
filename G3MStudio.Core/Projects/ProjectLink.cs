@@ -2,6 +2,8 @@ using G3MLib.DataFile;
 using G3MLib.DataFile.Project;
 using G3MLib.Modding.Resources;
 using G3MStudio.Core.Workspace;
+using G3MStudio.Core.Settings;
+using G3MStudio.Core.Localization;
 
 namespace G3MStudio.Core.Projects;
 
@@ -15,18 +17,20 @@ public sealed partial class ProjectLink
     private readonly Workspace.Workspace _workspace;
     private readonly ProjectRegistry _registry;
     private readonly UserData _userData;
+    private readonly SettingsStore _appSettings;
     private readonly HashSet<(string Type, string? Name)> _touched = [];
 
     private bool _full, _syncing, _reading;
     private DateTimeOffset? _lastChange;
     private DateTimeOffset? _lastSyncStart;
 
-    internal ProjectLink(Workspace.Workspace workspace, ProjectRecord record, ProjectRegistry registry, UserData userData, bool dataFileChanged)
+    internal ProjectLink(Workspace.Workspace workspace, ProjectRecord record, ProjectRegistry registry, UserData userData, bool dataFileChanged, SettingsStore appSettings)
     {
         _workspace = workspace;
         Record = record;
         _registry = registry;
         _userData = userData;
+        _appSettings = appSettings;
         DataFileChanged = dataFileChanged;
         // A crash may have left the project behind the model (recovered edits) or half written.
         // One attached to a file with unsaved edits, such as a project closed and opened again, has not seen them either.
@@ -276,12 +280,80 @@ public sealed partial class ProjectLink
         }
     }
 
+    // A pool thread runs this, so blocking cannot deadlock.
+    private G3MProject ReadProject() => G3MProjectService.OpenAsync(ProjectFile).GetAwaiter().GetResult();
+
     /// <summary>The project as it is now becomes the base of the next three-way merge, and one snapshot is taken.</summary>
     private void RecordSync(string label)
     {
-        // A pool thread runs this, so blocking cannot deadlock.
-        Snapshots.Create(G3MProjectService.OpenAsync(ProjectFile).GetAwaiter().GetResult(), label, DateTimeOffset.Now);
+        if (_appSettings.Current.AutomaticSnapshots)
+        {
+            var store = Snapshots;
+            var project = ReadProject();
+            var state = new Snapshot("", DateTimeOffset.Now, label,
+                [.. project.Resources.Select(r => new SnapshotUnit(r.Path, r.Type, r.Hash, r.Name))], Deleted: SnapshotStore.ReadDeletions(SnapshotStore.ReadIndex(ProjectFile)));
+            store.Create(Folder, state);
+            try { store.Prune(_appSettings.Current.SnapshotRetention); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A scanner may still hold an older entry. The next snapshot retries pruning.
+            }
+        }
         SaveBase();
+    }
+
+    public bool CanRestoreSnapshots => !_workspace.IsClosed && !IsBusy && !_syncing && !_reading && !HasPendingWrite && NotSynced == 0 && !DataFileChanged;
+
+    public Task<T> WithSnapshotsAsync<T>(Func<SnapshotStore, T> work)
+    {
+        if (_workspace.IsClosed || _workspace.Project != this || _syncing || _reading)
+            throw new InvalidOperationException(Localizer.Current["snapshots.busy"]);
+        return Exclusive(() => work(Snapshots), CancellationToken.None);
+    }
+
+    public Snapshot ReadSnapshotState(IReadOnlyList<Snapshot> history, string label = "", bool named = false)
+    {
+        var project = ReadProject();
+        var indexed = project.Resources.Select(r => new SnapshotUnit(r.Path, r.Type, r.Hash, r.Name))
+            .Concat(history.SelectMany(s => s.Units)).DistinctBy(r => r.Path, PathRules.Comparer).ToDictionary(r => r.Path, PathRules.Comparer);
+        var units = new List<SnapshotUnit>();
+        foreach (var (type, folder) in G3MProjectService.ResourceFolders)
+        {
+            var dir = SnapshotStore.Under(project.Directory, folder);
+            if (!Directory.Exists(dir)) continue;
+            foreach (var file in Directory.EnumerateFileSystemEntries(dir))
+            {
+                var name = Path.GetFileName(file);
+                var path = folder + "/" + name;
+                var unit = indexed.GetValueOrDefault(path) ?? new SnapshotUnit(path, type, "", Directory.Exists(file) ? name : Path.GetFileNameWithoutExtension(name));
+                units.Add(unit with { Hash = FolderHash(SnapshotStore.Under(project.Directory, path)) });
+            }
+        }
+        return new("", DateTimeOffset.Now, label, units, named, SnapshotStore.ReadDeletions(SnapshotStore.ReadIndex(ProjectFile)));
+    }
+
+    public Snapshot TakeSnapshot(SnapshotStore store, IReadOnlyList<Snapshot> history, string label)
+    {
+        var snapshot = store.Create(Folder, ReadSnapshotState(history, label, label.Length > 0));
+        store.Prune(_appSettings.Current.SnapshotRetention);
+        return snapshot;
+    }
+
+    public Task<bool> RestoreSnapshotAsync(Snapshot snapshot, Snapshot expected, IReadOnlyList<SnapshotChange> selected, string undoLabel)
+    {
+        if (!CanRestoreSnapshots) throw new InvalidOperationException(Localizer.Current["snapshots.restoreBusy"]);
+        return WithSnapshotsAsync(store =>
+        {
+            var history = store.ProjectSnapshots(out _);
+            var source = history.FirstOrDefault(s => s.Id == snapshot.Id) ?? throw new InvalidOperationException(Localizer.Current["snapshots.refreshNeeded"]);
+            var current = ReadSnapshotState(history, undoLabel, named: true);
+            var available = SnapshotStore.Differences(source, current).ToHashSet();
+            if (SnapshotStore.Differences(expected, current).Count > 0 || SnapshotStore.Differences(snapshot, source).Count > 0 ||
+                !selected.All(available.Contains))
+                throw new InvalidOperationException(Localizer.Current["snapshots.refreshNeeded"]);
+            store.Restore(ProjectFile, current, selected, IsDelta);
+            return true;
+        });
     }
 
     private string BaseFile => _userData.Combine("projects", Record.Id, "base.g3mproj");

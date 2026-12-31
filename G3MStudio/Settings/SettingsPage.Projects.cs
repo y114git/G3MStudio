@@ -34,6 +34,8 @@ public sealed partial class SettingsPage
                 Number("AutoSaveSeconds", 1, 3600, 1, s.Project.AutoSaveSeconds, (x, n) => x with { Project = x.Project with { AutoSaveSeconds = n } }), new TextBlock { Text = Loc.Current["project.settings.seconds"], VerticalAlignment = VerticalAlignment.Center }),
             Row("settings.autosync", Triggers("AutoSync", s.Project.AutoSync, (x, t) => x with { Project = x.Project with { AutoSync = t } }),
                 Number("AutoSyncSeconds", 1, 3600, 1, s.Project.AutoSyncSeconds, (x, n) => x with { Project = x.Project with { AutoSyncSeconds = n } }), new TextBlock { Text = Loc.Current["project.settings.seconds"], VerticalAlignment = VerticalAlignment.Center }),
+            Check("AutomaticSnapshots", "snapshots.automatic", s.AutomaticSnapshots, (x, on) => x with { AutomaticSnapshots = on }),
+            Row("snapshots.retention", Number("SnapshotRetention", 0, int.MaxValue, 1, s.SnapshotRetention, (x, n) => x with { SnapshotRetention = n })),
             Row("settings.openUtmt", Modes("OpenUtmt", [ProjectKind.Ask, ProjectKind.Delta, ProjectKind.Full, ProjectKind.Utmt], ["settings.projectKindAsk", "settings.openUtmtDelta", "settings.openUtmtFull", "settings.openUtmtKeep"], s.OpenUtmt, (x, o) => x with { OpenUtmt = o })),
             Row("settings.utmtOutside", Modes("OutsideChanges", [OutsideChanges.Ask, OutsideChanges.Reload, OutsideChanges.Ignore], ["project.outside.ask", "project.outside.reload", "project.outside.ignore"], s.Project.OutsideChanges, (x, o) => x with { Project = x.Project with { OutsideChanges = o } })),
             Check("UtmtMarked", "settings.utmtMarked", s.Project.Marked, (x, on) => x with { Project = x.Project with { Marked = on } }),
