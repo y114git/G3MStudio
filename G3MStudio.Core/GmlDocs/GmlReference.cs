@@ -3,7 +3,8 @@ using System.Text.Json;
 
 namespace G3MStudio.Core.GmlDocs;
 
-public enum RefKind { Function, Variable, Constant }
+/// <summary>What a name is. Macros, enums (and their members) and assets are always the game's own.</summary>
+public enum RefKind { Function, Variable, Constant, Macro, Enum, Asset }
 
 /// <summary>The translated texts of one entry: the description and the parameter notes by parameter name. Either may be missing, the English text then stays.</summary>
 public sealed record Translation(string? Summary, IReadOnlyDictionary<string, string> Parameters);
@@ -60,6 +61,9 @@ public sealed class GmlReference
         _groups.Sort((a, b) => b.Name.Length.CompareTo(a.Name.Length));
         Categories = [.. entries.Select(e => e.Category).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
     }
+
+    /// <summary>The category of a built-in name the bundled reference has no page for.</summary>
+    public const string Other = "Other";
 
     /// <summary>The manual folder every page link is relative to, ending in a slash.</summary>
     public string Manual { get; }
@@ -187,8 +191,8 @@ public sealed class GmlReference
         return [.. scored.OrderByDescending(x => x.Score).ThenBy(x => x.Entry.Name, StringComparer.Ordinal).Take(limit).Select(x => x.Entry)];
     }
 
-    /// <summary>The kinds as the list shows them, for the one letter badge: f, v or c.</summary>
-    public static string Badge(RefKind kind) => kind switch { RefKind.Function => "f", RefKind.Variable => "v", _ => "c" };
+    /// <summary>The kinds as the list shows them, for the one letter badge.</summary>
+    public static string Badge(RefKind kind) => kind switch { RefKind.Function => "f", RefKind.Variable => "v", RefKind.Macro => "m", RefKind.Enum => "e", RefKind.Asset => "a", _ => "c" };
 
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Entries.Count} entries");
 }

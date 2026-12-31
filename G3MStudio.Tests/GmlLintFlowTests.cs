@@ -169,8 +169,8 @@ public sealed class GmlLintFlowTests
     [Fact]
     public void ProjectSymbolsFindMacrosEnumsGlobalvarsAndDynamicNames()
     {
-        var found = GmlProjectSymbols.Extract("gml_Script_cfg", "#macro LIMIT 7\nenum Mode { a, b }\nglobalvar best, worst;\nvariable_instance_set(id, \"stamina\", 1);\nvariable_global_set(\"level\", 2);\nvariable_instance_set(id, name, 1);\n", true);
-        Assert.Equal(["LIMIT macro", "Mode enum", "best global", "worst global", "stamina variable", "level global"], found.Select(s => $"{s.Name} {s.Kind}"));
+        var found = GmlProjectSymbols.Extract("gml_Script_cfg", "#macro LIMIT 7\nenum Mode { a, b = max(1, 2) }\nglobalvar best, worst;\nvariable_instance_set(id, \"stamina\", 1);\nvariable_global_set(\"level\", 2);\nvariable_instance_set(id, name, 1);\n", true);
+        Assert.Equal(["LIMIT macro", "Mode enum", "Mode.a member", "Mode.b member", "best global", "worst global", "stamina variable", "level global"], found.Select(s => $"{s.Name} {s.Kind}"));
         Assert.Equal("#macro LIMIT 7", found[0].Preview);
         Assert.Empty(GmlProjectSymbols.Extract("gml_Script_plain", "x = 1;\n", true));
         // A global.name assignment is found with a space before the dot; a comparison is not one.

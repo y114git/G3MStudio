@@ -423,7 +423,7 @@ public sealed record AppSettings
     /// <summary>Which numbers lead to the resource with that index.</summary>
     public NumberNavigation CodeNavigateNumbers { get; init; } = NumberNavigation.Any;
 
-    /// <summary>Names of the functions starred in the Function Reference and the completion list.</summary>
+    /// <summary>Starred in the GML Reference and marked in the completion list; one may belong to a game that is not open.</summary>
     public IReadOnlyList<string> FavouriteFunctions { get; init; } = [];
 
     /// <summary>Colors changed by the user, <see cref="ThemeColors.Editable"/> key to #RRGGBB; a missing key keeps the theme color.</summary>

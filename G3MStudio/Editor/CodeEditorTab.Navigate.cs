@@ -9,7 +9,7 @@ using G3MStudio.Core.Workspace;
 
 namespace G3MStudio.Editor;
 
-/// <summary>What a name in code leads to: a place in this text, a resource tab, a declaration in another code entry, or a built-in name of the Function Reference.</summary>
+/// <summary>What a name in code leads to: a place in this text, a resource tab, a declaration in another code entry, or a built-in name of the GML Reference.</summary>
 public enum NavKind { Local, Resource, Code, Builtin, Choice }
 
 /// <param name="Kind">What the name leads to.</param>
@@ -157,7 +157,7 @@ public sealed partial class CodeEditorTab
         return null;
     }
 
-    /// <summary>F12 and the click: a name in this text moves the caret there, a resource opens its tab, a declaration in another entry opens that entry at the line, a built-in name shows the Function Reference.</summary>
+    /// <summary>F12 and the click: a name in this text moves the caret there, a resource opens its tab, a declaration in another entry opens that entry at the line, a built-in name shows the GML Reference.</summary>
     public void GoToDefinition(int offset, bool plainClick = false)
     {
         if (TargetAt(offset, plainClick) is not { } target) return;

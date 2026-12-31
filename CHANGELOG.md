@@ -12,6 +12,7 @@
 - The status bar shows memory and CPU use as your system's own monitor counts them (**Settings** can hide it).
 - Fonts export as a TrueType file or as a BMFont with its sheet.
 - **Expand All**: when nothing in the Explorer is left to fold, the Collapse All button unfolds every type, folder and collection.
+- The **GML Reference** panel (was Function Reference) lists every name code can use: variables, macros, enums and assets of the game, every built-in constant with its value, and built-in functions that had no entry. Any name can be starred as a favourite.
 - Right-clicking a resource name in a string or a number in code offers to go to that resource.
 - Touch screens and pens: the canvases take touch gestures, a long press opens menus, hints speak of tapping, and pen pressure changes the brush size (**Settings** can turn it off). Two fingers pan or zoom the canvas. In the image editor, tap with two fingers to undo or three to redo.
 

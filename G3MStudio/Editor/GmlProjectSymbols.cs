@@ -7,7 +7,7 @@ namespace G3MStudio.Editor;
 
 /// <summary>A name one code entry declares for the whole game: a macro, an enum, a globalvar, a global.name assigned, or a variable made by variable_instance_set and the like.</summary>
 /// <param name="Name">The declared name.</param>
-/// <param name="Kind">macro, enum, global, global. (a global.name assigned, which code reaches only through global.) or variable.</param>
+/// <param name="Kind">macro, enum, member (Element.Fire of an enum), global, global. (a global.name assigned, which code reaches only through global.) or variable.</param>
 /// <param name="Entry">The code entry that declares it.</param>
 /// <param name="Preview">The line that declares it.</param>
 public sealed record ProjectSymbol(string Name, string Kind, string Entry, string Preview);
@@ -43,15 +43,15 @@ public static class GmlProjectSymbols
     /// <summary>Where the name is declared outside the entry, or null (also before the first build is done). While the index is built again after an edit, the last one answers. <paramref name="where"/> keeps only the declarations it accepts.</summary>
     public static ProjectSymbol? Find(Workspace workspace, string name, string? except = null, Func<ProjectSymbol, bool>? where = null)
     {
-        var all = AllOf(workspace);
+        var all = All(workspace);
         return all is not null && all.TryGetValue(name, out var found) ? found.FirstOrDefault(s => s.Entry != except && (where is null || where(s))) : null;
     }
 
     /// <summary>Whether an index exists, so that <see cref="Find"/> returning null means the name is declared nowhere else. Starts the build when there is none.</summary>
-    public static bool IsBuilt(Workspace workspace) => AllOf(workspace) is not null;
+    public static bool IsBuilt(Workspace workspace) => All(workspace) is not null;
 
     /// <summary>Every name some entry declares, from the last index (empty before the first build).</summary>
-    public static IEnumerable<string> DeclaredNames(Workspace workspace) => AllOf(workspace)?.Keys ?? Enumerable.Empty<string>();
+    public static IEnumerable<string> DeclaredNames(Workspace workspace) => All(workspace)?.Keys ?? [];
 
     /// <summary>Waits for an index that has every edit, for tests and for callers that need the full answer.</summary>
     public static async Task ReadyAsync(Workspace workspace)
@@ -66,12 +66,13 @@ public static class GmlProjectSymbols
                 building = index.Building;
             }
 
-            if (building is null) AllOf(workspace);
+            if (building is null) All(workspace);
             else await building.ConfigureAwait(false);
         }
     }
 
-    private static Dictionary<string, ProjectSymbol[]>? AllOf(Workspace workspace)
+    /// <summary>Every declaration by name from the last index, or null before the first build is done, which this starts. A new build gives a new table.</summary>
+    public static IReadOnlyDictionary<string, ProjectSymbol[]>? All(Workspace workspace)
     {
         var index = IndexOf(workspace);
         lock (index.Gate)
@@ -218,7 +219,18 @@ public static class GmlProjectSymbols
                 var name = i + 3 < tokens.Count && doc.IsPunct(i + 2, ':') ? i + 3 : i + 1;
                 if (tokens[name].Kind == GmlTokenKind.Identifier) found.Add(new ProjectSymbol(doc.Slice(name), "macro", entry, Line(i)));
             }
-            else if (word == "enum" && tokens[i + 1].Kind == GmlTokenKind.Identifier) found.Add(new ProjectSymbol(doc.Slice(i + 1), "enum", entry, Line(i)));
+            else if (word == "enum" && tokens[i + 1].Kind == GmlTokenKind.Identifier)
+            {
+                var name = doc.Slice(i + 1);
+                found.Add(new ProjectSymbol(name, "enum", entry, Line(i)));
+                if (!doc.IsPunct(i + 2, '{')) continue;
+                // A member is the name after the brace or a comma; its value may hold commas only inside brackets.
+                for (int j = i + 3, close = doc.PairOf(i + 2); j < close; j++)
+                {
+                    if (tokens[j].Kind == GmlTokenKind.Separator && doc.Text[doc.Start(j)] is '(' or '[' && doc.PairOf(j) is var pair and >= 0) j = pair;
+                    else if (tokens[j].Kind == GmlTokenKind.Identifier && (j == i + 3 || doc.IsPunct(j - 1, ','))) found.Add(new ProjectSymbol(name + "." + doc.Slice(j), "member", entry, Line(j)));
+                }
+            }
             else if (word == "globalvar")
             {
                 for (var j = i + 1; j < tokens.Count && !doc.IsPunct(j, ';') && GmlHover.LineOf(doc, j) == GmlHover.LineOf(doc, i); j++)

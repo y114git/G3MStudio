@@ -1,8 +1,10 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using G3MLib.DataFile.Models;
 using G3MStudio.Commands;
 using G3MStudio.Core.GmlDocs;
+using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
 using G3MStudio.Panels;
 
@@ -137,6 +139,69 @@ public sealed class GameCodeIntelTests
     }
 
     [Fact]
+    public async Task TheReferenceListsEveryNameOfTheGameAndEveryBuiltInName()
+    {
+        var before = EditorOptions.Favourites.ToList();
+        await CodeIntelUiTests.WithTab(async (_, workspace, _) =>
+        {
+            workspace.Data.Variables.Add(new GameMakerVariable { Name = new GameMakerString("hp"), InstanceType = GameMakerInstruction.InstanceType.Self });
+            workspace.Data.Variables.Add(new GameMakerVariable { Name = new GameMakerString("money"), InstanceType = GameMakerInstruction.InstanceType.Global });
+            workspace.Data.Variables.Add(new GameMakerVariable { Name = new GameMakerString("only_local"), InstanceType = GameMakerInstruction.InstanceType.Local });
+            workspace.Data.Sprites.Add(new GameMakerSprite { Name = new GameMakerString("spr_ref") });
+            Assert.True(workspace.Edit(new EditCodeCommand("gml_Script_probe", "#macro LIMIT 7\nenum Element { Fire, Ice }\nglobal.money = LIMIT;\nreturn Element.Ice;\n")));
+            await GmlProjectSymbols.ReadyAsync(workspace);
+            var all = GameNames.All(workspace);
+            Assert.Same(all, GameNames.All(workspace)); // read once while nothing changes
+            RefEntry One(string name) => all.Single(e => e.Name == name);
+            Assert.Equal(RefKind.Variable, One("hp").Kind);
+            Assert.Equal(("code:gml_Script_probe", "global.money = LIMIT;"), (One("global.money").Where, One("global.money").Summary));
+            Assert.Equal(RefKind.Macro, One("LIMIT").Kind);
+            Assert.Equal((RefKind.Enum, "code:gml_Script_probe"), (One("Element.Fire").Kind, One("Element.Fire").Where));
+            Assert.Equal((RefKind.Asset, "sprites:spr_ref"), (One("spr_ref").Kind, One("spr_ref").Where));
+            Assert.DoesNotContain(all, e => e.Name is "only_local" or "x" or "General Info"); // x is in the bundled reference already
+            var left = One("vk_left");
+            Assert.Equal((false, "37", GmlReference.Default.Find("vk_*")!.Page), (left.Game, left.Returns, left.Page));
+
+            var panel = new ReferencePanel(GmlReference.Default) { GameSource = () => GameNames.All(workspace) };
+            var window = new Window { Content = panel, Width = 700, Height = 600 };
+            window.Show();
+            try
+            {
+                EditorOptions.SetFavourites([]);
+                T Find<T>(string name) where T : Control => panel.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
+                foreach (var name in "vk_left LIMIT spr_ref global.money".Split(' '))
+                {
+                    panel.Show(name);
+                    Assert.Equal(name, ReferencePanel.InsertText(panel.Selected!));
+                    Find<Button>("ReferenceStar").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    Assert.Equal(name, panel.Selected?.Name); // the list is filled again, the choice stays
+                }
+
+                Assert.Contains("= 37", Detail(panel, "vk_left"), StringComparison.Ordinal);
+                panel.Show("");
+                Find<ComboBox>("ReferenceCategory").SelectedIndex = 1;
+                Assert.Equal(["LIMIT", "global.money", "spr_ref", "vk_left"], panel.Shown.Select(e => e.Name).Order(StringComparer.Ordinal));
+                (string, string)? definition = null;
+                panel.DefinitionRequested += (where, name) => definition = (where, name);
+                panel.Show("global.money");
+                Find<Button>("ReferenceDefinition").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(("code:gml_Script_probe", "money"), definition);
+            }
+            finally
+            {
+                EditorOptions.SetFavourites(before);
+                window.Close();
+            }
+        });
+
+        static string Detail(ReferencePanel panel, string name)
+        {
+            panel.Show(name);
+            return panel.DetailText;
+        }
+    }
+
+    [Fact]
     public async Task TheReferencePanelListsFavouritesAndGameFunctionsInTheirOwnCategories()
     {
         var before = EditorOptions.Favourites.ToList();
@@ -152,7 +217,7 @@ public sealed class GameCodeIntelTests
                 EditorOptions.SetFavourites([]);
                 T Find<T>(string name) where T : Control => panel.GetVisualDescendants().OfType<T>().First(c => c.Name == name);
                 var category = Find<ComboBox>("ReferenceCategory");
-                Assert.Equal(["Favourites", "Game functions"], category.Items.OfType<string>().Skip(1).Take(2));
+                Assert.Equal(["Favourites", "Game functions", "Game variables", "Game macros and enums", "Game assets"], category.Items.OfType<string>().Skip(1).Take(5));
                 category.SelectedIndex = 2;
                 Assert.Equal(["scr_hit"], panel.Shown.Select(e => e.Name));
                 panel.Show("scr_hit");

@@ -19,7 +19,7 @@ public static class GmlNames
         return names;
     }
 
-    /// <summary>Adds every documented function, variable and constant the compiler list lacks (newer GML functions), so completion offers all the Function Reference names.</summary>
+    /// <summary>Adds every documented function, variable and constant the compiler list lacks (newer GML functions), so completion offers all the GML Reference names.</summary>
     private static Dictionary<string, string> WithReference(Dictionary<string, string> names)
     {
         foreach (var entry in GmlReference.Default.Entries)
@@ -49,7 +49,7 @@ public static class GmlNames
             version = $"{info?.Major}.{info?.Minor}.{info?.Release}.{info?.Build}";
             // shortcut: functions the data starts calling after the first read are not added until the game version changes or the file is reopened.
             builtin = known is not null && known.GameVersion == version ? known.Builtin : WithReference(BuiltinFor(workspace.Data));
-            foreach (var type in ResourceTypes.All.Where(t => !t.IsData))
+            foreach (var type in ResourceTypes.All.Where(t => !t.IsData && t.Key != "general"))
             {
                 foreach (var item in type.Items(workspace.Data) ?? [])
                 {
@@ -109,6 +109,13 @@ public static class GmlNames
 
     /// <summary>Whether the name is a script of the open file (a game function), not a built-in one.</summary>
     public static bool IsGameFunction(Workspace workspace, string name) => TableOf(workspace).Own.GetValueOrDefault(name) == "Function";
+
+    /// <summary>The resources code can name (scripts left out), each with its Explorer key.</summary>
+    public static IEnumerable<(string Name, string Key)> Assets(Workspace workspace)
+    {
+        var table = TableOf(workspace);
+        return table.Own.Where(o => o.Value == "Asset").Select(o => (o.Key, table.Definitions[o.Key]));
+    }
 
     /// <summary>The script names in alphabetical order, as the Game functions list shows them.</summary>
     public static IEnumerable<string> GameFunctionNames(Workspace workspace) => TableOf(workspace).Own.Where(o => o.Value == "Function").Select(o => o.Key).Order(StringComparer.Ordinal);

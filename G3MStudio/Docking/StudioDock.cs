@@ -156,7 +156,7 @@ public sealed partial class StudioDock
 
     public static IReadOnlyList<string> Panels => AppCommands.Panels;
 
-    // The tab of the long "Function Reference" title shows a short one; menus and the palette keep the full title.
+    // The tab of the long "GML Reference" title shows a short one; menus and the palette keep the full title.
     private static string PanelTitle(string id) => Loc.Current[id == "Reference" ? "panel.referenceTab" : "panel." + id.ToLowerInvariant()];
 
     /// <summary>Shows the layout in the control; later Restore and Reset swap the layout of the same control.</summary>
