@@ -51,7 +51,7 @@ public sealed partial class ReferencePanel : UserControl
         _insert.Content = Loc.Current["reference.insert"];
         _manual.Content = Loc.Current["reference.manual"];
         _onlyFile.Content = Loc.Current["reference.onlyFile"];
-        _onlyFile.IsCheckedChanged += (_, _) => Refresh();
+        _onlyFile.IsCheckedChanged += (_, _) => Narrow();
         _list.ItemTemplate = new FuncDataTemplate<RefEntry>((entry, _) => entry is null ? new TextBlock() : Row(entry));
         FillCategories();
         // The descriptions follow the language of the window, also a change made while the panel was detached.
@@ -85,8 +85,8 @@ public sealed partial class ReferencePanel : UserControl
         {
             if (Selected is { } entry) EditorOptions.ToggleFavourite(entry.Name);
         };
-        _search.TextChanged += (_, _) => Refresh();
-        _category.SelectionChanged += (_, _) => Refresh();
+        _search.TextChanged += (_, _) => Narrow();
+        _category.SelectionChanged += (_, _) => Narrow();
         _list.SelectionChanged += (_, _) => ShowDetail();
         _list.DoubleTapped += (_, _) => InsertSelected();
         _list.KeyDown += (_, e) =>
@@ -294,6 +294,13 @@ public sealed partial class ReferencePanel : UserControl
         Grid.SetColumn(star, 3);
         row.Children.Add(star);
         return row;
+    }
+
+    // Another search or category starts at the top of the list.
+    private void Narrow()
+    {
+        Refresh();
+        if (_list.ItemCount > 0) _list.ScrollIntoView(0);
     }
 
     private void Refresh()

@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using G3MLib.Analyzer.Compiler;
 using G3MLib.DataFile.Compiler;
 using G3MStudio.Core.GmlDocs;
@@ -212,6 +213,15 @@ public sealed class GmlReferenceTests
             Assert.Null(ReferencePanel.InsertText(Reference.Find("vk_*")!));
             panel.Show("array_");
             Assert.All(panel.Shown, e => Assert.Contains("array_", e.Name, StringComparison.Ordinal));
+            panel.Show("");
+            var scroll = panel.GetVisualDescendants().OfType<Avalonia.Controls.ListBox>().Single().Scroll!;
+            window.UpdateLayout();
+            scroll.Offset = new Avalonia.Vector(0, 2000);
+            window.UpdateLayout();
+            Assert.True(scroll.Offset.Y > 0);
+            panel.GetVisualDescendants().OfType<Avalonia.Controls.ComboBox>().First(c => c.Name == "ReferenceCategory").SelectedIndex = 9;
+            window.UpdateLayout();
+            Assert.Equal(0, scroll.Offset.Y); // another category starts at its top
             window.Close();
             Assert.Null(inserted);
             Assert.Null(manual);
