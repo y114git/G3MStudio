@@ -802,8 +802,10 @@ public sealed class ArchiveDocumentTests
         }
     });
 
-    [Fact]
-    public async Task AStoredAudioGroupPathGoesWithAnUneditedCopy()
+    [Theory]
+    [InlineData("")]
+    [InlineData("game/")]
+    public async Task AStoredAudioGroupPathGoesWithAnUneditedCopy(string folder)
     {
         using var dir = new TempDir();
         var token = TestContext.Current.CancellationToken;
@@ -815,14 +817,14 @@ public sealed class ArchiveDocumentTests
         data.AudioGroups.Add(music);
         await using (var files = await ZipFile.OpenAsync(zip, ZipArchiveMode.Create, token))
         {
-            await files.CreateEntryFromFileAsync(TestData.Write(dir.File("source.win"), data), "data.win", token);
-            await using var group = await files.CreateEntry("audio/music.dat").OpenAsync(token);
+            await files.CreateEntryFromFileAsync(TestData.Write(dir.File("source.win"), data), folder + "data.win", token);
+            await using var group = await files.CreateEntry(folder + "audio/music.dat").OpenAsync(token);
             await group.WriteAsync("music"u8.ToArray(), token);
         }
 
         var home = new UserData(dir.File("home"));
         var service = new WorkspaceService(home, RecentFiles.Load(home));
-        var entry = new ArchiveEntry(Path.Join(zip, "data.win"), zip, () => Task.FromResult<string?>(null));
+        var entry = new ArchiveEntry(Path.Join(zip, folder, "data.win"), zip, () => Task.FromResult<string?>(null));
         using var inputs = new G3MLib.Packages.ArchivePaths();
         using var archive = ArchiveDocument.Keep(home, entry, inputs.Input(entry.Source), ArchiveDocument.StampOfFile(zip))!;
         using var workspace = await service.OpenAsync(archive.Local, archive, null, token);

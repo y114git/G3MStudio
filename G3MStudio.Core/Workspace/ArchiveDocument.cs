@@ -605,9 +605,9 @@ public sealed class ArchiveDocument : IDisposable
         List<SidecarWrite> writes = [];
         foreach (var (name, now) in Files(_folder.Root, record.Data, record))
         {
-            if (name == record.Data || !groups.Contains(name) && !IncludedFiles.AudioGroupName().IsMatch(Path.GetFileName(name)) && record.Files.TryGetValue(name, out var then) && then == now) continue;
             var source = Path.Join(_folder.Root, name);
-            var relative = Path.GetRelativePath(LocalFolder, source);
+            var relative = Path.GetRelativePath(LocalFolder, source); // the names of the groups start there
+            if (name == record.Data || !groups.Contains(relative) && !IncludedFiles.AudioGroupName().IsMatch(Path.GetFileName(name)) && record.Files.TryGetValue(name, out var then) && then == now) continue;
             if (relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;
             var path = Path.Join(folder, relative);
             if (PathRules.Same(path, target)) throw new IOException(Message("app.archiveName", name));

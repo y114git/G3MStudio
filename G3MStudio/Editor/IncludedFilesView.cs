@@ -69,9 +69,17 @@ public sealed class IncludedFilesView : Grid
 
                 finally
                 {
-                    if (_changed) await UpdateUnsavedAsync();
+                    try
+                    {
+                        if (_changed) await UpdateUnsavedAsync();
+                        await RefreshAsync();
+                    }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                    {
+                        _notify(NotificationLevel.Error, e.Message);
+                    }
+
                     _busy = false;
-                    await RefreshAsync();
                     RefreshGates();
                 }
             };
