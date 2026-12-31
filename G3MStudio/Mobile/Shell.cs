@@ -83,6 +83,7 @@ public sealed class Shell : Panel
 
     internal void Add(Window window)
     {
+        Top?.LoseFocus();
         _pages.Add(window);
         // The field under a new page keeps focus otherwise, and with it the on-screen keyboard over the dialog. Posted, since a menu that
         // opened the page gives focus back to that field as it closes. A page that focuses a field of its own as it opens (Go To) gets it back.
@@ -104,22 +105,27 @@ public sealed class Shell : Panel
 
     internal void Remove(Window window)
     {
+        var top = Top == window;
         if (!_pages.Remove(window)) return;
         if (window.IsKeyboardFocusWithin) Root?.FocusManager?.Focus(null); // a field taken away with focus leaves the on-screen keyboard open
         var host = Host(window);
         Children.Remove(host);
         (host as Frame)?.Release();
         ShowTopOnly();
+        if (top) Top?.GainFocus();
     }
 
     internal void BringToFront(Window window)
     {
-        if (!_pages.Remove(window)) return;
+        if (Top == window || !_pages.Contains(window)) return;
+        Top?.LoseFocus();
+        _pages.Remove(window);
         _pages.Add(window);
         var host = Host(window);
         Children.Remove(host);
         Children.Add(host);
         ShowTopOnly();
+        window.GainFocus();
     }
 
     /// <summary>The back key or gesture closes the page on top, then Settings; false when there is nothing left to close.</summary>
@@ -128,7 +134,7 @@ public sealed class Shell : Panel
         // A menu, dropdown or flyout closes first: on a single view every popup sits in the overlay layer.
         if (G3MStudio.Theme.OverlayPopups.CloseTop(this)) return true;
         if (_pages.Count > 1)
-            _pages[^1].Close();
+            G3MStudio.Theme.DialogFrame.RequestClose(_pages[^1]); // asks before typed values are lost, as the close button of a desktop window does
         else if (_pages.Count == 1 && _pages[0] is MainWindow { OpenSettings: not null } main)
             main.CloseSettings();
         else
@@ -150,6 +156,7 @@ public sealed class Shell : Panel
         // Behind the page too: it shows beside the on-screen keyboard when the page slides up.
         var background = root.Bind(TemplatedControl.BackgroundProperty, root.GetResourceObservable("Bg.Window"));
         root.BackRequested += OnBack;
+        root.KeyDown += OnKey;
         root.InputPane?.StateChanged += OnKeyboard;
         root.AddHandler(GotFocusEvent, OnFocus, RoutingStrategies.Bubble, true);
         // The layer of the popups is made when the first one opens.
@@ -164,6 +171,7 @@ public sealed class Shell : Panel
             background.Dispose();
             layers?.CollectionChanged -= OnLayer;
             root.BackRequested -= OnBack;
+            root.KeyDown -= OnKey;
             root.InputPane?.StateChanged -= OnKeyboard;
             root.RemoveHandler(GotFocusEvent, OnFocus);
             root.InsetsManager?.SafeAreaChanged -= Apply;
@@ -294,6 +302,12 @@ public sealed class Shell : Panel
         if (!Back()) MainWindow.LeaveApp();
     }
 
+    // The back key arrives as Escape first. After typing, Android may keep the rest of the press to itself, so an open page takes it here.
+    private void OnKey(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && !e.Handled && _pages.Count > 1) e.Handled = Back();
+    }
+
     private static Control Host(Window window) => window.FindLogicalAncestorOfType<Frame>() ?? (Control)window;
 
     /// <summary>A page or a card: a bar with the back button and the title over the window's content.</summary>
@@ -313,7 +327,7 @@ public sealed class Shell : Panel
                 MinHeight = 32,
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            back.Click += (_, _) => window.Close();
+            back.Click += (_, _) => G3MStudio.Theme.DialogFrame.RequestClose(window);
             var title = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 8, 0), TextTrimming = TextTrimming.CharacterEllipsis };
             title.Bind(TextBlock.TextProperty, window.GetObservable(Window.TitleProperty));
             var bar = new DockPanel { Children = { back, title } };
