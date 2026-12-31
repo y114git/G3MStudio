@@ -278,13 +278,13 @@ public sealed class IncludedFilesView : Grid
         var name = await ProjectDialogs.AskTextAsync(window, Loc.Current["included.rename"], Loc.Current.Format("included.renamePrompt", ("name", file.Name)), file.Name, false);
         if (string.IsNullOrWhiteSpace(name) || name == file.Name) return;
         if (!await ConfirmApkAsync([file.Path, IncludedFiles.RenamePath(file.Path, name.Trim())])) return;
-        await ForceAsync((data, force) => _files.Rename(file.Path, name.Trim(), data, force), file.Name);
+        await ForceAsync((data, force) => _files.RenameAsync(file.Path, name.Trim(), data, force), file.Name);
     }
 
     private async Task DeleteAsync(IncludedFile[] files)
     {
         if (await ConfirmApkAsync(files.Select(file => file.Path)))
-            await EachAsync(files, file => ForceAsync((data, force) => _files.Delete(file.Path, data, force), file.Name));
+            await EachAsync(files, file => ForceAsync((data, force) => _files.DeleteAsync(file.Path, data, force), file.Name));
     }
 
     private Task<bool> ConfirmApkAsync(IEnumerable<string> names) => names.FirstOrDefault(_files.IsApkRuntimeFile) is { } name
@@ -318,7 +318,7 @@ public sealed class IncludedFilesView : Grid
 
     // Same shape as the risky edits: try, warn on a refusal, then repeat with the force flag when the owner agrees.
     // The file IO runs off the UI thread; the lock is held only to read the model.
-    private async Task ForceAsync(Action<GameMakerData?, bool> act, string name)
+    private async Task ForceAsync(Func<GameMakerData?, bool, Task> act, string name)
     {
         GameMakerData? data;
         using (_workspace.Lock.Read()) data = _workspace.Data;

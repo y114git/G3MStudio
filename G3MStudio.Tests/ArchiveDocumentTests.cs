@@ -554,22 +554,60 @@ public sealed class ArchiveDocumentTests
     }
 
     [Fact]
-    public void OpenDataAndNamesReservedByStudioCannotBeEdited()
+    public async Task AnIncludedRenameWaitsForDeliveryBeforeTouchingTheFolder()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var packed = new Packed();
+        using var document = packed.Open();
+        var files = new IncludedFiles(document.Local) { Archive = document };
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        packed.WriteBack = async _ =>
+        {
+            entered.SetResult();
+            await release.Task.WaitAsync(TimeSpan.FromSeconds(30), token);
+            return null;
+        };
+
+        var delivery = document.PushAsync(null);
+        Task<string> rename;
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(30), token);
+            rename = files.RenameAsync("lang.json", "new/lang.json", null, true);
+            Assert.False(rename.IsCompleted);
+            Assert.True(File.Exists(files.Resolve("lang.json")));
+            Assert.False(Directory.Exists(Path.GetDirectoryName(files.Resolve("new/lang.json"))));
+        }
+        finally
+        {
+            release.SetResult();
+        }
+
+        Assert.Null(await delivery);
+        Assert.Equal("new/lang.json", await rename);
+        Assert.True(document.Pending());
+        Assert.Equal("{}", packed.Text("lang.json"));
+    }
+
+    [Fact]
+    public async Task OpenDataAndNamesReservedByStudioCannotBeEdited()
     {
         using var packed = new Packed();
         using var source = new TempDir();
         using var document = packed.Open();
         var files = new IncludedFiles(document.Local) { Archive = document };
-        Assert.Throws<InvalidOperationException>(() => files.Delete("data.win", null, true));
-        Assert.Throws<InvalidOperationException>(() => files.Rename("data.win", "other.win", null, true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => files.DeleteAsync("data.win", null, true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => files.RenameAsync("data.win", "other.win", null, true));
         var own = source.File("data.win.corrupt");
         var note = source.File("note.txt");
         var unique = source.File("x.g3mnew");
-        foreach (var file in (string[])[own, note, unique]) File.WriteAllText(file, "x");
+        foreach (var file in (string[])[own, note, unique])
+            await File.WriteAllTextAsync(file, "x", TestContext.Current.CancellationToken);
         var (added, _, failed) = files.Add([note, own, unique]);
         Assert.Equal(["note.txt"], added);
         Assert.Equal(["data.win.corrupt", "x.g3mnew"], failed);
-        files.Delete("note.txt", null, true); // added here and not in the archive yet
+        await files.DeleteAsync("note.txt", null, true); // added here and not in the archive yet
     }
 
     [Fact]
@@ -586,11 +624,11 @@ public sealed class ArchiveDocumentTests
         using (var document = packed.Open())
         {
             var files = new IncludedFiles(document.Local) { Archive = document };
-            Assert.Throws<InvalidOperationException>(() => files.Rename("lang.json", "EXTRA.TXT", null, true));
-            Assert.Equal("new/lang.json", files.Rename("lang.json", "new/lang.json", null, true));
-            Assert.Equal("Extra.txt", files.Rename("extra.txt", "Extra.txt", null, true));
-            Assert.Equal("extra.txt", files.Rename("Extra.txt", "extra.txt", null, true));
-            Assert.Equal("Extra.txt", files.Rename("extra.txt", "Extra.txt", null, true));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => files.RenameAsync("lang.json", "EXTRA.TXT", null, true));
+            Assert.Equal("new/lang.json", await files.RenameAsync("lang.json", "new/lang.json", null, true));
+            Assert.Equal("Extra.txt", await files.RenameAsync("extra.txt", "Extra.txt", null, true));
+            Assert.Equal("extra.txt", await files.RenameAsync("Extra.txt", "extra.txt", null, true));
+            Assert.Equal("Extra.txt", await files.RenameAsync("extra.txt", "Extra.txt", null, true));
             Assert.Equal("{}", packed.Text("lang.json"));
             Assert.True(document.Pending());
             document.Abandon();
@@ -602,7 +640,7 @@ public sealed class ArchiveDocumentTests
             Assert.True(recovered.Unsent);
             var files = new IncludedFiles(recovered.Local, packed.UserData) { Archive = recovered };
             Assert.Equal(["Extra.txt", "new/lang.json"], files.Scan().Files.Select(file => file.Path));
-            files.Delete("new/lang.json", null, true);
+            await files.DeleteAsync("new/lang.json", null, true);
             Assert.Single(Directory.GetFiles(packed.UserData.Combine("trash"), "lang.json", SearchOption.AllDirectories));
             Assert.Null(await recovered.PushAsync(null));
             Assert.False(recovered.Pending());
@@ -642,9 +680,9 @@ public sealed class ArchiveDocumentTests
         Assert.True(package.IsApkRuntimeFile("AndroidManifest.xml"));
         Assert.True(package.IsApkRuntimeFile("classes2.dex"));
         Assert.False(package.IsApkRuntimeFile("assets/classes2.dex"));
-        Assert.Throws<InvalidOperationException>(() => package.Delete("assets/game.droid", null, true));
-        package.Delete("classes2.dex", null, true);
-        package.Rename("AndroidManifest.xml", "original/AndroidManifest.xml", null, true);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => package.DeleteAsync("assets/game.droid", null, true));
+        await package.DeleteAsync("classes2.dex", null, true);
+        await package.RenameAsync("AndroidManifest.xml", "original/AndroidManifest.xml", null, true);
         Assert.True(document.Pending());
         Assert.Null(await document.PushAsync(null));
 

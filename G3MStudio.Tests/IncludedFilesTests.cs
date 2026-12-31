@@ -51,15 +51,15 @@ public sealed class IncludedFilesTests
     }
 
     [Fact]
-    public void ACaseOnlyRenameIsAllowedAndAFailedReplaceLeavesNoTempFile()
+    public async Task ACaseOnlyRenameIsAllowedAndAFailedReplaceLeavesNoTempFile()
     {
         using var dir = new TempDir();
         var (files, folder, _) = Setup(dir);
-        File.WriteAllText(Path.Combine(folder, "Notes.txt"), "n");
-        Assert.Equal("notes.txt", files.Rename("Notes.txt", "notes.txt", null, true));
+        await File.WriteAllTextAsync(Path.Combine(folder, "Notes.txt"), "n", TestContext.Current.CancellationToken);
+        Assert.Equal("notes.txt", await files.RenameAsync("Notes.txt", "notes.txt", null, true));
         Assert.Contains("notes.txt", files.Scan().Files.Select(f => f.Path));
         Assert.DoesNotContain("Notes.txt", files.Scan().Files.Select(f => f.Path));
-        Assert.Throws<InvalidOperationException>(() => files.Rename("notes.txt", "mus.ogg", null, true)); // a real clash still fails
+        await Assert.ThrowsAsync<InvalidOperationException>(() => files.RenameAsync("notes.txt", "mus.ogg", null, true)); // a real clash still fails
 
         Assert.ThrowsAny<IOException>(() => files.Replace("notes.txt", dir.File("missing.bin")));
         Assert.Empty(Directory.GetFiles(folder, "*.g3mtmp"));
@@ -97,7 +97,7 @@ public sealed class IncludedFilesTests
     }
 
     [Fact]
-    public void RenameAndDeleteWarnWhenASoundStreamsTheFile()
+    public async Task RenameAndDeleteWarnWhenASoundStreamsTheFile()
     {
         using var dir = new TempDir();
         var (files, folder, home) = Setup(dir);
@@ -107,14 +107,14 @@ public sealed class IncludedFilesTests
 #pragma warning restore CA2000
         Assert.Equal(["snd_bgm", "strings"], IncludedFiles.UsedBy(data, "mus.ogg")); // the sound name string and the file name string
 
-        Assert.Throws<IncludedFileUseException>(() => files.Rename("mus.ogg", "bgm.ogg", data, false));
-        Assert.Throws<IncludedFileUseException>(() => files.Delete("mus.ogg", data, false));
-        Assert.Equal("bgm.ogg", files.Rename("mus.ogg", "bgm.ogg", data, true));
+        await Assert.ThrowsAsync<IncludedFileUseException>(() => files.RenameAsync("mus.ogg", "bgm.ogg", data, false));
+        await Assert.ThrowsAsync<IncludedFileUseException>(() => files.DeleteAsync("mus.ogg", data, false));
+        Assert.Equal("bgm.ogg", await files.RenameAsync("mus.ogg", "bgm.ogg", data, true));
         Assert.True(File.Exists(Path.Combine(folder, "bgm.ogg")));
-        Assert.Equal("lang/x.ogg", files.Rename("bgm.ogg", "lang/x.ogg", data, true));
-        Assert.Throws<InvalidOperationException>(() => files.Rename("lang/x.ogg", "../outside.ogg", data, true));
+        Assert.Equal("lang/x.ogg", await files.RenameAsync("bgm.ogg", "lang/x.ogg", data, true));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => files.RenameAsync("lang/x.ogg", "../outside.ogg", data, true));
 
-        files.Delete("lang/lang_en.json", data, false); // no sound or string names it
+        await files.DeleteAsync("lang/lang_en.json", data, false); // no sound or string names it
         Assert.False(File.Exists(Path.Combine(folder, "lang", "lang_en.json")));
         Assert.Single(Directory.GetFiles(home.Combine("trash"), "lang_en.json", SearchOption.AllDirectories));
     }

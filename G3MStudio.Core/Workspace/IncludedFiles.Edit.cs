@@ -87,7 +87,7 @@ public sealed partial class IncludedFiles
     }
 
     /// <summary>Renames a file. A name with a separator is relative to the game folder. Throws <see cref="IncludedFileUseException"/> when a sound or the strings use the name, unless <paramref name="force"/>.</summary>
-    public string Rename(string relative, string newName, GameMakerData? data, bool force)
+    public async Task<string> RenameAsync(string relative, string newName, GameMakerData? data, bool force)
     {
         var source = Resolve(relative);
         var target = Resolve(RenamePath(relative, newName));
@@ -99,9 +99,13 @@ public sealed partial class IncludedFiles
             Archive is not null && (ArchiveNameTaken(source, target) || Archive.OccupiedArchiveName(source, target)))
             throw new InvalidOperationException($"'{newName}' already exists.");
         if (!force) CheckUse(relative, data, true);
-        Directory.CreateDirectory(ParentOf(target));
-        if (Archive is null) File.Move(source, target);
-        else Archive.EditIncluded(source, target);
+        if (Archive is null)
+        {
+            Directory.CreateDirectory(ParentOf(target));
+            File.Move(source, target);
+        }
+        else
+            await Archive.EditIncludedAsync(source, target);
         return Relative(target);
     }
 
@@ -118,27 +122,22 @@ public sealed partial class IncludedFiles
             .Any(entry => Path.GetFileName(entry).Equals(name, StringComparison.OrdinalIgnoreCase) && entry != source);
     }
 
-    /// <summary>Moves the file to the trash folder of the user data (or deletes it when there is none). Same use check as <see cref="Rename"/>.</summary>
-    public void Delete(string relative, GameMakerData? data, bool force)
+    /// <summary>Moves the file to the trash folder of the user data (or deletes it when there is none). Same use check as <see cref="RenameAsync"/>.</summary>
+    public async Task DeleteAsync(string relative, GameMakerData? data, bool force)
     {
         var source = Resolve(relative);
         if (!File.Exists(source)) throw new FileNotFoundException($"'{relative}' does not exist.");
         if (!force) CheckUse(relative, data, false);
-        if (home is not null)
+        var trash = home?.Combine("trash", DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture), relative);
+        if (Archive is not null)
+            await Archive.EditIncludedAsync(source, null, trash);
+        else if (trash is not null)
         {
-            var target = home.Combine("trash", DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture), relative);
-            Directory.CreateDirectory(ParentOf(target));
-            if (Archive is null)
-            {
-                File.Move(source, target);
-                return;
-            }
-
-            File.Copy(source, target);
+            Directory.CreateDirectory(ParentOf(trash));
+            File.Move(source, trash);
         }
-
-        if (Archive is null) File.Delete(source);
-        else Archive.EditIncluded(source, null);
+        else
+            File.Delete(source);
     }
 
     /// <summary>What refers to the file by name: sounds that stream it, and the string table when a string equals the name.</summary>
