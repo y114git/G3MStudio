@@ -33,7 +33,7 @@ public static class DragHandle
         {
             if (TopLevel.GetTopLevel(bar) is not { } top || !e.GetCurrentPoint(bar).Properties.IsLeftButtonPressed) return;
             (dragging, moved, startY, startHeight) = (true, false, e.GetPosition(top).Y, target.Bounds.Height);
-            e.Pointer.Capture(bar);
+            e.Hold(bar);
             e.Handled = true;
         };
         void Finish()

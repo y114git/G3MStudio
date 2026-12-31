@@ -7,9 +7,9 @@ internal sealed partial class CanvasHandles
 {
     public bool Begin(PointerPressedEventArgs e, Point at)
     {
-        if (HandleAt(at) is not { } side) return false;
+        if (HandleAt(at, e.Reach(Reach)) is not { } side) return false;
         (_side, _from, _at, _to, _pointer, _stretch, _modAll) = (side, at, at, size(), e.Pointer, e.KeyModifiers.HasFlag(KeyModifiers.Control), e.KeyModifiers.HasFlag(ResizeScope.Modifier));
-        e.Pointer.Capture(host);
+        e.Hold(host);
         DragChanged?.Invoke(Drag);
         host.InvalidateVisual();
         return true;

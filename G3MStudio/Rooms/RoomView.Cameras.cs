@@ -24,10 +24,10 @@ public sealed partial class RoomView
     public event Action<int, Rect>? CameraEdited;
 
     // The outline of a camera is its handle: the bottom right corner resizes it, the other edges move it. The inside stays free for picking instances.
-    private bool BeginCameraDrag(Point room)
+    private bool BeginCameraDrag(Point room, double within)
     {
         if (!ShowViews || Tool != RoomTool.None || ViewSlots.Count != Views.Count) return false;
-        var reach = 6 / _zoom;
+        var reach = within / _zoom;
         for (var slot = 0; slot < Views.Count; slot++)
         {
             var camera = Views[slot];

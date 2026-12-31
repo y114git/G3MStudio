@@ -169,10 +169,10 @@ public sealed partial class ImageCanvas
         return new Point(Origin.X + p.X * Zoom, Origin.Y + p.Y * Zoom);
     }
 
-    private (FreeGrip Grip, Handle Handle) FreeGripAt(FreeBox free, Point screen)
+    private (FreeGrip Grip, Handle Handle) FreeGripAt(FreeBox free, Point screen, double within)
     {
         // the handles reach less on a small box, so its inside stays free to move it
-        var reach = Math.Min(HandleSize + 5, Math.Min(free.Width, free.Height) * Zoom / 4);
+        var reach = Math.Min(within, Math.Min(free.Width, free.Height) * Zoom / 4);
         foreach (var (handle, x, y) in FreeHandles)
             if (FreePoint(free, x, y) is var at && Math.Abs(screen.X - at.X) <= reach && Math.Abs(screen.Y - at.Y) <= reach) return (FreeGrip.Size, handle);
         var local = Turn(ToPicture(screen) - free.Centre, -free.Angle);
@@ -192,7 +192,7 @@ public sealed partial class ImageCanvas
         if (_free is not { } free) return false;
         var at = e.GetPosition(this);
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return true;
-        var (grip, handle) = FreeGripAt(free, at);
+        var (grip, handle) = FreeGripAt(free, at, e.Reach(HandleSize + 5));
         if (grip == FreeGrip.Move && e.ClickCount == 2)
         {
             ApplyFreeTransform();
@@ -201,7 +201,7 @@ public sealed partial class ImageCanvas
 
         _freePointer = at;
         free.Drag = (grip, handle, ToPicture(at), free.Width, free.Height, free.Dx, free.Dy, free.Angle);
-        e.Pointer.Capture(this);
+        e.Hold(this);
         return true;
     }
 
@@ -213,7 +213,7 @@ public sealed partial class ImageCanvas
         Hovered?.Invoke(_hoverCell);
         if (free.Drag is not { } drag)
         {
-            var (grip, handle) = FreeGripAt(free, at);
+            var (grip, handle) = FreeGripAt(free, at, HandleSize + 5);
             Cursor = new Cursor(grip switch
             {
                 FreeGrip.Move => StandardCursorType.SizeAll,

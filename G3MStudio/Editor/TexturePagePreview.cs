@@ -195,7 +195,7 @@ public sealed class TexturePagePreview : Border
             {
                 before = Area;
                 from = PixelAt(e);
-                stack.CaptureDrag(e.Pointer);
+                stack.CaptureDrag(e);
                 Drag(e);
             }
             else if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && _hovered is { } item) SetArea((item.SourceX, item.SourceY, item.SourceWidth, item.SourceHeight));

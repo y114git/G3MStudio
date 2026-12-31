@@ -7,6 +7,9 @@ using G3MLib.DataFile;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Editor;
 using G3MStudio.Localization;
+using G3MStudio.Rooms;
+
+#pragma warning disable CA2000 // the data disposes what the templates add to it
 
 namespace G3MStudio.Tests;
 
@@ -280,6 +283,43 @@ public sealed class ImageCanvasHandleTests
             {
                 window.Close();
             }
+        });
+    }
+
+    [Fact]
+    public async Task AFingerDragsTheHandlesOfASpriteInsideTheScrollingPage()
+    {
+        using var dir = new TempDir();
+        string file;
+        using (var data = TestData.Create(0))
+        {
+            TestData.AddPage(data);
+            SpriteTemplate.Create(data, "spr_edit");
+            file = TestData.Write(dir.File("data.win"), data);
+        }
+
+        var userData = new UserData(dir.File("user"));
+        using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(file, cancellationToken: TestContext.Current.CancellationToken);
+        var sprite = workspace.Data.Sprites.First(x => x.Name.Content == "spr_edit");
+        var width = (int)sprite.Width;
+        await HeadlessApp.Run(async () =>
+        {
+            using var textures = new TextureBitmaps();
+            var editor = new SpriteEditorView(sprite, textures, workspace);
+            var window = new Window { Width = 1000, Height = 700, Content = editor };
+            window.Show();
+            await editor.Tools.Ready;
+            Dispatcher.UIThread.RunJobs();
+            var canvas = editor.Tools.Canvas;
+            // beside the drawn square, where only a finger's wider reach grabs it
+            var right = canvas.TranslatePoint(new Point(SpriteCanvas.Pad + (sprite.Width * canvas.Zoom) + 22, SpriteCanvas.Pad + (sprite.Height * canvas.Zoom / 2)), window)!.Value;
+            var finger = window.TouchBegin(right);
+            for (var i = 1; i <= 8; i++) window.TouchMove(finger, right + new Vector(i * canvas.Zoom, 0));
+            window.TouchEnd(finger, right + new Vector(8 * canvas.Zoom, 0));
+            Dispatcher.UIThread.RunJobs();
+            await editor.Tools.Ready;
+            Assert.Equal(width + 8, (int)sprite.Width);
+            window.Close();
         });
     }
 

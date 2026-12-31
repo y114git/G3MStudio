@@ -131,7 +131,7 @@ public sealed class WaveformView : Control
     /// <summary>The inverse of <see cref="FractionAt"/>: the pixel column of a fraction of the sound, outside 0 to the width for a place that is out of view.</summary>
     public double XOf(double fraction) => (fraction - ViewStart) / ViewSpan * Bounds.Width;
 
-    private bool NearEdge(double x) => Region is var (from, to) && Math.Min(Math.Abs(x - XOf(from)), Math.Abs(x - XOf(to))) <= Grab;
+    private bool NearEdge(double x, double within = Grab) => Region is var (from, to) && Math.Min(Math.Abs(x - XOf(from)), Math.Abs(x - XOf(to))) <= within;
 
     // A region that is the whole sound (the audio editor starts with one) has no middle to move: a drag there selects.
     private bool InBand(double x) => Region is var (from, to) && to - from < 1 && x > XOf(from) && x < XOf(to);
@@ -155,7 +155,7 @@ public sealed class WaveformView : Control
         {
             var startNearer = Math.Abs(_downX - XOf(from)) <= Math.Abs(_downX - XOf(to));
             var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-            if (shift || NearEdge(_downX))
+            if (shift || NearEdge(_downX, e.Reach(Grab)))
             {
                 (_anchor, EndEdge) = (startNearer ? to : from, !startNearer); // the edge grabbed moves, the other stays
                 _dragging = shift; // Shift+click moves the edge at once, and is not a seek
@@ -163,7 +163,7 @@ public sealed class WaveformView : Control
             else if (InBand(_downX) && !e.KeyModifiers.HasFlag(KeyModifiers.Control)) (_moving, _grab) = (true, FractionAt(_downX)); // Ctrl+drag selects a new region inside the old one
         }
 
-        e.Pointer.Capture(this);
+        e.Hold(this);
         if (_dragging) Drag(_downX);
     }
 

@@ -41,7 +41,7 @@ public sealed partial class ImageCanvas
         if (SheetNav.IsPan(e) || ((_space || Tool == ImageTool.Hand) && properties.IsLeftButtonPressed))
         {
             _panFrom = e.GetPosition(this);
-            e.Pointer.Capture(this);
+            e.Hold(this);
             return;
         }
 
@@ -52,7 +52,7 @@ public sealed partial class ImageCanvas
         var cell = Cell(e.GetPosition(this));
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && Tool != ImageTool.Picker) PickAt(cell);
         else Begin(cell, e.ClickCount);
-        if (_drawing) e.Pointer.Capture(this);
+        if (_drawing) e.Hold(this);
     }
 
     // The picker takes the colour on show: with layers that is the flat result, not the active layer alone (which can be empty or hidden there).

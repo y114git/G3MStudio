@@ -102,12 +102,12 @@ public sealed class PathView : Control
         return snap && SnapStep > 1 ? new Point(Math.Round(at.X / SnapStep) * SnapStep, Math.Round(at.Y / SnapStep) * SnapStep) : at;
     }
 
-    private int PointAt(Point screen)
+    private int PointAt(Point screen, double reach = 10)
     {
         for (var i = _path.Points.Count - 1; i >= 0; i--)
         {
             var at = ToScreen(new Point(_path.Points[i].X, _path.Points[i].Y));
-            if ((at - screen).X is var dx && (at - screen).Y is var dy && dx * dx + dy * dy <= 100) return i;
+            if ((at - screen).X is var dx && (at - screen).Y is var dy && dx * dx + dy * dy <= reach * reach) return i;
         }
 
         return -1;
@@ -138,7 +138,7 @@ public sealed class PathView : Control
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             if (SheetNav.IsPan(e) || e.GetCurrentPoint(this).Properties.IsRightButtonPressed) _panFrom = e.GetPosition(this);
-            if (_panFrom is not null) e.Pointer.Capture(this);
+            if (_panFrom is not null) e.Hold(this);
             return;
         }
 
@@ -146,6 +146,7 @@ public sealed class PathView : Control
         Focus();
         var at = e.GetPosition(this);
         var hit = PointAt(at);
+        if (hit < 0) hit = PointAt(at, e.Reach(10));
         if (hit >= 0 && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             if (!Picked.Remove(hit)) Picked.Add(hit);
@@ -168,7 +169,7 @@ public sealed class PathView : Control
             _dragIndex = hit;
             _frame = Frame();
             _dragTo = _dragFrom = ToPath(at);
-            this.CaptureDrag(e.Pointer);
+            this.CaptureDrag(e);
         }
 
         InvalidateVisual();

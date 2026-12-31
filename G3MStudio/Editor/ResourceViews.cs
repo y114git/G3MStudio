@@ -102,7 +102,7 @@ public sealed class TextureItemView : DockPanel
             if (BeginMarkDrag((int)(at.X / Zoom), (int)(at.Y / Zoom), at))
             {
                 _image.Focusable = true;
-                _image.CaptureDrag(e.Pointer);
+                _image.CaptureDrag(e);
                 return;
             }
 

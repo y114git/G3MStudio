@@ -133,7 +133,7 @@ public sealed class ParticlePreviewView : StackPanel
             var hit = RegionAt((float)at.X, (float)at.Y);
             if (hit < 0) return;
             (_drag, _pointer) = ((hit, new Point(at.X, at.Y)), e.GetPosition(this));
-            e.Pointer.Capture(this);
+            e.Hold(this);
         }
 
         protected override void OnPointerMoved(PointerEventArgs e)

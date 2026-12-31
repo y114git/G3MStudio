@@ -217,21 +217,21 @@ public sealed class SequenceGraphView : DockPanel
             foreach (var p in points) context.DrawEllipse(p.Index == _owner.Selected ? G3MStudio.Theme.CanvasTheme.Point : G3MStudio.Theme.CanvasTheme.Line, null, Map(p, range), 4, 4);
         }
 
-        private int Hit(Point at)
+        private int Hit(Point at, double reach)
         {
             var points = _owner.CurrentPoints;
             if (points.Count == 0) return -1;
             var range = Range(points);
-            return points.Where(p => Math.Abs(Map(p, range).X - at.X) < 8 && Math.Abs(Map(p, range).Y - at.Y) < 8).Select(p => p.Index).DefaultIfEmpty(-1).First();
+            return points.Where(p => Math.Abs(Map(p, range).X - at.X) < reach && Math.Abs(Map(p, range).Y - at.Y) < reach).Select(p => p.Index).DefaultIfEmpty(-1).First();
         }
 
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             if (_dragging || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
             _start = e.GetPosition(this);
-            _owner.Selected = Hit(_start);
+            _owner.Selected = Hit(_start, e.Reach(8));
             _dragging = _owner.Selected >= 0 && _owner._workspace is not null;
-            if (_dragging) this.CaptureDrag(e.Pointer);
+            if (_dragging) this.CaptureDrag(e);
             _owner.Refresh();
         }
 

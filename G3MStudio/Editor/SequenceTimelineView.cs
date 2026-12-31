@@ -132,7 +132,7 @@ public sealed partial class SequenceTimelineView : Control
         return _workspace.Edit(new SetPropertyCommand("sequences", _sequence.Name.Content ?? "", $"{Rows[row].Path}[{frame}].Key", key.ToString(CultureInfo.InvariantCulture)));
     }
 
-    private (int Row, int Frame)? HitTest(Point at)
+    private (int Row, int Frame)? HitTest(Point at, double reach = 2)
     {
         var scale = Scale;
         for (var i = 0; i < Rows.Count; i++)
@@ -140,7 +140,7 @@ public sealed partial class SequenceTimelineView : Control
             var top = RulerHeight + (i * RowHeight);
             if (at.Y < top || at.Y >= top + RowHeight) continue;
             foreach (var frame in Rows[i].Frames)
-                if (at.X >= LabelWidth + (frame.Key * scale) - 2 && at.X <= LabelWidth + (frame.Key * scale) + Math.Max(4, frame.Length * scale) + 2) return (i, frame.Index);
+                if (at.X >= LabelWidth + (frame.Key * scale) - reach && at.X <= LabelWidth + (frame.Key * scale) + Math.Max(4, frame.Length * scale) + reach) return (i, frame.Index);
         }
 
         return null;
@@ -165,10 +165,10 @@ public sealed partial class SequenceTimelineView : Control
         }
 
         if (_workspace is null) return;
-        if (HitTest(at) is not var (row, frame)) return;
+        if ((HitTest(at) ?? HitTest(at, e.Reach(2))) is not var (row, frame)) return;
         _pressedAt = at.X;
         _drag = (row, frame, 0);
-        this.CaptureDrag(e.Pointer);
+        this.CaptureDrag(e);
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)

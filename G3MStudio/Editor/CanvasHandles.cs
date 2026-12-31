@@ -70,19 +70,20 @@ internal sealed partial class CanvasHandles(Control host, Func<Rect> picture, Fu
     }
 
     /// <summary>The side whose handle a press at the host point grabs: -1, 0 or 1 across and down; null away from the eight handles.</summary>
-    public (int X, int Y)? HandleAt(Point p)
+    public (int X, int Y)? HandleAt(Point p, double? within = null)
     {
         if (!Enabled || Blocked?.Invoke() == true) return null;
         var area = picture();
         // A handle's reach crosses the edge a little; a press on a pixel of the picture always belongs to the picture.
         if (p.X > area.Left && p.X < area.Right && p.Y > area.Top && p.Y < area.Bottom) return null;
         (int, int)? nearest = null;
+        var reach = within ?? Reach;
         var distance = double.PositiveInfinity;
         foreach (var (sx, sy) in Sides)
         {
             var delta = p - Centre(area, sx, sy);
             var squared = delta.X * delta.X + delta.Y * delta.Y;
-            if (Math.Abs(delta.X) > Reach || Math.Abs(delta.Y) > Reach || squared >= distance) continue;
+            if (Math.Abs(delta.X) > reach || Math.Abs(delta.Y) > reach || squared >= distance) continue;
             (nearest, distance) = ((sx, sy), squared);
         }
 

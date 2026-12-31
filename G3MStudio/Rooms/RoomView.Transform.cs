@@ -53,16 +53,17 @@ public sealed partial class RoomView
     }
 
     // turnBeside: a press beside a corner turns; off for Shift and Ctrl, which add to the selection there
-    private Handle HandleAt(Point room, bool turnBeside = true)
+    private Handle HandleAt(Point room, bool turnBeside = true, double within = HandleSize)
     {
         if (Tool != RoomTool.None || SelectionBox() is not { } box) return Handle.None;
-        var reach = HandleSize / _zoom;
+        // a finger's wider reach shrinks on a small box, so its inside stays free to move it
+        var reach = Math.Clamp(Math.Min(box.Width, box.Height) * _zoom / 4, HandleSize, within) / _zoom;
         var near = HandlePoints(box).Where(h => Math.Abs(room.X - h.At.X) <= reach && Math.Abs(room.Y - h.At.Y) <= reach)
             .OrderBy(h => (room.X - h.At.X) * (room.X - h.At.X) + (room.Y - h.At.Y) * (room.Y - h.At.Y)).ToList();
         if (near.Count > 0) return near[0].Handle;
         // just outside a corner turns the selection, so a turn does not need the small round handle; an element there still takes the click
         var outside = room.X < box.Left || room.X > box.Right || room.Y < box.Top || room.Y > box.Bottom;
-        var turnReach = 3 * reach;
+        var turnReach = 3 * HandleSize / _zoom;
         var nearCorner = new[] { (box.Left, box.Top), (box.Right, box.Top), (box.Right, box.Bottom), (box.Left, box.Bottom) }
             .Any(c => Math.Abs(room.X - c.Item1) <= turnReach && Math.Abs(room.Y - c.Item2) <= turnReach);
         return turnBeside && outside && nearCorner && HitTest(room) is null ? Handle.Rotate : Handle.None;
@@ -108,9 +109,9 @@ public sealed partial class RoomView
         InvalidateVisual();
     }
 
-    private bool BeginTransform(Point room, KeyModifiers modifiers)
+    private bool BeginTransform(Point room, KeyModifiers modifiers, double within)
     {
-        var handle = HandleAt(room, (modifiers & (KeyModifiers.Shift | KeyModifiers.Control | Shortcuts.Command)) == 0);
+        var handle = HandleAt(room, (modifiers & (KeyModifiers.Shift | KeyModifiers.Control | Shortcuts.Command)) == 0, within);
         if (handle == Handle.None || SelectionBox() is not { } box) return false;
         (_handle, _boxStart) = (handle, box);
         _starts = [.. _selection.OfType<GameObject>().Select(i => (i, new Placement(i.X, i.Y, i.ScaleX, i.ScaleY, i.Rotation)))];

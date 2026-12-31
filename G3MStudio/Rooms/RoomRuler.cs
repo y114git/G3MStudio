@@ -67,7 +67,7 @@ public sealed class RoomRuler : Control
         if (_dragging is not null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         _dragging = Along(e);
         Focusable = true; // Escape reaches the drag
-        this.CaptureDrag(e.Pointer);
+        this.CaptureDrag(e);
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)

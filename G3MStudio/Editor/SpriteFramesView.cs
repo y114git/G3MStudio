@@ -276,12 +276,13 @@ public sealed partial class SpriteFramesView : ScrollViewer
         var point = e.GetCurrentPoint(_strip);
         var index = IndexAt(point.Position);
         if (!point.Properties.IsLeftButtonPressed || index < 0) return;
+        var scrolls = !_selected.Contains(index); // a finger scrolls the strip, and moves only a frame that is already selected
         // A press on a selected frame keeps the selection so it can be dragged as a group; it narrows on release when nothing was dragged.
         var inSelection = _selected.Contains(index) && _selected.Count > 1 && e.KeyModifiers == KeyModifiers.None;
         if (inSelection) (SelectedFrame, _anchor) = (index, index);
         else Select(index, e.KeyModifiers);
         _drag = (index, point.Position, false, inSelection);
-        _strip.CaptureDrag(e.Pointer);
+        _strip.CaptureDrag(e, scrolls);
         e.Handled = true;
     }
 

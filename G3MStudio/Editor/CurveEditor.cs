@@ -85,15 +85,15 @@ public sealed class CurveGraph : Control
         return at + reach;
     }
 
-    private static bool Near(Point a, Point b) => (a - b).X is var dx && (a - b).Y is var dy && (dx * dx) + (dy * dy) <= 81;
+    private static bool Near(Point a, Point b, double reach) => (a - b).X is var dx && (a - b).Y is var dy && (dx * dx) + (dy * dy) <= reach * reach;
 
-    private (Grab, int) Hit(Point at)
+    private (Grab, int) Hit(Point at, double reach)
     {
         for (var i = (Current?.Points.Count ?? 0) - 1; i >= 0; i--)
         {
-            if (IsBezier && i == Selected && Near(HandleScreen(i, false), at)) return (Grab.HandleIn, i);
-            if (IsBezier && i == Selected && Near(HandleScreen(i, true), at)) return (Grab.HandleOut, i);
-            if (Near(PointScreen(i), at)) return (Grab.Point, i);
+            if (IsBezier && i == Selected && Near(HandleScreen(i, false), at, reach)) return (Grab.HandleIn, i);
+            if (IsBezier && i == Selected && Near(HandleScreen(i, true), at, reach)) return (Grab.HandleOut, i);
+            if (Near(PointScreen(i), at, reach)) return (Grab.Point, i);
         }
 
         return (Grab.None, -1);
@@ -105,7 +105,7 @@ public sealed class CurveGraph : Control
         if (_grab != Grab.None || _workspace is null || Current is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         Focus();
         var at = e.GetPosition(this);
-        var (grab, hit) = Hit(at);
+        var (grab, hit) = Hit(at, 9) is { Item2: >= 0 } near ? near : Hit(at, e.Reach(9));
         if (grab == Grab.None)
         {
             var added = ToCurve(at);
@@ -115,7 +115,7 @@ public sealed class CurveGraph : Control
         else
         {
             (_grab, Selected, _to, _start) = (grab, hit, at, at);
-            this.CaptureDrag(e.Pointer);
+            this.CaptureDrag(e);
         }
 
         e.Handled = true;

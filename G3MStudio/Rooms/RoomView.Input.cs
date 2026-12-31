@@ -36,15 +36,15 @@ public sealed partial class RoomView
             return;
         }
 
-        if (point.IsLeftButtonPressed && !_space && BeginTransform(ToRoom(at), e.KeyModifiers))
+        if (point.IsLeftButtonPressed && !_space && BeginTransform(ToRoom(at), e.KeyModifiers, e.Reach(HandleSize)))
         {
-            e.Pointer.Capture(this);
+            e.Hold(this);
             return;
         }
 
-        if (point.IsLeftButtonPressed && !_space && BeginCameraDrag(ToRoom(at)))
+        if (point.IsLeftButtonPressed && !_space && BeginCameraDrag(ToRoom(at), e.Reach(6)))
         {
-            e.Pointer.Capture(this);
+            e.Hold(this);
             return;
         }
 
@@ -52,7 +52,7 @@ public sealed partial class RoomView
         {
             (_stroke, _strokeCells) = ([first], [first]);
             InvalidateVisual();
-            e.Pointer.Capture(this);
+            e.Hold(this);
             return;
         }
 
@@ -67,7 +67,7 @@ public sealed partial class RoomView
             {
                 (_paintSource, _paintPoints) = (source, [PaintPoint(ToRoom(at))]);
                 InvalidateVisual();
-                e.Pointer.Capture(this);
+                e.Hold(this);
                 return;
             }
 
@@ -98,7 +98,7 @@ public sealed partial class RoomView
 
         SelectionChanged?.Invoke();
         InvalidateVisual();
-        e.Pointer.Capture(this);
+        e.Hold(this);
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)

@@ -41,7 +41,7 @@ public sealed class SpriteCanvas : Control
         Zoom = Math.Clamp(256 / (int)Math.Max(1, Math.Max(sprite.Width, sprite.Height)), 1, 16);
         Focusable = true;
         // The outer handles sit beyond the collision box handles (which reach 4 pixels past the border), so the two never share a pixel.
-        _handles = new CanvasHandles(this, () => PictureRect, () => Zoom, () => (W, H)) { HandleSize = () => 4, Gap = 6, ReachExtra = 1 };
+        _handles = new CanvasHandles(this, () => PictureRect, () => Zoom, () => (W, H)) { HandleSize = () => 4, Gap = 6 };
         _handles.DragChanged += spec => ResizeDragging?.Invoke(spec);
         _handles.Hovered += over => HandleHovered?.Invoke(over);
         _handles.SideChanged += () => Cursor = new Cursor(_handles.Active is { } side ? CanvasHandles.SideCursor(side) : StandardCursorType.Arrow);
@@ -233,14 +233,36 @@ public sealed class SpriteCanvas : Control
 
     private int H => Math.Max((int)_sprite.Height, Item is { } item ? item.TargetY + item.TargetHeight : 0);
 
-    private string? GuideAt(Point pixel)
+    private string? GuideAt(Point pixel, double within = 4)
     {
         if (!ShowSlice || _sprite.V3NineSlice is not { Enabled: true }) return null;
-        var (s, reach) = (Slice, 4.0 / Zoom);
+        var (s, reach) = (Slice, within / Zoom);
         if (Math.Abs(pixel.X - s.Left) <= reach) return "left";
         if (Math.Abs(pixel.X - (W - s.Right)) <= reach) return "right";
         if (Math.Abs(pixel.Y - s.Top) <= reach) return "top";
         return Math.Abs(pixel.Y - (H - s.Bottom)) <= reach ? "bottom" : null;
+    }
+
+    private bool GrabInside(Point pixel, double originReach, double reach, double boxReach)
+    {
+        // over the picture the box's sides take the wide reach at once, but never so much that its middle cannot be grabbed to move it
+        var inside = PictureRect.Contains(new Point(Pad + pixel.X * Zoom, Pad + pixel.Y * Zoom));
+        var box = StoredBox();
+        boxReach = Math.Min(boxReach, Math.Max(4, Math.Min(box.Right - box.Left + 1, box.Bottom - box.Top + 1) * Zoom / 4));
+        if (Math.Abs(pixel.X - (_sprite.OriginX + 0.5)) <= originReach / Zoom && Math.Abs(pixel.Y - (_sprite.OriginY + 0.5)) <= originReach / Zoom)
+        {
+            (_grab, _origin) = (Grab.Origin, (_sprite.OriginX, _sprite.OriginY));
+        }
+        else if (GuideAt(pixel, reach) is { } side)
+        {
+            (_grab, _side, _slice) = (Grab.Guide, side, Slice);
+        }
+        else if (ShowBox && SpriteMask.HandleAt(box, pixel.X, pixel.Y, (inside ? boxReach : reach) / Zoom) is { } handle)
+        {
+            (_grab, _handle, _box) = (Grab.Box, handle, box);
+        }
+
+        return _grab != Grab.None;
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -249,30 +271,20 @@ public sealed class SpriteCanvas : Control
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || _handles.Dragging || _grab != Grab.None) return; // a second button during a drag starts nothing
         var pixel = ToPixel(e.GetPosition(this));
         _from = pixel;
-        if (Math.Abs(pixel.X - (_sprite.OriginX + 0.5)) <= 6.0 / Zoom && Math.Abs(pixel.Y - (_sprite.OriginY + 0.5)) <= 6.0 / Zoom)
+        // What is right under the pointer wins; a finger then also gets what is near it, the handles around the picture first.
+        if (!GrabInside(pixel, 6, 4, e.Reach(4)))
         {
-            (_grab, _origin) = (Grab.Origin, (_sprite.OriginX, _sprite.OriginY));
-        }
-        else if (GuideAt(pixel) is { } side)
-        {
-            (_grab, _side, _slice) = (Grab.Guide, side, Slice);
-        }
-        else if (ShowBox && SpriteMask.HandleAt(StoredBox(), pixel.X, pixel.Y, 4.0 / Zoom) is { } handle)
-        {
-            (_grab, _handle, _box) = (Grab.Box, handle, StoredBox());
-        }
-        else if (_handles.Begin(e, e.GetPosition(this)))
-        {
-            Focus(); // Escape reaches the drag
-            e.Handled = true;
-            return;
-        }
-        else
-        {
-            return;
+            if (_handles.Begin(e, e.GetPosition(this)))
+            {
+                Focus(); // Escape reaches the drag
+                e.Handled = true;
+                return;
+            }
+
+            if (!GrabInside(pixel, e.Reach(6), e.Reach(4), e.Reach(4))) return;
         }
 
-        e.Pointer.Capture(this);
+        e.Hold(this);
         Focus(); // Escape reaches the drag
         e.Handled = true;
     }
@@ -400,6 +412,7 @@ public sealed class SpriteCanvas : Control
 
     public override void Render(DrawingContext context)
     {
+        context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size)); // the room around the picture takes presses too, not only the drawn handles
         var view = this.GetVisualParent() is { } parent && parent.TranslatePoint(default, this) is { } top
             ? new Rect(top, parent.Bounds.Size) : new Rect(Bounds.Size);
         var area = _handles.Preview;
