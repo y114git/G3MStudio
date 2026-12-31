@@ -29,7 +29,7 @@
     "loading": "Loading snapshots...",
     "noMatches": "No matching snapshots.",
     "restoreCompare": "Choose Current project to restore resources.",
-    "restoreBusy": "Sync the open project and wait for other project operations before restoring.",
+    "restoreBusy": "Sync the project and wait for other project operations before restoring.",
     "noChanges": "No resource differences.",
     "optionalName": "Snapshot name (optional)",
     "deleteAsk": "Delete this snapshot?\n{snapshot}",
@@ -39,7 +39,7 @@
     "file": "Resource file",
     "noPreview": "There are no text or picture files to preview.",
     "studioOnly": "Snapshots are available for G3MStudio projects.",
-    "busy": "The project is busy or no longer open.",
+    "busy": "The project is busy or was closed.",
     "refreshNeeded": "The project or snapshot changed. Refresh the list and confirm the restore again.",
     "automatic": "Take snapshots automatically",
     "retention": "Automatic snapshots to keep (0 = keep all)"

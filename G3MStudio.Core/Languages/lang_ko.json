@@ -33,7 +33,7 @@
     "noChanges": "리소스에 차이가 없습니다.",
     "optionalName": "스냅샷 이름(선택 사항)",
     "deleteAsk": "이 스냅샷을 삭제할까요?\n{snapshot}",
-    "restoreAsk": "다음 리소스가 교체, 복원 또는 삭제됩니다.\n{paths}\n\n복원을 되돌릴 수 있도록 G3MStudio에서 먼저 현재 프로젝트의 스냅샷을 만듭니다.",
+    "restoreAsk": "다음 리소스가 교체, 복원 또는 삭제됩니다.\n{paths}\n\n복원을 실행 취소할 수 있도록 G3MStudio에서 먼저 현재 프로젝트의 스냅샷을 만듭니다.",
     "undo": "복원 전",
     "error": "스냅샷: {reason}",
     "file": "리소스 파일",

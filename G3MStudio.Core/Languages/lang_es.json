@@ -29,7 +29,7 @@
     "loading": "Cargando instantáneas...",
     "noMatches": "No hay instantáneas que coincidan.",
     "restoreCompare": "Elige Proyecto actual para restaurar recursos.",
-    "restoreBusy": "Sincroniza el proyecto abierto y espera a que terminen las demás operaciones antes de restaurar.",
+    "restoreBusy": "Sincroniza el proyecto y espera a que terminen las demás operaciones antes de restaurar.",
     "noChanges": "No hay diferencias entre los recursos.",
     "optionalName": "Nombre de la instantánea (opcional)",
     "deleteAsk": "¿Eliminar esta instantánea?\n{snapshot}",

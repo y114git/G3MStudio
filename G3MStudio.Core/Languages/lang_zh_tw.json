@@ -4731,7 +4731,7 @@
     "replaceMany": "選取同名的替換檔案",
     "replaceSkipped": "已略過找不到唯一同名替換檔案的項目：{files}",
     "apkRuntime": "修改這些 APK 檔案可能導致應用程式無法運作。",
-    "openData": "無法刪除或重新命名已開啟的資料檔。",
+    "openData": "無法刪除或重新命名已開啟的資料檔案。",
     "kind": {
       "audio": "音訊",
       "images": "影像",
