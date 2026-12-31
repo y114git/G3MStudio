@@ -217,6 +217,8 @@ public sealed class GmlCompletion
         public bool Step(int direction)
         {
             var next = _index + direction;
+            // A stop whose text was deleted is skipped.
+            while (next >= 0 && next < _stops.Count && (_stops[next].Start.IsDeleted || _stops[next].End.IsDeleted)) next += direction;
             if (next < 0) return false; // Shift+Tab at the first stop is left to the editor
             if (next >= _stops.Count)
             {

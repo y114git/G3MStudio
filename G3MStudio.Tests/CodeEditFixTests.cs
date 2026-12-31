@@ -245,6 +245,28 @@ public sealed class CodeEditFixTests
     }
 
     [Fact]
+    public async Task TabSkipsAParameterThatWasDeleted()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            var editor = new AvaloniaEdit.TextEditor();
+            var window = new Window { Content = editor, Width = 600, Height = 300 };
+            window.Show();
+            var completion = new GmlCompletion(editor, new GmlCompletionSource(() => []));
+            var call = CallSnippet.For(Signature.FromCounts("foo", 3, 3));
+            editor.Text = call.Text;
+            completion.StartStops(call, 0);
+            const string second = ", argument1";
+            editor.Document.Remove(editor.Text.IndexOf(second, StringComparison.Ordinal), second.Length);
+            editor.TextArea.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Tab });
+            Assert.Equal("argument2", editor.SelectedText);
+            Assert.True(completion.InParameters);
+            window.Close();
+            return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
     public async Task TheReferencePanelTakesTheLanguageChangedWhileItWasDetached()
     {
         await HeadlessApp.Run(() =>
