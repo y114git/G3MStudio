@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using G3MStudio.Core.Workspace;
@@ -58,6 +59,69 @@ public sealed class ExplorerStickyTests
             }
             finally { window.Close(); }
             return Task.CompletedTask;
+        });
+    }
+
+    [Fact]
+    public async Task AFingerOnThePinnedHeadingScrollsTheList()
+    {
+        await HeadlessApp.Run(() =>
+        {
+            var view = new ExplorerView();
+            var window = Open(view, 2000);
+            try
+            {
+                if (!view.Model.Rows.First(r => r.Key == "objects").Expanded) view.Model.Toggle("objects");
+                Dispatcher.UIThread.RunJobs();
+                var heading = view.Model.Rows.ToList().FindIndex(r => r is { Kind: ExplorerRowKind.Type, Key: "objects" });
+                var scroll = Named<ListBox>(view, "List").GetVisualDescendants().OfType<ScrollViewer>().First();
+                scroll.Offset = new Vector(0, 24 * (heading + 100));
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var before = scroll.Offset.Y;
+                var at = Named<Border>(view, "Sticky").TranslatePoint(new Point(40, 10), window)!.Value;
+                var finger = window.TouchBegin(at);
+                for (var y = 20; y <= 120; y += 20) window.TouchMove(finger, at + new Vector(0, y));
+                window.TouchEnd(finger, at + new Vector(0, 120));
+                Dispatcher.UIThread.RunJobs();
+                Assert.InRange(scroll.Offset.Y, before - 200, before - 60);
+                Assert.True(view.Model.Rows.First(r => r.Key == "objects").Expanded);
+            }
+            finally { window.Close(); }
+            return Task.CompletedTask;
+        });
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALongPressOpensTheMenuOnlyWhileTheFingerStaysDown(bool released)
+    {
+        await HeadlessApp.Run(async () =>
+        {
+            var view = new ExplorerView();
+            var window = Open(view, 2000);
+            try
+            {
+                var menus = 0;
+                view.MenuRequested += (_, _) => menus++;
+                var row = view.GetVisualDescendants().OfType<ListBoxItem>().First(i => i.DataContext is ExplorerRow { IsHeader: true });
+                var at = row.TranslatePoint(new Point(60, 10), window)!.Value;
+                var finger = window.TouchBegin(at);
+                var holds = 0;
+                window.AddHandler(InputElement.HoldingEvent, (_, e) =>
+                {
+                    if (e.HoldingState != HoldingState.Started) return;
+                    holds++;
+                    if (released) window.TouchEnd(finger, at); // the release that waited behind the timer
+                }, RoutingStrategies.Bubble, true);
+                for (var i = 0; i < 100 && holds == 0; i++) await Task.Delay(50, TestContext.Current.CancellationToken);
+                Assert.Equal(1, holds);
+                await Task.Delay(200, TestContext.Current.CancellationToken);
+                Assert.Equal(released ? 0 : 1, menus);
+                if (!released) window.TouchEnd(finger, at);
+            }
+            finally { window.Close(); }
         });
     }
 

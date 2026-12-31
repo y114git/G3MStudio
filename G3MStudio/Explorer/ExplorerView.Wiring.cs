@@ -113,7 +113,16 @@ public partial class ExplorerView
 
         List.AddHandler(PointerPressedEvent, (_, e) => { if (e.GetCurrentPoint(List).Properties.IsRightButtonPressed) Menu(e); }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         // A long press is the right click of a touch screen; a mouse does not raise it.
-        List.AddHandler(HoldingEvent, (_, e) => { if (e.HoldingState == HoldingState.Started) Menu(e); }, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
+        // While a first tap keeps the window busy, the hold timer can run before the waiting release does, so the menu waits a moment for that release.
+        var releases = 0;
+        List.AddHandler(PointerReleasedEvent, (_, _) => releases++, Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
+        List.AddHandler(HoldingEvent, (_, e) =>
+        {
+            if (e.HoldingState != HoldingState.Started) return;
+            e.Handled = true;
+            var before = releases;
+            DispatcherTimer.RunOnce(() => { if (before == releases) Menu(e); }, TimeSpan.FromMilliseconds(50));
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, true);
         // A middle click opens the entry in a tab of its own, like a double click (UTMT-TREE-02).
         List.AddHandler(PointerPressedEvent, (_, e) =>
         {

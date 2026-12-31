@@ -35,6 +35,15 @@ public partial class ExplorerView
         // A right click on the pinned heading opens the menu of that heading, as on the heading in the list.
         Sticky.PointerPressed += (_, e) => { if (e.GetCurrentPoint(Sticky).Properties.IsRightButtonPressed) StickyMenu(e); };
         Sticky.Holding += (_, e) => { if (e.HoldingState == Avalonia.Input.HoldingState.Started) StickyMenu(e); };
+        // The heading covers the top of a short list, so a finger that starts on it scrolls the list too.
+        Sticky.GestureRecognizers.Add(new Avalonia.Input.GestureRecognizers.ScrollGestureRecognizer { CanVerticallyScroll = true });
+        Sticky.AddHandler(ScrollGestureEvent, (_, e) =>
+        {
+            if (List.Scroll is not ScrollViewer scroll) return;
+            _reveal++;
+            scroll.Offset = scroll.Offset.WithY(Math.Clamp(scroll.Offset.Y + e.Delta.Y, 0, scroll.ScrollBarMaximum.Y));
+            e.Handled = true;
+        });
         void StickyMenu(Avalonia.Interactivity.RoutedEventArgs e)
         {
             if (StickyRow is not { } pinned) return;
