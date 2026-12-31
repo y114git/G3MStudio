@@ -400,7 +400,7 @@ public sealed class UtmtImportUiTests
             {
                 var menu = Item(window, "project.open").Parent as MenuItem;
                 var ids = menu!.Items.OfType<MenuItem>().Select(i => AutomationProperties.GetAutomationId(i)).Where(i => !string.IsNullOrEmpty(i)).ToList();
-                Assert.Equal(["project.open", "project.close", "project.new", "project.enable", "project.sync", "project.resolve", "project.pending", "project.options", "project.convert", "project.moveDataFile", "project.disable"], ids);
+                Assert.Equal(["project.open", "project.close", "project.new", "project.enable", "project.sync", "project.resolve", "project.snapshots", "project.pending", "project.options", "project.convert", "project.moveDataFile", "project.disable"], ids);
                 Assert.All(ids, id => Assert.NotNull(window.Registry.Find(id!)));
             }
             finally { window.Close(); }
