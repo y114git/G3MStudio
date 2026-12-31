@@ -154,21 +154,7 @@ internal static partial class Git
                 targetRemoteName = branch.RemoteName;
                 destinationRef = branch.UpstreamBranchCanonicalName ?? branch.CanonicalName;
                 if (pushDefault == "simple" && !string.Equals(destinationRef, branch.CanonicalName, StringComparison.Ordinal))
-                {
-                    var chooseLine = configuredDefault is null
-                        ? "\n\nTo choose either option permanently, see push.default in 'git help config'."
-                        : "";
-                    return new GitResult(128, "",
-                        "fatal: The upstream branch of your current branch does not match\n" +
-                        "the name of your current branch.  To push to the upstream branch\n" +
-                        "on the remote, use\n\n" +
-                        $"    git push {targetRemoteName} HEAD:{ShortRefName(destinationRef)}\n\n" +
-                        "To push to the branch of the same name on the remote, use\n\n" +
-                        $"    git push {targetRemoteName} HEAD{chooseLine}\n\n" +
-                        "To avoid automatically configuring an upstream branch when its name\n" +
-                        "won't match the local branch, see option 'simple' of branch.autoSetupMerge\n" +
-                        "in 'git help config'.");
-                }
+                    return DifferentUpstream(targetRemoteName, destinationRef, configuredDefault is null);
             }
             else if (pushDefault == "matching")
             {
@@ -192,6 +178,11 @@ internal static partial class Git
             }
         }
 
+        return PushRefs(repo, branch, targetRemoteName, destinationRef, matching, setUpstream);
+    }
+
+    private static GitResult PushRefs(Repository repo, Branch branch, string targetRemoteName, string destinationRef, List<Branch>? matching, bool setUpstream)
+    {
         var remote = repo.Network.Remotes[targetRemoteName];
         if (remote is null)
             return new GitResult(128, "", $"fatal: '{targetRemoteName}' does not appear to be a git repository");
@@ -221,6 +212,23 @@ internal static partial class Git
                 repo.Refs.Add(trackingRef, pushedBranch.Tip.Id, allowOverwrite: true);
 
         return new GitResult(0, "", "");
+    }
+
+    private static GitResult DifferentUpstream(string remote, string destinationRef, bool implicitDefault)
+    {
+        var chooseLine = implicitDefault
+            ? "\n\nTo choose either option permanently, see push.default in 'git help config'."
+            : "";
+        return new GitResult(128, "",
+            "fatal: The upstream branch of your current branch does not match\n" +
+            "the name of your current branch.  To push to the upstream branch\n" +
+            "on the remote, use\n\n" +
+            $"    git push {remote} HEAD:{ShortRefName(destinationRef)}\n\n" +
+            "To push to the branch of the same name on the remote, use\n\n" +
+            $"    git push {remote} HEAD{chooseLine}\n\n" +
+            "To avoid automatically configuring an upstream branch when its name\n" +
+            "won't match the local branch, see option 'simple' of branch.autoSetupMerge\n" +
+            "in 'git help config'.");
     }
 
     private static string? TrackingRefFor(Remote remote, string remoteRef)

@@ -97,13 +97,13 @@ public class Window : ContentControl
 
     public Task ShowDialog(Window owner) => ShowDialog<object?>(owner);
 
-    public async Task<TResult> ShowDialog<TResult>(Window owner)
+    public async Task<TResult?> ShowDialog<TResult>(Window owner)
     {
         _dialogResult = null;
         _result = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
         Open(owner);
         var value = await _result.Task;
-        return value is TResult typed ? typed : default!;
+        return value is TResult typed ? typed : default;
     }
 
     public void Activate() => Mobile.Shell.Current?.BringToFront(this);

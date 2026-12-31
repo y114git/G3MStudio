@@ -101,16 +101,7 @@ public sealed partial class CodeEditorTab : DockPanel
             e.Handled = true;
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         _revert.Click += (_, _) => Revert();
-        // The editor asks for the keyboard only as it gains focus: a tap after the keyboard was hidden takes the focus again.
-        // Not the tap that gives the focus: the keyboard is on its way then, and losing the focus would send it back.
-        var focused = false;
-        Editor.TextArea.AddHandler(InputElement.PointerPressedEvent, (_, _) => focused = Editor.TextArea.IsFocused, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        Editor.TextArea.AddHandler(InputElement.TappedEvent, (_, e) =>
-        {
-            if (e.Pointer.Type != PointerType.Touch || !focused || TopLevel.GetTopLevel(this) is not { InputPane.State: Avalonia.Controls.Platform.InputPaneState.Closed, FocusManager: { } focus }) return;
-            focus.Focus(null);
-            Editor.TextArea.Focus();
-        }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
+        WireTouchKeyboard();
         var mode = new TextBlock { Name = "TypingMode", Text = Loc.Current["editor.typingInsert"], Classes = { "muted" }, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, IsVisible = !Core.Commands.AppCommands.Mobile };
         Editor.TextArea.PropertyChanged += (_, e) =>
         {
@@ -118,6 +109,31 @@ public sealed partial class CodeEditorTab : DockPanel
             mode.Text = Loc.Current[e.NewValue is true ? "editor.typingOverwrite" : "editor.typingInsert"];
             mode.IsVisible = e.NewValue is true || !Core.Commands.AppCommands.Mobile; // the usual mode costs a phone a second toolbar row
         };
+        var bar = BuildToolbar(mode);
+        SetDock(bar, Avalonia.Controls.Dock.Top);
+        Children.Add(bar);
+        Children.Add(BuildBanner());
+        SetDock(Crumbs, Avalonia.Controls.Dock.Top);
+        Children.Add(Crumbs);
+        Children.Add(DiffPanel());
+        Children.Add(Editor);
+        Editor.TextChanged += (_, _) =>
+        {
+            if (_loading) return;
+            _retokenize.Stop();
+            _retokenize.Start();
+            ScheduleLive();
+            UpdateState();
+        };
+        _retokenize.Tick += (_, _) => Retokenize();
+        WireLifetime(workspace, mode);
+        // A kept assembly text opens in its own view, or the edit looks lost.
+        if (HasDraft(CodeMode.Assembly) && !HasDraft(CodeMode.Decompiled)) ShowAssembly = true;
+        else Ready = LoadAsync();
+    }
+
+    private Grid BuildToolbar(TextBlock mode)
+    {
         // The buttons and the message wrap onto more lines in a narrow tab or a long language; only the typing mode keeps its place at the end.
         var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { _apply, _revert, _assembly, _outlineButton } };
         if (!Core.Commands.AppCommands.Mobile) buttons.Children.AddRange([_message, _copyDetails]);
@@ -152,26 +168,21 @@ public sealed partial class CodeEditorTab : DockPanel
             bar.Children.AddRange([_message, _copyDetails]);
         }
         _copyDetails.Click += (_, _) => CopyDetails();
-        SetDock(bar, Avalonia.Controls.Dock.Top);
-        Children.Add(bar);
-        Children.Add(BuildBanner());
-        SetDock(Crumbs, Avalonia.Controls.Dock.Top);
-        Children.Add(Crumbs);
-        Children.Add(DiffPanel());
-        Children.Add(Editor);
-        Editor.TextChanged += (_, _) =>
+        return bar;
+    }
+
+    // The editor asks for the keyboard only as it gains focus: a tap after the keyboard was hidden takes the focus again.
+    // Not the tap that gives the focus: the keyboard is on its way then, and losing the focus would send it back.
+    private void WireTouchKeyboard()
+    {
+        var focused = false;
+        Editor.TextArea.AddHandler(InputElement.PointerPressedEvent, (_, _) => focused = Editor.TextArea.IsFocused, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        Editor.TextArea.AddHandler(InputElement.TappedEvent, (_, e) =>
         {
-            if (_loading) return;
-            _retokenize.Stop();
-            _retokenize.Start();
-            ScheduleLive();
-            UpdateState();
-        };
-        _retokenize.Tick += (_, _) => Retokenize();
-        WireLifetime(workspace, mode);
-        // A kept assembly text opens in its own view, or the edit looks lost.
-        if (HasDraft(CodeMode.Assembly) && !HasDraft(CodeMode.Decompiled)) ShowAssembly = true;
-        else Ready = LoadAsync();
+            if (e.Pointer.Type != PointerType.Touch || !focused || TopLevel.GetTopLevel(this) is not { InputPane.State: Avalonia.Controls.Platform.InputPaneState.Closed, FocusManager: { } focus }) return;
+            focus.Focus(null);
+            Editor.TextArea.Focus();
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     // A tab follows the model, the language and the shortcuts only while it is shown.
