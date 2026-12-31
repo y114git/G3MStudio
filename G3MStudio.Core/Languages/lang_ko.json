@@ -4005,7 +4005,7 @@
     "dragHint": "이미지의 가장자리나 모서리를 끌어 캔버스 크기를 바꿉니다. Shift는 비율 유지, Ctrl은 이미지도 늘림, Esc는 취소.",
     "dragHintTouch": "이미지의 가장자리나 모서리를 끌어 캔버스 크기를 바꿉니다.",
     "dragHintAll": "이미지의 가장자리나 모서리를 끌어 캔버스 크기를 바꿉니다. Shift는 비율 유지, Ctrl은 이미지도 늘림, {key}는 모든 프레임에 적용, Esc는 취소.",
-    "dragHintAllTouch": "이미지의 가장자리나 모서리를 끌어 캔버스 크기를 바꿉니다.",
+    "dragHintAllTouch": "끌어서 캔버스를 자르거나 넓힙니다. 이 프레임만 편집하려면 모든 프레임을 끄세요.",
     "dragSize": "캔버스 {w} x {h}",
     "dragStretch": "늘리기 {w} x {h}",
     "limitPage": "텍스처 페이지는 {w}x{h}이며 크기를 바꿀 수 없습니다",

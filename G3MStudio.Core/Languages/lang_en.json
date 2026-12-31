@@ -4005,7 +4005,7 @@
     "dragHint": "Drag an edge or corner of the picture to change the canvas size. Shift keeps the aspect, Ctrl stretches the picture too, Esc cancels.",
     "dragHintTouch": "Drag an edge or corner of the picture to change the canvas size.",
     "dragHintAll": "Drag an edge or corner of the picture to change the canvas size. Shift keeps the aspect, Ctrl stretches the picture too, {key} applies it to all frames, Esc cancels.",
-    "dragHintAllTouch": "Drag an edge or corner of the picture to change the canvas size.",
+    "dragHintAllTouch": "Drag to crop or extend the canvas. Turn off All frames to edit only this frame.",
     "dragSize": "Canvas {w} x {h}",
     "dragStretch": "Stretch {w} x {h}",
     "limitPage": "Texture page of {w}x{h}; the size cannot change",

@@ -4005,7 +4005,7 @@
     "dragHint": "拖动图像的边或角来更改画布大小。Shift 保持比例，Ctrl 同时拉伸图像，Esc 取消。",
     "dragHintTouch": "拖动图像的边或角来更改画布大小。",
     "dragHintAll": "拖动图像的边或角来更改画布大小。Shift 保持比例，Ctrl 同时拉伸图像，{key} 应用于所有帧，Esc 取消。",
-    "dragHintAllTouch": "拖动图像的边或角来更改画布大小。",
+    "dragHintAllTouch": "拖动以裁剪或扩展画布。关闭“所有帧”可只编辑当前帧。",
     "dragSize": "画布 {w} x {h}",
     "dragStretch": "拉伸 {w} x {h}",
     "limitPage": "纹理页大小为 {w}x{h}，不能更改",

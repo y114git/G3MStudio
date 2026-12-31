@@ -41,6 +41,7 @@
 - Scripts made in Studio work when the game calls them: a new global script and the functions in it run instead of always returning 0, also from code that was written before the function. Copied and imported scripts keep functions of their own, and a deleted script leaves no function behind.
 - New data files work in GameMaker 2026 games with fonts and with assets placed on a layer. A file made by an older Studio is repaired when it is saved.
 - New rooms have the shape of the game's GameMaker version.
+- Dragging a handle inward now shrinks the canvas of a sprite with several frames. Turn off **All frames** to crop only the selected frame.
 - The canvas size handles of the sprite editor work with a press near them, not only on the small square. The page no longer jumps when a drag starts on a picture that is partly out of view, which gave a wrong size or no change. A finger can drag them, and also the origin, the collision box, nine-slice guides, curve and path points, keyframes and room handles, without scrolling the page.
 - Pressing **Tab** in a completed call after deleting one of its parameters no longer stops Studio.
 - The list of suggestions in code opens above a line near the bottom of the window instead of covering it.

@@ -287,6 +287,37 @@ public sealed class ImageCanvasHandleTests
     }
 
     [Fact]
+    public async Task DraggingInwardShrinksTheSharedCanvasAfterReload()
+    {
+        using var dir = new TempDir();
+        using var workspace = await Open(dir);
+        workspace.Edit(new FrameListCommand("spr_a", FrameListCommand.Duplicate, 0));
+        await HeadlessApp.Run(async () =>
+        {
+            using var view = new ImageEditorView(new WorkspaceImageSession(workspace, "spr_a"));
+            var window = new Window { Width = 1100, Height = 700, Content = view };
+            window.Show();
+            try
+            {
+                await LayoutAudit.Settle();
+                var canvas = view.Canvas;
+                canvas.ZoomTo(4);
+                Drag(window, Edge(canvas, window, 1, 1), new Vector(-8 * canvas.Zoom, -4 * canvas.Zoom));
+                Assert.Equal((24, 28), (canvas.Picture.Width, canvas.Picture.Height));
+                var sprite = workspace.Data.Sprites.First(s => s.Name.Content == "spr_a");
+                Assert.Equal((24u, 28u), (sprite.Width, sprite.Height));
+                Assert.All(sprite.Textures, t => Assert.Equal((24, 28), (t.Texture!.TargetWidth, t.Texture.TargetHeight)));
+                workspace.Undo();
+                Assert.Equal((32u, 32u), (sprite.Width, sprite.Height));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [Fact]
     public async Task AFingerDragsTheHandlesOfASpriteInsideTheScrollingPage()
     {
         using var dir = new TempDir();
@@ -301,6 +332,7 @@ public sealed class ImageCanvasHandleTests
         var userData = new UserData(dir.File("user"));
         using var workspace = await new WorkspaceService(userData, RecentFiles.Load(userData)).OpenAsync(file, cancellationToken: TestContext.Current.CancellationToken);
         var sprite = workspace.Data.Sprites.First(x => x.Name.Content == "spr_edit");
+        workspace.Edit(new FrameListCommand("spr_edit", FrameListCommand.Duplicate, 0));
         var width = (int)sprite.Width;
         await HeadlessApp.Run(async () =>
         {
@@ -319,6 +351,14 @@ public sealed class ImageCanvasHandleTests
             Dispatcher.UIThread.RunJobs();
             await editor.Tools.Ready;
             Assert.Equal(width + 8, (int)sprite.Width);
+            right += new Vector(8 * canvas.Zoom, 0);
+            finger = window.TouchBegin(right);
+            var inward = right - new Vector(12 * canvas.Zoom, 0);
+            window.TouchMove(finger, inward);
+            window.TouchEnd(finger, inward);
+            Dispatcher.UIThread.RunJobs();
+            await editor.Tools.Ready;
+            Assert.Equal(width - 4, (int)sprite.Width);
             window.Close();
         });
     }

@@ -4005,7 +4005,7 @@
     "dragHint": "Arrastra un borde o una esquina de la imagen para cambiar el tamaño del lienzo. Mayús mantiene la proporción, Ctrl estira también la imagen, Esc cancela.",
     "dragHintTouch": "Arrastra un borde o una esquina de la imagen para cambiar el tamaño del lienzo.",
     "dragHintAll": "Arrastra un borde o una esquina de la imagen para cambiar el tamaño del lienzo. Mayús mantiene la proporción, Ctrl estira también la imagen, {key} lo aplica a todos los fotogramas, Esc cancela.",
-    "dragHintAllTouch": "Arrastra un borde o una esquina de la imagen para cambiar el tamaño del lienzo.",
+    "dragHintAllTouch": "Arrastra para recortar o ampliar el lienzo. Desactiva «Todos los fotogramas» para editar solo este fotograma.",
     "dragSize": "Lienzo {w} x {h}",
     "dragStretch": "Estirar {w} x {h}",
     "limitPage": "Página de texturas de {w}x{h}; el tamaño no puede cambiar",

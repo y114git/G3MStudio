@@ -38,6 +38,7 @@ public sealed class SpriteEditorView : ScrollViewer
     private readonly Grid _canvasColumn = new() { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) } };
     // Always shown, so the modifiers are known before the first drag and the picture never moves under the pointer when a hint appears.
     private readonly ToggleButton _allFrames = new() { Name = "SpriteAllFrames" };
+    private IReadOnlyList<(int Width, int Height)>? _dragSizes;
     private readonly TextBlock _hint = new() { Name = "SpriteCanvasHint", Classes = { "muted" }, Margin = new Thickness(8, 4), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
 
     public SpriteEditorView(GameMakerSprite sprite, TextureBitmaps textures, Workspace workspace)
@@ -67,6 +68,7 @@ public sealed class SpriteEditorView : ScrollViewer
         _allFrames.Content = Loc.Current["image.allFramesToggle"];
         ToolTip.SetTip(_allFrames, Loc.Current["image.allFramesToggleTip"]);
         _allFrames.IsCheckedChanged += (_, _) => Tools.Canvas.AllFrames = _allFrames.IsChecked == true;
+        _allFrames.IsChecked = true;
         var zoomBar = new StackPanel { Height = BarHeight, Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(8, 0), Children = { zoomOut, zoomText, zoomIn, _allFrames } };
         Frames.ResizeRequested += () => ResizeAsync(workspace, sprite).Forget();
         Tools.Canvas.ResizeDropped += spec => CommitCanvasSize(workspace, sprite, spec);
@@ -100,13 +102,14 @@ public sealed class SpriteEditorView : ScrollViewer
     {
         if (spec is null)
         {
+            _dragSizes = null;
             _allFrames.IsVisible = sprite.Textures.Count > 1;
             _hint.Text = sprite.Textures.Count == 0 ? Loc.Current["why.noFrames"] : ResizeScope.DragHint(_allFrames.IsVisible);
             return;
         }
 
         _hint.Text = Loc.Current.Format(spec.Scale ? "image.dragStretch" : "image.dragSize", ("w", spec.Width), ("h", spec.Height))
-            + ResizeScope.DragSuffix(spec, Frames.SelectedFrame, FrameSizes(sprite));
+            + ResizeScope.DragSuffix(spec, Frames.SelectedFrame, _dragSizes ??= FrameSizes(sprite));
     }
 
     private static IReadOnlyList<(int Width, int Height)> FrameSizes(GameMakerSprite sprite) =>

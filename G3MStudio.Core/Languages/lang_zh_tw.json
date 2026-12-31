@@ -4005,7 +4005,7 @@
     "dragHint": "拖曳影像的邊或角來變更畫布大小。Shift 保持比例，Ctrl 同時拉伸影像，Esc 取消。",
     "dragHintTouch": "拖曳影像的邊或角來變更畫布大小。",
     "dragHintAll": "拖曳影像的邊或角來變更畫布大小。Shift 保持比例，Ctrl 同時拉伸影像，{key} 套用至所有影格，Esc 取消。",
-    "dragHintAllTouch": "拖曳影像的邊或角來變更畫布大小。",
+    "dragHintAllTouch": "拖曳以裁剪或擴展畫布。關閉「所有影格」即可只編輯目前影格。",
     "dragSize": "畫布 {w} x {h}",
     "dragStretch": "拉伸 {w} x {h}",
     "limitPage": "紋理頁大小為 {w}x{h}，無法變更",

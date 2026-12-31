@@ -4,7 +4,7 @@ using G3MStudio.Localization;
 
 namespace G3MStudio.Editor;
 
-/// <summary>Which frames a resize touches, and the words that tell the user: the selected frame is the default everywhere, every frame is always an explicit choice with the real numbers shown.</summary>
+/// <summary>Handle drags default to the shared canvas. The Resize dialog starts on the selected frame.</summary>
 internal static class ResizeScope
 {
     private const int SizeCap = 3;
@@ -16,7 +16,7 @@ internal static class ResizeScope
     /// <summary>The distinct sizes in order of first use, at most three, then "...".</summary>
     public static string Sizes(IReadOnlyList<(int Width, int Height)> sizes)
     {
-        var distinct = sizes.Distinct().ToList();
+        var distinct = sizes.Distinct().Take(SizeCap + 1).ToList();
         var text = string.Join(", ", distinct.Take(SizeCap).Select(s => $"{s.Width} x {s.Height}"));
         return distinct.Count > SizeCap ? text + " ..." : text;
     }

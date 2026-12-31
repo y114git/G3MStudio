@@ -61,6 +61,7 @@ public sealed partial class ImageEditorView : DockPanel, IDisposable
         _allFrames.Content = Loc.Current["image.allFramesToggle"];
         ToolTip.SetTip(_allFrames, Loc.Current["image.allFramesToggleTip"]);
         _allFrames.IsCheckedChanged += (_, _) => Canvas.AllFrames = _allFrames.IsChecked == true;
+        _allFrames.IsChecked = true;
         Canvas.CanResize = session is not TargetImageSession { FixedSize: true };
         session.Changed += OnSessionChanged;
         session.PendingChanged += RefreshButtons;
