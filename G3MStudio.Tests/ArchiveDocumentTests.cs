@@ -636,7 +636,9 @@ public sealed class ArchiveDocumentTests
             () => Task.FromResult(local), token, () => root);
         var included = new IncludedFiles(document.Local) { Archive = document };
         Assert.Empty(included.Scan().Files);
+        Assert.Equal(Path.Join(apk, "assets"), included.Shown);
         var package = Assert.IsType<IncludedFiles>(included.PackageFiles());
+        Assert.Equal(apk, package.Shown);
         Assert.True(package.IsApkRuntimeFile("AndroidManifest.xml"));
         Assert.True(package.IsApkRuntimeFile("classes2.dex"));
         Assert.False(package.IsApkRuntimeFile("assets/classes2.dex"));

@@ -48,6 +48,9 @@ public sealed partial class IncludedFiles(string dataFile, UserData? home = null
     /// <summary>When set, changes stay in the working copy until the archive is saved.</summary>
     public ArchiveDocument? Archive { get; init; }
 
+    /// <summary>The folder as the user knows it: inside the archive, not in the working copy.</summary>
+    public string Shown => Archive is null ? Root : Archive.PackageRoot is { } root && PathRules.Same(root, Root) ? Archive.Outer : Path.GetDirectoryName(Archive.Source) ?? Archive.Outer;
+
     public IncludedFiles? PackageFiles()
     {
         if (Archive?.PackageRoot is { } root && !PathRules.Same(root, Root))

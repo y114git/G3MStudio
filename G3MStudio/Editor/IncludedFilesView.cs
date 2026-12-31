@@ -43,9 +43,10 @@ public sealed class IncludedFilesView : Grid
         _files = files;
         _askRisky = askRisky;
         _notify = notify;
+        var buttons = new OverflowBar { MaxRows = 1 };
         Button Make(string name, string key, Func<IncludedFile[], Task> act, bool needsSelection = true, bool multiple = false, bool writes = false)
         {
-            var button = new Button { Name = name, Content = Loc.Current[key] };
+            var button = new Button { Name = name, Content = Loc.Current[key], Margin = new Thickness(0, 0, 6, 0) };
             _gates[button] = count =>
                 _busy ? "included.working" :
                 writes && _writable == false ? "included.readOnly" :
@@ -56,6 +57,7 @@ public sealed class IncludedFilesView : Grid
             {
                 var selected = Selected();
                 if (_gates[button](selected.Length) is not null) return;
+                buttons.More.Flyout?.Hide(); // or it takes the next tap in the list
                 _busy = true;
                 RefreshGates();
                 try
@@ -86,7 +88,6 @@ public sealed class IncludedFilesView : Grid
             return button;
         }
 
-        var buttons = new OverflowBar { MaxRows = 1 };
         if (files.PackageFiles() is { } package) buttons.Add(Make("PackageFiles", "apk.files", _ => BrowsePackageAsync(package), false));
         buttons.Add(Make("IncludedAdd", "included.add", _ => AddAsync(), false));
         buttons.Add(Make("IncludedReplace", "included.replace", ReplaceAsync, multiple: true));
@@ -156,7 +157,7 @@ public sealed class IncludedFilesView : Grid
         if (f is null) return row; // a recycled container clears its content: the template is built for no file
         Cell(row, 0, f.Path);
         Cell(row, 1, Loc.Current[KindKeys[f.Kind]]);
-        Cell(row, 2, Loc.Current.Format("included.sizeKb", ("size", $"{f.Size / 1024.0:0.#}")), true);
+        Cell(row, 2, Loc.Current.Format("included.sizeKb", ("size", $"{Math.Ceiling(f.Size / 102.4) / 10:0.#}")), true);
         Cell(row, 3, $"{f.Modified:yyyy-MM-dd HH:mm}");
         return row;
     });
@@ -217,7 +218,7 @@ public sealed class IncludedFilesView : Grid
         _list.ItemsSource = shown;
         _summary.Text = _scan.Files.Count == 0
             ? Loc.Current["included.empty"]
-            : Loc.Current.Format(_scan.Truncated ? "included.summaryTruncated" : "included.summary", ("folder", _files.Root), ("count", _scan.Files.Count), ("size", $"{_scan.Files.Sum(f => f.Size) / 1048576.0:0.#}"));
+            : Loc.Current.Format(_scan.Truncated ? "included.summaryTruncated" : "included.summary", ("folder", _files.Shown), ("count", _scan.Files.Count), ("size", $"{Math.Ceiling(_scan.Files.Sum(f => f.Size) / 104857.6) / 10:0.#}"));
     }
 
     private IStorageProvider? Storage => TopLevel.GetTopLevel(this)?.StorageProvider;
