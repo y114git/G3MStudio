@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.3.0] - Unreleased
+## [1.3.0] - 2026-12-31
 
 ### Added
 
@@ -20,7 +20,7 @@
 
 ### Changed
 
-- Updated to G3MLib 1.2.0: compares no longer mark every sprite and sound as changed when the files next to a data file are missing, copied scripts and objects work in the game, and scripts can use `dynamic`.
+- Updated to G3MLib 1.2.1: compares no longer mark every sprite and sound as changed when the files next to a data file are missing, copied scripts and objects work in the game, and scripts can use `dynamic`.
 - Notifications show as cards with their level, scroll when they are long and are dismissed with a check mark.
 - **Find Dead Resources** calls nothing safe to delete in a game whose code cannot be read (YYC).
 - A compare of data files lists pictures and audio it could not read as not compared, and matches sounds by their audio.
@@ -31,6 +31,7 @@
 
 ### Fixed
 
+- Patches that add creation code to rooms or instances could fail to apply.
 - Updating asks about unsaved changes once, also after "Do it later" or "Don't save".
 - An update replaces only the program, under the name you gave it. Other files in its folder stay as they are.
 - When the new version does not start, the previous one comes back.

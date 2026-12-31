@@ -32,7 +32,7 @@ G3MStudio 1.3.0 is licensed under GPL-3.0-only (see LICENSE). The table lists th
 | Dock.Model | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
 | Dock.Model.Avalonia | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
 | Dock.Settings | 12.2.0 | Desktop and Android | MIT | Copyright © Wiesław Šoltés 2026 |
-| G3MLib | 1.2.0 | Desktop and Android | GPL-3.0-only | Copyright © 2026 Y114 |
+| G3MLib | 1.2.1 | Desktop and Android | GPL-3.0-only | Copyright © 2026 Y114 |
 | HarfBuzzSharp | 8.3.1.3 | Desktop and Android | MIT | © Microsoft Corporation. All rights reserved. |
 | HarfBuzzSharp.NativeAssets.Android | 8.3.1.3 | Android | MIT | © Microsoft Corporation. All rights reserved. |
 | HarfBuzzSharp.NativeAssets.Linux | 8.3.1.3 | Desktop | MIT | © Microsoft Corporation. All rights reserved. |
@@ -169,7 +169,7 @@ with a compatible build (soft_oal.dll, libopenal.so or libopenal.dylib). Source 
 the LGPL license are available at https://github.com/kcat/openal-soft/tree/1.23.1.
 
 G3MLib includes code from UndertaleModLib (GPL-3.0) and Underanalyzer (MPL-2.0).
-The source notices and license texts are in the G3MLib 1.2.0 package and repository:
+The source notices and license texts are in the G3MLib 1.2.1 package and repository:
 https://github.com/y114git/G3MLib
 
 Self-contained desktop builds include the .NET 10 runtime. Android builds include
