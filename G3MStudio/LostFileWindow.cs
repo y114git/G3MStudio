@@ -28,7 +28,13 @@ public sealed record LostRequest(string Path, LostReason Reason, string Detail, 
 /// </summary>
 public sealed class LostFileWindow : Window
 {
-    private readonly ListBox _list = new() { Name = "LostCandidates", MinHeight = 90, MaxHeight = 220 };
+    private readonly ListBox _list = new()
+    {
+        Name = "LostCandidates",
+        MinHeight = 90,
+        MaxHeight = 220,
+        ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((text, _) => new TextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap }),
+    };
 
     public LostFileWindow(LostRequest request)
     {
@@ -48,6 +54,7 @@ public sealed class LostFileWindow : Window
         var keep = new CheckBox { Name = "LostKeepLayout", IsChecked = request.KeepByDefault }.Tr(ContentControl.ContentProperty, "lostFile.keep");
         keep.IsVisible = false;
         var open = DialogFrame.Action(this, Loc.Current["lostFile.open"], "LostOpen", () => Done(LostChoiceKind.Open), DialogRole.Primary);
+        ScrollViewer.SetHorizontalScrollBarVisibility(_list, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         _list.ItemsSource = request.Entries.Select(e => $"{Shown(e.Path)}  ({Loc.Current[e.SameHash ? "lostFile.sameHash" : "lostFile.sameName"]})").ToList();
         void Update()
         {

@@ -84,7 +84,7 @@ public sealed class DialogLayoutTests
                     ("About", () => new AboutWindow()),
                     ("Layouts", () => new LayoutsWindow(() => ["Wide editor", "Debug"], _ => null, _ => { }, _ => { }, (_, _) => null)),
                     ("Onboarding", () => new OnboardingWindow([.. Loc.Current.Languages], "en", "ru", true, true, new OnboardingActions(_ => { }, _ => { }, _ => { }, _ => { }, () => { }))),
-                    ("LostFile", () => new LostFileWindow(new LostRequest("C:/games/data.win", G3MStudio.Core.Workspace.LostReason.Missing, "", [new Candidate("C:/games/moved/data.win", true), new Candidate("C:/games/other/data.win", false)], true, true, true))),
+                    ("LostFile", () => new LostFileWindow(new LostRequest("C:/games/data.win", G3MStudio.Core.Workspace.LostReason.Missing, "", [new Candidate("C:/games/moved/data.win", true), new Candidate("C:/games/a folder with a long name/another folder with a long name/chapter 3/data.win", false)], true, true, true))),
                     ("Tour", () => new TourWindow(_ => { })),
                     ("Groups", () => new GroupsWindow(workspace, false)),
                     ("Strings", () => new StringsWindow(workspace)),

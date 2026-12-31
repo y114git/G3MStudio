@@ -56,6 +56,7 @@
 - The bottom panel of a short window folds instead of covering the editor.
 - A panel made small and then large again no longer keeps scroll bars with nothing to scroll.
 - Side panels at their smallest width no longer slide sideways.
+- The window for a missing data file shows the whole path of every file it found.
 - Opening a file no longer says another window has it when a scanner held it for a moment.
 - More texts are translated: font weights, size units, dock menus, plugin and save errors.
 
