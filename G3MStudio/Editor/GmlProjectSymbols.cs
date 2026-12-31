@@ -149,11 +149,11 @@ public static class GmlProjectSymbols
     {
         string[] entries;
         Dictionary<string, string> applied;
-        G3MLib.DataFile.Decompiler.GlobalDecompileContext context;
+        G3MLib.DataFile.Decompiler.GlobalDecompileContext? context;
         using (workspace.Lock.Read())
         {
             entries = [.. CodeText.Entries(workspace.Data)];
-            context = workspace.DecompileContext();
+            context = entries.Length > 0 ? workspace.DecompileContext() : null; // an audio group file has no code to read
             // The text the user last applied to an entry still has its macros; the decompiled one has them inlined.
             applied = new Dictionary<string, string>(StringComparer.Ordinal);
             var history = workspace.History;
