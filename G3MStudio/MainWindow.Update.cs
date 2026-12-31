@@ -40,13 +40,10 @@ public sealed partial class MainWindow
     {
         if (AppCommands.Mobile)
         {
-            try
+            foreach (var apk in Directory.Exists(ApkFolder) ? Directory.GetFiles(ApkFolder, "*.apk") : [])
             {
-                foreach (var apk in Directory.Exists(ApkFolder) ? Directory.GetFiles(ApkFolder, "*.apk") : []) File.Delete(apk);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                // the next start tries again
+                try { File.Delete(apk); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // the next start tries again
             }
 
             return;
