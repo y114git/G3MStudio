@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using G3MLib.DataFile;
+using G3MStudio.Core.Commands;
 using G3MStudio.Core.Notifications;
 using G3MStudio.Core.Workspace;
 using G3MStudio.Localization;
@@ -22,8 +23,11 @@ public sealed class IncludedFilesView : Grid
     private readonly Action<NotificationLevel, string> _notify;
     private readonly TextBlock _summary = new() { Name = "IncludedSummary", Classes = { "muted" }, [HelpText.KindProperty] = HelpKind.Detail };
     private readonly TextBox _filter = new() { Name = "IncludedFilter", PlaceholderText = Loc.Current["included.filter"], MinWidth = 200 };
-    private readonly ListBox _list = new() { Name = "IncludedList", Classes = { "striped" } };
+    private readonly ListBox _list = new() { Name = "IncludedList", Classes = { "striped" }, SelectionMode = AppCommands.Mobile ? SelectionMode.Multiple | SelectionMode.Toggle : SelectionMode.Multiple };
     private IncludedScan _scan = new([], false);
+    private bool _busy;
+    private bool _changed;
+    private bool? _writable;
 
     public IncludedFilesView(Workspace workspace, UserData home, Func<RiskyRefusalException, string, Task<bool>> askRisky, Action<NotificationLevel, string> notify, Action<string>? editImage = null, Func<string, bool>? edit = null)
         : this(workspace, new IncludedFiles(workspace.Path, home) { Archive = workspace.Archive }, askRisky, notify, editImage, edit)
@@ -39,24 +43,37 @@ public sealed class IncludedFilesView : Grid
         _files = files;
         _askRisky = askRisky;
         _notify = notify;
-        Button Make(string name, string key, Func<IncludedFile?, Task> act, bool needsSelection = true)
+        Button Make(string name, string key, Func<IncludedFile[], Task> act, bool needsSelection = true, bool multiple = false, bool writes = false)
         {
             var button = new Button { Name = name, Content = Loc.Current[key] };
-            if (needsSelection) _gates[button] = file => file is null ? "why.selectFile" : null;
+            _gates[button] = count =>
+                _busy ? "included.working" :
+                writes && _writable == false ? "included.readOnly" :
+                writes && _writable is null ? "included.working" :
+                needsSelection && count == 0 ? "why.selectFile" :
+                needsSelection && !multiple && count > 1 ? "included.selectOne" : null;
             button.Click += async (_, _) =>
             {
-                var selected = _list.SelectedItem as IncludedFile;
-                if (needsSelection && selected is null) return;
+                var selected = Selected();
+                if (_gates[button](selected.Length) is not null) return;
+                _busy = true;
+                RefreshGates();
                 try
                 {
                     await act(selected);
                 }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+                catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
                 {
                     _notify(NotificationLevel.Error, e.Message);
                 }
 
-                await RefreshAsync();
+                finally
+                {
+                    if (_changed) await UpdateUnsavedAsync();
+                    _busy = false;
+                    await RefreshAsync();
+                    RefreshGates();
+                }
             };
             return button;
         }
@@ -64,35 +81,40 @@ public sealed class IncludedFilesView : Grid
         var buttons = new OverflowBar { MaxRows = 1 };
         if (files.PackageFiles() is { } package) buttons.Add(Make("PackageFiles", "apk.files", _ => BrowsePackageAsync(package), false));
         buttons.Add(Make("IncludedAdd", "included.add", _ => AddAsync(), false));
-        buttons.Add(Make("IncludedReplace", "included.replace", ReplaceAsync));
-        buttons.Add(Make("IncludedExport", "included.export", ExportAsync));
+        buttons.Add(Make("IncludedReplace", "included.replace", ReplaceAsync, multiple: true));
+        buttons.Add(Make("IncludedExport", "included.export", ExportAsync, multiple: true));
         if (editImage is not null)
         {
-            var paint = Make("IncludedEditImage", "textureItem.edit", file =>
+            var paint = Make("IncludedEditImage", "textureItem.edit", selected =>
             {
-                if (file is not null && IncludedPictureCommand.IsPicture(file.Path)) editImage(file.Path);
+                editImage(selected[0].Path);
                 return Task.CompletedTask;
             });
-            _gates[paint] = file => file is null ? "why.selectFile" : IncludedPictureCommand.IsPicture(file.Path) ? null : "why.selectPicture";
+            var gate = _gates[paint];
+            _gates[paint] = count => gate(count) ?? (_list.SelectedItem is IncludedFile file && IncludedPictureCommand.IsPicture(file.Path) ? null : "why.selectPicture");
             buttons.Add(paint);
         }
 
         if (edit is not null)
         {
-            buttons.Add(Make("IncludedEdit", "included.edit", file =>
+            buttons.Add(Make("IncludedEdit", "included.edit", selected =>
             {
-                if (file is not null) edit(file.Path);
+                edit(selected[0].Path);
                 return Task.CompletedTask;
             }));
-            _list.DoubleTapped += (_, _) =>
+            _list.DoubleTapped += (_, e) =>
             {
-                if (_list.SelectedItem is IncludedFile file) edit(file.Path);
+                if (!_busy && e.Source is StyledElement { DataContext: IncludedFile file }) edit(file.Path); // on phones the second tap clears the selection
             };
         }
 
-        buttons.Add(Make("IncludedRename", "included.rename", RenameAsync));
-        buttons.Add(Make("IncludedDelete", "included.delete", DeleteAsync));
-        buttons.Add(Make("IncludedRefresh", "included.refresh", _ => Task.CompletedTask, false));
+        buttons.Add(Make("IncludedRename", "included.rename", selected => RenameAsync(selected[0]), writes: true));
+        buttons.Add(Make("IncludedDelete", "included.delete", DeleteAsync, multiple: true, writes: true));
+        buttons.Add(Make("IncludedRefresh", "included.refresh", _ =>
+        {
+            _writable = null;
+            return Task.CompletedTask;
+        }, false));
         _list.ItemTemplate = RowTemplate();
         _filter.TextChanged += (_, _) => Show();
         _list.SelectionChanged += (_, _) => RefreshGates();
@@ -108,6 +130,7 @@ public sealed class IncludedFilesView : Grid
             Children.Add(rows[i]);
         }
 
+        _summary.Text = Loc.Current["included.working"];
         RefreshAsync().Forget();
     }
 
@@ -131,11 +154,14 @@ public sealed class IncludedFilesView : Grid
     });
 
     // Each button that needs a file: the language key of why it is disabled for the selected file, or null.
-    private readonly Dictionary<Button, Func<IncludedFile?, string?>> _gates = [];
+    private readonly Dictionary<Button, Func<int, string?>> _gates = [];
+
+    private IncludedFile[] Selected() => _list.SelectedItems?.OfType<IncludedFile>().ToArray() ?? [];
 
     private void RefreshGates()
     {
-        foreach (var (button, why) in _gates) button.GateKey(why(_list.SelectedItem as IncludedFile));
+        var count = _list.SelectedItems?.Count ?? 0;
+        foreach (var (button, why) in _gates) button.GateKey(why(count));
     }
 
     private static readonly Dictionary<string, string> KindKeys = new() { ["audio"] = "included.kind.audio", ["images"] = "included.kind.images", ["text"] = "included.kind.text", ["libraries"] = "included.kind.libraries", ["other"] = "included.kind.other" };
@@ -167,10 +193,13 @@ public sealed class IncludedFilesView : Grid
     private async Task RefreshAsync()
     {
         var version = ++_scanVersion;
-        var scan = await Task.Run(() => _files.Scan());
+        var writable = _writable;
+        var (scan, canWrite) = await Task.Run(() => (_files.Scan(int.MaxValue), writable ?? _files.Archive?.CanWrite() ?? true));
         if (version != _scanVersion) return;
         _scan = scan;
+        _writable = canWrite;
         Show();
+        RefreshGates();
     }
 
     private void Show()
@@ -191,36 +220,92 @@ public sealed class IncludedFilesView : Grid
         var picked = await Pick.FilesAsync(storage, new FilePickerOpenOptions { AllowMultiple = true });
         if (picked.Count == 0) return;
         var paths = picked.Select(p => p.TryGetLocalPath()).OfType<string>().ToArray();
+        if (!await ConfirmApkAsync(paths.Select(Path.GetFileName).OfType<string>())) return;
         var (added, skipped, failed) = await Task.Run(() => _files.Add(paths));
+        _changed |= added.Count > 0;
         if (failed.Count > 0) _notify(NotificationLevel.Error, Loc.Current.Format("included.failed", ("files", string.Join(", ", failed))));
         _notify(skipped.Count > 0 ? NotificationLevel.Warning : NotificationLevel.Info, Loc.Current.Format("included.added", ("added", added.Count), ("skipped", skipped.Count)));
     }
 
-    private async Task ReplaceAsync(IncludedFile? file)
+    private async Task ReplaceAsync(IncludedFile[] files)
     {
-        if (file is null || Storage is not { } storage) return;
-        var picked = await Pick.FilesAsync(storage, new FilePickerOpenOptions { AllowMultiple = false });
-        if (picked.Count > 0 && picked[0].TryGetLocalPath() is { } source) await Task.Run(() => _files.Replace(file.Path, source));
+        if (Storage is not { } storage || !await ConfirmApkAsync(files.Select(file => file.Path))) return;
+        var picked = await Pick.FilesAsync(storage, new FilePickerOpenOptions { AllowMultiple = files.Length > 1, Title = Loc.Current[files.Length > 1 ? "included.replaceMany" : "included.replace"] });
+        var sources = picked.Select(file => file.TryGetLocalPath()).OfType<string>().ToArray();
+        if (sources.Length == 0) return;
+        var byName = sources.ToLookup(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
+        List<string> skipped = [];
+        await EachAsync(files, async file =>
+        {
+            var source = files.Length == 1 ? sources[0] : byName[file.Name].Take(2).ToArray() is [var match] ? match : null;
+            if (source is null) { skipped.Add(file.Path); return; }
+            await Task.Run(() => _files.Replace(file.Path, source));
+            _changed = true;
+        });
+        if (skipped.Count > 0)
+            _notify(NotificationLevel.Warning, Loc.Current.Format("included.replaceSkipped", ("files", string.Join(", ", skipped))));
     }
 
-    private async Task ExportAsync(IncludedFile? file)
+    private async Task ExportAsync(IncludedFile[] files)
     {
-        if (file is null || Storage is not { } storage) return;
-        var target = await Pick.SaveAsync(storage, new FilePickerSaveOptions { SuggestedFileName = file.Name });
-        if (target?.TryGetLocalPath() is not { } path) return;
-        await Task.Run(() => _files.Export(file.Path, path));
-        await Pick.DeliverAsync(path);
+        if (Storage is not { } storage) return;
+        if (files is [var single])
+        {
+            var target = await Pick.SaveAsync(storage, new FilePickerSaveOptions { SuggestedFileName = single.Name });
+            if (target?.TryGetLocalPath() is not { } path) return;
+            await Task.Run(() => _files.Export(single.Path, path));
+            await Pick.DeliverAsync(path);
+            return;
+        }
+
+        var picked = await Pick.FoldersAsync(storage, new FolderPickerOpenOptions { Title = Loc.Current["included.export"] });
+        if (picked.Count == 0 || Pick.FolderPath(picked[0]) is not { } root) return;
+        await EachAsync(files, file => Task.Run(() => _files.ExportToFolder(file.Path, root)));
     }
 
-    private async Task RenameAsync(IncludedFile? file)
+    private async Task RenameAsync(IncludedFile file)
     {
-        if (file is null || this.FindAncestorOfType<Window>(true) is not { } window) return;
+        if (this.FindAncestorOfType<Window>(true) is not { } window) return;
         var name = await ProjectDialogs.AskTextAsync(window, Loc.Current["included.rename"], Loc.Current.Format("included.renamePrompt", ("name", file.Name)), file.Name, false);
         if (string.IsNullOrWhiteSpace(name) || name == file.Name) return;
+        if (!await ConfirmApkAsync([file.Path, IncludedFiles.RenamePath(file.Path, name.Trim())])) return;
         await ForceAsync((data, force) => _files.Rename(file.Path, name.Trim(), data, force), file.Name);
     }
 
-    private Task DeleteAsync(IncludedFile? file) => file is null ? Task.CompletedTask : ForceAsync((data, force) => _files.Delete(file.Path, data, force), file.Name);
+    private async Task DeleteAsync(IncludedFile[] files)
+    {
+        if (await ConfirmApkAsync(files.Select(file => file.Path)))
+            await EachAsync(files, file => ForceAsync((data, force) => _files.Delete(file.Path, data, force), file.Name));
+    }
+
+    private Task<bool> ConfirmApkAsync(IEnumerable<string> names) => names.FirstOrDefault(_files.IsApkRuntimeFile) is { } name
+        ? _askRisky(new RiskyRefusalException("risky.includedApkTitle", "included.apkRuntime", Loc.Current["included.apkRuntime"]), name)
+        : Task.FromResult(true);
+
+    private async Task EachAsync(IncludedFile[] files, Func<IncludedFile, Task> action)
+    {
+        foreach (var file in files)
+        {
+            try { await action(file); }
+            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                _notify(NotificationLevel.Error, e.Message);
+            }
+        }
+    }
+
+    private async Task UpdateUnsavedAsync()
+    {
+        _changed = false;
+        var window = this.FindAncestorOfType<Window>(true);
+        if ((window as MainWindow ?? window?.Owner as MainWindow) is { } main)
+        {
+            var pending = _workspace.Archive is { } archive
+                ? await Task.Run(() => archive.Pending() || archive.Unsent)
+                : _files.IsUnpackedApk;
+            main.IncludedFilesChanged(_workspace, pending, _files.IsUnpackedApk);
+        }
+    }
 
     // Same shape as the risky edits: try, warn on a refusal, then repeat with the force flag when the owner agrees.
     // The file IO runs off the UI thread; the lock is held only to read the model.
@@ -232,6 +317,7 @@ public sealed class IncludedFilesView : Grid
         try
         {
             await Task.Run(() => act(data, false));
+            _changed = true;
             return;
         }
         catch (IncludedFileUseException e)
@@ -239,6 +325,10 @@ public sealed class IncludedFilesView : Grid
             refusal = e;
         }
 
-        if (await _askRisky(refusal, name)) await Task.Run(() => act(data, true));
+        if (await _askRisky(refusal, name))
+        {
+            await Task.Run(() => act(data, true));
+            _changed = true;
+        }
     }
 }

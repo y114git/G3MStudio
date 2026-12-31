@@ -16,7 +16,7 @@ public sealed partial class IncludedFiles
             {
                 var target = Resolve(relative);
                 CheckName(target);
-                if (File.Exists(target) || Directory.Exists(target))
+                if (File.Exists(target) || Directory.Exists(target) || Archive is not null && ArchiveNameTaken("", target))
                 {
                     skipped.Add(relative);
                     continue;
@@ -39,11 +39,6 @@ public sealed partial class IncludedFiles
     private void CheckName(string target)
     {
         if (Archive?.Reserved(target) == true) throw new InvalidOperationException(Localizer.Current.Format("app.archiveName", ("file", Path.GetFileName(target))));
-    }
-
-    private void CheckRemovable(string source)
-    {
-        if (Archive?.Holds(source) == true) throw new InvalidOperationException(Localizer.Current.Format("app.archiveKeeps", ("file", Path.GetFileName(source))));
     }
 
     private static string ParentOf(string file) => Path.GetDirectoryName(file) ?? throw new InvalidOperationException($"'{file}' has no folder.");
@@ -79,21 +74,48 @@ public sealed partial class IncludedFiles
 
     public void Export(string relative, string destination) => File.Copy(Resolve(relative), destination, true);
 
-    /// <summary>Renames the file within its folder. Throws <see cref="IncludedFileUseException"/> when a sound or the strings use the name, unless <paramref name="force"/>.</summary>
+    public void ExportToFolder(string relative, string folder)
+    {
+        var source = Resolve(relative);
+        var root = Path.GetFullPath(folder);
+        var target = Path.Join(root, Relative(source));
+        var prefix = Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
+        if (HasLinkedParent(target.Replace('/', Path.DirectorySeparatorChar), prefix.Length))
+            throw new IOException(Localizer.Current.Format("app.pickExportFailed", ("name", relative)));
+        Directory.CreateDirectory(ParentOf(target));
+        File.Copy(source, target);
+    }
+
+    /// <summary>Renames a file. A name with a separator is relative to the game folder. Throws <see cref="IncludedFileUseException"/> when a sound or the strings use the name, unless <paramref name="force"/>.</summary>
     public string Rename(string relative, string newName, GameMakerData? data, bool force)
     {
-        if (newName.Length == 0 || newName != Path.GetFileName(newName) || newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) throw new InvalidOperationException($"'{newName}' is not a valid file name.");
         var source = Resolve(relative);
-        var target = Path.Combine(ParentOf(source), newName);
-        Resolve(Relative(target));
+        var target = Resolve(RenamePath(relative, newName));
+        if (source == target) return Relative(target);
+        if (!File.Exists(source)) throw new FileNotFoundException($"'{relative}' does not exist.");
         CheckName(target);
-        CheckRemovable(source);
         // A case-only rename ("Mus.ogg" to "mus.ogg") finds the file itself on a case-insensitive disk.
-        if ((File.Exists(target) || Directory.Exists(target)) && !string.Equals(source, target, NameCase)) throw new InvalidOperationException($"'{newName}' already exists.");
+        if ((File.Exists(target) || Directory.Exists(target)) && !string.Equals(source, target, NameCase) ||
+            Archive is not null && (ArchiveNameTaken(source, target) || Archive.OccupiedArchiveName(source, target)))
+            throw new InvalidOperationException($"'{newName}' already exists.");
         if (!force) CheckUse(relative, data, true);
-        Archive?.Include(target);
-        File.Move(source, target);
+        Directory.CreateDirectory(ParentOf(target));
+        if (Archive is null) File.Move(source, target);
+        else Archive.EditIncluded(source, target);
         return Relative(target);
+    }
+
+    public static string RenamePath(string relative, string newName) => newName.Contains('/', StringComparison.Ordinal) ||
+        newName.Contains('\\', StringComparison.Ordinal)
+        ? newName
+        : Path.Join(Path.GetDirectoryName(relative), newName);
+
+    private static bool ArchiveNameTaken(string source, string target)
+    {
+        var folder = ParentOf(target);
+        var name = Path.GetFileName(target);
+        return Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder)
+            .Any(entry => Path.GetFileName(entry).Equals(name, StringComparison.OrdinalIgnoreCase) && entry != source);
     }
 
     /// <summary>Moves the file to the trash folder of the user data (or deletes it when there is none). Same use check as <see cref="Rename"/>.</summary>
@@ -101,17 +123,22 @@ public sealed partial class IncludedFiles
     {
         var source = Resolve(relative);
         if (!File.Exists(source)) throw new FileNotFoundException($"'{relative}' does not exist.");
-        CheckRemovable(source);
         if (!force) CheckUse(relative, data, false);
-        if (home is null)
+        if (home is not null)
         {
-            File.Delete(source);
-            return;
+            var target = home.Combine("trash", DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture), relative);
+            Directory.CreateDirectory(ParentOf(target));
+            if (Archive is null)
+            {
+                File.Move(source, target);
+                return;
+            }
+
+            File.Copy(source, target);
         }
 
-        var target = home.Combine("trash", DateTime.Now.ToString("yyyyMMdd-HHmmss-fff", System.Globalization.CultureInfo.InvariantCulture), relative);
-        Directory.CreateDirectory(ParentOf(target));
-        File.Move(source, target);
+        if (Archive is null) File.Delete(source);
+        else Archive.EditIncluded(source, null);
     }
 
     /// <summary>What refers to the file by name: sounds that stream it, and the string table when a string equals the name.</summary>

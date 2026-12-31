@@ -204,13 +204,14 @@ public sealed class ArchiveDocumentTests
         var word = Guid.NewGuid().ToString("N");
         var zip = dir.File("locked.zip");
         Encrypt(zip, TestData.WriteSample(dir, objects: 1), word);
-        var tar = dir.File("game.tar");
-        await using (var writer = new System.Formats.Tar.TarWriter(File.Create(tar)))
-            await writer.WriteEntryAsync(TestData.WriteSample(dir, objects: 1), "data.win", TestContext.Current.CancellationToken);
+        var gzip = dir.File("data.win.gz");
+        await using (var writer = new GZipStream(File.Create(gzip), CompressionMode.Compress))
+        await using (var sample = File.OpenRead(TestData.WriteSample(dir, objects: 1)))
+            await sample.CopyToAsync(writer, TestContext.Current.CancellationToken);
         var window = TabsWorkspaceTests.NewWindow(dir);
         try
         {
-            foreach (var (archive, path) in new[] { (zip, $"{zip}({word})/data.win"), (tar, tar) })
+            foreach (var (archive, path) in new[] { (zip, $"{zip}({word})/data.win"), (gzip, gzip) })
             {
                 var before = await File.ReadAllBytesAsync(archive, TestContext.Current.CancellationToken);
                 await window.OpenAsync(path, askAboutUnsaved: false);
@@ -553,14 +554,14 @@ public sealed class ArchiveDocumentTests
     }
 
     [Fact]
-    public void FilesOfTheArchiveCannotBeRemovedNorOwnNamesAdded()
+    public void OpenDataAndNamesReservedByStudioCannotBeEdited()
     {
         using var packed = new Packed();
         using var source = new TempDir();
         using var document = packed.Open();
         var files = new IncludedFiles(document.Local) { Archive = document };
-        Assert.Throws<InvalidOperationException>(() => files.Delete("lang.json", null, true));
-        Assert.Throws<InvalidOperationException>(() => files.Rename("lang.json", "other.json", null, true));
+        Assert.Throws<InvalidOperationException>(() => files.Delete("data.win", null, true));
+        Assert.Throws<InvalidOperationException>(() => files.Rename("data.win", "other.win", null, true));
         var own = source.File("data.win.corrupt");
         var note = source.File("note.txt");
         var unique = source.File("x.g3mnew");
@@ -569,6 +570,88 @@ public sealed class ArchiveDocumentTests
         Assert.Equal(["note.txt"], added);
         Assert.Equal(["data.win.corrupt", "x.g3mnew"], failed);
         files.Delete("note.txt", null, true); // added here and not in the archive yet
+    }
+
+    [Fact]
+    public async Task RenamesAndDeletionsComeBackAfterAnInterruptionAndReachTheArchive()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var packed = new Packed();
+        await using (var zip = await ZipFile.OpenAsync(packed.Zip, ZipArchiveMode.Update, token))
+        {
+            await using var writer = new StreamWriter(await zip.CreateEntry("extra.txt").OpenAsync(token));
+            await writer.WriteAsync("extra".AsMemory(), token);
+        }
+
+        using (var document = packed.Open())
+        {
+            var files = new IncludedFiles(document.Local) { Archive = document };
+            Assert.Throws<InvalidOperationException>(() => files.Rename("lang.json", "EXTRA.TXT", null, true));
+            Assert.Equal("new/lang.json", files.Rename("lang.json", "new/lang.json", null, true));
+            Assert.Equal("Extra.txt", files.Rename("extra.txt", "Extra.txt", null, true));
+            Assert.Equal("extra.txt", files.Rename("Extra.txt", "extra.txt", null, true));
+            Assert.Equal("Extra.txt", files.Rename("extra.txt", "Extra.txt", null, true));
+            Assert.Equal("{}", packed.Text("lang.json"));
+            Assert.True(document.Pending());
+            document.Abandon();
+        }
+
+        using (var recovered = packed.Open())
+        {
+            Assert.True(recovered.Recovered);
+            Assert.True(recovered.Unsent);
+            var files = new IncludedFiles(recovered.Local, packed.UserData) { Archive = recovered };
+            Assert.Equal(["Extra.txt", "new/lang.json"], files.Scan().Files.Select(file => file.Path));
+            files.Delete("new/lang.json", null, true);
+            Assert.Single(Directory.GetFiles(packed.UserData.Combine("trash"), "lang.json", SearchOption.AllDirectories));
+            Assert.Null(await recovered.PushAsync(null));
+            Assert.False(recovered.Pending());
+            Assert.False(recovered.Unsent);
+        }
+
+        await using var result = await ZipFile.OpenReadAsync(packed.Zip, token);
+        Assert.Equal(["Extra.txt", "data.win"], result.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal));
+        Assert.Equal("extra", packed.Text("Extra.txt"));
+    }
+
+    [Fact]
+    public async Task AnApkOpenedAsAnArchiveExposesAndSavesFilesOutsideAssets()
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var dir = new TempDir();
+        var apk = dir.File("game.apk");
+        await using (var zip = await ZipFile.OpenAsync(apk, ZipArchiveMode.Create, token))
+        {
+            zip.CreateEntry("assets/game.droid");
+            zip.CreateEntry("AndroidManifest.xml");
+            zip.CreateEntry("classes2.dex");
+        }
+
+        var home = new UserData(dir.File("home"));
+        var entry = new ArchiveEntry(Path.Join(apk, "assets", "game.droid"), apk,
+            () => Task.FromResult<string?>(G3MLib.Packages.ApkPackage.SigningPem(dir.File("local.pem"))));
+        using var inputs = new G3MLib.Packages.ArchivePaths();
+        var (local, root) = inputs.InputWithPackageRoot(entry.Source);
+        using var document = await ArchiveDocument.ExtractAsync(home, entry, ArchiveDocument.StampOfFile(apk),
+            () => Task.FromResult(local), token, () => root);
+        var included = new IncludedFiles(document.Local) { Archive = document };
+        Assert.Empty(included.Scan().Files);
+        var package = Assert.IsType<IncludedFiles>(included.PackageFiles());
+        Assert.True(package.IsApkRuntimeFile("AndroidManifest.xml"));
+        Assert.True(package.IsApkRuntimeFile("classes2.dex"));
+        Assert.False(package.IsApkRuntimeFile("assets/classes2.dex"));
+        Assert.Throws<InvalidOperationException>(() => package.Delete("assets/game.droid", null, true));
+        package.Delete("classes2.dex", null, true);
+        package.Rename("AndroidManifest.xml", "original/AndroidManifest.xml", null, true);
+        Assert.True(document.Pending());
+        Assert.Null(await document.PushAsync(null));
+
+        await using var saved = await ZipFile.OpenReadAsync(apk, token);
+        Assert.NotNull(saved.GetEntry("assets/game.droid"));
+        Assert.NotNull(saved.GetEntry("original/AndroidManifest.xml"));
+        Assert.NotNull(saved.GetEntry("META-INF/CERT.RSA"));
+        Assert.Null(saved.GetEntry("AndroidManifest.xml"));
+        Assert.Null(saved.GetEntry("classes2.dex"));
     }
 
     [Fact]

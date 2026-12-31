@@ -31,7 +31,7 @@ public sealed partial class MainWindow
             };
         }
 
-        public async Task<string> ReadAsync(MainWindow window, Func<ArchivePaths, string> read, CancellationToken token = default)
+        public async Task<T> ReadAsync<T>(MainWindow window, Func<ArchivePaths, T> read, CancellationToken token = default)
         {
             Choice = null;
             while (true)
@@ -58,6 +58,13 @@ public sealed partial class MainWindow
     }
 
     private Task<string?> ArchiveKeyAsync(string? game = null) => ApkKeyAsync(Workspaces.Settings.Current.SigningFor(game), CancellationToken.None);
+
+    internal void IncludedFilesChanged(Workspace workspace, bool pending, bool unpackedApk)
+    {
+        if (workspace.Archive is null && !unpackedApk) return;
+        workspace.Unsent = pending;
+        if (Workspaces.Current == workspace) UpdateTexts();
+    }
 
     private async Task<string?> ArchiveEntryKeyAsync(string source)
     {
@@ -153,8 +160,13 @@ public sealed partial class MainWindow
             }
 
             if (!File.Exists(outer)) return Warned(await Task.Run(() => ArchiveDocument.Keep(Workspaces.UserData, entry), token));
-            return Warned(await ArchiveDocument.ExtractAsync(Workspaces.UserData, entry, stamp,
-                () => files.ReadAsync(this, paths => paths.Input(path), token), token));
+            string? packageRoot = null;
+            return Warned(await ArchiveDocument.ExtractAsync(Workspaces.UserData, entry, stamp, async () =>
+            {
+                var extracted = await files.ReadAsync(this, paths => paths.InputWithPackageRoot(path), token);
+                packageRoot = extracted.PackageRoot;
+                return extracted.File;
+            }, token, () => packageRoot));
         }
     }
 

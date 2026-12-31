@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using G3MStudio.Core.Localization;
 using G3MStudio.Core.Packages;
 
 namespace G3MStudio.Core.Workspace;
@@ -44,15 +45,23 @@ public sealed partial class IncludedFiles(string dataFile, UserData? home = null
 
     public string Root { get; private init; } = Path.GetDirectoryName(Path.GetFullPath(dataFile)) ?? throw new ArgumentException("The data file has no folder.", nameof(dataFile));
 
-    /// <summary>Set for the data file of an archive: its files cannot be removed from there, and the names Studio creates itself are refused.</summary>
+    /// <summary>When set, changes stay in the working copy until the archive is saved.</summary>
     public ArchiveDocument? Archive { get; init; }
 
     public IncludedFiles? PackageFiles()
     {
+        if (Archive?.PackageRoot is { } root && !PathRules.Same(root, Root))
+            return new IncludedFiles(dataFile, home) { Root = root, Archive = Archive };
         if (Path.GetFileName(Root) != "assets" || Path.GetDirectoryName(Root) is not { } folder ||
             !folder.EndsWith("_apk", StringComparison.Ordinal) || !File.Exists(Path.Combine(folder, ApkPackage.MarkerName))) return null;
         return new IncludedFiles(dataFile, home) { Root = folder };
     }
+
+    public bool IsApkRuntimeFile(string relative) =>
+        (Archive?.PackageRoot is { } root && PathRules.Same(Root, root) || File.Exists(Path.Join(Root, ApkPackage.MarkerName))) &&
+        G3MLib.Packages.ApkPackage.IsRuntimeEntry(relative.Replace('\\', '/'));
+
+    public bool IsUnpackedApk => Archive is null && ApkPackage.FolderOf(dataFile) is not null;
 
     [GeneratedRegex(@"^audiogroup\d+\.dat$", RegexOptions.IgnoreCase)]
     internal static partial Regex AudioGroupName();
@@ -110,7 +119,11 @@ public sealed partial class IncludedFiles(string dataFile, UserData? home = null
     /// <summary>The full path of a relative one, refused when it leaves the game folder (UTMT-FILE-14).</summary>
     public string Resolve(string relative)
     {
-        var full = Path.GetFullPath(Path.Combine(Root, relative));
+        var parts = relative.Split(['/', '\\']);
+        if (parts.Any(part => part is "" or "." or ".." || part.Contains(':', StringComparison.Ordinal) || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+            throw new InvalidOperationException($"'{relative}' is outside the game folder and was not used.");
+        var full = Path.GetFullPath(Path.Join(Root, Path.Combine(parts)));
+        if (PathRules.Same(full, dataFile)) throw new InvalidOperationException(Localizer.Current["included.openData"]);
         // A root folder such as C:\ already ends with the separator.
         var prefix = Path.EndsInDirectorySeparator(Root) ? Root : Root + Path.DirectorySeparatorChar;
         if (!full.StartsWith(prefix, NameCase) || Hidden(full) || HasLinkedParent(full, prefix.Length)) throw new InvalidOperationException($"'{relative}' is outside the game folder and was not used.");

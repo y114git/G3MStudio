@@ -21,7 +21,8 @@ public sealed record ArchiveEntry(string Source, string Outer, Func<Task<string?
 /// </summary>
 public sealed class ArchiveDocument : IDisposable
 {
-    private sealed record Record(string Source, string Data, string Stamp, Dictionary<string, FileStamp> Files);
+    private sealed record Record(string Source, string Data, string Stamp, Dictionary<string, FileStamp> Files,
+        HashSet<string>? Removed = null, bool Package = false);
 
     // What every hold of this process shares: a second open never takes the files again.
     private sealed class Folder(UserData userData, string home, ArchiveEntry entry, Record record, FileStream held)
@@ -40,6 +41,7 @@ public sealed class ArchiveDocument : IDisposable
     }
 
     private static readonly Dictionary<string, Folder> Live = new(StringComparer.Ordinal);
+    private static readonly FileStamp NeedsWrite = new(-1, default);
     private readonly Folder _folder;
     private bool _released;
     private string? _key;
@@ -54,6 +56,26 @@ public sealed class ArchiveDocument : IDisposable
     public string Outer => _folder.Entry.Outer;
     public string Source => _folder.Entry.Source;
     public string Local => _folder.Local;
+
+    private string LocalFolder => Path.GetDirectoryName(Local) ?? throw new InvalidDataException();
+    internal string? PackageRoot => _folder.Record.Package ? _folder.Root : null;
+
+    internal bool OccupiedArchiveName(string source, string target)
+    {
+        if (!File.Exists(Outer)) return false;
+        using var output = new ArchivePaths();
+        var root = ContainerFolder(output.Output(Source), _folder.Record.Data);
+        var before = Path.GetRelativePath(_folder.Root, source).Replace('\\', '/');
+        var after = Path.GetRelativePath(_folder.Root, target).Replace('\\', '/');
+        return output.ExistingOutputs()
+            .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+            .Any(name => !name.Equals(before, StringComparison.OrdinalIgnoreCase) &&
+                (name.TrimEnd('/').Equals(after, StringComparison.OrdinalIgnoreCase) ||
+                 name.StartsWith(after + "/", StringComparison.OrdinalIgnoreCase) ||
+                 !name.EndsWith('/') && after.StartsWith(name + "/", StringComparison.OrdinalIgnoreCase)) &&
+                (_folder.Record.Removed?.Contains(name.Replace('/', Path.DirectorySeparatorChar)) != true ||
+                 File.Exists(Path.Join(_folder.Root, name))));
+    }
 
     // True only for the first hold of a folder that came back with changes its archive has not.
     public bool Recovered { get; private init; }
@@ -107,9 +129,9 @@ public sealed class ArchiveDocument : IDisposable
     /// </summary>
     /// <exception cref="DataFileInUseException">Another window has this entry open.</exception>
     public static ArchiveDocument? Keep(UserData userData, ArchiveEntry entry, string? extracted = null, string stamp = "") =>
-        Keep(userData, entry, extracted, stamp, null);
+        Keep(userData, entry, extracted, stamp, null, null);
 
-    public static async Task<ArchiveDocument> ExtractAsync(UserData userData, ArchiveEntry entry, string stamp, Func<Task<string>> extract, CancellationToken cancellationToken)
+    public static async Task<ArchiveDocument> ExtractAsync(UserData userData, ArchiveEntry entry, string stamp, Func<Task<string>> extract, CancellationToken cancellationToken, Func<string?>? packageRoot = null)
     {
         // The hold of a file that was just closed would hand out its old copy, whatever the archive has now.
         await WorkspaceService.ReleasedAsync(HomeOf(userData, entry), cancellationToken);
@@ -119,7 +141,7 @@ public sealed class ArchiveDocument : IDisposable
         {
             var local = await extract();
             if (stamp != (entry.StampOf ?? StampOfFile)(entry.Outer)) throw new IOException(Localizer.Current.Format("save.changedRefused", ("name", Path.GetFileName(entry.Outer))));
-            var document = await Task.Run(() => Keep(userData, entry, local, stamp, held)) ?? throw new InvalidDataException();
+            var document = await Task.Run(() => Keep(userData, entry, local, stamp, held, packageRoot?.Invoke())) ?? throw new InvalidDataException();
             held = null; // the folder owns the lock now
             return document;
         }
@@ -129,7 +151,7 @@ public sealed class ArchiveDocument : IDisposable
         }
     }
 
-    private static ArchiveDocument? Keep(UserData userData, ArchiveEntry entry, string? extracted, string stamp, FileStream? held)
+    private static ArchiveDocument? Keep(UserData userData, ArchiveEntry entry, string? extracted, string stamp, FileStream? held, string? packageRoot)
     {
         entry = entry with { Source = Path.GetFullPath(entry.Source) };
         var home = HomeOf(userData, entry);
@@ -149,7 +171,9 @@ public sealed class ArchiveDocument : IDisposable
                 if (recovered)
                 {
                     var lost = record is null;
-                    record ??= new Record(entry.Source, Path.GetFileName(extracted ?? ""), "", []); // the archive is unknown: a write asks first
+                    record ??= new Record(entry.Source, packageRoot is null
+                        ? Path.GetFileName(extracted ?? "")
+                        : Path.GetRelativePath(packageRoot, extracted ?? throw new InvalidDataException()), "", [], Package: packageRoot is not null); // the archive is unknown: a write asks first
                     var local = Path.Join(home, "files", record.Data);
                     if (!File.Exists(local))
                     {
@@ -157,12 +181,20 @@ public sealed class ArchiveDocument : IDisposable
                         File.Move(extracted, local);
                     }
 
-                    if (lost) record = record with { Files = Files(Path.Join(home, "files"), record.Data).ToDictionary(file => file.Key, _ => default(FileStamp)) }; // every file counts
+                    if (lost)
+                    {
+                        var from = packageRoot ?? Path.GetDirectoryName(extracted) ?? throw new InvalidDataException();
+                        var original = Files(from, record.Data);
+                        // Every file counts, but only names we extracted can replace an existing entry.
+                        var recoveredFiles = Files(Path.Join(home, "files"), record.Data)
+                            .ToDictionary(file => file.Key, file => original.ContainsKey(file.Key) ? NeedsWrite : default);
+                        record = record with { Files = recoveredFiles };
+                    }
                     // A picked archive has a new cache path: the record follows it, so the cleanup of picked copies keeps the right one.
                     if (lost || record.Source != entry.Source) Write(home, record = record with { Source = entry.Source });
                 }
                 else if (extracted is null) return null;
-                else record = Take(home, entry.Source, extracted, stamp);
+                else record = Take(home, entry.Source, extracted, stamp, packageRoot);
 
                 var folder = new Folder(userData, home, entry, record, held) { Unsent = recovered };
                 Live.Add(home, folder);
@@ -191,10 +223,10 @@ public sealed class ArchiveDocument : IDisposable
     }
 
     // The record is written last, so a folder whose extraction was cut short has none.
-    private static Record Take(string home, string source, string extracted, string stamp)
+    private static Record Take(string home, string source, string extracted, string stamp, string? packageRoot)
     {
         Drop(home);
-        var from = Path.GetDirectoryName(extracted) ?? throw new InvalidDataException();
+        var from = packageRoot ?? Path.GetDirectoryName(extracted) ?? throw new InvalidDataException();
         var root = Path.Join(home, "files");
         foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories).ToArray())
         {
@@ -203,8 +235,8 @@ public sealed class ArchiveDocument : IDisposable
             File.Move(file, target);
         }
 
-        var data = Path.GetFileName(extracted);
-        var record = new Record(source, data, stamp, Files(root, data));
+        var data = Path.GetRelativePath(from, extracted);
+        var record = new Record(source, data, stamp, Files(root, data), Package: packageRoot is not null);
         Write(home, record);
         return record;
     }
@@ -230,9 +262,12 @@ public sealed class ArchiveDocument : IDisposable
             PathRules.Same(file.Name, Path.ChangeExtension(data, ".yydebug")) || PathRules.Same(file.Name, data + ".offsetmap.txt")))
         .ToDictionary(file => file.Name, file => file.Stamp);
 
-    // A recorded file that is missing was not removed by Studio, which cannot remove one from an archive: the archive keeps it.
-    private static bool Differs(string home, Record record) =>
-        Files(Path.Join(home, "files"), record.Data, record).Any(file => !record.Files.TryGetValue(file.Key, out var known) || known != file.Value);
+    private static bool Differs(string home, Record record)
+    {
+        var files = Files(Path.Join(home, "files"), record.Data, record);
+        return files.Any(file => !record.Files.TryGetValue(file.Key, out var known) || known != file.Value) ||
+            record.Removed?.Any(name => !files.ContainsKey(name)) == true;
+    }
 
     private static bool Pending(UserData userData, string home, Record record)
     {
@@ -303,8 +338,46 @@ public sealed class ArchiveDocument : IDisposable
     /// <summary>The files of the folder as they are now: another value means that one of them changed.</summary>
     public string State() => string.Join('|', Files(_folder.Root, _folder.Record.Data, _folder.Record).OrderBy(file => file.Key, StringComparer.Ordinal).Select(file => $"{file.Key}*{file.Value.Length}*{file.Value.WriteUtc.Ticks}"));
 
-    /// <summary>Whether this file came from the archive or went into it: Studio cannot remove it from there.</summary>
-    public bool Holds(string path) => _folder.Record.Files.Any(file => file.Value != default && PathRules.Same(file.Key, Path.GetRelativePath(_folder.Root, path)));
+    internal void EditIncluded(string source, string? destination)
+    {
+        _folder.Delivering.Wait();
+        try
+        {
+            lock (_folder)
+            {
+                var record = _folder.Record;
+                var name = Path.GetRelativePath(_folder.Root, source);
+                var removed = record.Removed is null ? [] : new HashSet<string>(record.Removed, StringComparer.Ordinal);
+                if (record.Files.GetValueOrDefault(name) != default) removed.Add(name);
+                var files = new Dictionary<string, FileStamp>(record.Files);
+                if (destination is not null)
+                {
+                    var targetName = Path.GetRelativePath(_folder.Root, destination);
+                    files[targetName] = files.GetValueOrDefault(targetName) == default ? default : NeedsWrite;
+                }
+
+                // Record the intent first, then count the removal only once the original name is absent.
+                var next = record with { Files = files, Removed = removed };
+                Write(_folder.Home, next);
+                _folder.Record = next;
+                try
+                {
+                    if (destination is null) File.Delete(source);
+                    else File.Move(source, destination);
+                }
+                catch
+                {
+                    Write(_folder.Home, record);
+                    _folder.Record = record;
+                    throw;
+                }
+            }
+        }
+        finally
+        {
+            _folder.Delivering.Release();
+        }
+    }
 
     // Register a Studio addition before writing it. A game may create unrelated files in the same folder.
     internal void Include(string path)
@@ -322,7 +395,11 @@ public sealed class ArchiveDocument : IDisposable
     }
 
     /// <summary>Whether Studio creates files of this name itself, so a file of the user must not have it.</summary>
-    public bool Reserved(string path) => IsOwnName(Path.GetRelativePath(_folder.Root, path), _folder.Record.Data);
+    public bool Reserved(string path)
+    {
+        var name = Path.GetRelativePath(_folder.Root, path);
+        return IsOwnName(name, _folder.Record.Data) || _folder.Record.Package && ApkPackage.IsSignature(name.Replace('\\', '/'));
+    }
 
     private string StampNow() => (_folder.Entry.StampOf ?? StampOfFile)(Outer);
 
@@ -334,7 +411,7 @@ public sealed class ArchiveDocument : IDisposable
         return found == _folder.Record.Stamp ? null : () => _folder.Record = _folder.Record with { Stamp = found };
     }
 
-    /// <summary>False when the archive or the entry is gone, for another format than ZIP and APK, and for a password protected archive.</summary>
+    /// <summary>False when the archive or the entry is gone, or its format or encryption prevents writing.</summary>
     public bool CanWrite()
     {
         if (!File.Exists(Outer)) return false;
@@ -350,6 +427,17 @@ public sealed class ArchiveDocument : IDisposable
     }
 
     private static bool Has(ArchivePaths output, string entry) => output.ExistingOutputs().Any(path => PathRules.Same(Path.GetFullPath(path), Path.GetFullPath(entry)));
+
+    private static string ContainerFolder(string target, string relativeData)
+    {
+        do
+        {
+            target = Path.GetDirectoryName(target) ?? throw new InvalidDataException();
+            relativeData = Path.GetDirectoryName(relativeData) ?? "";
+        }
+        while (relativeData.Length > 0);
+        return target;
+    }
 
     /// <summary>A hold on the open folder whose data file is <paramref name="local"/>, or null when the file is no archive's working copy.</summary>
     public static ArchiveDocument? Find(string local)
@@ -413,6 +501,7 @@ public sealed class ArchiveDocument : IDisposable
             var key = ArchivePaths.IsApkPath(Source) ? _key ?? await _folder.Entry.SigningKey() ?? throw new OperationCanceledException() : null;
             var record = _folder.Record;
             var staged = new Dictionary<string, FileStamp>(record.Files);
+            List<string> removed = [];
             await Task.Run(async () =>
             {
                 using var output = new ArchivePaths { SigningKey = () => key ?? throw new OperationCanceledException() };
@@ -434,16 +523,31 @@ public sealed class ArchiveDocument : IDisposable
                 }
 
                 if (StampNow() != record.Stamp) throw new IOException();
-                var folder = Path.GetDirectoryName(target) ?? throw new InvalidDataException();
-                foreach (var (name, now) in Files(_folder.Root, record.Data, record))
+                var folder = ContainerFolder(target, record.Data);
+                var files = Files(_folder.Root, record.Data, record);
+                var existingNames = output.ExistingOutputs().ToArray();
+                if (_before is null && record.Removed is { } removals)
+                {
+                    var archiveFolder = ContainerFolder(Source, record.Data);
+                    foreach (var name in removals.Where(name => !files.ContainsKey(name)))
+                    {
+                        if (existingNames.Contains(Path.Join(folder, name), StringComparer.Ordinal)) output.Remove(Path.Join(archiveFolder, name));
+                        removed.Add(name);
+                        staged.Remove(name);
+                    }
+                }
+
+                var existing = existingNames.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var (name, now) in files)
                 {
                     var file = Path.Join(_folder.Root, name);
                     var data = name == record.Data;
                     // A file that was not there, or cannot be read, is never taken for unchanged.
                     if ((_before ?? (data ? null : record.Files)) is { } known && known.TryGetValue(name, out var then) && then == now) continue;
                     var entry = data ? target : Path.Join(folder, name);
-                    // Data files and archives beside the data file are not extracted: a file added under such a name must not replace one.
-                    if (record.Files.GetValueOrDefault(name) == default && !data && (ArchivePaths.IsDataFileName(name) || ArchivePaths.IsArchive(name)) && Has(output, entry))
+                    // A new name cannot replace an entry that was left in the archive.
+                    if (record.Files.GetValueOrDefault(name) == default && !data && existing.Contains(entry) &&
+                        !removed.Any(old => old.Equals(name, StringComparison.OrdinalIgnoreCase)))
                     {
                         (failure, named) = ("app.archiveTaken", name);
                         throw new IOException();
@@ -463,8 +567,10 @@ public sealed class ArchiveDocument : IDisposable
             {
                 lock (_folder)
                 {
-                    foreach (var name in _folder.Record.Files.Keys) staged.TryAdd(name, default);
-                    var next = record with { Stamp = stamp, Files = staged };
+                    foreach (var name in _folder.Record.Files.Keys)
+                        if (!removed.Contains(name)) staged.TryAdd(name, default);
+                    var remaining = _before is null ? null : _folder.Record.Removed;
+                    var next = record with { Stamp = stamp, Files = staged, Removed = remaining };
                     Write(_folder.Home, next);
                     _folder.Record = next;
                 }
@@ -500,9 +606,11 @@ public sealed class ArchiveDocument : IDisposable
         foreach (var (name, now) in Files(_folder.Root, record.Data, record))
         {
             if (name == record.Data || !groups.Contains(name) && !IncludedFiles.AudioGroupName().IsMatch(Path.GetFileName(name)) && record.Files.TryGetValue(name, out var then) && then == now) continue;
-            var path = Path.Join(folder, name);
-            if (PathRules.Same(path, target)) throw new IOException(Message("app.archiveName", name));
             var source = Path.Join(_folder.Root, name);
+            var relative = Path.GetRelativePath(LocalFolder, source);
+            if (relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;
+            var path = Path.Join(folder, relative);
+            if (PathRules.Same(path, target)) throw new IOException(Message("app.archiveName", name));
             writes.Add(new(path, temp => File.Copy(source, temp, true)));
         }
 
@@ -511,7 +619,7 @@ public sealed class ArchiveDocument : IDisposable
 
     /// <summary>The names of the files of <see cref="CopyChanges"/>.</summary>
     public IReadOnlyList<string> Companions(ExternalAudio audio) =>
-        [.. CopyChanges(Path.Join(_folder.Root, _folder.Record.Data), audio).Select(write => Path.GetRelativePath(_folder.Root, write.Target))];
+        [.. CopyChanges(Local, audio).Select(write => Path.GetRelativePath(LocalFolder, write.Target))];
 
     public void Dispose()
     {

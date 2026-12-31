@@ -111,11 +111,27 @@ public sealed class IncludedFilesTests
         Assert.Throws<IncludedFileUseException>(() => files.Delete("mus.ogg", data, false));
         Assert.Equal("bgm.ogg", files.Rename("mus.ogg", "bgm.ogg", data, true));
         Assert.True(File.Exists(Path.Combine(folder, "bgm.ogg")));
-        Assert.Throws<InvalidOperationException>(() => files.Rename("bgm.ogg", "lang/x.ogg", data, true));
+        Assert.Equal("lang/x.ogg", files.Rename("bgm.ogg", "lang/x.ogg", data, true));
+        Assert.Throws<InvalidOperationException>(() => files.Rename("lang/x.ogg", "../outside.ogg", data, true));
 
         files.Delete("lang/lang_en.json", data, false); // no sound or string names it
         Assert.False(File.Exists(Path.Combine(folder, "lang", "lang_en.json")));
         Assert.Single(Directory.GetFiles(home.Combine("trash"), "lang_en.json", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void ExportingToAFolderKeepsSubfoldersAndExistingFiles()
+    {
+        using var dir = new TempDir();
+        var (files, _, _) = Setup(dir);
+        var destination = dir.File("export");
+        files.ExportToFolder("lang/lang_en.json", destination);
+        files.ExportToFolder("mus.ogg", destination);
+        Assert.Equal("{}", File.ReadAllText(Path.Join(destination, "lang", "lang_en.json")));
+        Assert.Equal("audio", File.ReadAllText(Path.Join(destination, "mus.ogg")));
+        File.WriteAllText(Path.Join(destination, "lang", "lang_en.json"), "existing");
+        Assert.Throws<IOException>(() => files.ExportToFolder("lang/lang_en.json", destination));
+        Assert.Equal("existing", File.ReadAllText(Path.Join(destination, "lang", "lang_en.json")));
     }
 
     [Fact]
