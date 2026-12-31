@@ -270,6 +270,7 @@ public sealed class DataSafetyTests
         store.Prune(0);
         Assert.Equal(3, store.List().Count);
         store.Rename(store.List()[0], "Keep this");
+        store.Rename(store.List()[0], ""); // a cleared name does not make it an automatic one
         store.Prune(1);
         Assert.Equal(["1", "3"], store.List().Select(x => x.Id));
         store.Delete(store.List()[0]);

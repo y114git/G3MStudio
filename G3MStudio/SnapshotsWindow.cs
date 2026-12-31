@@ -99,7 +99,7 @@ public sealed partial class SnapshotsWindow : Window
             ? change.DeletedAfter ? "snapshots.removed" : "snapshots.added"
             : change.Before is null ? "snapshots.added" : change.After is null ? "snapshots.removed" : "snapshots.changed", ("path", change.Path));
 
-    private static string SnapshotLabel(Snapshot snapshot) => snapshot.Named ? snapshot.Label : snapshot.Label switch
+    private static string SnapshotLabel(Snapshot snapshot) => snapshot is { Named: true, Label.Length: > 0 } ? snapshot.Label : snapshot.Label switch
     {
         "sync" => Loc.Current["snapshots.sync"],
         "merge" => Loc.Current["snapshots.merge"],
@@ -134,7 +134,7 @@ public sealed partial class SnapshotsWindow : Window
             FillEntries(previous);
         }
         finally { _filling = false; }
-        _status.Text = _history.Status;
+        ShowStatus();
         await CompareAsync();
     }
 
@@ -147,8 +147,11 @@ public sealed partial class SnapshotsWindow : Window
         _entries.ItemsSource = items;
         _entries.SelectedItem = items.FirstOrDefault(e => e.Snapshot.Id == previous) ?? items.FirstOrDefault();
         _search.SetValue(AutomationProperties.HelpTextProperty, items.Count == 0 ? Loc.Current["snapshots.noMatches"] : "");
-        if (!_filling) _status.Text = items.Count == 0 && _history.Entries.Count > 0 ? _history.Status + "  " + Loc.Current["snapshots.noMatches"] : _history.Status;
+        ShowStatus();
     }
+
+    private void ShowStatus() =>
+        _status.Text = _history is { Entries.Count: > 0 } && _entries.ItemCount == 0 ? _history.Status + "  " + Loc.Current["snapshots.noMatches"] : _history?.Status;
 
     private async Task CompareAsync()
     {

@@ -68,7 +68,7 @@ public sealed class SnapshotStore(string root)
     public void Rename(Snapshot snapshot, string label)
     {
         if (!File.Exists(ManifestFile(snapshot.Id))) throw new FileNotFoundException();
-        Write(snapshot with { Label = label, Named = label.Length > 0 });
+        Write(snapshot with { Label = label, Named = snapshot.Named || label.Length > 0 });
     }
 
     public void Delete(Snapshot snapshot)

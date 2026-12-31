@@ -334,7 +334,7 @@ public sealed partial class ProjectLink
 
     public Snapshot TakeSnapshot(SnapshotStore store, IReadOnlyList<Snapshot> history, string label)
     {
-        var snapshot = store.Create(Folder, ReadSnapshotState(history, label, label.Length > 0));
+        var snapshot = store.Create(Folder, ReadSnapshotState(history, label, named: true));
         store.Prune(_appSettings.Current.SnapshotRetention);
         return snapshot;
     }
