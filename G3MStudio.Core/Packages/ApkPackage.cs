@@ -34,6 +34,9 @@ public static partial class ApkPackage
         return ManifestNames(stream).Package ?? folder;
     }
 
+    /// <summary>False when a package built with these settings installs over the original app, which then has to have the same signature.</summary>
+    public static bool Alongside(string id, string suffix, ApkEdits? edits) => Renamed(id, suffix, edits) != id;
+
     public static bool IsApk(string path) => Split(path) || path.EndsWith(".apk", StringComparison.OrdinalIgnoreCase);
 
     public static string FolderFor(string apk) => Path.Join(Path.GetDirectoryName(Path.GetFullPath(apk)), Path.GetFileNameWithoutExtension(apk) + "_apk");

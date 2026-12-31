@@ -90,7 +90,7 @@ public sealed partial class MainWindow
             var game = ApkPackage.GameId(folder);
             var settings = Workspaces.Settings.Current.SigningFor(game);
             if (await ApkKeyAsync(settings, cancellationToken) is not { } key) return NotBuilt();
-            if (!settings.SkipWarning && settings.Suffix.Length == 0 && settings.Edits.Package.Length == 0 &&
+            if (!settings.SkipWarning && !ApkPackage.Alongside(game, settings.Suffix, settings.Edits) &&
                 !await Task.Run(() => ApkPackage.SameSigner(folder, key), cancellationToken))
             {
                 if (await ProjectDialogs.AskSignatureAsync(this) is not { } answer) return NotBuilt();
@@ -125,7 +125,7 @@ public sealed partial class MainWindow
                 catch (Exception e) { Notify(NotificationLevel.Warning, $"{Loc.Current["apk.installFailed"]} {e.Message}"); } // out of memory too: the build did not fail
             }
 #endif
-            var message = settings.Suffix.Length > 0 || settings.Edits.Package.Length > 0 ? "apk.builtAlongside" : settings.Path.Length > 0 ? "apk.builtOwnKey" : "apk.built";
+            var message = ApkPackage.Alongside(game, settings.Suffix, settings.Edits) ? "apk.builtAlongside" : settings.Path.Length > 0 ? "apk.builtOwnKey" : "apk.built";
             Notify(NotificationLevel.Info, Loc.Current.Format(message, ("name", name)));
             return true;
         }

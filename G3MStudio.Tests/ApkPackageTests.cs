@@ -590,6 +590,13 @@ public sealed class ApkPackageTests
         Assert.Equal(["com.game", "com.game"], games);
     }
 
+    [Theory]
+    [InlineData("", "", false)]
+    [InlineData("", "com.game", false)]
+    [InlineData(".mod", "", true)]
+    [InlineData("", "com.other", true)]
+    public void OnlyAnotherPackageNameInstallsAlongside(string suffix, string package, bool alongside) =>
+        Assert.Equal(alongside, ApkPackage.Alongside("com.game", suffix, new Core.Packages.ApkEdits(package)));
 
     [Fact]
     public async Task TwoPackagesOfOneNameGetAFolderEach()
