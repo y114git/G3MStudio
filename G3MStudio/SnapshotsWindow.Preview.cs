@@ -106,12 +106,7 @@ public sealed partial class SnapshotsWindow
         FontFamily = (FontFamily?)Application.Current?.FindResource("Font.Code") ?? FontFamily.Default,
         [ScrollViewer.HorizontalScrollBarVisibilityProperty] = ScrollBarVisibility.Auto,
         ItemsSource = rows,
-        ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((line, _) => new TextBlock
-        {
-            Text = line,
-            Foreground = line?.StartsWith('+') == true ? ModsUi.Ink(ChangeKind.Added)
-                : line?.StartsWith('-') == true ? ModsUi.Ink(ChangeKind.Removed) : null,
-        }),
+        ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((line, _) => ModsUi.UnifiedRow(line ?? "")),
     };
 
     private static (Bitmap? Before, Bitmap? After) ReadPictures(PreviewFile file)

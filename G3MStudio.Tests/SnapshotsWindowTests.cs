@@ -61,4 +61,16 @@ public sealed class SnapshotsWindowTests
             Loc.Current.SetLanguage("en");
         }
     });
+
+    [Fact]
+    public Task UnchangedLinesOfADiffStayVisible() => HeadlessApp.Run(() =>
+    {
+        var rows = " same\n+new\n-old".Split('\n').Select(Mods.ModsUi.UnifiedRow).ToArray();
+        var window = new Window { Content = new StackPanel { Children = { rows[0], rows[1], rows[2] } } };
+        window.Show();
+        Assert.All(rows, row => Assert.NotNull(row.Foreground));
+        Assert.Equal(3, rows.Select(row => row.Foreground!.ToString()).Distinct().Count());
+        window.Close();
+        return Task.CompletedTask;
+    });
 }

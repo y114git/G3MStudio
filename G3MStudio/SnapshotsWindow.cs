@@ -70,7 +70,7 @@ public sealed partial class SnapshotsWindow : Window
 
     private static DockPanel Panel(params Control[] items)
     {
-        var panel = new DockPanel();
+        var panel = new DockPanel { VerticalSpacing = 8 };
         foreach (var top in items[..^1]) DockPanel.SetDock(top, Avalonia.Controls.Dock.Top);
         panel.Children.AddRange(items);
         return panel;

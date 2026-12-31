@@ -45,6 +45,7 @@
 - Pressing **Tab** in a completed call after deleting one of its parameters no longer stops Studio.
 - The list of suggestions in code opens above a line near the bottom of the window instead of covering it.
 - Typing `(` or `,` in a call shows the parameter hint. Only **Ctrl+Shift+Space** opened it before.
+- The unified view of a compare shows the lines around a change. They were invisible.
 - **Play This Room** also starts a room that is not in the room order.
 - Files without code, strings or audio and files with empty places in their resource lists open and can be edited.
 - Studio waits for project files that another program holds, does not block programs that write to the project folder, and says when a file could not be deleted.

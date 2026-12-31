@@ -20,6 +20,14 @@ internal static class ModsUi
     /// <summary>The theme colour of a kind of change, as a text brush.</summary>
     public static IBrush Ink(ChangeKind kind) => new SolidColorBrush(ColorOf(KindToken(kind)));
 
+    /// <summary>A line of a unified diff: added and removed ones in their colour, the others in the colour of any text (a null colour would hide them).</summary>
+    public static TextBlock UnifiedRow(string text)
+    {
+        var row = new TextBlock { Text = text };
+        if (text is ['+' or '-', ..]) row.Foreground = Ink(text[0] == '+' ? ChangeKind.Added : ChangeKind.Removed);
+        return row;
+    }
+
     /// <summary>The same colour, faint, as the background of a row.</summary>
     public static IBrush Tint(ChangeKind kind) => new SolidColorBrush(ColorOf(KindToken(kind)), 0.28);
 

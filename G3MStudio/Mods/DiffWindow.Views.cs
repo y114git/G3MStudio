@@ -124,11 +124,9 @@ public sealed partial class DiffWindow
         if (_detail is null || _selected?.Type != "code") return;
         var lines = CodeView.Lines(_detail.LeftCode ?? "", _detail.RightCode ?? "", _ignoreSpace.IsChecked == true);
         _code.ItemsSource = _unified.IsChecked == true
-            ? CodeView.Unified(lines, _options.ContextLines).Split('\n').Select(UnifiedRow).ToList()
+            ? CodeView.Unified(lines, _options.ContextLines).Split('\n').Select(ModsUi.UnifiedRow).ToList()
             : CodeView.SideBySide(lines).Select(SideRowView).ToList();
     }
-
-    private static TextBlock UnifiedRow(string text) => new() { Text = text, Foreground = text.StartsWith('+') ? ModsUi.Ink(ChangeKind.Added) : text.StartsWith('-') ? ModsUi.Ink(ChangeKind.Removed) : null };
 
     private static Grid SideRowView(SideRow row)
     {
