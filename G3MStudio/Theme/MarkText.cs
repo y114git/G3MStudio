@@ -37,6 +37,6 @@ public sealed class MarkText : TextBlock
         context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
         var scale = FontSize / Grid;
         using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(0, (Bounds.Height - FontSize) / 2)))
-            context.DrawGeometry(text == EmptyStar ? null : Foreground, text == EmptyStar ? new Pen(Foreground) : null, shape);
+            context.DrawGeometry(text == EmptyStar ? null : Foreground, text is Star or EmptyStar ? new Pen(Foreground) : null, shape);
     }
 }
